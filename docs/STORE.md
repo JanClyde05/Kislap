@@ -26,7 +26,7 @@ cargo build --release -p kislap-app --target-dir target-next
 python tools\make_msix.py --program target-next\release\kislap.exe
 ```
 
-That writes `dist\Kislap-1.1.5.0.msix` (about 105 MB: the voice of the lessons is most of
+That writes `dist\Kislap-1.1.5.0.msix` (104 MB: the voice of the lessons is most of
 it). `tools\check.ps1` leaves the right program in `target-next\release` when it is over;
 run it first.
 
@@ -39,6 +39,10 @@ run it first.
   member signs in, and the sketches of ESP32 boards may reach the network when the user
   lets them. The Store shows those to whoever installs it. The file type `.kislap` opens
   with it.
+- **What goes with the program.** `LICENSE.txt`, Kislap's own licence, and
+  `THIRD-PARTY-NOTICES.txt`: the 179 crates Kislap is built on, the type and the libraries
+  for the boards, each with the text of its licence (`tools\make_notices.py`). Their
+  licences ask that this goes with every copy.
 - **What is checked when it is made.** The program is asked for its version, and one that
   was built for the tests is refused. `makeappx.exe` of the Windows SDK reads the manifest
   against its schema as it packs. The package is then opened again and what it says of

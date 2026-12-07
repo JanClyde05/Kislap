@@ -26,9 +26,13 @@ The program is asked for its version (kislap.exe --version). One that was built 
 tests (--features club-test) is not packed: it is signed in to the Arcade Club by an option
 of its command line.
 
-It needs makeappx.exe of the Windows SDK. The logos in the sizes a package carries are in
-assets\logo\store, made of assets\logo\kislap-icon.png; `--logos` makes them again (that
-needs Pillow).
+Beside the program the package carries Kislap's own licence (LICENSE.txt) and the notices
+of what it is built on (THIRD-PARTY-NOTICES.txt, which tools\make_notices.py writes from
+the crates as cargo has them): their licences ask that these go with every copy.
+
+It needs makeappx.exe of the Windows SDK, and cargo. The logos in the sizes a package
+carries are in assets\logo\store, made of assets\logo\kislap-icon.png; `--logos` makes
+them again (that needs Pillow).
 
 What to do with the package in Partner Center is in docs\STORE.md.
 """
@@ -43,6 +47,8 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
+
+from make_notices import notices
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -196,6 +202,10 @@ def main():
             layout.mkdir(parents=True)
         shutil.copytree(store, layout / "Assets")
         shutil.copy2(program, layout / "kislap.exe")
+        # Kislap's licence, and the notices of what it is built on, go with every copy.
+        shutil.copy2(ROOT / "LICENSE", layout / "LICENSE.txt")
+        words, crates, texts, _ = notices()
+        (layout / "THIRD-PARTY-NOTICES.txt").write_text(words, encoding="utf-8")
         (layout / "AppxManifest.xml").write_text(manifest_of(args.name, args.publisher, args.publisher_name, version), encoding="utf-8")
         done = subprocess.run([str(packer), "pack", "/o", "/d", str(layout), "/p", str(package)], capture_output=True, text=True)
         if done.returncode != 0:
@@ -208,12 +218,13 @@ def main():
     if (name, publisher, packed_version, shown) != wanted:
         print(f"The package says {(name, publisher, packed_version, shown)}, and not {wanted}.")
         return 1
-    missing = [needed for needed in ["kislap.exe", "AppxManifest.xml"] + [f"Assets/{logo}" for logo, _, _ in LOGOS] if needed not in files]
+    missing = [needed for needed in ["kislap.exe", "AppxManifest.xml", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt"] + [f"Assets/{logo}" for logo, _, _ in LOGOS] if needed not in files]
     if missing:
         print(f"The package lacks {missing}.")
         return 1
     print(f"{package}  ({package.stat().st_size / 1e6:.1f} MB)")
     print(f"Kislap {said} as the package {version}: {name}, {publisher}, published by {shown}")
+    print(f"With its licence, and the notices of the {crates} crates it is built on ({texts} licence texts).")
     print("Not signed: the Store signs it. What to do with it in Partner Center is in docs\\STORE.md.")
     return 0
 

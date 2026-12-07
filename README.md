@@ -358,6 +358,7 @@ tools/local.py       where the speech programs are on the computer Kislap is mad
 tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
 tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
 tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.5.0.msix
+tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
 tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
 tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
 tools/make_site_pictures.py  takes the pictures of the website again, and makes its film
@@ -543,7 +544,9 @@ copy, so his name stays on it.
 This is "free, with the source open to all", not open source in the sense of the Open
 Source Initiative: a licence of that kind has to allow selling.
 
-What others made keeps its own licence:
+What others made keeps its own licence. `tools/make_notices.py` writes all of it down
+in one file, each crate that is in the program with the text of its licence, and the package
+of the Store carries that file beside `LICENSE`:
 
 - Plus Jakarta Sans and JetBrains Mono are under the SIL Open Font License
   (`assets/fonts/PlusJakartaSans-OFL.txt`, `assets/fonts/JetBrainsMono-OFL.txt`).

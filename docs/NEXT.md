@@ -588,13 +588,19 @@ dependency.
 - [x] G1 under git, `.gitignore` and `.gitattributes` right (7 December). A file keeps the
       line ends it has (`* -text`): some are CRLF and some LF, and the sketches that are
       built in must stay byte for byte what they are.
-- [ ] G2 the repository on GitHub (waits for his sign-in), private until he says the word.
+- [x] G2 the repository on GitHub: <https://github.com/JanClyde05/Kislap>, which he made
+      himself, public (8 December; the section at the head has how it went there).
 - [ ] G3 `LICENSE`, `CONTRIBUTING.md`, and a check on GitHub that builds and runs the tests
       for every change, so that a change that breaks is seen before it is taken in.
-      The three files are written (`.github/workflows/tests.yml` is the check); the check
-      has not run yet, because nothing is on GitHub yet. Pushing it needs the sign-in to
-      allow "workflow". `LICENSE` is his decision now: free, never sold (above).
-- [ ] G4 `README.md` and `CONTEXT.md` brought up to 0.1.1.
+      The three files are there; the check is `.github/workflows/check.yml` (it was two
+      files that did the same, and is one now). **It has not been seen to pass on GitHub
+      yet.** The first time it was sent, GitHub could not read it (a command that ended in
+      colons: mended, and read by a YAML reader since). After that GitHub's own Actions
+      were out of order (githubstatus.com said "major outage" on 8 December, about 03:40
+      in Manila), and nothing ran. It runs by itself at the next push: look at the Actions
+      page of the repository, and mend what it finds, before this line is ticked. What it
+      runs passes on this computer.
+- [x] G4 `README.md` and `CONTEXT.md` brought up to 0.1.5 (8 December).
 - [ ] G5 the installer as a GitHub release, the website linking to it (no Netlify credits
       for downloads: `docs/RESEARCH.md`, 4.1). The website itself only at his word.
 - [x] G6 "Look for a newer version" in the File menu (`shell.rs`; seen): it says which
@@ -604,13 +610,20 @@ dependency.
       have the newest" or "0.1.2 is out" (the website waits for his word).
 - [ ] G7 signing: the Microsoft Store, with Kislap packed as MSIX (free; the Store signs
       it). SignPath Foundation is closed since the licence forbids selling (the 34th
-      message): it signs only what is under an OSI licence.
+      message): it signs only what is under an OSI licence. The package is made
+      (`dist\Kislap-1.1.5.0.msix`, 8 December); he sends it in (`docs/STORE.md`).
 - [ ] G8 the voice out of the executable, so that an update is some 20 MB and not 95.
 - [ ] G9 "free, never sold" said where people meet Kislap. The About window says it (the
-      34th message; seen). Still to do, each at its time: the website, next to the
-      download; the first page of the installer (`tools/setup/kislap.iss`, with `LICENSE`
-      as its licence page); and a file with the licences of the crates and libraries
-      built in, which their licences ask to go with every copy (`cargo about` makes one).
+      34th message; seen), and so do the foot of the home page and the listing of the Store
+      (8 December). **The licences of what Kislap is built on go with the package of the
+      Store** (8 December): `tools/make_notices.py` asks cargo for the crates that are in
+      the program (179) and writes each with its licence and the text of that licence, once
+      each (112 texts), with those of the type and of the libraries for the boards;
+      `tools/make_msix.py` puts that file and `LICENSE` beside the program. Nineteen crates
+      carry no licence file of their own: they are named with their licence and where
+      they come from. Still to do, each at its time: the website, next to the download;
+      the first page of the installer (`tools/setup/kislap.iss`, with `LICENSE` as its
+      licence page), and the same notices in the installer.
 
 ### P. Parts (`docs/PARTS.md` is the ledger)
 - [ ] P2 the rest of S2, with the numbers of `docs/RESEARCH.md`, 4.8.

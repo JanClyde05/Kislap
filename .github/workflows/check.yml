@@ -1,19 +1,24 @@
 # What is checked on GitHub each time something is pushed: Kislap compiles, every unit test
-# passes, signed in to the Arcade Club and not, and the script of the club's sheet answers
-# as it should. The tests that open a window, the lessons and the browser are run on the
-# bench with tools\check.ps1, which needs a screen and a graphics card.
+# passes, signed in to the Arcade Club and not, every lesson is played without a window and
+# read step by step, and the script of the club's sheet answers as it should. The sketches of
+# the ESP32 run as they were compiled: no compiler of Espressif is needed here. The tests
+# that open a window and the one with a browser are run on the bench with tools\check.ps1,
+# which needs a screen and a graphics card.
 name: check
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
-  units:
+  check:
+    name: build and test on Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      # The version of Rust is the one rust-toolchain.toml names.
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Build Kislap
         run: cargo build --release --workspace
       - name: Run the unit tests
@@ -25,5 +30,11 @@ jobs:
           cargo test --release -p kislap-app --bin kislap -- not_signed_in edition:: home::
         env:
           KISLAP_GUEST: 1
+      # Asked for by name, because it takes longer than the rest together and is left out
+      # of them.
+      - name: Look at the lessons
+        run: cargo test --release -p kislap-app --bin kislap nothing_is_cut_off_in_any_lesson -- --ignored
+        env:
+          KISLAP_LOOKS: all
       - name: Try the script of the club's sheet
         run: node tools/club/check.js
