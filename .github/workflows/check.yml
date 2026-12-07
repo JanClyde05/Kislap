@@ -18,8 +18,11 @@ jobs:
         run: cargo build --release --workspace
       - name: Run the unit tests
         run: cargo test --release --workspace
+      # The names of the tests end in colons, which a line of this file may not: so the
+      # command stands on a line of its own.
       - name: Look at it as somebody who is not signed in to the Arcade Club
-        run: cargo test --release -p kislap-app --bin kislap -- not_signed_in edition:: home::
+        run: |
+          cargo test --release -p kislap-app --bin kislap -- not_signed_in edition:: home::
         env:
           KISLAP_GUEST: 1
       - name: Try the script of the club's sheet
