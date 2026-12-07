@@ -1,0 +1,19 @@
+# The page of applications: opened from the top bar, an application far down the page
+# brought into sight and opened, and the three books shown.
+wait 1.0
+click @apply
+wait 0.6
+dump open.json
+shot applications.png
+click @apply:sensor-radio
+wait 0.8
+dump one.json
+shot one.png
+click @apply-books
+wait 0.6
+dump books.json
+shot books.png
+key Escape
+wait 0.3
+dump closed.json
+quit

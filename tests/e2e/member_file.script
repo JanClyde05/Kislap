@@ -1,0 +1,6 @@
+# A circuit of the Arcade Club, saved to a file by a member: for the test of what
+# somebody who is not signed in can open.
+example esp-blink
+wait 1.0
+save member.kislap
+quit

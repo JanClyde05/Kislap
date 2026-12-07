@@ -1,0 +1,8 @@
+# The mouse wheel over the potentiometer turns it; the voltmeter follows.
+wait 2.0
+dump pot_before.json
+gscroll 8 0 150
+wait 1.5
+dump pot_after.json
+shot pot.png
+quit

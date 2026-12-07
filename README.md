@@ -1,0 +1,570 @@
+# Kislap
+
+A live circuit lab for JIECEP - CSU, written in Rust. You draw a circuit and it runs while you
+draw it: wires take the colour of their voltage, dots move with the current, LEDs light, and
+parts that are asked for too much get hot and fail the way real ones do. One click turns the
+schematic into the same circuit as real parts on a board, and another into what a thermal
+camera would see. A second bench is for radio: antennas, matching and the Smith chart, by
+button or by hand, and the same set-up in 3D with the antenna's pattern and its waves. And
+for those who would rather be shown than read, there are a hundred and fourteen lessons to watch:
+Kislap draws the idea on a board, then operates itself, while a voice says what it is doing.
+
+*Kislap* is Tagalog for a spark or a glint, said kis-LAP. It is a working title: say so if you
+want another.
+
+**Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
+
+**State on 2026-12-08: version 0.1.5.** There is one Kislap, and everybody may have it. It
+opens on a **home page**: what it is, who made it, and every way in. What the first Kislap
+that was handed out (0.1.0) had is open to all, with its faults mended. What was made since
+opens for a member of the **Arcade Club of JIECEP - CSU** who signs in once: 119 more parts
+that are several devices (regulators, the 555, relays, transformers ...) and **the ESP32
+family running real sketches**, with Wi-Fi, ESP-NOW, MQTT with a broker inside, web pages that
+open in the browser of the computer, WebSockets, an OLED on any two pins, and the two buttons
+of every board. `docs/NEXT.md` has what was asked, what is done and what comes next (motors, a
+workshop for 3D designs, a board to lay out, radios); `docs/PARTS.md` is the ledger of parts.
+
+![The home page: what Kislap is, who made it, and every way in](docs/pictures/0.1.5/home.png)
+
+![A board serves a page and keeps a WebSocket open to it: the slider dims the LED, the knob and the button move the page](docs/pictures/0.1.5/esp-socket.png)
+
+![The page of that board, in a real browser](docs/pictures/0.1.5/esp-socket-page.png)
+
+### The Arcade Club
+
+What is the club's carries a lock for somebody who is not signed in: a tile of the palette, a
+circuit in the menu of examples. A press on it leads to the page where a member signs in, with
+the e-mail address or the ID number that is on the club's list.
+
+![The page where a member signs in](docs/pictures/0.1.5/club.png)
+
+The list is the Google Sheet the club keeps, and it stays private: a small script on the
+sheet answers yes or no (`tools/club/README.md` says how the club puts it there, and what this
+is and is not: a list of names at a door, not a lock). `club.json` here says where that script
+is, so the club can move its list without a new Kislap. What Kislap keeps and what it sends
+is written out in `docs/PRIVACY.md`. In the code it is three files: `edition.rs` (what is
+open to whom, by name), `club.rs` (asking the list) and `clubpage.rs` (the page).
+
+![The menu of examples for somebody who is not signed in: the circuits of the club are there, with a lock](docs/pictures/0.1.5/examples-locked.png)
+
+**State on 2026-12-06:** the first milestone and seven passes over it. The simulator, the
+editor, the oscilloscope, the learn panel, the 3D and thermal views, the parts library, the
+practice problems, the radio bench, boards and chips that run real programs, the lessons to
+watch and the applications from the three books work and are tested (below). There is an
+installer (`dist/Kislap-Setup.exe`, not signed), a website (`site/`, deployed at
+<https://kislap-circuit-lab.netlify.app>) and a film that shows the whole application
+(`videos/`, made by `tools/make_showcase.py`). `docs/NEXT.md` is the list of what was asked
+last and what was done about each thing; `docs/PLAN.md` is the longer plan. Thirty-three
+lessons are also films of their own for YouTube, in `videos/`, from an earlier pass: the
+lessons have changed since, and `tools/make_films.py` films all of them again (hours).
+
+![The mark, the name and what the mark stands for](docs/pictures/logo.png)
+
+![Schematic with the scope and the formulas of the selected capacitor](docs/pictures/schematic.png)
+
+![The Watch page: every lesson with its drawing, shelf by shelf](docs/pictures/watch-page.png)
+
+![A lesson at the board: voltage, current and resistance as water in a pipe](docs/pictures/watch.png)
+
+![A lesson in the application: Kislap places the parts itself and says what it is doing](docs/pictures/watch-first.png)
+
+![A practice problem worked out: the working on the left, the circuit, and the circuit's own answer on the right](docs/pictures/worked.png)
+
+![The radio bench: a chip antenna matched to an ESP32-S3 on the Smith chart](docs/pictures/radio.png)
+
+![Matching by hand: the two circles to land on, where each part takes the dot, and the next move](docs/pictures/radio-hand.png)
+
+![The radio bench in 3D: a Yagi on its mast, its pattern as a cloud and its waves as ripples](docs/pictures/radio-3d.png)
+
+![A module to build: the night light, with every sum on the sheet beside the circuit](docs/pictures/night-light.png)
+
+![The blinker as real parts](docs/pictures/bench.png)
+
+![An overloaded resistor in the thermal view](docs/pictures/thermal.png)
+
+## What the seventh pass added
+
+- **A lesson shows what it speaks of**: its light goes to the thing that is named, a part of
+  the panel included, and the bar keeps out of its way. `kislap --audit FOLDER` plays every
+  lesson and keeps a picture and a line of every step, with what is wrong in it (`audit.rs`).
+- **A part that does nothing says why** (`doing.rs`), every part of the list is tried in its
+  smallest circuit by a test, and the lessons about a part come up every time it is taken.
+- **Menus that scroll and say so** (`scroll.rs`), shelves on the Watch page, and a radio
+  bench in three numbered sections.
+- **The board antenna** drawn with its current and voltage, its sums by hand, and a lesson.
+- **Apply** (`apply.rs`): ten real things to design, in 51 stages, each with its idea, its
+  sums, where Boylestad, Frenzel and Tomasi teach it, and what to do in Kislap.
+- **A closing** (`outro.rs`), as there is an opening.
+- **The film that shows the whole application** (`showcase.rs`, the lesson `showcase`,
+  `tools/make_showcase.py`): the application films itself as a presentation, with Kisla in
+  front of the work, a camera that goes near and glides, a ring between the parts, and the
+  closing; 1920 by 1080, four and a half minutes.
+- **The website made again** (`site/index.html`, `tools/make_site_pictures.py`,
+  `tools/make_site.ps1`): one page, with the film in it, the size and the SHA-256 of the
+  download, and questions answered.
+
+## What the sixth pass added
+
+- **Boards and chips that run real programs**: an Arduino (ATmega328P) with the program the
+  Arduino compiler makes, the ATtiny85 programmed through an Arduino as ISP, the PIC16F877A
+  and PIC16F84A programmed with a PICkit 3 and its programming seat (the panel follows
+  MPLAB IPE) or a mikroProg, an OLED, infrared, and buzzers that are heard. Twenty-five
+  examples, a hundred and eleven lessons.
+- **Kisla**, who gives the lessons: a Filipina in pixels, in a crate of her own
+  (`crates/kislap-mascot`) with 148 films of what she does. She has a room at the foot of the
+  right panel, from which she watches what is built and answers it; the room shows the
+  application (its oscilloscope trace, whether the circuit runs, the hour in the Philippines,
+  books and prizes for lessons watched and problems solved). `cargo run --release -p
+  kislap-mascot --example sheet -- FOLDER` writes all of it to pictures.
+- **The opening**: a pointer takes a battery and a key from a tray, wires them into a loop
+  round the mark and keys the letter K, which lights it and sets the whole circuit off.
+- **An antenna in the copper of a board** (Radio > Design an antenna for a board): a
+  quarter-wave trace, a meander or an inverted F, worked out by hand, drawn to scale and
+  saved as a KiCad footprint (`pcbant.rs`; the file was read back by KiCad 9).
+- **An installer**: `dist/Kislap-Setup.exe`, made with Inno Setup. It is not signed.
+
+## Run it
+
+The program is one file with nothing to install: `target\release\kislap.exe` (124 MB, of
+which 104 MB are the voice of the lessons). Copy it
+to any Windows 10 or 11 PC and start it. It needs a graphics driver with Direct3D 12, Vulkan
+or OpenGL ES 3, which every laptop of the last ten years has. Windows will warn about it the
+first time, because the file is not signed: `docs/PLAN.md`, phase 9, says what can be done
+about that.
+
+It opens filling the screen, on its home page, with its own buttons at the top right to
+leave, to step down into a window (`F11`) and to put it away. The house in the top bar brings
+the home page back at any time. An opening plays at the start: motes of light
+gather to a point, the mark is keyed into it as Morse, a circuit draws itself across the
+screen from its two ends with a fainter one behind it, and then a ring of light widens from
+the mark, wipes the circuit away and lets the application in while the mark flies to its
+place in the top bar. It and the sounds can be switched off in the File menu.
+
+![The opening, from the first light to the ring that lets the application in](docs/pictures/opening-steps.png)
+
+Sound and voice play through whatever Windows plays through at that moment, and follow it
+when headphones are put in or taken out. The speaker button in the top bar says where the
+sound is going: sound sent to headphones that nobody is wearing is not heard.
+
+To build it yourself you need Rust 1.95 or newer with the MSVC build tools:
+
+```
+cargo build --release -p kislap-app
+```
+
+The first build takes about six minutes on an i5-8250U; later ones about twenty seconds.
+`target\` holds only build output and can be deleted at any time.
+
+## Use it
+
+`Ctrl+N` gives an empty canvas, which offers two lessons to watch (a first circuit being
+built, and a tour of the screen), the examples, the practice problems and the radio bench. The bar at the bottom always says what the tool in use does
+next. Resting the pointer on a part in the left panel says what it is for in plain words.
+
+| Do this | To |
+|---|---|
+| **Watch** in the top bar | open the page of lessons. In a lesson `Space` holds it, `Esc` stops it, the right arrow skips a step; the bar has "say this step once more" and "wait for me after each step" |
+| Click a part in the left panel, then click the canvas | place it; `R` rotates, `X` mirrors, `Esc` stops |
+| Type in the search box above the parts | find a part by name or by part number (`BC547`, `1N5819`) |
+| Click a pin, then click where the wire should go | draw a wire; each click is a corner, a pin or a wire ends it |
+| Click a part | select it: its values, live readings and formulas show on the right |
+| Drag a part | move it; its wires follow |
+| Click a switch | throw it. Hold a push button to press it |
+| Scroll the wheel over a potentiometer or a variable capacitor | turn it |
+| Scroll the wheel over a light sensor or a thermistor | give it more or less light, or warm and cool it |
+| **Made as**, in the panel of a resistor, capacitor, coil, diode or LED | make it a surface-mount chip: 0402, 0603, 0805, 1206, 2512 |
+| `P`, then click a wire | put a scope channel on it (up to four); click again to remove |
+| Right-drag, wheel | pan, zoom. `F` shows everything |
+| `Space` | run or pause |
+| `1` `2` `3` | schematic, 3D, thermal |
+| `Del`, `Ctrl+Z`, `Ctrl+Y` | delete, undo, redo |
+| `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N` | save, save as, open, new |
+
+**Saving.** The File menu says whether the circuit is saved, lists what was opened lately,
+and lets you choose the folder your circuits are kept in (until you do, `Kislap` in
+Documents). Nothing that replaces a circuit or closes the program throws unsaved work away
+without asking.
+
+**Examples:** LED with a series resistor, voltage divider, two-transistor blinker, RC low-pass
+filter, rectifier, inverting amplifier, RLC ringing, an AM crystal radio with two stations to
+tune between, heat and failure, a night light (a light sensor module) and a thermometer (a
+thermistor in a divider). Each says what to try, and each lists the lessons that go with it.
+
+**Practice:** fourteen problems in the order of a devices-and-circuits course (Ohm's law,
+diodes, transistor biasing, MOSFETs, op-amps). You work the answer out by hand and type it
+in; the circuit stays dark until you do, then runs and shows whether you were right, with a
+hint and the worked solution. Design problems ask for a part to be chosen instead. The
+problems are our own: none is copied from a textbook. Every problem has two lessons beside
+it: *Show me one like it, solved* works the same circuit out with other numbers, a line at a
+time on a sheet beside the circuit, switches the circuit on to check, and then opens the
+problem for you; *The idea behind it* is the lesson about the part.
+
+**Radio bench:** pick a radio (ESP32-S3 chip, nRF24L01+, LoRa at 433 and 915 MHz), an antenna
+(chip antenna, whip, dipole, folded dipole, Yagi-Uda, inverted-F, the spring of a LoRa
+module, a test load) and what is between them (inductors, capacitors, eight kinds of coaxial
+cable from 1.13 mm micro coax to LMR-400). The Smith chart shows the antenna, the path every
+part draws from it and what the radio ends up seeing; the dots can be dragged. *Match it for
+me* works out the parts, *Round to real parts* shows what sizes that are sold cost, and the
+panel on the right says how much of the power reaches the antenna and how far the link
+reaches. Seven exercises, from matching a chip antenna to "when a good SWR lies", each with
+numbered things to do that are ticked as they are done. The bench opens as **Simple**: the
+chart, the parts and the answer. **Everything**, at the top right, adds the figures, the
+count of decibels, the curve across the band and the formulas.
+
+*Match it yourself* turns the bench into the paper method. Five parts come out as buttons
+(a coil and a capacitor in series, a coil and a capacitor to ground, a cable). The chart
+shows the two dashed circles to land on (r = 1 and g = 1), the circle of resistance and the
+circle of conductance through the dot, and four arrows for where each part would take it.
+Beside the chart stand z and y as they are read off it, and the next move with its sum done:
+"On the g = 1 circle. What is left is −j0.52 of y. A capacitor to ground of 35 Ω ÷ 0.52 =
+67 Ω takes it away: C = 1 / (2π f X) = 0.96 pF." *Only sizes that are sold* makes every part
+snap to a size you can buy, so the match is the one a real board would have.
+
+**3D**, at the top, shows the same set-up as things: the radio's chip on its board, the
+matching parts as the surface-mount chips they are, the cable, and the antenna (chip,
+inverted-F, spring, whip, dipole, folded dipole, Yagi, test load). Gold lights run to the
+antenna with the power, red ones come back with what it refuses. Round the antenna is its
+radiation pattern as a cloud, and the wave leaves it as ripples, stronger where the antenna
+sends more. A better match makes the cloud grow. It is drawn to be seen, not to scale, and
+says so.
+
+Every word the bench uses has a lesson one click away: *Lessons for this* on each
+exercise, *About this antenna*, and small buttons beside the readings (What comes back,
+SWR, Return loss, Decibels, Link budget, How waves travel).
+
+**Lessons to watch:** a hundred and fourteen, on eleven shelves of the Watch page, each one to two and
+a half minutes long.
+
+- *Start here* (4): a tour of the screen, your first circuit, reading a live circuit,
+  signals and the oscilloscope.
+- *The basics, with pictures* (8): voltage, current and resistance; why an LED needs a
+  resistor; the voltage divider; the capacitor; the diode; the transistor and the MOSFET; the
+  op-amp; the inductor.
+- *Parts: which one, and how to use it* (20): for resistors, capacitors, inductors, diodes,
+  zeners, LEDs, transistors, MOSFETs and op-amps: their kinds, how to read them, how to
+  choose one, and the circuits they are used in, with the sums done. Then heat,
+  surface-mount parts, and the two sensors.
+- *Build a module, step by step* (2): a night light (light sensor, transistor, LED) and a
+  thermometer (thermistor and one resistor), each from "what is it for" through every sum to
+  the circuit running.
+- *The oscilloscope and the meters* (3): the scope control by control, measuring with it
+  (peak, RMS, frequency, phase), and the voltmeter and ammeter.
+- *Radio, from nothing* (7): what a radio wave is; why an antenna must match; the Smith
+  chart from nothing; moving the dot with coils and capacitors; what is on the radio bench;
+  matching an antenna; how far a link reaches.
+- *Radio by hand: SWR, impedance, matching* (9): decibels and dBm, impedance, the reflection
+  coefficient, SWR, return loss, an L-network by formula, the same on the Smith chart by
+  hand, matching it yourself on the bench, and transmission lines.
+- *Antennas, one by one* (6): how an antenna works, the dipole, the whip, the Yagi-Uda and
+  antennas on a circuit board, each designed by hand; and the bench in 3D.
+- *Communications: how a message gets through* (10): the spectrum, how waves travel, the link
+  budget, AM, FM, digital modulation, LoRa's chirps, noise and sensitivity, the superhet
+  receiver, and the AM radio example part by part.
+- *Practice problems, worked through* (14): one for every practice problem.
+
+The order and the ideas of the radio shelves are those of a course in electronic
+communications (Tomasi; Frenzel), and those of the parts shelves of a course in devices
+(Boylestad and Nashelsky). The words, the drawings and the numbers were made for Kislap:
+nothing is copied from those books.
+
+A lesson explains an idea at a board first, with a drawing that moves (water in a pipe for
+current, a flap for a diode, a tap for a transistor, a lever for an op-amp, a heavy wheel
+for a coil, the Smith chart built up from a line), and then shows the same thing in the
+application itself, which it operates while you watch. Where a board has a formula, a table
+or a row of kinds, a box of light runs round the piece being talked about. The words are spoken and shown. A
+lesson can be held, a step said once more, and made to wait after every step; when it is
+over, what it built is yours to carry on with and the next lesson is one click away. A part
+that is selected, or about to be placed, lists the lessons about it (a resistor has seven);
+so does an example, an exercise of the radio bench and each antenna.
+
+![A problem to work out by hand, checked by the circuit](docs/pictures/practice.png)
+
+![Ten metres of thin cable: a good SWR, and a tenth of the power at the antenna](docs/pictures/radio-cable.png)
+
+## What is in it
+
+- **Parts:** DC sources, function generator (sine, square, triangle, sawtooth, and an AM radio
+  signal), ground, resistor, potentiometer, capacitor, electrolytic and variable capacitor,
+  inductor, LED (five colours), a light sensor (LDR) and a thermistor (each with the light
+  or the temperature as a slider), switch, push button, voltmeter, ammeter; and by part number
+  11 diodes (1N4148 to SS14 and 1N34A), 25 zeners (1N47xx), 17 transistors (2N3904, BC547,
+  BC817, TIP31 ...), 10 MOSFETs (2N7000, IRLZ44N, AO3401 ...) and 10 op-amps, each with what
+  it is for, what it withstands and its case.
+- **Real behaviour, not ideal:** a battery has internal resistance and sags, the generator has
+  50 Ω inside, the voltmeter is 10 MΩ and the ammeter 0.1 Ω, an op-amp has a slew rate and
+  clips short of its rails, and every part has a temperature it is rated for and one it does
+  not survive. An LED without a resistor burns out and the program says why.
+- **Oscilloscope:** four channels, triggered sweeps, automatic vertical scale, mean, peak to
+  peak and frequency, and a sentence that says what the signal is ("a pulse train at 490 Hz,
+  high 25 % of the time", "a radio signal: a carrier too fast to see at this sweep, whose
+  strength rises and falls 1000 times a second").
+- **Learn panel:** for the selected part, what it is for, its voltage, current and heat, and
+  the formulas that apply, typeset, with the numbers of this circuit filled in.
+- **3D view:** every part is modelled in code to the size of the real part (one grid step is
+  2.54 mm): through-hole cases, TO-220, SOT-23 and SMD diodes. LEDs glow, pulses run along the
+  traces, a burnt part is charred, names are printed on the board.
+- **Surface-mount parts:** a resistor, capacitor, coil, diode or LED can be made as a chip of
+  0402, 0603, 0805, 1206 or 2512. A chip resistor is rated by its size (an 0402 for a
+  sixteenth of a watt, and it gets as hot as that means) and carries its value as it is
+  printed in the shop: 471, 103, 4R7.
+- **Thermal view:** the temperature each part settles at with the power it is dissipating,
+  from typical thermal resistances. An estimate, and labelled as one.
+- **Radio arithmetic:** reflection, SWR and return loss, chains of parts and lossy cable,
+  matching networks, and reach over open ground (free space near by, the two-ray rule further
+  out, the horizon at the end). Checked against worked examples from the textbooks.
+- **Sound:** every action has a small sound, all made in code. The voice of the lessons is
+  recorded ahead of time and built in (90 minutes, 65 MB, which is most of the program's
+  80 MB); see "The voice" below. The opening is heard as it is seen: the mark keyed in Morse,
+  a spark, a hum that rises, a run of notes that climbs as every trace reaches its end, a
+  softer answer from the circuit behind, a shimmer as the light passes over the name, and a
+  chime when the application is there.
+- **Sound that holds:** the thread that feeds the speakers runs at the highest priority, so
+  another program keeping the processor busy does not make the voice stutter; a sentence is
+  never cut short when the sound runs late; the opening waits for the speakers to be open;
+  and a breath of noise far below hearing keeps wireless earphones from falling asleep and
+  swallowing the start of the next sound.
+
+## How it is built
+
+```
+crates/kislap-sim    the simulation engine: no dependencies, no user interface
+crates/kislap-avr    the ATmega328P and the ATtiny85 in software: they run what the Arduino compiler makes
+crates/kislap-pic    the PIC16F877A and the PIC16F84A, and the two ends of their programming
+crates/kislap-esp    the ESP32 family: its three chips, the air between its boards, the broker
+crates/kislap-mascot Kisla: her sprites, her 148 films, her room and what she does in it
+crates/kislap-app    the application
+    app, editor, inspector, scope, symbols, view3d   the circuit bench
+    home                                             the page Kislap opens on
+    library, units, practice, examples               parts by number, problems, examples
+    esp, esplive, esppanel, brokerwin, sketch        the ESP32 boards on the bench, and their sketches
+    rf, radio, view3d/antenna                        the radio arithmetic, its bench, the bench in 3D
+    tour, lessons, figures, voice, voice_clips, film lessons to watch: the player, their words, drawings, voice, films
+    edition, club, clubpage                          what is open to whom, the club's list, signing in
+    shell, settings, sound, intro, about             the frame, what is remembered, sounds
+    script, looks                                    operating it without a person, and looking at it
+tests/e2e            scripts that operate the application as a user would
+assets/fonts         Plus Jakarta Sans and JetBrains Mono (OFL), built into the program
+assets/logo          the mark, the logo and the icon, as SVG, PNG and ICO
+assets/voice         the recordings of the lessons, one a step
+assets/pic           programs for the PICs, written for Kislap (tools/make_pic.py builds them with mikroC)
+assets/esp           the core, the libraries and the sketches of the ESP32 boards (tools/make_esp.py)
+club.json            where the Arcade Club keeps its list, and the page where one joins
+tools/check.ps1      the regular check: everything there is a test for
+tools/club           the script that goes on the club's sheet, how to put it there, and its test
+tools/make_logo.py   draws everything in assets/logo again (needs Python with Pillow)
+tools/make_voice.py  speaks the words of the lessons again (needs Kokoro; see the file)
+tools/check_voice.py listens to them with a speech recogniser and says what it heard
+tools/local.py       where the speech programs are on the computer Kislap is made on
+tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
+tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
+tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.5.0.msix
+tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
+tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
+tools/make_site_pictures.py  takes the pictures of the website again, and makes its film
+tools/make_site.ps1  fills site/ with the fonts, the download, and what the download is
+site/                the website: one page
+videos/              the films (not kept in the repository)
+docs/NEXT.md         what was asked, what is done, and what comes next
+docs/PLAN.md         where this is going, and what was decided on the way
+docs/DESIGN.md       how it is meant to look, move and sound, and why
+docs/PARTS.md        the ledger of parts: what there is, what is wanted
+docs/PRIVACY.md      what Kislap keeps and what it sends
+docs/STORE.md        Kislap in the Microsoft Store: the package, the listing, the submission
+```
+
+- **Engine.** Modified nodal analysis, advanced in time with TR-BDF2. The step size follows a
+  local error estimate on a power-of-two grid, so a linear circuit is factored once per step
+  size. Nonlinear parts use Newton's method; diodes are solved in closed form with their
+  series resistance.
+- **Live.** The simulation runs on its own thread at the chosen speed and publishes snapshots;
+  the interface never waits for it.
+- **Graphics.** `egui` on `wgpu`. The 3D view is drawn into a texture: a shadow map, HDR with
+  4x anti-aliasing, bloom, tone mapping. Measured on the laptop it was built on (GeForce
+  MX110, Direct3D 12, a 1280 x 700 window): 16.7 ms a frame, the 60 Hz of the display.
+- **Everything in the program is Rust.** The two Python files in `tools/` only make files that
+  are then built in (the logo, the voice) and are not needed to build.
+
+### The voice
+
+The words of the lessons are in `lessons.rs`. `tools/make_voice.py` has them spoken by Kokoro, a
+speech program that runs on the PC (no service, no account; Apache-2.0 licence), in the voice
+`af_heart`: the voice of the RAMS prototype video, which the owner chose. The result is kept
+at four bits a sample in `assets/voice` and built into the program, so a user's PC needs no
+speech program. The films take the same recordings unpacked. The tool speaks only the steps
+whose words are new or changed, so adding a lesson takes a minute or two.
+
+The speech program reads *Kislap* as an English word. The tool gives it its Tagalog sounds
+instead, /kɪsˈlap/, with the weight on the second half. A speech recogniser set to Tagalog
+hears "Kislap" in the result; `docs/voice/kislap-tagalog.wav` and
+`docs/voice/kislap-english.wav` are the word both ways.
+
+### Ears
+
+Whoever works on this may not be able to hear. Two tools stand in:
+`cargo run --release -p kislap-app --example listen -- FILE.wav SECONDS` records what the PC
+is really sending to its speakers, so a test can tell silence from sound; and
+`tools/check_voice.py` writes down every recording with a speech recogniser and compares it
+with the words it should say.
+
+## Tests
+
+```
+powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about a quarter of an hour
+powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
+
+cargo test --release --workspace                                  329 tests, four minutes
+cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
+                                                                  27 tests, each opens a window
+python tools\browser_check.py                                     a real browser on the page of a board
+node tools\club\check.js                                          the script of the club's sheet, without Google
+```
+
+`tools\check.ps1` is the regular check: it runs every unit test, looks at every page as
+somebody who is not signed in to the Arcade Club, looks at every step of every lesson, works
+the application with the mouse, opens the page of a board in a real browser, tries the script
+of the club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
+this one is nobody's until somebody signs in, and reads everything that is written for a long
+dash. Run it before a change is kept, and always before a version is packed.
+`.github/workflows/check.yml` runs the build and the unit tests on GitHub at every push.
+
+In the tests everybody is a member of the club, so that they try everything there is. The
+tests that work the application from outside are built with the feature `club-test`: a Kislap
+that is signed in by `--member`, and that asks a list of the test's own. The Kislap that is
+handed out is built without it and takes neither; `kislap --version` tells the two apart, and
+the scripts that pack will not pack the one for the tests.
+
+The engine is checked against circuits with a closed-form answer. The library is checked
+against datasheet ranges, every practice problem against its worked answer, the radio
+arithmetic against textbook examples (Pozar's matching example, the quarter-wave line, Friis),
+and every recording of the voice is checked to belong to a step and to be playable. Every
+worked lesson is checked against the simulator: the number its last line arrives at is what
+its circuit does. Every part that can be placed and every practice problem is checked to have
+a lesson. The end-to-end tests build a circuit with mouse and keyboard, throw switches in the
+schematic and in 3D, burn an LED, save and reopen, answer the question about unsaved work,
+solve and fail a practice problem, match an antenna and drag a dot on the Smith chart, match
+one by hand with two parts and look at it in 3D, switch an LED with a light sensor and make
+its resistor a chip, open the Watch page, leave it by the top bar and start a lesson from
+it, and let four lessons play to their end and check what they built or where they left the
+student. All the lessons there were then, eighty-three, were also played through to their end by a script.
+
+The same scripts take pictures; `crates/kislap-app/src/script.rs` lists the commands:
+
+```
+kislap --example blinker --view 3d --screenshot picture.png --after 4
+kislap --radio lora --windowed
+kislap --tour first --windowed
+kislap --tour solve-diode-series --slow --script FILE     a lesson at the pace a person sees it
+kislap --script tests\e2e\interact.script --example led
+```
+
+## Handing it out
+
+```
+cargo build --release -p kislap-app                               the Kislap that is handed out
+python tools\make_msix.py                                         dist\Kislap-1.1.5.0.msix, for the Microsoft Store
+powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\Kislap-Setup.exe
+powershell -ExecutionPolicy Bypass -File tools\make_site.ps1      fills site\ for Netlify
+```
+
+Both scripts that pack ask the program for its version (`kislap --version`) and take
+`-Program` or `--program` for a build that is somewhere else than `target\release`.
+
+**The Microsoft Store** signs what it is sent, so nothing is bought and Windows does not
+warn whoever installs it. `tools\make_msix.py` makes the MSIX with the name and the publisher
+that Partner Center shows for Kislap. The Store takes no version that begins with 0, so the
+package of Kislap 0.1.5 is 1.1.5.0. `docs/STORE.md` is the whole of it: what to fill in, the
+words of the listing, the screenshots (`tools\make_store_pictures.py` takes them), and what
+to write to those who certify it.
+
+The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
+Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,
+makes `.kislap` files open with it, and adds an entry to "Installed apps" that removes it
+again; no administrator is needed. The program is one file and also runs from where it is. It is not signed, so Windows
+warns about it the first time; the note says what to click, and `docs/PLAN.md` (phase 9)
+says what signing would take. The Kislap of the Store is the way without that warning.
+
+`site\index.html` is a one-page website in the look of the application: the film that shows
+it, what it does with a picture of each thing, the lessons, the download with its size and its
+SHA-256, and questions answered. Its pictures are the application photographing itself
+(`tools\make_site_pictures.py`); `tools\make_site.ps1` adds the fonts and the download.
+Deploy the `site` folder to Netlify:
+
+```
+npx --yes netlify-cli deploy --prod --dir site --site a145632d-6b7e-4eef-a238-736091f1cb3b
+```
+
+## Limits to know about
+
+- Transient simulation only: no AC sweep, noise or Monte Carlo analysis yet.
+- Models are simple where simple is enough for teaching. The antennas and cables of the radio
+  bench are typical values, not measurements: a real board is measured and then matched.
+- Reach is an estimate from the textbook formulas for flat, open ground.
+- The 3D board follows the schematic's positions. It is not a PCB layout and not a breadboard.
+- Wires stretch when a part is moved; they are not rerouted. No copy and paste, no net labels.
+- The radio bench is remembered from one run to the next, but is not part of a circuit file.
+- The radio bench in 3D is a picture to learn from, not a field simulation: the patterns are
+  the textbook ones for each kind of antenna, and nothing is to scale.
+- Surface-mount is offered for two-legged parts only (resistor, capacitor, coil, diode,
+  zener, LED). Transistors and chips keep the case their part number has.
+- The sensors are the two that are resistors. There is no infrared pair, no display and no
+  microcontroller yet, so the "build a module" shelf has two modules.
+- Not exercised by the tests: the Open, Save and folder dialogs (a script cannot click a
+  system dialog), holding a push button, mirroring, panning. Animations were looked at as
+  still pictures taken a fraction of a second apart, not as motion. The voice was written
+  down by a recogniser and compared with the words; how pleasant it is, and whether the pace
+  is right, is for a listener to say.
+
+## Credit
+
+Kislap was created by **Jan Clyde Talosig**, an electronics engineering student of Cagayan
+State University and a member of JIECEP - CSU, in 2026. He made it for the students of the
+chapter who come after him, so that they can build and try circuits without spending
+anything.
+
+The application says so itself: in the opening, on an empty canvas, in the file's properties,
+and in the About window (click the name in the top bar), where his name is keyed in from a
+tape of Morse code and a button and a square code lead to his Facebook page. All of them take
+the name from `authors` in `Cargo.toml`.
+
+![The About window](docs/pictures/about.png)
+
+## Licences
+
+**Kislap is free and may not be sold.** Its code, drawings, lessons and words are under the
+PolyForm Noncommercial License 1.0.0 (`LICENSE`), which the owner chose on 7 December 2026
+with the words "they should not sell Kislap at all cost. It is free." Anyone may use
+Kislap, read how it is made, change it and hand it on, for any purpose that earns no money.
+Schools, universities and other public bodies may use it however they are funded. Selling
+it, a changed copy of it or a program built on it is not allowed, and neither is any other
+use that earns money; whoever needs that asks Jan Clyde Talosig. What a person designs with
+Kislap is their own. The line that begins `Required Notice:` in `LICENSE` goes with every
+copy, so his name stays on it.
+
+This is "free, with the source open to all", not open source in the sense of the Open
+Source Initiative: a licence of that kind has to allow selling.
+
+What others made keeps its own licence:
+
+- Plus Jakarta Sans and JetBrains Mono are under the SIL Open Font License
+  (`assets/fonts/PlusJakartaSans-OFL.txt`, `assets/fonts/JetBrainsMono-OFL.txt`).
+- The voice was made with Kokoro (Apache-2.0); the speech program is not part of the
+  program, only what it said.
+- The Rust crates Kislap is built on (`Cargo.lock` names them) are under MIT, Apache-2.0,
+  Zlib, BSD, ISC, Boost and Unicode licences, all of which allow this. None is under a GPL.
+- The programs built in for the Arduino boards (`assets/firmware`) are Kislap's own
+  sketches, compiled with the Arduino core for AVR (LGPL 2.1) and, where there is a
+  display, Adafruit's GFX and SSD1306 libraries (BSD). `assets/firmware/isp/isp.ino` is
+  ArduinoISP by Randall Bohn (BSD). The sketches for the ESP32 boards are compiled against
+  Kislap's own core (`assets/esp/core`), with the C library of Espressif's compiler.
+- The libraries for the ESP32 boards that come with Kislap (`assets/esp/libraries`) are
+  other people's, unchanged, each with its licence beside it: PubSubClient 2.8 by Nick
+  O'Leary (MIT); Adafruit GFX 1.12.4 and Adafruit SSD1306 2.5.16 (BSD) and Adafruit BusIO
+  1.17.4 (MIT), by Adafruit Industries; WebSockets 2.7.2 by Markus Sattler (LGPL 2.1). The
+  sketch that uses the last one (`assets/esp/sketches/esp-socket`) is in the program as
+  the compiler made it, with that library in it: its source and the library's are both
+  here, so anyone can change either and build it again.
+- `docs/FOOTPRINTS.md` is a rewriting of footprints of KiCad's libraries (© the KiCad
+  Library Team and its contributors, CC BY-SA 4.0 with the exception for designs), and
+  stays under that licence.
+- Nothing is taken from the libraries of KiCad, LTspice or Multisim, and no problem is
+  copied from a textbook.

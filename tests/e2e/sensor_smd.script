@@ -1,0 +1,16 @@
+# The night light: a light sensor switches an LED, and a part made as a chip.
+wait 1.2
+dump bright.json
+set LDR1=5
+wait 1.5
+dump dark.json
+set R2=0402
+wait 2.5
+dump chip.json
+view 3d
+wait 2.0
+shot chip.png
+set R2=leads
+wait 0.5
+dump leads.json
+quit

@@ -1,0 +1,23 @@
+# A practice problem: the circuit stays dark until the answer is given. Run with
+# --practice diode-series.
+wait 1.5
+dump asking.json
+shot asking.png
+
+# Something that is not a number is not taken for an answer.
+type about five
+key Enter
+wait 0.3
+dump unreadable.json
+
+# The answer by hand: (12 V - 0.7 V) / 2.2 kΩ.
+click @answer
+key Ctrl+A
+type 5.14 mA
+key Enter
+wait 0.4
+dump checking.json
+wait 1.4
+dump done.json
+shot done.png
+quit

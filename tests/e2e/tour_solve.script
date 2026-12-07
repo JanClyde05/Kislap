@@ -1,0 +1,10 @@
+# The lesson that goes with a practice problem works one like it out, with other numbers
+# and the circuit dark, and ends by opening the problem itself. Run with
+# --tour solve-diode-series.
+wait 0.7
+dump playing.json
+shot playing.png
+wait 9.0
+dump done.json
+shot done.png
+quit

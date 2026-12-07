@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 24" role="img" aria-label="Kislap">
+  <title>Kislap</title>
+  <desc>Kislap, a live circuit lab created by Jan Clyde Talosig for the students of JIECEP - CSU.</desc>
+  <rect x="0" y="2" width="60" height="20" rx="10" fill="#09090B"/>
+  <rect x="120" y="2" width="60" height="20" rx="10" fill="#09090B"/>
+  <circle cx="90" cy="12" r="11.2" fill="#FFB224"/>
+</svg>

@@ -1,0 +1,1274 @@
+//! Live transient simulation.
+//!
+//! The circuit is written as modified nodal equations and advanced in time with TR-BDF2: each
+//! step is a trapezoidal stage followed by a second-order backward difference. It is second
+//! order like the trapezoidal rule but damps stiff modes, so it does not produce the numerical
+//! ringing that plain trapezoidal integration is known for. Both stages share one system matrix,
+//! which lets a linear circuit be factored once per step size.
+//!
+//! The step size follows a local error estimate and moves on a power-of-two grid so that
+//! factorisations are reused. Nonlinear devices are solved with Newton's method.
+
+use crate::device::{
+    limit_junction, Circuit, DeviceKind, Extra, GMIN, OPAMP_CAP, OPAMP_CLAMP,
+};
+use crate::linalg::LuSolver;
+
+/// The TR-BDF2 split point, 2 - sqrt(2). With it both stages share one matrix.
+const GAMMA: f64 = 0.585_786_437_626_905;
+/// Error constant of TR-BDF2 for this split point.
+const LTE_CONSTANT: f64 = (-3.0 * GAMMA * GAMMA + 4.0 * GAMMA - 2.0) / (12.0 * (2.0 - GAMMA));
+/// Step levels a restart moves down: the first step after a sudden change is 1/128 of the
+/// largest step.
+const RESTART_LEVEL: u32 = 7;
+const MAX_PINS: usize = 5;
+
+#[derive(Clone, Copy, Debug)]
+pub struct SimOptions {
+    /// Largest time step, s. Set it from what is being looked at, such as the scope timebase.
+    pub dt_max: f64,
+    /// Smallest time step, s.
+    pub dt_min: f64,
+    /// Newton convergence: relative tolerance.
+    pub reltol: f64,
+    /// Newton convergence: absolute voltage tolerance, V.
+    pub vntol: f64,
+    /// Newton convergence: absolute current tolerance, A.
+    pub abstol: f64,
+    /// Local truncation error: relative tolerance.
+    pub lte_rel: f64,
+    /// Local truncation error: absolute tolerance for capacitor voltages, V.
+    pub lte_abs_v: f64,
+    /// Local truncation error: absolute tolerance for inductor currents, A.
+    pub lte_abs_i: f64,
+    pub max_newton: u32,
+}
+
+impl Default for SimOptions {
+    fn default() -> Self {
+        Self {
+            dt_max: 1e-4,
+            dt_min: 1e-13,
+            reltol: 1e-3,
+            vntol: 1e-6,
+            abstol: 1e-9,
+            lte_rel: 1e-3,
+            lte_abs_v: 1e-4,
+            lte_abs_i: 1e-6,
+            max_newton: 60,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum SimError {
+    BadDevice { device: usize, reason: &'static str },
+    /// The equations have no unique solution, typically ideal sources that contradict each other.
+    Singular { time: f64 },
+}
+
+impl std::fmt::Display for SimError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SimError::BadDevice { device, reason } => write!(f, "device {device}: {reason}"),
+            SimError::Singular { time } => write!(
+                f,
+                "the circuit has no unique solution at t = {time:.3e} s (two ideal sources in conflict?)"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for SimError {}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SimStats {
+    pub steps: u64,
+    pub rejected: u64,
+    pub newton_iterations: u64,
+    pub factorizations: u64,
+    /// Steps accepted at the smallest step size without Newton convergence.
+    pub nonconverged: u64,
+}
+
+/// One energy-storing element: `x` is a capacitor voltage or an inductor current, `dx` its time
+/// derivative, at the start of the step, at the intermediate point and at the end.
+#[derive(Clone, Copy, Debug, Default)]
+struct StateElem {
+    x: f64,
+    dx: f64,
+    xg: f64,
+    dxg: f64,
+    x1: f64,
+    dx1: f64,
+}
+
+#[derive(Clone, Debug)]
+struct DevRt {
+    /// Unknown index of each pin.
+    n: [usize; MAX_PINS],
+    /// Index of the branch current or internal node, if the device has one.
+    extra: usize,
+    st: [StateElem; 2],
+    /// Junction voltages of the previous Newton iteration, for limiting.
+    vlim: [f64; 2],
+    /// Current flowing into the device at each pin, A.
+    pin_i: [f64; MAX_PINS],
+    /// Power turned into heat, W.
+    heat: f64,
+    /// Charge that has flowed into each pin since the start, C.
+    charge: [f64; MAX_PINS],
+    /// Heat released since the start, J.
+    heat_energy: f64,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    Trapezoid,
+    Euler,
+    Bdf2,
+}
+
+/// The discretisation `dx = alpha * x + history` of one stage.
+#[derive(Clone, Copy)]
+struct Coef {
+    alpha: f64,
+    stage: Stage,
+    a2: f64,
+    a3: f64,
+}
+
+impl Coef {
+    fn first(h: f64, euler: bool) -> Self {
+        let span = GAMMA * h;
+        Self {
+            alpha: if euler { 1.0 / span } else { 2.0 / span },
+            stage: if euler { Stage::Euler } else { Stage::Trapezoid },
+            a2: 0.0,
+            a3: 0.0,
+        }
+    }
+
+    fn second(h: f64) -> Self {
+        Self {
+            // Equal to (2 - gamma) / ((1 - gamma) h) for this gamma, and written like the first
+            // stage so that both stages hit the same cached matrix.
+            alpha: 2.0 / (GAMMA * h),
+            stage: Stage::Bdf2,
+            a2: 1.0 / (GAMMA * (1.0 - GAMMA) * h),
+            a3: (1.0 - GAMMA) / (GAMMA * h),
+        }
+    }
+
+    #[inline]
+    fn history(&self, state: &StateElem) -> f64 {
+        match self.stage {
+            Stage::Trapezoid => -self.alpha * state.x - state.dx,
+            Stage::Euler => -self.alpha * state.x,
+            Stage::Bdf2 => -self.a2 * state.xg + self.a3 * state.x,
+        }
+    }
+}
+
+/// A system matrix of the linear devices for one step size, with its factorisation when the
+/// whole circuit is linear.
+struct LinearCache {
+    alpha_bits: u64,
+    version: u64,
+    valid: bool,
+    matrix: Vec<f64>,
+    lu: LuSolver,
+    factored: bool,
+    regular: bool,
+}
+
+pub struct Simulator {
+    kinds: Vec<DeviceKind>,
+    rt: Vec<DevRt>,
+    /// Number of unknowns, including the ground node at index 0.
+    n: usize,
+    node_count: usize,
+    is_current: Vec<bool>,
+    opts: SimOptions,
+    time: f64,
+    level: u32,
+    max_level: u32,
+    calm: u32,
+    restart: bool,
+    dt_max_eff: f64,
+    version: u64,
+    has_nonlinear: bool,
+    x: Vec<f64>,
+    xg: Vec<f64>,
+    iter: Vec<f64>,
+    next: Vec<f64>,
+    a: Vec<f64>,
+    rhs: Vec<f64>,
+    rhs_lin: Vec<f64>,
+    cache: Vec<LinearCache>,
+    cache_cursor: usize,
+    lu: LuSolver,
+    stats: SimStats,
+    last_step: f64,
+    /// A moment no step may pass, set from outside.
+    stop: Option<f64>,
+}
+
+#[inline]
+fn add(a: &mut [f64], n: usize, row: usize, column: usize, value: f64) {
+    a[row * n + column] += value;
+}
+
+/// Stamps a conductance between two nodes.
+#[inline]
+fn conductance(a: &mut [f64], n: usize, i: usize, j: usize, g: f64) {
+    a[i * n + i] += g;
+    a[j * n + j] += g;
+    a[i * n + j] -= g;
+    a[j * n + i] -= g;
+}
+
+/// Stamps a current flowing from `from` through the device to `to`.
+#[inline]
+fn current(rhs: &mut [f64], from: usize, to: usize, i: f64) {
+    rhs[from] -= i;
+    rhs[to] += i;
+}
+
+/// The ground node is fixed at zero: its row becomes `x0 = 0`.
+fn pin_ground(a: &mut [f64], rhs: &mut [f64], n: usize) {
+    for column in 0..n {
+        a[column] = 0.0;
+    }
+    a[0] = 1.0;
+    rhs[0] = 0.0;
+}
+
+fn switch_ohms(closed: bool, on_ohms: f64, off_ohms: f64) -> f64 {
+    if closed {
+        on_ohms.max(1e-6)
+    } else {
+        off_ohms.max(1.0)
+    }
+}
+
+fn pot_sections(ohms: f64, wiper: f64) -> (f64, f64) {
+    let wiper = wiper.clamp(0.0, 1.0);
+    let ohms = ohms.max(1.0);
+    ((ohms * wiper).max(0.5), (ohms * (1.0 - wiper)).max(0.5))
+}
+
+/// Matrix entries that do not depend on the solution.
+fn stamp_linear(kind: &DeviceKind, rt: &DevRt, alpha: f64, a: &mut [f64], n: usize) {
+    let p = &rt.n;
+    match *kind {
+        DeviceKind::Resistor { ohms } => conductance(a, n, p[0], p[1], 1.0 / ohms.max(1e-6)),
+        DeviceKind::Capacitor { farads } => conductance(a, n, p[0], p[1], farads * alpha),
+        DeviceKind::Inductor {
+            henries,
+            series_ohms,
+        } => {
+            let branch = rt.extra;
+            add(a, n, p[0], branch, 1.0);
+            add(a, n, p[1], branch, -1.0);
+            add(a, n, branch, p[0], 1.0);
+            add(a, n, branch, p[1], -1.0);
+            add(a, n, branch, branch, -(series_ohms.max(0.0) + henries * alpha));
+        }
+        DeviceKind::VoltageSource { series_ohms, .. } => {
+            let branch = rt.extra;
+            add(a, n, p[0], branch, 1.0);
+            add(a, n, p[1], branch, -1.0);
+            add(a, n, branch, p[0], 1.0);
+            add(a, n, branch, p[1], -1.0);
+            add(a, n, branch, branch, -series_ohms.max(0.0));
+        }
+        DeviceKind::CurrentSource { .. } | DeviceKind::Diode(_) => {}
+        DeviceKind::Switch {
+            closed,
+            on_ohms,
+            off_ohms,
+        } => conductance(a, n, p[0], p[1], 1.0 / switch_ohms(closed, on_ohms, off_ohms)),
+        DeviceKind::Potentiometer { ohms, wiper } => {
+            let (upper, lower) = pot_sections(ohms, wiper);
+            conductance(a, n, p[0], p[2], 1.0 / upper);
+            conductance(a, n, p[1], p[2], 1.0 / lower);
+        }
+        DeviceKind::Bjt(model) => {
+            conductance(a, n, p[1], p[2], model.cbe * alpha);
+            conductance(a, n, p[1], p[0], model.cbc * alpha);
+        }
+        DeviceKind::Mosfet(model) => {
+            conductance(a, n, p[1], p[2], model.cgs * alpha);
+            conductance(a, n, p[1], p[0], model.cgd * alpha);
+        }
+        DeviceKind::OpAmp(model) => {
+            conductance(a, n, p[0], p[1], 1.0 / model.rin.max(1.0));
+            let node = rt.extra;
+            add(a, n, node, node, 1.0 / model.r_gain() + OPAMP_CAP * alpha);
+        }
+        DeviceKind::Coupling { ratio } => {
+            // One more unknown, the current into the first winding, and one more equation:
+            // the voltage across the first winding is `ratio` times that across the second.
+            let branch = rt.extra;
+            for (pin, weight) in [(p[0], 1.0), (p[1], -1.0), (p[2], -ratio), (p[3], ratio)] {
+                add(a, n, pin, branch, weight);
+                add(a, n, branch, pin, weight);
+            }
+        }
+        // All of it depends on the solution.
+        DeviceKind::Opto(_) | DeviceKind::Regulator(_) => {}
+    }
+}
+
+/// Right-hand side entries: sources and the history of energy-storing elements.
+fn stamp_rhs(kind: &DeviceKind, rt: &DevRt, t: f64, coef: &Coef, rhs: &mut [f64]) {
+    let p = &rt.n;
+    match *kind {
+        DeviceKind::Capacitor { farads } => {
+            current(rhs, p[0], p[1], farads * coef.history(&rt.st[0]));
+        }
+        DeviceKind::Inductor { henries, .. } => {
+            rhs[rt.extra] += henries * coef.history(&rt.st[0]);
+        }
+        DeviceKind::VoltageSource { wave, .. } => {
+            rhs[rt.extra] += wave.value(t);
+        }
+        DeviceKind::CurrentSource { wave } => {
+            current(rhs, p[0], p[1], wave.value(t));
+        }
+        DeviceKind::Bjt(model) => {
+            current(rhs, p[1], p[2], model.cbe * coef.history(&rt.st[0]));
+            current(rhs, p[1], p[0], model.cbc * coef.history(&rt.st[1]));
+        }
+        DeviceKind::Mosfet(model) => {
+            current(rhs, p[1], p[2], model.cgs * coef.history(&rt.st[0]));
+            current(rhs, p[1], p[0], model.cgd * coef.history(&rt.st[1]));
+        }
+        DeviceKind::OpAmp(_) => {
+            rhs[rt.extra] -= OPAMP_CAP * coef.history(&rt.st[0]);
+        }
+        DeviceKind::Resistor { .. }
+        | DeviceKind::Diode(_)
+        | DeviceKind::Opto(_)
+        | DeviceKind::Regulator(_)
+        | DeviceKind::Coupling { .. }
+        | DeviceKind::Switch { .. }
+        | DeviceKind::Potentiometer { .. } => {}
+    }
+}
+
+/// The values of a device's state variables in a solution vector.
+fn state_values(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> [f64; 2] {
+    let p = &rt.n;
+    match kind {
+        DeviceKind::Capacitor { .. } => [x[p[0]] - x[p[1]], 0.0],
+        DeviceKind::Inductor { .. } | DeviceKind::OpAmp(_) => [x[rt.extra], 0.0],
+        DeviceKind::Bjt(_) | DeviceKind::Mosfet(_) => [x[p[1]] - x[p[2]], x[p[1]] - x[p[0]]],
+        _ => [0.0, 0.0],
+    }
+}
+
+/// Junction or gate voltages used as the reference for Newton limiting.
+fn limit_reference(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> [f64; 2] {
+    let p = &rt.n;
+    match kind {
+        DeviceKind::Bjt(model) => {
+            let sign = if model.npn { 1.0 } else { -1.0 };
+            [sign * (x[p[1]] - x[p[2]]), sign * (x[p[1]] - x[p[0]])]
+        }
+        DeviceKind::Mosfet(model) => {
+            let sign = if model.n_channel { 1.0 } else { -1.0 };
+            [sign * (x[p[1]] - x[p[2]]), sign * (x[p[0]] - x[p[2]])]
+        }
+        DeviceKind::Opto(_) => [x[p[2]] - x[p[3]], 0.0],
+        DeviceKind::Regulator(model) => {
+            // How far its output is short of what it aims for.
+            let sign = if model.negative { -1.0 } else { 1.0 };
+            let vi = sign * (x[p[0]] - x[p[2]]);
+            let vo = sign * (x[p[1]] - x[p[2]]);
+            [model.aim(vi).0 - vo, 0.0]
+        }
+        _ => [0.0, 0.0],
+    }
+}
+
+/// The output stage of the op-amp: current delivered to the output node and its slope with
+/// respect to the voltage between the internal node and the output.
+fn opamp_output(model: &crate::device::OpAmpModel, drive: f64) -> (f64, f64) {
+    let g_out = 1.0 / model.rout.max(1e-3);
+    let limit = model.i_limit.max(1e-6);
+    let tanh = (g_out * drive / limit).tanh();
+    (limit * tanh, g_out * (1.0 - tanh * tanh) + 1e-9)
+}
+
+/// The input stage of the op-amp: current into the gain node and its transconductance.
+fn opamp_input(model: &crate::device::OpAmpModel, differential: f64) -> (f64, f64) {
+    let gm = model.gm();
+    let limit = model.i_max().max(1e-12);
+    let tanh = (gm * differential / limit).tanh();
+    (limit * tanh, gm * (1.0 - tanh * tanh) + 1e-15)
+}
+
+/// The supply current of the op-amp without load, and its slope with the supply voltage.
+fn opamp_quiescent(model: &crate::device::OpAmpModel, supply: f64) -> (f64, f64) {
+    let tanh = (0.5 * supply).tanh();
+    (
+        model.i_quiescent * tanh,
+        0.5 * model.i_quiescent * (1.0 - tanh * tanh),
+    )
+}
+
+/// Linearises a nonlinear device around the Newton iterate `x`. Returns `true` when a junction
+/// voltage had to be limited, which means the iterate is not yet a solution.
+fn stamp_nonlinear(
+    kind: &DeviceKind,
+    rt: &mut DevRt,
+    x: &[f64],
+    a: &mut [f64],
+    rhs: &mut [f64],
+    n: usize,
+) -> bool {
+    let p = rt.n;
+    match *kind {
+        DeviceKind::Diode(model) => {
+            let v = x[p[0]] - x[p[1]];
+            let (i, g) = model.eval(v);
+            conductance(a, n, p[0], p[1], g);
+            current(rhs, p[0], p[1], i - g * v);
+            false
+        }
+        DeviceKind::Bjt(model) => {
+            let sign = if model.npn { 1.0 } else { -1.0 };
+            let (c, b, e) = (p[0], p[1], p[2]);
+            let vbe_raw = sign * (x[b] - x[e]);
+            let vbc_raw = sign * (x[b] - x[c]);
+            let critical = model.critical_voltage();
+            let vbe = limit_junction(vbe_raw, rt.vlim[0], critical);
+            let vbc = limit_junction(vbc_raw, rt.vlim[1], critical);
+            let limited = (vbe - vbe_raw).abs() > 1e-9 || (vbc - vbc_raw).abs() > 1e-9;
+            rt.vlim = [vbe, vbc];
+
+            let (ic, ib, d) = model.eval(vbe, vbc);
+            // Collector row: current into the collector.
+            add(a, n, c, b, d[0] + d[1]);
+            add(a, n, c, e, -d[0]);
+            add(a, n, c, c, -d[1]);
+            rhs[c] -= sign * (ic - d[0] * vbe - d[1] * vbc);
+            // Base row.
+            add(a, n, b, b, d[2] + d[3]);
+            add(a, n, b, e, -d[2]);
+            add(a, n, b, c, -d[3]);
+            rhs[b] -= sign * (ib - d[2] * vbe - d[3] * vbc);
+            // Emitter row: minus the other two.
+            add(a, n, e, b, -(d[0] + d[1] + d[2] + d[3]));
+            add(a, n, e, e, d[0] + d[2]);
+            add(a, n, e, c, d[1] + d[3]);
+            rhs[e] += sign * (ic + ib - (d[0] + d[2]) * vbe - (d[1] + d[3]) * vbc);
+            limited
+        }
+        DeviceKind::Mosfet(model) => {
+            let sign = if model.n_channel { 1.0 } else { -1.0 };
+            let (d, g, s) = (p[0], p[1], p[2]);
+            let vgs_raw = sign * (x[g] - x[s]);
+            let vds_raw = sign * (x[d] - x[s]);
+            // A plain step limit keeps Newton's method from leaping across operating regions.
+            let vgs = rt.vlim[0] + (vgs_raw - rt.vlim[0]).clamp(-2.0, 2.0);
+            let vds = rt.vlim[1] + (vds_raw - rt.vlim[1]).clamp(-5.0, 5.0);
+            let limited = (vgs - vgs_raw).abs() > 1e-9 || (vds - vds_raw).abs() > 1e-9;
+            rt.vlim = [vgs, vds];
+
+            let (id, gm, gds) = model.eval(vgs, vds);
+            let constant = sign * (id - gm * vgs - gds * vds);
+            add(a, n, d, g, gm);
+            add(a, n, d, d, gds);
+            add(a, n, d, s, -(gm + gds));
+            rhs[d] -= constant;
+            add(a, n, s, g, -gm);
+            add(a, n, s, d, -gds);
+            add(a, n, s, s, gm + gds);
+            rhs[s] += constant;
+            limited
+        }
+        DeviceKind::Opto(model) => {
+            let (anode, cathode, collector, emitter) = (p[0], p[1], p[2], p[3]);
+            let v = x[anode] - x[cathode];
+            let (i, g) = model.led.eval(v);
+            conductance(a, n, anode, cathode, g);
+            current(rhs, anode, cathode, i - g * v);
+            // The transistor passes what the light makes, and less of it as the voltage
+            // across it goes to nothing. Above a few tenths of a volt its current does not
+            // change with the voltage, and nor does it the wrong way round: a guess that
+            // leaps from one of those to the other would leap back for ever, and is set
+            // down between them, on the knee.
+            let vce_raw = x[collector] - x[emitter];
+            let top = 3.0 * crate::device::OPTO_KNEE;
+            let before = rt.vlim[0];
+            let leapt = (before > top && vce_raw < 0.0) || (before < 0.0 && vce_raw > top);
+            let vce = if leapt { crate::device::OPTO_KNEE } else { vce_raw };
+            rt.vlim[0] = vce;
+            let (passed, slope) = crate::device::opto_knee(vce);
+            let light = model.transfer * i.max(0.0);
+            let ic = light * passed + crate::device::OPTO_DARK * vce;
+            let gm = if i > 0.0 { model.transfer * g * passed } else { 0.0 };
+            let go = light * slope + crate::device::OPTO_DARK;
+            let constant = ic - gm * v - go * vce;
+            add(a, n, collector, anode, gm);
+            add(a, n, collector, cathode, -gm);
+            add(a, n, collector, collector, go);
+            add(a, n, collector, emitter, -go);
+            rhs[collector] -= constant;
+            add(a, n, emitter, anode, -gm);
+            add(a, n, emitter, cathode, gm);
+            add(a, n, emitter, collector, -go);
+            add(a, n, emitter, emitter, go);
+            rhs[emitter] += constant;
+            leapt
+        }
+        DeviceKind::Regulator(model) => {
+            let (input, output, reference, enable) = (p[0], p[1], p[2], p[3]);
+            let sign = if model.negative { -1.0 } else { 1.0 };
+            let vi = sign * (x[input] - x[reference]);
+            let vo = sign * (x[output] - x[reference]);
+            let ve = sign * (x[enable] - x[reference]);
+            // Between shut and at its limit lie a few hundredths of a volt, and on either
+            // side its current does not change with the voltage at all: a guess that leaps
+            // from one side to the other would leap back, for ever. It is set down between
+            // the two instead, where the regulator regulates. And a guess that falls from
+            // there into "shut" stops at the corner first, where the regulator just
+            // begins to pass: from the corner the next guess is right if it regulates
+            // after all. Only a guess that falls well below the corner from the corner
+            // itself, or keeps falling a little, is taken at its word: shut is what it is.
+            let short_raw = model.aim(vi).0 - vo;
+            let span = model.span();
+            let corner = 0.01 * span;
+            let (before, stops) = (rt.vlim[0], rt.vlim[1]);
+            let at_corner = before > 0.0 && before <= corner;
+            let short = if (before < 0.0 && short_raw > span) || (before > span && short_raw < 0.0) {
+                0.5 * span
+            } else if short_raw < 0.0 && before > corner && before <= span {
+                corner
+            } else if short_raw < 0.0 && at_corner && short_raw > -0.02 && stops < 4.0 {
+                corner
+            } else {
+                short_raw
+            };
+            let leapt = short != short_raw;
+            rt.vlim = [short, if short == corner { stops + 1.0 } else { 0.0 }];
+            let vo = vo + (short_raw - short);
+            let at = model.eval(vi, vo, ve);
+            // The current into each leg, as (what it is, and how it changes with the voltage
+            // at IN, at OUT and at EN): what passes goes in at IN and out at OUT; what it
+            // draws for itself goes in at IN and out at its reference leg.
+            let rows = [
+                (input, at.pass + at.own, [at.pass_by[0] + at.own_by[0], at.pass_by[1], at.pass_by[2] + at.own_by[1]]),
+                (output, -at.pass, [-at.pass_by[0], -at.pass_by[1], -at.pass_by[2]]),
+                (reference, -at.own, [-at.own_by[0], 0.0, -at.own_by[1]]),
+            ];
+            for (row, amps, by) in rows {
+                add(a, n, row, input, by[0]);
+                add(a, n, row, output, by[1]);
+                add(a, n, row, enable, by[2]);
+                add(a, n, row, reference, -(by[0] + by[1] + by[2]));
+                rhs[row] -= sign * (amps - by[0] * vi - by[1] * vo - by[2] * ve);
+            }
+            leapt
+        }
+        DeviceKind::OpAmp(model) => {
+            let (inp, inn, out, vcc, vee) = (p[0], p[1], p[2], p[3], p[4]);
+            let node = rt.extra;
+
+            // Input stage: a transconductance that saturates, which gives the slew rate.
+            let differential = x[inp] - x[inn];
+            let (i_in, g_in) = opamp_input(&model, differential);
+            add(a, n, node, inp, -g_in);
+            add(a, n, node, inn, g_in);
+            rhs[node] += i_in - g_in * differential;
+
+            // The gain node cannot leave the output swing.
+            let high = x[vcc] - model.drop_high;
+            let low = x[vee] + model.drop_low;
+            if high < low {
+                // Too little supply: the node is held between the rails.
+                add(a, n, node, node, OPAMP_CLAMP);
+                add(a, n, node, vcc, -0.5 * OPAMP_CLAMP);
+                add(a, n, node, vee, -0.5 * OPAMP_CLAMP);
+                rhs[node] += 0.5 * OPAMP_CLAMP * (model.drop_low - model.drop_high);
+            } else if x[node] > high {
+                add(a, n, node, node, OPAMP_CLAMP);
+                add(a, n, node, vcc, -OPAMP_CLAMP);
+                rhs[node] -= OPAMP_CLAMP * model.drop_high;
+            } else if x[node] < low {
+                add(a, n, node, node, OPAMP_CLAMP);
+                add(a, n, node, vee, -OPAMP_CLAMP);
+                rhs[node] += OPAMP_CLAMP * model.drop_low;
+            }
+
+            // Output stage: follows the gain node through the output resistance, current
+            // limited, and draws its current from the rail it is driving from.
+            let drive = x[node] - x[out];
+            let (i_out, g_out) = opamp_output(&model, drive);
+            let constant = i_out - g_out * drive;
+            add(a, n, out, node, -g_out);
+            add(a, n, out, out, g_out);
+            rhs[out] += constant;
+            let rail = if i_out >= 0.0 { vcc } else { vee };
+            add(a, n, rail, node, g_out);
+            add(a, n, rail, out, -g_out);
+            rhs[rail] -= constant;
+
+            // Supply current without load.
+            let supply = x[vcc] - x[vee];
+            let (i_q, g_q) = opamp_quiescent(&model, supply);
+            conductance(a, n, vcc, vee, g_q);
+            current(rhs, vcc, vee, i_q - g_q * supply);
+            false
+        }
+        _ => false,
+    }
+}
+
+/// Pin currents and heat of a device for the accepted solution `x`.
+fn outputs(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> ([f64; MAX_PINS], f64) {
+    let p = &rt.n;
+    let mut pins = [0.0; MAX_PINS];
+    let heat;
+    match *kind {
+        DeviceKind::Resistor { ohms } => {
+            let i = (x[p[0]] - x[p[1]]) / ohms.max(1e-6);
+            pins[0] = i;
+            pins[1] = -i;
+            heat = i * i * ohms.max(1e-6);
+        }
+        DeviceKind::Capacitor { farads } => {
+            let i = farads * rt.st[0].dx;
+            pins[0] = i;
+            pins[1] = -i;
+            heat = 0.0;
+        }
+        DeviceKind::Inductor { series_ohms, .. } => {
+            let i = x[rt.extra];
+            pins[0] = i;
+            pins[1] = -i;
+            heat = i * i * series_ohms.max(0.0);
+        }
+        DeviceKind::VoltageSource { series_ohms, .. } => {
+            let i = x[rt.extra];
+            pins[0] = i;
+            pins[1] = -i;
+            heat = i * i * series_ohms.max(0.0);
+        }
+        DeviceKind::CurrentSource { .. } => {
+            // Filled in by the caller, which knows the time.
+            heat = 0.0;
+        }
+        DeviceKind::Opto(model) => {
+            let v = x[p[0]] - x[p[1]];
+            let (i, _) = model.led.eval(v);
+            let vce = x[p[2]] - x[p[3]];
+            let (passed, _) = crate::device::opto_knee(vce);
+            let ic = model.transfer * i.max(0.0) * passed + crate::device::OPTO_DARK * vce;
+            pins[0] = i;
+            pins[1] = -i;
+            pins[2] = ic;
+            pins[3] = -ic;
+            heat = v * i + vce * ic;
+        }
+        DeviceKind::Diode(model) => {
+            let v = x[p[0]] - x[p[1]];
+            let (i, _) = model.eval(v);
+            pins[0] = i;
+            pins[1] = -i;
+            heat = v * i;
+        }
+        DeviceKind::Regulator(model) => {
+            let sign = if model.negative { -1.0 } else { 1.0 };
+            let vi = sign * (x[p[0]] - x[p[2]]);
+            let vo = sign * (x[p[1]] - x[p[2]]);
+            let ve = sign * (x[p[3]] - x[p[2]]);
+            let at = model.eval(vi, vo, ve);
+            pins[0] = sign * (at.pass + at.own);
+            pins[1] = -sign * at.pass;
+            pins[2] = -sign * at.own;
+            // What it does not pass on, it turns into heat.
+            heat = (vi - vo) * at.pass + vi * at.own;
+        }
+        DeviceKind::Coupling { ratio } => {
+            let i = x[rt.extra];
+            pins[0] = i;
+            pins[1] = -i;
+            pins[2] = -ratio * i;
+            pins[3] = ratio * i;
+            heat = 0.0;
+        }
+        DeviceKind::Switch {
+            closed,
+            on_ohms,
+            off_ohms,
+        } => {
+            let ohms = switch_ohms(closed, on_ohms, off_ohms);
+            let i = (x[p[0]] - x[p[1]]) / ohms;
+            pins[0] = i;
+            pins[1] = -i;
+            heat = i * i * ohms;
+        }
+        DeviceKind::Potentiometer { ohms, wiper } => {
+            let (upper, lower) = pot_sections(ohms, wiper);
+            let i_upper = (x[p[0]] - x[p[2]]) / upper;
+            let i_lower = (x[p[1]] - x[p[2]]) / lower;
+            pins[0] = i_upper;
+            pins[1] = i_lower;
+            pins[2] = -(i_upper + i_lower);
+            heat = i_upper * i_upper * upper + i_lower * i_lower * lower;
+        }
+        DeviceKind::Bjt(model) => {
+            let sign = if model.npn { 1.0 } else { -1.0 };
+            let (c, b, e) = (p[0], p[1], p[2]);
+            let (ic, ib, _) = model.eval(sign * (x[b] - x[e]), sign * (x[b] - x[c]));
+            let i_cbe = model.cbe * rt.st[0].dx;
+            let i_cbc = model.cbc * rt.st[1].dx;
+            pins[0] = sign * ic - i_cbc;
+            pins[1] = sign * ib + i_cbe + i_cbc;
+            pins[2] = -sign * (ic + ib) - i_cbe;
+            heat = sign * ic * (x[c] - x[e]) + sign * ib * (x[b] - x[e]);
+        }
+        DeviceKind::Mosfet(model) => {
+            let sign = if model.n_channel { 1.0 } else { -1.0 };
+            let (d, g, s) = (p[0], p[1], p[2]);
+            let (id, _, _) = model.eval(sign * (x[g] - x[s]), sign * (x[d] - x[s]));
+            let i_cgs = model.cgs * rt.st[0].dx;
+            let i_cgd = model.cgd * rt.st[1].dx;
+            pins[0] = sign * id - i_cgd;
+            pins[1] = i_cgs + i_cgd;
+            pins[2] = -sign * id - i_cgs;
+            heat = sign * id * (x[d] - x[s]);
+        }
+        DeviceKind::OpAmp(model) => {
+            let (inp, inn, out, vcc, vee) = (p[0], p[1], p[2], p[3], p[4]);
+            let i_in = (x[inp] - x[inn]) / model.rin.max(1.0);
+            let (i_out, _) = opamp_output(&model, x[rt.extra] - x[out]);
+            let (i_q, _) = opamp_quiescent(&model, x[vcc] - x[vee]);
+            pins[0] = i_in;
+            pins[1] = -i_in;
+            pins[2] = -i_out;
+            pins[3] = i_q + i_out.max(0.0);
+            pins[4] = -i_q + i_out.min(0.0);
+            heat = x[inp] * pins[0]
+                + x[inn] * pins[1]
+                + x[out] * pins[2]
+                + x[vcc] * pins[3]
+                + x[vee] * pins[4];
+        }
+    }
+    (pins, heat)
+}
+
+impl Simulator {
+    pub fn new(circuit: &Circuit, opts: SimOptions) -> Result<Self, SimError> {
+        let node_count = circuit.node_count.max(1);
+        let mut n = node_count;
+        let mut is_current = vec![false; node_count];
+        let mut kinds = Vec::with_capacity(circuit.devices.len());
+        let mut rt = Vec::with_capacity(circuit.devices.len());
+
+        for (index, device) in circuit.devices.iter().enumerate() {
+            if device.nodes.len() != device.kind.pin_count() {
+                return Err(SimError::BadDevice {
+                    device: index,
+                    reason: "wrong number of pins",
+                });
+            }
+            let mut nodes = [0usize; MAX_PINS];
+            for (slot, &node) in nodes.iter_mut().zip(&device.nodes) {
+                if node >= node_count {
+                    return Err(SimError::BadDevice {
+                        device: index,
+                        reason: "a pin is connected to a node that does not exist",
+                    });
+                }
+                *slot = node;
+            }
+            let extra = match device.kind.extra() {
+                Extra::None => usize::MAX,
+                Extra::Current => {
+                    is_current.push(true);
+                    n += 1;
+                    n - 1
+                }
+                Extra::Node => {
+                    is_current.push(false);
+                    n += 1;
+                    n - 1
+                }
+            };
+            kinds.push(device.kind);
+            rt.push(DevRt {
+                n: nodes,
+                extra,
+                st: [StateElem::default(); 2],
+                vlim: [0.0; 2],
+                pin_i: [0.0; MAX_PINS],
+                heat: 0.0,
+                charge: [0.0; MAX_PINS],
+                heat_energy: 0.0,
+            });
+        }
+
+        let has_nonlinear = kinds.iter().any(DeviceKind::is_nonlinear);
+        let cache = (0..4)
+            .map(|_| LinearCache {
+                alpha_bits: 0,
+                version: 0,
+                valid: false,
+                matrix: vec![0.0; n * n],
+                lu: LuSolver::new(n),
+                factored: false,
+                regular: false,
+            })
+            .collect();
+
+        let mut simulator = Self {
+            kinds,
+            rt,
+            n,
+            node_count,
+            is_current,
+            opts,
+            time: 0.0,
+            level: 0,
+            max_level: 0,
+            calm: 0,
+            restart: true,
+            dt_max_eff: opts.dt_max,
+            version: 1,
+            has_nonlinear,
+            x: vec![0.0; n],
+            xg: vec![0.0; n],
+            iter: vec![0.0; n],
+            next: vec![0.0; n],
+            a: vec![0.0; n * n],
+            rhs: vec![0.0; n],
+            rhs_lin: vec![0.0; n],
+            cache,
+            cache_cursor: 0,
+            lu: LuSolver::new(n),
+            stats: SimStats::default(),
+            last_step: 0.0,
+            stop: None,
+        };
+        simulator.refresh_step_limits();
+        Ok(simulator)
+    }
+
+    fn refresh_step_limits(&mut self) {
+        let mut dt_max = self.opts.dt_max.max(self.opts.dt_min * 2.0);
+        for kind in &self.kinds {
+            if let Some(limit) = kind.waveform().and_then(|wave| wave.max_step()) {
+                dt_max = dt_max.min(limit);
+            }
+        }
+        self.dt_max_eff = dt_max;
+        let levels = (dt_max / self.opts.dt_min).log2().floor();
+        self.max_level = levels.clamp(0.0, 60.0) as u32;
+        self.level = self.level.min(self.max_level);
+    }
+
+    pub fn time(&self) -> f64 {
+        self.time
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.node_count
+    }
+
+    pub fn device_count(&self) -> usize {
+        self.kinds.len()
+    }
+
+    pub fn device(&self, index: usize) -> &DeviceKind {
+        &self.kinds[index]
+    }
+
+    /// Voltage of a node against ground, V.
+    pub fn node_voltage(&self, node: usize) -> f64 {
+        self.x[node]
+    }
+
+    /// Current flowing into the device at one of its pins, A.
+    pub fn pin_current(&self, device: usize, pin: usize) -> f64 {
+        self.rt[device].pin_i[pin]
+    }
+
+    /// Charge that has flowed into the device at one of its pins since the start, C.
+    pub fn pin_charge(&self, device: usize, pin: usize) -> f64 {
+        self.rt[device].charge[pin]
+    }
+
+    /// Power the device turns into heat right now, W.
+    pub fn heat_power(&self, device: usize) -> f64 {
+        self.rt[device].heat
+    }
+
+    /// Heat the device has released since the start, J.
+    pub fn heat_energy(&self, device: usize) -> f64 {
+        self.rt[device].heat_energy
+    }
+
+    pub fn stats(&self) -> SimStats {
+        self.stats
+    }
+
+    /// The size of the last accepted step, s.
+    pub fn last_step(&self) -> f64 {
+        self.last_step
+    }
+
+    pub fn options(&self) -> SimOptions {
+        self.opts
+    }
+
+    /// Changes the largest time step, for example when the scope timebase changes.
+    pub fn set_dt_max(&mut self, dt_max: f64) {
+        if dt_max > 0.0 && dt_max != self.opts.dt_max {
+            self.opts.dt_max = dt_max;
+            self.level = 0;
+            self.refresh_step_limits();
+            self.level = self.level.max(RESTART_LEVEL.min(self.max_level));
+        }
+    }
+
+    /// Replaces the parameters of a device while the simulation runs: a switch is thrown, a
+    /// potentiometer turned, a value edited. The device must stay of the same kind.
+    pub fn update_device(&mut self, index: usize, kind: DeviceKind) -> Result<(), SimError> {
+        if index >= self.kinds.len() || !self.kinds[index].same_shape(&kind) {
+            return Err(SimError::BadDevice {
+                device: index,
+                reason: "a device can only be updated with one of the same kind",
+            });
+        }
+        if self.kinds[index] != kind {
+            self.kinds[index] = kind;
+            self.version += 1;
+            self.restart = true;
+            self.refresh_step_limits();
+        }
+        Ok(())
+    }
+
+    /// A moment that no step may pass: the step that would is cut to end exactly there.
+    /// Something outside the circuit, such as a microcontroller, changes a source at that
+    /// moment. `None` takes the limit away.
+    pub fn set_stop(&mut self, time: Option<f64>) {
+        self.stop = time;
+    }
+
+    /// Sets the voltage of a capacitor or the current of an inductor, as an initial condition.
+    pub fn set_state(&mut self, device: usize, value: f64) {
+        if self.kinds[device].state_count() >= 1 {
+            self.rt[device].st[0].x = value;
+            self.rt[device].st[0].dx = 0.0;
+            self.restart = true;
+        }
+    }
+
+    /// The voltage of a capacitor or the current of an inductor.
+    pub fn state(&self, device: usize) -> Option<f64> {
+        (self.kinds[device].state_count() >= 1).then(|| self.rt[device].st[0].x)
+    }
+
+    fn next_breakpoint(&self) -> Option<f64> {
+        let mut nearest: Option<f64> = None;
+        for kind in &self.kinds {
+            if let Some(time) = kind
+                .waveform()
+                .and_then(|wave| wave.next_breakpoint(self.time))
+            {
+                nearest = Some(nearest.map_or(time, |current: f64| current.min(time)));
+            }
+        }
+        nearest
+    }
+
+    /// Finds or builds the matrix of the linear devices for this step size.
+    fn linear_cache(&mut self, alpha: f64) -> usize {
+        let bits = alpha.to_bits();
+        if let Some(index) = self.cache.iter().position(|entry| {
+            entry.valid && entry.alpha_bits == bits && entry.version == self.version
+        }) {
+            return index;
+        }
+        let index = self.cache_cursor;
+        self.cache_cursor = (self.cache_cursor + 1) % self.cache.len();
+
+        let n = self.n;
+        let entry = &mut self.cache[index];
+        entry.matrix.fill(0.0);
+        for (kind, rt) in self.kinds.iter().zip(&self.rt) {
+            stamp_linear(kind, rt, alpha, &mut entry.matrix, n);
+        }
+        for unknown in 1..n {
+            if !self.is_current[unknown] {
+                entry.matrix[unknown * n + unknown] += GMIN;
+            }
+        }
+        for column in 0..n {
+            entry.matrix[column] = 0.0;
+        }
+        entry.matrix[0] = 1.0;
+        entry.alpha_bits = bits;
+        entry.version = self.version;
+        entry.valid = true;
+        entry.factored = false;
+        entry.regular = false;
+        index
+    }
+
+    /// Solves the circuit equations at time `t` for one stage. The result is left in
+    /// `self.next`; the return value says whether Newton's method converged.
+    fn solve_stage(&mut self, t: f64, coef: &Coef, from_intermediate: bool) -> Result<bool, SimError> {
+        let n = self.n;
+        let cache_index = self.linear_cache(coef.alpha);
+
+        self.rhs_lin.fill(0.0);
+        for (kind, rt) in self.kinds.iter().zip(&self.rt) {
+            stamp_rhs(kind, rt, t, coef, &mut self.rhs_lin);
+        }
+        self.rhs_lin[0] = 0.0;
+
+        if !self.has_nonlinear {
+            let entry = &mut self.cache[cache_index];
+            if !entry.factored {
+                entry.regular = entry.lu.factor(&entry.matrix);
+                entry.factored = true;
+                self.stats.factorizations += 1;
+            }
+            if !entry.regular {
+                return Err(SimError::Singular { time: t });
+            }
+            entry.lu.solve(&self.rhs_lin, &mut self.next);
+            return Ok(self.next.iter().all(|value| value.is_finite()));
+        }
+
+        let start = if from_intermediate { &self.xg } else { &self.x };
+        self.iter.copy_from_slice(start);
+        for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
+            rt.vlim = limit_reference(kind, rt, &self.iter);
+        }
+
+        for iteration in 0..self.opts.max_newton {
+            self.a.copy_from_slice(&self.cache[cache_index].matrix);
+            self.rhs.copy_from_slice(&self.rhs_lin);
+            let mut limited = false;
+            for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
+                if kind.is_nonlinear() {
+                    limited |= stamp_nonlinear(kind, rt, &self.iter, &mut self.a, &mut self.rhs, n);
+                }
+            }
+            pin_ground(&mut self.a, &mut self.rhs, n);
+
+            self.stats.newton_iterations += 1;
+            self.stats.factorizations += 1;
+            if !self.lu.factor(&self.a) {
+                return Err(SimError::Singular { time: t });
+            }
+            self.lu.solve(&self.rhs, &mut self.next);
+            if !self.next.iter().all(|value| value.is_finite()) {
+                self.next.copy_from_slice(&self.iter);
+                return Ok(false);
+            }
+
+            let mut converged = !limited;
+            for unknown in 1..n {
+                let new = self.next[unknown];
+                let old = self.iter[unknown];
+                let floor = if self.is_current[unknown] {
+                    self.opts.abstol
+                } else {
+                    self.opts.vntol
+                };
+                if (new - old).abs() > self.opts.reltol * new.abs().max(old.abs()) + floor {
+                    converged = false;
+                    break;
+                }
+            }
+            if converged {
+                return Ok(true);
+            }
+
+            // When the plain iteration keeps circling, shorten its steps.
+            let relax = if iteration >= 30 {
+                0.25
+            } else if iteration >= 15 {
+                0.5
+            } else {
+                1.0
+            };
+            for (value, new) in self.iter.iter_mut().zip(&self.next) {
+                *value += relax * (new - *value);
+            }
+        }
+        self.next.copy_from_slice(&self.iter);
+        Ok(false)
+    }
+
+    /// Advances the simulation by one time step and returns its size.
+    pub fn step(&mut self) -> Result<f64, SimError> {
+        if self.restart {
+            self.level = self.level.max(RESTART_LEVEL.min(self.max_level));
+            self.calm = 0;
+        }
+        let stop = self.stop.filter(|stop| *stop > self.time);
+        let breakpoint = match (self.next_breakpoint(), stop) {
+            (Some(corner), Some(stop)) => Some(corner.min(stop)),
+            (corner, stop) => corner.or(stop),
+        };
+
+        loop {
+            let nominal = self.dt_max_eff / (1u64 << self.level) as f64;
+            let mut h = nominal;
+            let mut clipped = false;
+            if let Some(corner) = breakpoint {
+                let remaining = corner - self.time;
+                if remaining > 0.0 && remaining <= 1.25 * h {
+                    h = remaining;
+                    clipped = true;
+                }
+            }
+            let at_floor = self.level >= self.max_level;
+            let euler = self.restart;
+
+            // Stage 1: to the intermediate point.
+            let coef = Coef::first(h, euler);
+            // A matrix that cannot be solved at one guess of Newton's method is often an
+            // accident of that guess, and a shorter step gets past it. Only at the shortest
+            // step is it the circuit's own fault.
+            let converged = match self.solve_stage(self.time + GAMMA * h, &coef, false) {
+                Err(SimError::Singular { .. }) if !at_floor => false,
+                other => other?,
+            };
+            if !converged && !at_floor {
+                self.level = (self.level + 2).min(self.max_level);
+                self.stats.rejected += 1;
+                continue;
+            }
+            let mut forced = !converged;
+            self.xg.copy_from_slice(&self.next);
+            for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
+                let count = kind.state_count();
+                if count == 0 {
+                    continue;
+                }
+                let values = state_values(kind, rt, &self.xg);
+                for (state, value) in rt.st.iter_mut().zip(values).take(count) {
+                    state.xg = value;
+                    state.dxg = coef.alpha * value + coef.history(state);
+                }
+            }
+
+            // Stage 2: to the end of the step.
+            let coef = Coef::second(h);
+            let converged = match self.solve_stage(self.time + h, &coef, true) {
+                Err(SimError::Singular { .. }) if !at_floor => false,
+                other => other?,
+            };
+            if !converged && !at_floor {
+                self.level = (self.level + 2).min(self.max_level);
+                self.stats.rejected += 1;
+                continue;
+            }
+            forced |= !converged;
+            if forced && !self.next.iter().all(|value| value.is_finite()) {
+                return Err(SimError::Singular { time: self.time });
+            }
+
+            let mut error_ratio: f64 = 0.0;
+            for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
+                let count = kind.state_count();
+                if count == 0 {
+                    continue;
+                }
+                let is_current = matches!(kind, DeviceKind::Inductor { .. });
+                let floor = if is_current {
+                    self.opts.lte_abs_i
+                } else {
+                    self.opts.lte_abs_v
+                };
+                let values = state_values(kind, rt, &self.next);
+                for (state, value) in rt.st.iter_mut().zip(values).take(count) {
+                    state.x1 = value;
+                    state.dx1 = coef.alpha * value + coef.history(state);
+                    let error = 2.0
+                        * LTE_CONSTANT
+                        * h
+                        * (state.dx / GAMMA - state.dxg / (GAMMA * (1.0 - GAMMA))
+                            + state.dx1 / (1.0 - GAMMA));
+                    let tolerance = self.opts.lte_rel * state.x.abs().max(value.abs()) + floor;
+                    error_ratio = error_ratio.max(error.abs() / tolerance);
+                }
+            }
+
+            // After a sudden change the stored derivatives are stale, so the estimate is not
+            // meaningful for that one step.
+            if !euler && error_ratio > 1.0 && !at_floor {
+                let shrink = (error_ratio.cbrt().log2().ceil() as u32).clamp(1, 4);
+                self.level = (self.level + shrink).min(self.max_level);
+                self.calm = 0;
+                self.stats.rejected += 1;
+                continue;
+            }
+
+            // Accept the step.
+            if forced {
+                self.stats.nonconverged += 1;
+            }
+            std::mem::swap(&mut self.x, &mut self.next);
+            self.time += h;
+            for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
+                for state in rt.st.iter_mut().take(kind.state_count()) {
+                    state.x = state.x1;
+                    state.dx = state.dx1;
+                }
+                let (mut pins, heat) = outputs(kind, rt, &self.x);
+                if let DeviceKind::CurrentSource { wave } = kind {
+                    let value = wave.value(self.time);
+                    pins[0] = value;
+                    pins[1] = -value;
+                }
+                for pin in 0..MAX_PINS {
+                    rt.charge[pin] += 0.5 * (rt.pin_i[pin] + pins[pin]) * h;
+                }
+                rt.heat_energy += 0.5 * (rt.heat + heat) * h;
+                rt.pin_i = pins;
+                rt.heat = heat;
+            }
+            self.stats.steps += 1;
+            self.last_step = h;
+            self.restart = false;
+
+            // Grow the step once the error has stayed well below the tolerance.
+            if !clipped && !euler && error_ratio < 0.1 {
+                self.calm += 1;
+                if self.calm >= 2 && self.level > 0 {
+                    self.level -= 1;
+                    self.calm = 0;
+                }
+            } else if euler {
+                self.calm = 1;
+            } else if !clipped {
+                self.calm = 0;
+            }
+            return Ok(h);
+        }
+    }
+
+    /// Steps until the simulation time reaches `target`, or `max_steps` steps were taken.
+    /// Returns the number of steps.
+    pub fn run_until(&mut self, target: f64, max_steps: usize) -> Result<usize, SimError> {
+        let mut steps = 0;
+        while self.time < target && steps < max_steps {
+            self.step()?;
+            steps += 1;
+        }
+        Ok(steps)
+    }
+}

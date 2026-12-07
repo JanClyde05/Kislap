@@ -1,0 +1,4 @@
+# Saves the blinker to a file, for `load.script` to open in a second run.
+wait 1.0
+save blinker.kislap
+quit

@@ -1,0 +1,13 @@
+// Base64 as a sketch asks for it: `base64::encode("user:secret")`.
+#ifndef CORE_BASE64_H_
+#define CORE_BASE64_H_
+
+#include "Arduino.h"
+
+class base64 {
+  public:
+    static String encode(const uint8_t *data, size_t length);
+    static String encode(const String &text);
+};
+
+#endif

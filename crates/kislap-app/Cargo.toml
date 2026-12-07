@@ -1,0 +1,58 @@
+[package]
+name = "kislap-app"
+description = "Kislap: a live circuit lab with schematic, 3D bench and thermal views"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "kislap"
+path = "src/main.rs"
+
+[features]
+# For the tests that work the application from outside (`tests/e2e.rs`), and for nothing
+# that is handed out: with it, `--member` signs a run in without the list being asked, and
+# `KISLAP_CLUB_LIST` names a list of the test's own. See `src/club.rs`.
+club-test = []
+
+[dependencies]
+kislap-sim = { path = "../kislap-sim" }
+# The ATmega328P that runs the firmware of the Arduino board.
+kislap-avr = { path = "../kislap-avr" }
+# The PIC16F877A and PIC16F84A, and the two ends of their programming.
+kislap-pic = { path = "../kislap-pic" }
+# The ESP32 family: runs a sketch as the compiler of the Arduino IDE makes it.
+kislap-esp = { path = "../kislap-esp" }
+# Kisla, who shows the lab to its students: her pixels, her films and her room.
+kislap-mascot = { path = "../kislap-mascot" }
+eframe = { version = "=0.31.1", default-features = false, features = ["wgpu", "default_fonts"] }
+egui = "=0.31.1"
+bytemuck = { version = "1", features = ["derive"] }
+glam = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.15"
+image = { version = "0.25", default-features = false, features = ["png"] }
+# eframe leaves Direct3D 12 out; it is the interface every Windows 10 graphics driver has.
+wgpu = { version = "24", default-features = false, features = ["dx12"] }
+pollster = "0.4"
+# Sound out of the speakers: the effects are made in code, there are no sound files.
+cpal = "0.15"
+# The square code in the About window that a phone can read.
+qrcodegen = "1.8"
+# Already built for egui's text; used here to widen the word space of the interface face,
+# and to give it figures that are all of one width.
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "glyph-names"] }
+
+# Asking the list of the Arcade Club whether somebody is on it (`src/club.rs`): the one
+# thing Kislap itself goes on the network for, and only when it is asked to. The encryption
+# is the computer's own (Schannel on Windows), so nothing of that kind is built in.
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+
+[build-dependencies]
+# Puts the icon into the executable on Windows.
+winresource = "0.1"

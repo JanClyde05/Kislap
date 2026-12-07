@@ -1,0 +1,560 @@
+# What is not done, what the limits are, and what was looked up for the next update
+
+Written on 2026-12-07 (about noon), at the owner's word: "what is not done yet, what are the
+limitations currently, check, research things for them, so we can get the new update".
+`docs/NEXT.md` stays the list to work from and `docs/PARTS.md` the ledger of parts. This file
+adds three things: what was found by reading the code today, the limits in one place, and
+what a search of the web gave for each thing that stands in the way.
+
+## 0. How this was checked
+
+- Read: `README.md`, `CONTEXT.md`, `docs/NEXT.md`, `docs/PARTS.md`, `docs/PLAN.md`, and the
+  code of the six crates (96 Rust files, 82,302 lines).
+- Run: `cargo test --release --workspace --target-dir target-next`. **230 tests pass, none
+  fail**: 139 of the application, 46 of the engine, 12 of the AVR chips, 10 of the ESP32,
+  7 of the PICs, 15 of Kisla, 1 in the documentation.
+- Not run: the 22 end-to-end tests (each opens a window) and `kislap --audit` (it plays
+  every lesson). Nothing was built into `target`, nothing was packed, nothing was deployed.
+- Nothing in the code or in the other documents was changed. This file is the only new one.
+- What comes from the search is marked with its source. It was not tried here. Where a
+  number has no datasheet behind it, it says "confirm".
+
+## 1. Where things stand
+
+| What | Version | Made |
+| --- | --- | --- |
+| `target/release/kislap.exe`, the one the owner runs | 0.1.0 | 7 Dec, 00:30 |
+| `dist/Kislap-Setup.exe` and the copy on the website | 0.1.0, 95.2 MB | 7 Dec, 00:57 |
+| `target-next/release/kislap.exe`, the work on 0.1.1 | 0.1.1, 125.7 MB | 7 Dec, 09:57 |
+
+The build in `target-next` is newer than every source file, so it holds all of the work so
+far: stage S1, the first part of S2, and stage E1 of the ESP32. It is not packed and it is
+not on the website. `CONTEXT.md` and `README.md` do not describe 0.1.1 yet; the README still
+says "no infrared pair, no display and no microcontroller" and "114 tests".
+
+## 2. What is not done yet
+
+### 2.1 Before 0.1.1 can be packed
+
+1. **The rest of stage S2** (`docs/PARTS.md`): references (TL431, LM336, LM4040), the NE556,
+   RGB and two-colour LEDs, the 7-segment display, switches that change over and the other
+   kinds of switch, speaker and microphone, more relays (two contacts, reed, latching,
+   solid-state), audio and pulse transformers, optocouplers with a logic or a TRIAC output,
+   TVS, varistor, the resettable fuse, trimmers, the zero-ohm link, crystal cases and the
+   ceramic resonator, connectors.
+2. **Lessons for the parts of 0.1.1.** There are 114 lessons, the same 114 as in 0.1.0, all
+   with a voice. The regulators, the 555, comparators, bridges, relays, transformers, fuses,
+   JFETs, thyristors, optocouplers, lamps, the ESP32 boards and the motion sensor borrow the
+   lessons of what they are made of (`tour.rs`, `lessons_for_part`, lines 198 to 226).
+3. **The ESP32 beyond stage E1**: see 3.4.
+4. **Checks that go with a release**: there is no end-to-end script for the ESP32 boards;
+   no run of the audit of the lessons is written down after the ESP32 work; the README and
+   `CONTEXT.md` are to be brought up to date.
+5. **Packing**: build into `target` once the owner has closed the application, make the
+   installer, install and remove it once. The website only at his word.
+
+### 2.2 Stages that are not begun
+
+| Stage | What | State |
+| --- | --- | --- |
+| S3 | Logic (74HC, CD4000), data converters, a logic analyser, the first modules (the KY kit, DHT11/22, DS18B20, HC-SR04, PIR, LCD 1602, keypad, L298N, stepper, SG90 ...), Uno and Pro Mini | not begun; only the MPU-6050 is in |
+| S4 | Every display, nRF24L01, LoRa, HC-05, GPS, RFID, SD card, a radio link between two modules, Mega 2560 | not begun |
+| S5 | KiCad's library (22,860 symbols) with models bound by number and by family | not begun |
+| S6 | The whole ESP family with its radios, the phone, the router, the broker, the hub, a module from the bare chip | E1 only |
+| S7 | SDR as an instrument, Pico, STM32, the lessons and films of all of it | not begun |
+
+### 2.3 Carried over from 0.1.0
+
+- The films of single lessons: 33 of 114, made from the lessons as they were.
+- The installer is not signed. The code had no licence (it has one since 7 December: 4.3).
+  There is no GitHub repository.
+- **There is no version control at all**: no `.git` folder in `kislap` or above it. 82,000
+  lines of work have no history and no copy elsewhere. See 4.3.
+- PICs on a resistor and a capacitor for a clock; other PICs than the 16F877A and 16F84A.
+- The owner's `stepperKeyLCD.c`: it waits for the LCD, the keypad and the stepper of S3.
+- The applications use 82 of the 683 sections of the three books.
+- `docs/PLAN.md`, phase 2: a multimeter with probes, a second generator, a bench supply with
+  a current limit; on the scope cursors, a choice of trigger, X-Y and a spectrum; frequency
+  response, a sweep of a value, Monte Carlo; copy and paste, net labels, wires that
+  reroute, sheets within sheets; a breadboard view.
+- Phase 3 (modules from the chip up), phase 5 (parts from datasheets), phase 8 (the repair
+  bench). Building a PC is parked.
+- On the radio bench: the board antenna of `pcbant.rs` is not on the bench itself; a match
+  of more than two parts; antennas measured by a network analyser.
+- A voice that speaks Tagalog.
+
+## 3. The limits of what there is
+
+### 3.1 The simulator
+- Transient only. No frequency response, no noise, no Monte Carlo. Nothing in the code
+  makes a spectrum (no FFT anywhere).
+- The solver is dense (`kislap-sim/src/linalg.rs`): right for tens of unknowns. Its work
+  grows with the cube of their number once a circuit has diodes or transistors in it, and
+  every pin of a board is a source of its own. Boards of thirty pins, and later the chips of
+  KiCad's library, will make it slow. See 4.10.
+- The smallest step is a tenth of a millionth of a millionth of a second. A circuit that
+  drives the step down there looks hung (found with a test, `docs/NEXT.md`).
+- It was checked against circuits with a known answer, not against another simulator.
+- Shown but not simulated: a coil that saturates, a battery that runs down, a ceramic
+  capacitor that loses capacitance under voltage. The thermal view is an estimate.
+
+### 3.2 The editor and the views
+- No copy and paste, no net labels, no sheets within sheets. Wires stretch; they are not
+  rerouted.
+- The 3D board follows the schematic. It is not a PCB layout and not a breadboard.
+- Surface-mount for two-legged parts only.
+
+### 3.3 The instruments
+- Voltmeter, ammeter and a scope of four channels. No cursors, no X-Y, no spectrum, no
+  multimeter with probes, no logic analyser.
+
+### 3.4 The ESP32 (stage E1), read from the code
+- Three boards: ESP32-S3 SuperMini, ESP32-C3 SuperMini, ESP32 DevKit V1 (`esp.rs`). The chip
+  knows six kinds (ESP32, S2, S3, C3, C6, H2); the C2, C5, C61, H4, P4 and the ESP8266 are
+  not there.
+- **No radio.** `World::radio` in `kislap-esp/src/machine.rs` answers -1 and nothing
+  implements it. Kislap's core (`assets/esp/core`) has no `WiFi.h`, no `WebServer`, no
+  `HTTPClient`, no ESP-NOW, no BLE, no Zigbee: a sketch that includes one of them finds
+  nothing to compile against.
+- On its two-wire buses only the MPU-6050 answers (`esplive.rs`, `Wires::i2c`). The OLED is
+  not reachable from an ESP32. On the four-wire bus nothing answers: every byte reads 0xFF.
+- Every chip of the family runs on one RISC-V processor at 80 million instructions a
+  second. For the ESP32 and the S3 that is not the processor they have; the panel says so.
+- **A student's own sketch needs the Arduino IDE with its "esp32" boards on the same PC**
+  (`make.rs` looks for `riscv32-esp-elf-g++` there). Without it only the sketches that
+  come with Kislap run (`assets/esp/sketches`).
+
+### 3.5 The other chips
+- AVR: the ATmega328P as a Nano, and the ATtiny85. No Uno, Pro Mini, Mega.
+- PIC: the 16F877A and the 16F84A, with a crystal only. Set to RC, the chip says "Kislap
+  does not do" that (`chips.rs`, line 329).
+
+### 3.6 The radio bench
+- A bench of its own at one frequency, not part of a circuit file. Antennas and cables are
+  typical values. The 3D patterns are the textbook ones, not a field simulation.
+
+### 3.7 Lessons and voice
+- One voice, in English. The parts of 0.1.1 have no lessons of their own.
+
+### 3.8 Handing it out
+- Windows only, tried on one laptop (Windows 10, 1366 by 768).
+- Not signed: Windows warns the first time.
+- **Nobody is told of a new version.** The program has no network code at all, so a student
+  with 0.1.0 learns of 0.1.1 only by visiting the website again.
+- **Every update is the whole 95 MB again**, because the voice (104.3 MB of the 125.7 MB
+  program) is inside the executable.
+- **The download draws on the Netlify credits**: see 4.1.
+
+### 3.9 What no check here can say
+- How it sounds and how it moves; other computers than this one; the system dialogs.
+
+## 4. What was looked up
+
+### 4.1 The website, the credits and where the download should live
+
+Netlify's plans by credits ([how credits work](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/),
+[billing questions](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/billing-faq-for-credit-based-plans/)):
+
+| | Credits |
+| --- | --- |
+| The Free plan, a month (nothing is carried over) | 300 |
+| A production deploy | 15 |
+| Bandwidth, a GB | 20 |
+| Web requests, per 10,000 | 2 |
+| Deploy previews and branch deploys | free |
+
+At 100 % every project of the account is paused and shows "Site not available" until the
+next month. More credits cannot be bought on the Free plan.
+
+The installer is served by Netlify itself (`site/index.html` links to
+`downloads/Kislap-Setup.exe`), so it is bandwidth. One download of 95.2 MB is about 1.9
+credits. A whole month of free credits is about 158 downloads and nothing else. If half of
+them are left, as `docs/NEXT.md` notes, that is about 79 downloads, or 71 after one more
+deploy. A full view of the film on the page (18.8 MB) is about 0.4. **One class that
+downloads it can pause the site, and every other site of the account, for the rest of the
+month.**
+
+Where the file could live instead:
+
+| Where | Limits | Note |
+| --- | --- | --- |
+| GitHub Releases | 2 GB a file | A private repository can have public releases. GitHub's page has said releases have no bandwidth limit; one answer named a soft limit of 100 GB a month, which is still about a thousand downloads |
+| Cloudflare R2 | 10 GB kept free, no charge for what goes out | needs an account; confirm whether it asks for a card |
+| Cloudflare Pages | 25 MiB a file | too small for the installer; the page and the film would fit |
+| SourceForge | none named | for open-source projects |
+
+What it means: put `Kislap-Setup.exe` in a GitHub release, change the three links in
+`site/index.html` and what `tools/make_site.ps1` writes, and leave `site/downloads/` with
+only `info.js`. A deploy then costs its 15 credits and a download costs none.
+
+### 4.2 Signing: not being warned about
+
+From Microsoft's own page on [code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
+and the pages of each service:
+
+| Way | Cost | Open to him | What it asks |
+| --- | --- | --- | --- |
+| **Microsoft Store, as an MSIX package** | free | yes: registration is free for individuals, the Philippines included, with an ID and a selfie | The Store signs the package, there is no SmartScreen warning, and the Store brings the updates. The licence of the code does not matter. Kislap has to be packed as MSIX (it is one file, which helps) and ask for `runFullTrust` with a reason. Certification takes up to three working days |
+| Microsoft Store, as an EXE | free | yes | The installer stays on his own HTTPS address and he must sign it himself: no gain |
+| **SignPath Foundation** | free | only with an OSI licence | A public repository, an OSI-approved licence, two-step sign-in, a written signing policy. The publisher shown is "SignPath Foundation" |
+| Certum Open Source Code Signing, in the cloud | from 49 euros a year | yes, for an open-source project that earns nothing | No card reader with the cloud kind. Reputation still has to grow |
+| Azure Artifact Signing | 9.99 dollars a month | **no**: individuals only in the USA and Canada | |
+| An EV certificate | the dearest of them | yes | Since 2024 it no longer gives a reputation at once |
+
+What it means: the Store with MSIX is the one free way that also lets him stay the only one
+who puts Kislap out. SignPath is free too but only if the licence lets everybody hand
+Kislap on. Until one of them: keep reporting a wrong verdict to Microsoft, as
+`docs/PLAN.md` says.
+
+### 4.3 Version control, the licence and GitHub
+
+- First of all, before any more work: `git init` in `kislap`, add `/target-next` to
+  `.gitignore` (it names `/target` only), commit, and push to a **private** GitHub
+  repository. A first commit would hold 1,429 files and 148 MB; the largest is the film of
+  the website at 18.8 MB, far under GitHub's 100 MB a file.
+- With no licence file, a public repository may be looked at and forked on GitHub and
+  nothing more ([GitHub on licensing](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)).
+- An OSI licence (MIT, Apache, GPL, MPL) cannot stop anybody from handing on builds. What
+  can keep the name is a trademark policy: others would have to call theirs something else.
+- "Source to read, not to hand on" has licences written for it:
+  [PolyForm Strict 1.0.0](https://polyformproject.org/licenses/strict/1.0.0) (use for
+  purposes that earn nothing; no handing on, no changes), PolyForm Noncommercial (handing on
+  allowed where nothing is earned, so not "only me"). Neither is open source in the strict
+  sense, and neither qualifies for SignPath.
+- **What he chose** (7 December 2026, "they should not sell Kislap at all cost. It is
+  free"): [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).
+  It allows use, changes and handing on for any purpose that earns no money, names schools
+  and public bodies as allowed however they are funded, and keeps his name on every copy
+  through the `Required Notice:` line. It forbids every use that earns money, which is more
+  than the selling alone: a company may not use Kislap at work without asking him. The
+  licence that forbids only the selling is MIT with the
+  [Commons Clause](https://commonsclause.com/); it is the other choice if he wants that.
+  Every crate Kislap is built on is under a licence that allows either (checked with
+  `cargo tree -f "{p} {l}"`: MIT, Apache-2.0, Zlib, BSD, ISC, Boost, Unicode; no GPL).
+
+### 4.4 Letting people know of an update
+
+There are three ways, from the least work to the most:
+
+1. **No network code**: a line in the File menu, "Look for a newer version", opens
+   `https://kislap-circuit-lab.netlify.app/?have=0.1.1` in the browser. The page already
+   loads `downloads/info.js` with the version; a few lines of script there say "you have the
+   newest" or "0.1.2 is out". Nothing new in the program, nothing for an antivirus to wonder at.
+2. **Ask from inside**: fetch a small JSON over HTTPS (the crate `ureq` is the usual small
+   one), compare the versions, offer the download, check its SHA-256, and run the installer
+   with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`.
+   The `AppId` of `tools/setup/kislap.iss` must stay the same from version to version.
+3. **[Velopack](https://docs.velopack.io/)**: has a crate for Rust, installs for one user
+   without an administrator, serves from any place that holds files (GitHub Releases too)
+   and sends only what changed. It takes the place of Inno Setup.
+
+Through the Store (4.2) updates come by themselves.
+
+The size of an update is a thing of its own: 104 MB of voice is built into the program
+(`voice_clips.rs`), so each new version is the whole 95 MB. Either Velopack's updates of
+only what changed, or the voice as a file of its own beside the program, would bring an
+update down to roughly what the code is, some 20 MB.
+
+### 4.5 An ESP32 with radios: how others do it, and what fits Kislap
+
+- **Wokwi** gives the firmware an access point named `Wokwi-GUEST` and a gateway to the
+  internet, and simulates the Wi-Fi layer under the chip's own network stack. HTTP, MQTT
+  and NTP work. It has no Bluetooth and no ESP-NOW
+  ([Wokwi, Wi-Fi](https://docs.wokwi.com/guides/esp32-wifi)).
+- **Espressif's QEMU** has no Wi-Fi and no Bluetooth: firmware reaches a network through an
+  Ethernet controller ([its notes](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md)).
+- **`espressif/esp-emulator`** (found by the search, said to be out since May 2026): runs
+  unchanged firmware of the ESP32, S3, C3, C5, C6, H2 and P4, with Wi-Fi, BLE and Thread
+  reached through stubs and bridges. It is given out as ready programs, not as source, it
+  is in beta, and it has no way to be built into another program
+  ([repository](https://github.com/espressif/esp-emulator)). So it is something to compare
+  Kislap against, not something to build Kislap on. Confirm before relying on any of this.
+- **What the Arduino core 3.x offers a sketch**, which is the surface Kislap would write
+  ([its libraries](https://github.com/espressif/arduino-esp32/tree/master/libraries)): `WiFi`
+  (station, access point, scan), `NetworkClient`, `NetworkServer`, `NetworkUDP` (the old
+  names `WiFiClient`, `WiFiServer`, `WiFiUDP` are kept), `WebServer`, `HTTPClient`,
+  `ESPmDNS`, `ESP32_NOW.h` (`ESP_NOW_Class`, `ESP_NOW_Peer`, `ESP_NOW_Serial`), BLE
+  (`BLEDevice`, `BLEServer`, `BLEService`, `BLECharacteristic`, `BLEAdvertising`, `BLEScan`,
+  `BLEClient`), Zigbee on the C6 and H2 (`ZigbeeCore`, `ZigbeeEP`, `ZigbeeLight`,
+  `ZigbeeSwitch`, `ZigbeeTempSensor`; coordinator, router, end device), `Preferences`.
+
+What fits Kislap, as a proposal (not built, not tried): a sketch is compiled against
+Kislap's own core, so a radio is a matter of the Arduino classes, not of the silicon. The
+door is already there: call 80 (`KISLAP_RADIO`) and `World::radio`. Behind it, a small
+network inside Kislap: a router as a part, addresses, streams between the boards of a
+circuit, and a clock, a page that answers and a broker to stand for the internet, as
+section 11 of `docs/PARTS.md` describes. Libraries that only use `Client` and `Stream`
+(PubSubClient, ArduinoJson) would then run as they are; those that reach under Arduino
+(AsyncTCP, ESPAsyncWebServer, NimBLE-Arduino) would not. A sensible order: the OLED and the
+four-wire bus for the ESP32 first, then ESP-NOW (frames between two boards, the simplest),
+then Wi-Fi with `WebServer` and the phone, then MQTT, then BLE, then Zigbee. Keep the
+traffic inside the program at first: a real listening socket makes Windows ask the student
+about the firewall (to confirm when built).
+
+### 4.6 The compiler, for students who have no Arduino IDE
+
+The RISC-V compiler alone is [Espressif's release](https://github.com/espressif/crosstool-NG/releases):
+the newest named by the search is `esp-16.2.0_20261109`, about 341 MB to download for
+Windows and over 1 GB unpacked. It is GPL version 3 with the runtime exception, so what it
+compiles is free of it. The whole "esp32" package of the Arduino IDE is over 1 GB. So the
+choice is between telling students to install the boards in the Arduino IDE (as now), and a
+button in Kislap that fetches the compiler alone from Espressif's own page when it is first
+wanted. Either way, more sketches that come ready with Kislap is what helps most students.
+
+### 4.7 The modules of S3: what each says on its wire
+
+Check each against its datasheet when its model is written. A star marks a number given
+here from memory of the datasheet, not by the search.
+
+| Module | What its model must do |
+| --- | --- |
+| DHT11, DHT22 | The host holds the line low (DHT11 more than 18 ms, DHT22 more than 1 ms) and lets go. The sensor answers 80 µs low, 80 µs high, then 40 bits: each 50 µs low, then high for 26 to 28 µs (a 0) or 70 µs (a 1). The fifth byte is the sum of the first four. DHT11: ±5 % and ±2 °C, once a second*. DHT22: ±2 % and ±0.5 °C, once in two seconds* ([DHT11](https://media.digikey.com/pdf/Data%20Sheets/Adafruit%20PDFs/DHT11_ProdManual.pdf), [AM2302](https://cdn-shop.adafruit.com/datasheets/Digital%20humidity%20and%20temperature%20sensor%20AM2302.pdf)) |
+| DS18B20 | Reset: 480 µs low; presence: 60 to 240 µs low. A slot is 60 to 120 µs, read within 15 µs* of its start. Commands 0x33 read ROM, 0x55 match, 0xCC skip, 0x44 convert, 0xBE read the nine bytes*. A conversion at 12 bits takes up to 750 ms ([datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/DS18B20.pdf)) |
+| HC-SR04 | A trigger of 10 µs, eight bursts at 40 kHz*, then echo high for 58 µs a centimetre. 2 to 400 cm; not more often than every 60 ms |
+| LCD 1602 (HD44780) | Four-bit start-up sequence; a command takes 37 µs, clear and home 1.52 ms; line 1 at 0x00, line 2 at 0x40. The I2C backpack (PCF8574) is at 0x27 or 0x3F |
+| SG90 | 50 Hz; a pulse of 500 to 2400 µs for 0 to 180° |
+| 28BYJ-48 with ULN2003 | Gear ratio 63.68395 to 1: 2048 steps a turn is the round figure, about 2038 the exact one (4076 in half steps*) |
+| Infrared remote (NEC) | 38 kHz; 9 ms on and 4.5 ms off to begin; each bit a mark of 562.5 µs, then 562.5 µs (a 0) or 1687.5 µs (a 1); 32 bits: address, its inverse, command, its inverse* |
+| Keypad 4x4 | Rows driven one at a time, columns read; three keys held can show a fourth that is not, unless each key has a diode |
+
+These are what `stepperKeyLCD.c` waits for as well: the LCD, the keypad and the stepper.
+
+### 4.8 The rest of S2: numbers for the models
+
+| Part | Numbers | Source |
+| --- | --- | --- |
+| TL431 | 2.495 V; 2 µA into its reference leg; regulates from 0.4 mA (1 mA at most needed); to 36 V and 100 mA; 0.2 Ω | [TI](https://www.ti.com/lit/ds/symlink/tl431.pdf) |
+| LM4040 | fixed voltages; regulates from about 45 µA; 15 mA at most | [TI](https://www.ti.com/lit/ds/symlink/lm4040.pdf) |
+| NE556 | two 555 in fourteen legs: the model of the 555 twice | [TI](https://www.ti.com/lit/ds/symlink/ne556.pdf) |
+| RGB and two-colour LEDs | red about 2.0 V, green and blue about 3.0 V at 20 mA | confirm for the part chosen |
+| 7-segment 5161AS / 5161BS | common cathode / common anode; legs 3 and 8 are the common | confirm |
+| WS2812B (S3) | 3.5 to 5.3 V; a 0 is 0.4 µs high, a 1 is 0.8 µs high, of 1.25 µs; more than 50 µs low ends a frame | confirm |
+| Resettable fuse RXEF050 | holds 0.5 A, trips at 1 A within 4 s, 72 V, 0.5 to 0.77 Ω, up to 1.17 Ω after a trip | [Littelfuse](https://www.littelfuse.com/products/fuses-overcurrent-protection/polyswitch-resettable-pptc-devices/radial-leaded-polyswitch-resettable-pptc-devices/rxef/rxef050) |
+| Varistor 14D471K | 470 V at 1 mA; for 300 V AC; clamps at 775 V at 50 A | confirm |
+| TVS SMBJ5.0A | stands 5.0 V; breaks down at 6.40 to 7.00 V (10 mA); clamps at 9.2 V at 65.3 A; 600 W | [Littelfuse](https://www.littelfuse.com/assetdocs/tvs-diodes-smbj-series-datasheet?assetguid=ba555e99-a12d-4f72-a0b6-86b06c67171e) |
+| TVS SMBJ12A | stands 12 V; 13.3 to 14.7 V (1 mA); clamps at 19.9 V at 30.2 A | the same |
+| USBLC6-2SC6 (the owner has it) | 5 V; breaks down from 6 V; 3.5 pF a line at most | ST's datasheet; confirm |
+| Electret microphone CMA-4544PF-W | 3 V (to 10 V); 0.5 mA at most; -44 dB; 2.2 kΩ; 20 Hz to 20 kHz | [Same Sky](https://www.sameskydevices.com/product/resource/cma-4544pf-w.pdf) |
+| Solid-state relay G3MB-202P | input 5 V into 440 Ω; on by 4 V, off at 1 V; 100 to 240 V AC, 0.1 to 2 A; switches at the zero crossing; leaks 1.5 mA; drops 1.6 V | [Omron](https://media.digikey.com/pdf/Data%20Sheets/Omron%20PDFs/G3MB.pdf) |
+| Solid-state relay SSR-25DA | input 3 to 32 V DC (7.5 mA at 12 V); 24 to 380 V AC, 25 A; zero crossing; drops 1.6 V; leaks 3 mA | Fotek's page |
+| MOC3021 / MOC3041 | TRIAC out; triggers by 15 mA; its LED 1.15 V; 400 V; holds from 100 µA. The 3041 waits for the zero crossing | confirm in onsemi's datasheet |
+| 6N137 | 10 Mbit/s; open collector, needs its resistor and 0.1 µF; 6.3 to 15 mA into its LED | confirm |
+
+Not found by the search, still to look up: a reed relay (SIP-1A05), a relay with two
+contacts, the small audio transformer, the 8 Ω speaker.
+
+### 4.9 A PIC without a crystal
+
+- In RC mode the 16F877A and 16F84A take their clock from a resistor of 3 kΩ to 100 kΩ and
+  a capacitor above 20 pF on OSC1, and give a quarter of it out on OSC2. The datasheets
+  give a table and curves for it, not a formula, and say it differs from chip to chip
+  ([PIC16F84A](https://ww1.microchip.com/downloads/en/DeviceDoc/35007b.pdf)). A model would
+  read its frequency off that table.
+- The easier gain is the chips that have an oscillator inside, which is why students use
+  them without a crystal: the 16F628A (4 MHz and 48 kHz), the 12F675 (4 MHz, with its
+  trim value at 0x3FF), the 16F887 (8 MHz, divided down by its IRCF bits, and 31 kHz). The
+  oscillator bits of the 16F628A: 111 RC, 110 RC with the pin free, 101 inside with the
+  clock out, 100 inside, 011 EC, 010 HS, 001 XT, 000 LP
+  ([PIC16F628A](https://ww1.microchip.com/downloads/en/DeviceDoc/40044G.pdf)).
+
+### 4.10 The solver: larger circuits, frequency response, a spectrum
+
+- **Sparse instead of dense.** The crate `faer` (0.24.4, MIT) has a sparse LU with partial
+  pivoting, with the pattern worked out once and the numbers put in again each time, and it
+  does complex numbers ([its page](https://docs.rs/faer/latest/faer/sparse/linalg/lu/index.html)).
+  `kislap-sim` has no dependencies, on purpose. So the choice is the owner's: take `faer`,
+  or write a small sparse LU into the engine (the way SPICE has always done it).
+- **Frequency response** is the same matrix with complex numbers, solved once a frequency
+  round the point the circuit rests at. It needs a complex LU: `faer`, or the one of the
+  engine made to take either kind of number.
+- **A spectrum on the scope**: `rustfft` (6.4.1) or `realfft` (3.5.1), both plain Rust.
+- **A second opinion for the tests**: `ngspice-rs` (0.4.0, BSD), said by the search to be
+  ngspice written again in Rust with no program beside it. As a dependency of the tests
+  only, it would let every example be compared with ngspice's answer, which `docs/PLAN.md`,
+  phase 6, asks for. Confirm that it exists and builds before planning on it.
+
+### 4.11 KiCad's library
+
+The libraries are CC-BY-SA 4.0 with one exception: designs made with them are free of the
+share-alike ([the licence](https://www.kicad.org/libraries/license/)). A packed copy of the
+symbols inside Kislap is the library handed on, not a design: that copy stays CC-BY-SA 4.0
+with its attribution, and the rest of Kislap is not touched by it. That is what section 12
+of `docs/PARTS.md` already plans. The kinds of pin to carry over: input, output,
+bidirectional, tri_state, passive, power_in, power_out, open_collector, open_emitter, free,
+unspecified, no_connect.
+
+### 4.12 A voice that speaks Tagalog
+
+Kokoro, the voice of the lessons, does not speak it. Two free ones that run on the PC were
+found:
+
+| Voice | Licence | Note |
+| --- | --- | --- |
+| Meta MMS, `facebook/mms-tts-tgl` | CC BY-NC 4.0 | [its page](https://huggingface.co/facebook/mms-tts-tgl) |
+| Piper, `tl_PH-filipino-medium` | CC BY-NC-SA 4.0 | said to be out since November 2026, 22.05 kHz, [its page](https://huggingface.co/IhorShevchuk/piper-voice-tl-filipino). Piper itself is GPL now, which does not matter: only what it said would be built in |
+
+Both forbid earning with them. For a free application that is in order as long as Kislap
+stays free; whether such a licence binds the sound that a voice makes is not settled, so
+the voice should be named in the licences either way. How good they sound is for a
+listener to say: make one lesson with each and let the owner hear them.
+
+### 4.13 The interface library
+
+Kislap is on egui 0.31.1 with wgpu 24. The newest are egui 0.38.0 and wgpu 30
+([egui's changes](https://github.com/emilk/egui/blob/main/CHANGELOG.md)). No reason of
+safety was found to move. What a move would touch: menus and pop-ups were written again in
+0.32; in 0.34 `App::update` became `App::ui`, the panels changed, and the letters are
+drawn by another library, so text may sit a little differently; wgpu is set up differently.
+It is a pass of its own, with every picture looked at again, and not part of 0.1.1.
+
+## 5. An order for the next update, as a proposal
+
+1. Put the work under version control and on a private GitHub repository (4.3). An hour.
+2. Finish the rest of S2 with the numbers of 4.8.
+3. An end-to-end script for the ESP32 boards; the audit of the lessons; the README and
+   `CONTEXT.md` brought up to date.
+4. The lessons of the new parts: written, spoken (hours), heard by the recogniser.
+5. Move the download off Netlify (4.1) and add "Look for a newer version" (4.4, the first way).
+6. Pack 0.1.1; the website at the owner's word.
+7. 0.1.2: S3 (logic, the LCD, the keypad, the stepper and with them `stepperKeyLCD.c`, the
+   first modules with the numbers of 4.7, the Uno) and the next stage of the ESP32 (4.5).
+
+## 6. What waits for the owner's word
+
+1. ~~The licence, and with it the way of signing.~~ Decided on 7 December 2026: "they
+   should not sell Kislap at all cost. It is free." `LICENSE` is PolyForm Noncommercial
+   1.0.0 (4.3), so the signing is the Store with MSIX; SignPath is closed to it.
+2. **Where the download lives**: GitHub Releases is the proposal.
+3. **Whether 0.1.1 is packed as soon as S2 is whole**, or waits for the lessons of its parts.
+4. **The ESP32's radios**: inside Kislap only (the proposal), or reaching the real internet.
+5. **A Tagalog voice**: wanted now that two exist, under licences that forbid earning?
+6. **The engine**: may it take a dependency (`faer`), or does it stay with none?
+
+## 7. Looked up on 7 and 8 December 2026, for 0.1.5
+
+What `docs/NEXT.md` ("Version 0.1.5, and the two Kislaps") rests on. Sources are named; what
+was tried on this computer says so.
+
+### 7.1 The Microsoft Store costs him nothing
+- Since September 2025 an individual registers as a developer **for nothing** (it was about
+  19 US dollars, once), with an identity document and a picture of the face, through
+  storedeveloper.microsoft.com. No yearly fee. He did it on 8 December: "I am now an
+  Individual Developer".
+- Under "New product" the choice for Kislap is **MSIX or PWA app**: the Store signs an MSIX
+  itself, so no certificate is bought. "EXE or MSI app" must be signed by a certificate of
+  the publisher's own.
+- **Package flights** give other packages to a **known user group**: a list of e-mail
+  addresses of Microsoft accounts, 10,000 at the most. The application must have one
+  submission published first (it may be hidden). Whoever is in the group gets the packages
+  of the flight; everybody else the ordinary ones. On a desktop the update comes by itself.
+  The audience of a product can also be private: only the groups named see it at all.
+  (learn.microsoft.com: "Package flights", "Create customer groups", "Choose visibility
+  options".)
+- On this computer: `makeappx.exe` and `signtool.exe` of the Windows SDK 10.0.26100 are
+  there, so the package can be made here once he has the three values of "Product identity".
+
+### 7.2 The two buttons, as the boards have them
+- BOOT is GPIO 9 on the ESP32-C3, GPIO 0 on the ESP32 and the ESP32-S3. The chip reads it
+  once as it comes out of reset: low means "wait for a program" (docs.espressif.com, esptool,
+  "Boot Mode Selection").
+- The schematic of the ESP32-C3 SuperMini has 10 kΩ from each of GPIO 2, 8 and 9 to 3.3 V,
+  and 10 kΩ with a capacitor on the pin that resets it (deepbluembedded.com, "ESP32-C3
+  Pinout (Super Mini)", with the schematic). The S3 SuperMini leaves GPIO 0 to the weak
+  resistor inside the chip.
+- What the ROM prints when it waits is in `esplive.rs` (`waiting_for_download`), chip by
+  chip. The lines for the C6 and the H2 were written after those of the C3 and are to be
+  compared with a real board.
+
+### 7.3 WebSockets: what the library needed, and what the browser found
+- WebSockets 2.7.2 (Markus Sattler, github.com/Links2004/arduinoWebSockets, LGPL 2.1) asks
+  the core of Espressif for four things Kislap's core did not have: `WiFiClientSecure.h`,
+  `sha/sha_parallel_engine.h` (`esp_sha`), `libb64` in the core itself, and `READ_PERI_REG`
+  (it seeds its random numbers from the register of the hardware generator). All four are in
+  `assets/esp/core` now, written for Kislap; the digests are checked by the greeting of the
+  WebSocket itself, with the key and the answer the standard gives as its example
+  (RFC 6455, 1.3).
+- Tried on this computer: every address that begins with 127 is the computer itself, and a
+  program may listen on 127.77.0.11, port 80 and 81, without being an administrator and
+  without a question from the firewall. On Linux a port below 1024 needs more rights: the
+  fallback (8080) is for that.
+- **A real browser was the test that mattered.** The unit test spoke the protocol by hand
+  and passed while the page itself was broken (see NEXT.md, "raw string"). `tools/
+  browser_check.py` drives Edge without a window through its debugging port
+  (chromedevtools.github.io/devtools-protocol) and is part of `tools/check.ps1`.
+- Not done: `ESPAsyncWebServer`. It stands on `AsyncTCP`, which calls lwIP by its callbacks
+  inside a task of FreeRTOS: there is no short way to run it unchanged. The plan (E4) is
+  its classes written for Kislap's core, as `WebServer` was.
+
+### 7.4 KiCad and LTspice: what may be taken from each
+- **KiCad's libraries** are under CC BY-SA 4.0 with an exception: designs made with them,
+  and the files made from those designs, are free of the share-alike. The library itself,
+  also rewritten into another form and handed on, stays under CC BY-SA 4.0 and keeps its
+  credit (kicad.org/libraries/license; SPDX "KiCad-libraries-exception"). So Kislap may
+  carry footprints taken from KiCad, as a file of data that says where it is from and under
+  which licence, beside its own code. KiCad 10.0 is on this computer: 155 libraries of
+  footprints, 223 of symbols, 105 of bodies in 3D. The bodies are STEP files, which Kislap
+  cannot read; its own bodies stay.
+- **LTspice** is free to use and **may not be handed on**: not the program, not its models,
+  nothing made from them (the licence of Analog Devices, ltspice.analog.com/software/
+  License.pdf). It is a yardstick only: the same circuit in both, the curves compared. It
+  is not installed here. The numbers of Kislap's models come from the makers' datasheets
+  (`library.rs`), and that stays so. `CONTRIBUTING.md` already says the same.
+
+### 7.5 What a student's Arduino IDE has
+His own has 159 libraries. Those that say what Kislap must be able to run unchanged, by what
+they stand on: `WebSockets` (in), `ESP_Async_WebServer` and `AsyncTCP` (E4), `LoRa`, `RF24`,
+`RadioHead`, `NRFLite` (stage A: they need a device on the four-wire bus), `ESP32Servo`,
+`Servo`, `MX1508`, `Cdrv8833`, `Adafruit_PWM_Servo_Driver` (stage M: they need only pulses,
+which the chip already makes), `DHT`, `LiquidCrystal_I2C`, `MFRC522`, `TinyGPSPlus`,
+`IRremote`, `Adafruit_NeoPixel`, `RTClib`, `Adafruit_BMP280`, `U8g2`, `TFT_eSPI` (S3 and S4),
+`NimBLE-Arduino`, `BluetoothSerial` (E4).
+
+## 8. Looked up on 8 December 2026, for the sign-in and the Store
+
+What `docs/NEXT.md` ("One Kislap, a home page, and the Store") rests on.
+
+### 8.1 A Google Sheet as the list of members
+- The sheet he named answers **401** to whoever is not signed in to Google (tried from this
+  computer: the page, its export as CSV, and the query address). So a program cannot read
+  it, and it should not be able to: the list is names and addresses of students.
+- A sheet can be published or shared "to anyone with the link". Then Kislap could read it,
+  and so could anybody who looks into Kislap for its address. Not done.
+- **A script that belongs to the sheet** (Extensions, Apps Script) can be deployed as a web
+  app that runs as its owner and that anyone may call. It reads the sheet as the owner does
+  and answers what it is written to answer: here yes or no (`tools/club/Code.gs`). The
+  address ends in `/exec`, answers with a redirect to `script.googleusercontent.com`, and
+  stays the same when a new version of the script is deployed. (developers.google.com,
+  "Web Apps", "Content Service".) Google's limits for an ordinary account (about thirty
+  calls at the same moment) are far above what a club needs.
+- A Google Workspace of a school may forbid "anyone" and offer only "anyone within" the
+  school: the script then answers with a sign-in page. Kislap takes anything that is not
+  its two answers for no answer, and says so.
+- What this is not: a lock. There is no password, the address of the script can be asked
+  about one address at a time, and Kislap is open source. `tools/club/README.md` says so to
+  the club in plain words.
+
+### 8.2 The network, in a program that had none
+- `ureq` 2 with `native-tls`: on Windows that is the encryption of Windows itself
+  (schannel), so no certificates and no second TLS library come with Kislap. Both are
+  under MIT or Apache 2.0.
+- Where the script is, Kislap reads from `club.json` on GitHub
+  (`raw.githubusercontent.com`, which keeps a copy for about five minutes). The address can
+  also be written into `club.rs` (`LIST`), for a network that does not let GitHub through:
+  to be done when he has it.
+
+### 8.3 What the Microsoft Store asks of the package and of the listing
+- **The version of a package may not begin with 0**, and its fourth number is the Store's
+  (learn.microsoft.com, "Package version numbering": "the first section, which cannot be
+  0"). Kislap 0.1.5 is therefore the package 1.1.5.0: `tools/make_msix.py`.
+- **A privacy policy is asked of every desktop program** in the Store, whatever it collects
+  (learn.microsoft.com, "Microsoft Store readiness checklist"). It is `docs/PRIVACY.md`, at
+  its address on GitHub.
+- Screenshots for a desktop are PNG, 1366 by 768 or larger; one is needed and four or more
+  are asked for. The logos of a listing are a tile of 300 by 300, a poster of 720 by 1080
+  and a box of 1080 by 1080. The description may be 10,000 characters.
+- `runFullTrust` is a restricted capability: the submission asks why it is needed. A
+  program with a sign-in is to be given to the testers with something to sign in with, in
+  the notes for certification. Both are written out in `docs/STORE.md`.
+- A packaged desktop program writes what it keeps in `%APPDATA%` to a place of its own
+  under `%LOCALAPPDATA%\Packages`, which goes when it is uninstalled. Not tried here: the
+  package was not installed.

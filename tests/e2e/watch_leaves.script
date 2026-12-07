@@ -1,0 +1,9 @@
+# With the page of lessons open, a press on another part of the top bar closes it.
+wait 1.0
+click @watch
+wait 0.8
+dump open.json
+click 289 24
+wait 0.8
+dump after.json
+quit

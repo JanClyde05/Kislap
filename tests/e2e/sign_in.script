@@ -1,0 +1,36 @@
+# Signing in to the Arcade Club, against a list the test keeps on this computer.
+wait 1.2
+view club
+wait 0.6
+shot page.png
+# Nothing typed: nothing is asked.
+click @club-sign-in
+wait 0.4
+dump empty.json
+# Somebody who is not on the list.
+click @club-field
+type stranger@example.com
+click @club-sign-in
+wait 2.0
+dump stranger.json
+# A member, with capitals as people type them, and Enter in place of the button.
+click @club-field
+key Ctrl+A
+type Member@Example.com
+key Enter
+wait 2.0
+dump member.json
+shot member.png
+click @club-close
+wait 0.4
+# What was locked is open: a circuit of the club.
+example esp-blink
+wait 1.5
+dump opened.json
+# Signed out, it is closed again, and the circuit that is open stays.
+view club
+wait 0.5
+click @club-sign-out
+wait 0.5
+dump out.json
+quit

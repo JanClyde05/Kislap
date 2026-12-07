@@ -1,0 +1,44 @@
+# A 555 from the list on the left, and a regulator by its number, put down on an empty sheet.
+wait 1.0
+key Ctrl+N
+wait 0.5
+pick 555 timer
+gclick 0 0
+pick LM317T
+gclick 12 6
+key Escape
+wait 0.5
+dump placed.json
+
+# A relay follows its button, and its lamp, in a circuit of its own, follows the relay.
+example relay
+wait 1.5
+dump rest.json
+set SW1=on
+wait 1.5
+dump pulled.json
+set SW1=off
+wait 1.0
+dump released.json
+
+# A regulator becomes another part number by its name; then it is asked for too much.
+example regulator
+wait 1.2
+dump five.json
+set U1=7809
+wait 1.0
+dump nine.json
+set U1=7805
+wait 0.5
+set SW1=on
+wait 2.6
+dump hot.json
+shot hot.png
+
+# The 555 of the examples blinks about once a second.
+example timer
+wait 0.4
+dump early.json
+wait 0.5
+dump later.json
+quit

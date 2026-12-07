@@ -1,0 +1,4 @@
+# Run with the file that `save.script` wrote as the argument.
+wait 3.0
+dump loaded.json
+quit

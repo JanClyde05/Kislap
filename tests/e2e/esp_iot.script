@@ -1,0 +1,45 @@
+# Two boards that meet at a broker. First the button of the second board.
+wait 3.6
+dump before.json
+# Held down for a quarter of a second, as a finger does.
+gdrag -9 10 -9 10
+wait 0.8
+dump pressed.json
+
+# The window of the broker, from the panel of the first board: a message of one's own.
+select U1
+wait 0.4
+click @broker
+wait 0.6
+click @broker-message
+wait 0.2
+type off
+key enter
+wait 0.8
+dump told.json
+shot broker.png
+
+# A topic that names more than one thing is not sent: a plus stands for any word.
+click @broker-topic
+wait 0.2
+type /+
+click @publish
+wait 0.4
+dump wrong.json
+
+# Opened to this computer, and closed.
+click @broker-open
+wait 0.6
+dump open.json
+click @broker-close
+wait 0.4
+dump closed.json
+
+# A display on two pins of a board, which writes the hour on it.
+example esp-oled
+wait 5.0
+select DS1
+wait 0.4
+dump screen.json
+shot screen.png
+quit

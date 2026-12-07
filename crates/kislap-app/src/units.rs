@@ -1,0 +1,2423 @@
+//! Parts that are more than one device of the solver, and parts that do something of their
+//! own beside it: regulators, the 555, comparators, bridges, relays, transformers, JFETs,
+//! thyristors, optocouplers, lamps and fuses.
+//!
+//! Each part number is a line of [`UNITS`]. What it is to the solver is put together by
+//! [`build`] from the devices there are: a bridge is four diodes, a transformer a coupling
+//! with the current that magnetises its core and the resistance of its wire, a JFET a
+//! transistor with a gate that is a diode. What has a memory or a moving part (the latch of
+//! a 555, the armature of a relay, a thyristor that stays on) is looked after beside the
+//! solver, after every step of it: see `unitlive.rs`.
+//!
+//! The numbers are the typical ones of the datasheets, written from memory of them and not
+//! copied from a file: where a datasheet gives a range, a part of the simulation is the
+//! one in the middle of it.
+
+use crate::doc::{pin, PinDef, Thermal};
+use kislap_sim::{
+    format_si, BjtModel, Circuit, DeviceKind, DiodeModel, MosModel, OpAmpModel, OptoModel, RegModel, Waveform,
+};
+
+/// What sort of part a unit is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Family {
+    Regulator,
+    Timer,
+    Comparator,
+    Bridge,
+    Relay,
+    Transformer,
+    Jfet,
+    Darlington,
+    Scr,
+    Triac,
+    Diac,
+    Opto,
+    Lamp,
+    Fuse,
+    /// A small board with a sensor on it and what the sensor needs around it.
+    Module,
+}
+
+/// What a part number does, with its numbers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Model {
+    /// It holds `volts` at its output. `dropout` is how far its input has to be above
+    /// that, `limit` the most it passes, `own` what it draws for itself, `most` the input
+    /// it stands. An adjustable one holds `volts` between its output and its adjust leg.
+    Regulator {
+        volts: f64,
+        dropout: f64,
+        limit: f64,
+        own: f64,
+        most: f64,
+        negative: bool,
+        adjustable: bool,
+        enable: bool,
+    },
+    /// A 555. `cmos` is the kind that reaches both rails and draws next to nothing.
+    Timer { cmos: bool, least: f64, most: f64 },
+    /// `open` is an open collector, which only pulls down; `sink` the current it pulls
+    /// with; `seconds` how long it takes to answer.
+    Comparator {
+        open: bool,
+        sink: f64,
+        seconds: f64,
+        least: f64,
+        most: f64,
+    },
+    /// Four diodes in one case, for so many amperes and volts.
+    Bridge { amps: f64, volts: f64 },
+    /// A coil for `volts` with `ohms` of wire, and a contact for `amps`.
+    Relay { volts: f64, ohms: f64, amps: f64 },
+    /// From `primary` volts to `secondary` volts at `amps`, both as a meter reads them
+    /// (RMS) with the full load on. `tapped` has a middle leg on its second winding.
+    Transformer {
+        primary: f64,
+        secondary: f64,
+        amps: f64,
+        tapped: bool,
+    },
+    /// `idss` is its current with the gate on the source, `pinch` the gate voltage that
+    /// shuts it, as a magnitude.
+    Jfet { n_channel: bool, idss: f64, pinch: f64 },
+    /// Two transistors in one case, the first feeding the base of the second: `gain` is
+    /// what the two make together.
+    Darlington { npn: bool, gain: f64, amps: f64, volts: f64 },
+    /// `gate` is the gate current that fires it, `hold` the current below which it lets go.
+    Scr { amps: f64, volts: f64, gate: f64, hold: f64 },
+    Triac { amps: f64, volts: f64, gate: f64, hold: f64 },
+    /// It breaks over at `volts`, either way.
+    Diac { volts: f64 },
+    /// `transfer` is the current of its transistor for each ampere through its LED.
+    Opto { transfer: f64 },
+    /// A filament for `volts` that takes `watts` there.
+    Lamp { volts: f64, watts: f64 },
+    Fuse { amps: f64, slow: bool },
+    /// An MPU-6050 on its board: it measures how it is held and how it is moved, and a
+    /// sketch reads it over two wires. `small` is the board with six pads, without the
+    /// two for a second sensor behind it.
+    Motion { small: bool },
+}
+
+/// The case a unit comes in: what stands on the board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pack {
+    To220,
+    To92,
+    To126,
+    Sot223,
+    Sot23,
+    Dip8,
+    Dip4,
+    /// A round bridge with four legs.
+    Round,
+    /// A flat bridge, its four legs in a row.
+    Flat,
+    /// A square bridge with a hole through it, for a heat sink.
+    Square,
+    /// A small bridge that is soldered flat.
+    Mini,
+    /// The blue block of a relay.
+    Block,
+    /// A transformer: a core of iron sheets with its two windings.
+    Core,
+    Bulb,
+    /// A glass tube between two caps.
+    Glass,
+    /// A small board that stands on a row of pins.
+    Breakout,
+}
+
+/// One part number.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UnitDef {
+    pub number: &'static str,
+    pub model: Model,
+    pub pack: Pack,
+    pub about: &'static str,
+}
+
+const fn fixed(volts: f64, dropout: f64, limit: f64, own: f64, most: f64) -> Model {
+    Model::Regulator {
+        volts,
+        dropout,
+        limit,
+        own,
+        most,
+        negative: false,
+        adjustable: false,
+        enable: false,
+    }
+}
+
+const fn negative(volts: f64, dropout: f64, limit: f64, own: f64, most: f64) -> Model {
+    Model::Regulator {
+        volts,
+        dropout,
+        limit,
+        own,
+        most,
+        negative: true,
+        adjustable: false,
+        enable: false,
+    }
+}
+
+const fn adjustable(limit: f64, own: f64, most: f64, negative: bool) -> Model {
+    Model::Regulator {
+        volts: 1.25,
+        dropout: 2.0,
+        limit,
+        own,
+        most,
+        negative,
+        adjustable: true,
+        enable: false,
+    }
+}
+
+const fn enabled(volts: f64, dropout: f64, limit: f64, own: f64, most: f64) -> Model {
+    Model::Regulator {
+        volts,
+        dropout,
+        limit,
+        own,
+        most,
+        negative: false,
+        adjustable: false,
+        enable: true,
+    }
+}
+
+const fn unit(number: &'static str, model: Model, pack: Pack, about: &'static str) -> UnitDef {
+    UnitDef {
+        number,
+        model,
+        pack,
+        about,
+    }
+}
+
+const fn transformer(secondary: f64, amps: f64, tapped: bool) -> Model {
+    Model::Transformer {
+        primary: 220.0,
+        secondary,
+        amps,
+        tapped,
+    }
+}
+
+const fn scr(amps: f64, volts: f64, gate: f64, hold: f64) -> Model {
+    Model::Scr {
+        amps,
+        volts,
+        gate,
+        hold,
+    }
+}
+
+const fn triac(amps: f64, volts: f64, gate: f64, hold: f64) -> Model {
+    Model::Triac {
+        amps,
+        volts,
+        gate,
+        hold,
+    }
+}
+
+const fn jfet(n_channel: bool, idss: f64, pinch: f64) -> Model {
+    Model::Jfet {
+        n_channel,
+        idss,
+        pinch,
+    }
+}
+
+const fn compare(open: bool, sink: f64, seconds: f64, least: f64, most: f64) -> Model {
+    Model::Comparator {
+        open,
+        sink,
+        seconds,
+        least,
+        most,
+    }
+}
+
+/// Every part number there is, a family after another, the one of every kit first.
+pub static UNITS: &[UnitDef] = &[
+    // ---- Regulators with three legs: IN, GND, OUT.
+    unit("7805", fixed(5.0, 2.0, 1.5, 5e-3, 35.0), Pack::To220, "5 V at up to 1.5 A. It needs 7 V or more at its input, and what it takes away it turns into heat."),
+    unit("7806", fixed(6.0, 2.0, 1.5, 5e-3, 35.0), Pack::To220, "6 V at up to 1.5 A, from 8 V or more."),
+    unit("7808", fixed(8.0, 2.0, 1.5, 5e-3, 35.0), Pack::To220, "8 V at up to 1.5 A, from 10.5 V or more."),
+    unit("7809", fixed(9.0, 2.0, 1.5, 5e-3, 35.0), Pack::To220, "9 V at up to 1.5 A, from 11.5 V or more."),
+    unit("7812", fixed(12.0, 2.0, 1.5, 5e-3, 35.0), Pack::To220, "12 V at up to 1.5 A, from 14.5 V or more."),
+    unit("7815", fixed(15.0, 2.0, 1.5, 5e-3, 35.0), Pack::To220, "15 V at up to 1.5 A, from 17.5 V or more."),
+    unit("7824", fixed(24.0, 2.0, 1.5, 5e-3, 40.0), Pack::To220, "24 V at up to 1.5 A, from 27 V or more."),
+    unit("78M05", fixed(5.0, 2.0, 0.5, 4.5e-3, 35.0), Pack::To220, "The 7805 for half an ampere."),
+    unit("78L05", fixed(5.0, 1.7, 0.1, 3e-3, 30.0), Pack::To92, "5 V at 100 mA in the case of a small transistor: for a chip or two."),
+    unit("78L12", fixed(12.0, 1.7, 0.1, 3e-3, 35.0), Pack::To92, "12 V at 100 mA in the case of a small transistor."),
+    unit("LM2940-5.0", fixed(5.0, 0.5, 1.0, 10e-3, 26.0), Pack::To220, "5 V at 1 A from as little as 5.5 V: a 7805 that needs half a volt of headroom, not two."),
+    unit("LM1084-5.0", fixed(5.0, 1.3, 5.0, 5e-3, 25.0), Pack::To220, "5 V at up to 5 A, from 6.5 V or more."),
+    unit("LD1117V33", fixed(3.3, 1.1, 0.8, 5e-3, 15.0), Pack::To220, "3.3 V at 800 mA from 4.4 V or more: makes 3.3 V from 5 V."),
+    unit("LF33CV", fixed(3.3, 0.45, 0.5, 0.5e-3, 16.0), Pack::To220, "3.3 V at 500 mA with less than half a volt of headroom."),
+    unit("AMS1117-3.3", fixed(3.3, 1.1, 0.8, 5e-3, 15.0), Pack::Sot223, "The 3.3 V regulator of nearly every module: 800 mA, 1.1 V of headroom, 5 mA for itself."),
+    unit("AMS1117-5.0", fixed(5.0, 1.1, 0.8, 5e-3, 15.0), Pack::Sot223, "5 V at 800 mA from 6.1 V or more, soldered flat."),
+    unit("AMS1117-1.8", fixed(1.8, 1.1, 0.8, 5e-3, 15.0), Pack::Sot223, "1.8 V at 800 mA, for the core of a chip."),
+    unit("HT7333", fixed(3.3, 0.1, 0.25, 4e-6, 12.0), Pack::To92, "3.3 V at 250 mA, and only 4 µA for itself: for what runs from a battery for months."),
+    unit("HT7550", fixed(5.0, 0.1, 0.1, 2.5e-6, 24.0), Pack::To92, "5 V at 100 mA with 2.5 µA for itself, from up to 24 V."),
+    unit("MCP1700-3302E", fixed(3.3, 0.18, 0.25, 1.6e-6, 6.0), Pack::To92, "3.3 V at 250 mA, 1.6 µA for itself, from 6 V at the most: one lithium cell."),
+    unit("XC6206P332", fixed(3.3, 0.25, 0.2, 1e-6, 6.0), Pack::Sot23, "3.3 V at 200 mA in the smallest case, 1 µA for itself, from 6 V at the most."),
+    unit("7905", negative(5.0, 1.1, 1.5, 3e-3, 35.0), Pack::To220, "-5 V from -7 V or lower: the 7805 for the negative rail. Its legs are in another order."),
+    unit("7912", negative(12.0, 1.1, 1.5, 3e-3, 35.0), Pack::To220, "-12 V from -14.5 V or lower."),
+    unit("LM317T", adjustable(1.5, 50e-6, 40.0, false), Pack::To220, "Adjustable from 1.25 V to 37 V: it holds 1.25 V between OUT and ADJ, and two resistors set the rest."),
+    unit("LM317L", adjustable(0.1, 50e-6, 40.0, false), Pack::To92, "The LM317 for 100 mA, in the case of a small transistor."),
+    unit("LM338T", adjustable(5.0, 45e-6, 40.0, false), Pack::To220, "The LM317 for 5 A."),
+    unit("AMS1117-ADJ", Model::Regulator { volts: 1.25, dropout: 1.1, limit: 0.8, own: 55e-6, most: 15.0, negative: false, adjustable: true, enable: false }, Pack::Sot223, "Adjustable from 1.25 V, with 1.1 V of headroom, soldered flat."),
+    unit("LM337T", adjustable(1.5, 65e-6, 40.0, true), Pack::To220, "The LM317 for the negative rail: -1.25 V to -37 V."),
+    // ---- Regulators with an enable leg: IN, GND, OUT, EN.
+    unit("AP2112K-3.3", enabled(3.3, 0.25, 0.6, 55e-6, 6.0), Pack::Sot23, "3.3 V at 600 mA with a quarter of a volt of headroom, and a leg that switches it. On the boards of the ESP32-S3."),
+    unit("RT9013-33", enabled(3.3, 0.25, 0.5, 25e-6, 5.5), Pack::Sot23, "3.3 V at 500 mA, quiet enough for a radio, with an enable leg. From 5.5 V at the most."),
+    unit("ME6211C33", enabled(3.3, 0.26, 0.5, 40e-6, 6.0), Pack::Sot23, "3.3 V at 500 mA: the regulator of the small ESP32 boards."),
+    unit("LP2985-3.3", enabled(3.3, 0.28, 0.15, 65e-6, 16.0), Pack::Sot23, "3.3 V at 150 mA from up to 16 V, with an enable leg."),
+    unit("MIC5219-3.3", enabled(3.3, 0.5, 0.5, 80e-6, 12.0), Pack::Sot23, "3.3 V at 500 mA from up to 12 V, with an enable leg."),
+    unit("AP2112K-1.8", enabled(1.8, 0.4, 0.6, 55e-6, 6.0), Pack::Sot23, "1.8 V at 600 mA, with an enable leg."),
+    // ---- The 555.
+    unit("NE555", Model::Timer { cmos: false, least: 4.5, most: 16.0 }, Pack::Dip8, "The timer of all timers: 4.5 to 16 V, 200 mA at its output, 3 mA for itself."),
+    unit("LM555", Model::Timer { cmos: false, least: 4.5, most: 16.0 }, Pack::Dip8, "The NE555 by another maker."),
+    unit("TLC555", Model::Timer { cmos: true, least: 2.0, most: 15.0 }, Pack::Dip8, "A 555 in CMOS: from 2 V, 170 µA for itself, its output reaches both rails. It sources 10 mA only."),
+    unit("LMC555", Model::Timer { cmos: true, least: 1.5, most: 15.0 }, Pack::Dip8, "A 555 in CMOS that works from 1.5 V: one cell."),
+    unit("ICM7555", Model::Timer { cmos: true, least: 2.0, most: 18.0 }, Pack::Dip8, "A 555 in CMOS: 60 µA for itself, 2 to 18 V."),
+    // ---- Comparators.
+    unit("LM393", compare(true, 16e-3, 1.3e-6, 2.0, 36.0), Pack::Dip8, "Two in a case; this is one of them. Open collector: its output only pulls down, and needs a resistor up to the supply."),
+    unit("LM339", compare(true, 16e-3, 1.3e-6, 2.0, 36.0), Pack::Dip8, "Four in a case; this is one of them. Open collector, as the LM393."),
+    unit("LM2903", compare(true, 16e-3, 1.5e-6, 2.0, 36.0), Pack::Dip8, "The LM393 for cars: -40 to 125 °C."),
+    unit("LMV393", compare(true, 10e-3, 0.6e-6, 2.7, 5.5), Pack::Dip8, "The LM393 for 3.3 V and 5 V only."),
+    unit("LM311", compare(true, 50e-3, 0.2e-6, 5.0, 36.0), Pack::Dip8, "One comparator, fast: 200 ns. Open collector, 50 mA: it drives a relay or a lamp."),
+    unit("TLV3501", compare(false, 20e-3, 4.5e-9, 2.7, 5.5), Pack::Sot23, "4.5 ns, and its output drives both ways from rail to rail: no resistor. 2.7 to 5.5 V."),
+    unit("MCP6541", compare(false, 20e-3, 4e-6, 1.6, 5.5), Pack::Dip8, "Slow and frugal: 600 nA for itself. Its output drives both ways."),
+    // ---- Bridge rectifiers.
+    unit("W10M", Model::Bridge { amps: 1.5, volts: 1000.0 }, Pack::Round, "The round one: 1.5 A, 1000 V."),
+    unit("2W10", Model::Bridge { amps: 2.0, volts: 1000.0 }, Pack::Round, "Round, 2 A, 1000 V."),
+    unit("DB107", Model::Bridge { amps: 1.0, volts: 1000.0 }, Pack::Dip4, "1 A, 1000 V, with four legs like a small chip."),
+    unit("MB6S", Model::Bridge { amps: 0.5, volts: 600.0 }, Pack::Mini, "Half an ampere, 600 V, soldered flat: in every phone charger."),
+    unit("KBP307", Model::Bridge { amps: 3.0, volts: 1000.0 }, Pack::Flat, "3 A, 1000 V, flat with its legs in a row."),
+    unit("KBL410", Model::Bridge { amps: 4.0, volts: 1000.0 }, Pack::Flat, "4 A, 1000 V."),
+    unit("GBU808", Model::Bridge { amps: 8.0, volts: 800.0 }, Pack::Flat, "8 A, 800 V, with a hole for a heat sink."),
+    unit("KBPC3510", Model::Bridge { amps: 35.0, volts: 1000.0 }, Pack::Square, "35 A, 1000 V: the square block of welders and battery chargers."),
+    // ---- Relays: a coil, and a contact that changes over.
+    unit("SRD-05VDC-SL-C", Model::Relay { volts: 5.0, ohms: 70.0, amps: 10.0 }, Pack::Block, "The blue relay of every module: a 5 V coil of 70 Ω that takes 71 mA, and a contact for 10 A."),
+    unit("SRD-12VDC-SL-C", Model::Relay { volts: 12.0, ohms: 400.0, amps: 10.0 }, Pack::Block, "The same with a 12 V coil of 400 Ω: 30 mA."),
+    unit("SRD-24VDC-SL-C", Model::Relay { volts: 24.0, ohms: 1600.0, amps: 10.0 }, Pack::Block, "The same with a 24 V coil of 1600 Ω: 15 mA."),
+    unit("HK4100F-DC5V", Model::Relay { volts: 5.0, ohms: 125.0, amps: 3.0 }, Pack::Block, "A small one: a 5 V coil of 125 Ω that takes 40 mA, a contact for 3 A."),
+    // ---- Mains transformers, 220 V to a low voltage.
+    unit("220/6V 500mA", transformer(6.0, 0.5, false), Pack::Core, "220 V to 6 V, 3 VA."),
+    unit("220/9V 1A", transformer(9.0, 1.0, false), Pack::Core, "220 V to 9 V, 9 VA."),
+    unit("220/12V 1A", transformer(12.0, 1.0, false), Pack::Core, "220 V to 12 V at 1 A: rectified and smoothed it gives about 16 V, enough for a 7812."),
+    unit("220/12V 3A", transformer(12.0, 3.0, false), Pack::Core, "220 V to 12 V, 36 VA."),
+    unit("220/15V 1A", transformer(15.0, 1.0, false), Pack::Core, "220 V to 15 V, 15 VA."),
+    unit("220/24V 1A", transformer(24.0, 1.0, false), Pack::Core, "220 V to 24 V, 24 VA."),
+    unit("220/6-0-6V 500mA", transformer(12.0, 0.5, true), Pack::Core, "Two windings of 6 V with their joint brought out: 6 V either side of the middle leg."),
+    unit("220/9-0-9V 1A", transformer(18.0, 1.0, true), Pack::Core, "9 V either side of the middle leg."),
+    unit("220/12-0-12V 1A", transformer(24.0, 1.0, true), Pack::Core, "12 V either side of the middle leg: with two diodes it is a full-wave rectifier, with a bridge it gives plus and minus."),
+    unit("220/12-0-12V 3A", transformer(24.0, 3.0, true), Pack::Core, "12 V either side of the middle leg, 72 VA."),
+    unit("220/15-0-15V 1A", transformer(30.0, 1.0, true), Pack::Core, "15 V either side of the middle leg: for the two rails of op-amps."),
+    // ---- JFETs.
+    unit("2N5457", jfet(true, 3e-3, 1.5), Pack::To92, "N-channel, 3 mA with its gate on its source, shut at -1.5 V: for small signals."),
+    unit("2N5458", jfet(true, 6e-3, 2.5), Pack::To92, "N-channel, 6 mA, shut at -2.5 V."),
+    unit("2N5459", jfet(true, 9e-3, 4.5), Pack::To92, "N-channel, 9 mA, shut at -4.5 V."),
+    unit("J201", jfet(true, 0.6e-3, 0.8), Pack::To92, "N-channel, 0.6 mA, shut at -0.8 V: the one of guitar pedals."),
+    unit("2N3819", jfet(true, 10e-3, 3.0), Pack::To92, "N-channel, 10 mA, shut at -3 V: radio."),
+    unit("MPF102", jfet(true, 10e-3, 3.0), Pack::To92, "N-channel, 10 mA, for radio up to 100 MHz."),
+    unit("BF245B", jfet(true, 10e-3, 2.5), Pack::To92, "N-channel, 10 mA, shut at -2.5 V."),
+    unit("J310", jfet(true, 40e-3, 3.0), Pack::To92, "N-channel, 40 mA: amplifiers for VHF."),
+    unit("2N5460", jfet(false, 3e-3, 2.5), Pack::To92, "P-channel, 3 mA, shut at +2.5 V."),
+    unit("J175", jfet(false, 30e-3, 4.5), Pack::To92, "P-channel, 30 mA: a switch for signals."),
+    // ---- Darlingtons.
+    unit("TIP120", Model::Darlington { npn: true, gain: 2500.0, amps: 5.0, volts: 60.0 }, Pack::To220, "NPN, 60 V and 5 A, with a gain in the thousands: a pin of a board switches a motor through it."),
+    unit("TIP122", Model::Darlington { npn: true, gain: 2500.0, amps: 5.0, volts: 100.0 }, Pack::To220, "The TIP120 for 100 V."),
+    unit("BD679", Model::Darlington { npn: true, gain: 1500.0, amps: 4.0, volts: 80.0 }, Pack::To126, "NPN, 80 V and 4 A."),
+    unit("BC517", Model::Darlington { npn: true, gain: 30_000.0, amps: 1.0, volts: 30.0 }, Pack::To92, "A small one with a gain of thirty thousand: a touch of a finger switches it."),
+    unit("MPSA13", Model::Darlington { npn: true, gain: 10_000.0, amps: 0.5, volts: 30.0 }, Pack::To92, "NPN, 30 V and half an ampere, a gain of ten thousand."),
+    unit("TIP125", Model::Darlington { npn: false, gain: 2500.0, amps: 5.0, volts: 60.0 }, Pack::To220, "PNP, 60 V and 5 A: the other half of a pair with the TIP120."),
+    unit("TIP127", Model::Darlington { npn: false, gain: 2500.0, amps: 5.0, volts: 100.0 }, Pack::To220, "The TIP125 for 100 V."),
+    // ---- Thyristors.
+    unit("2N5061", scr(0.8, 60.0, 100e-6, 2e-3), Pack::To92, "0.8 A, 60 V, fired by 0.1 mA at its gate: straight from a sensor or a pin."),
+    unit("BT169D", scr(0.8, 400.0, 50e-6, 2e-3), Pack::To92, "0.8 A, 400 V, fired by 50 µA."),
+    unit("C106D", scr(4.0, 400.0, 100e-6, 3e-3), Pack::To126, "4 A, 400 V, fired by 0.1 mA."),
+    unit("BT151-500R", scr(12.0, 500.0, 2e-3, 7e-3), Pack::To220, "12 A, 500 V, fired by 2 mA."),
+    unit("TYN612", scr(12.0, 600.0, 5e-3, 15e-3), Pack::To220, "12 A, 600 V, fired by 5 mA."),
+    unit("MAC97A6", triac(0.6, 400.0, 3e-3, 3e-3), Pack::To92, "0.6 A, 400 V, fired by 3 mA either way."),
+    unit("BT136-600E", triac(4.0, 600.0, 5e-3, 5e-3), Pack::To220, "4 A, 600 V, fired by 5 mA: lamps and small motors on the mains."),
+    unit("BT138-600", triac(12.0, 600.0, 15e-3, 15e-3), Pack::To220, "12 A, 600 V, fired by 15 mA."),
+    unit("BTA16-600B", triac(16.0, 600.0, 25e-3, 25e-3), Pack::To220, "16 A, 600 V, its tab insulated from its legs."),
+    unit("DB3", Model::Diac { volts: 32.0 }, Pack::Glass, "Breaks over at 32 V, either way: it fires a TRIAC from a capacitor."),
+    unit("DB4", Model::Diac { volts: 40.0 }, Pack::Glass, "Breaks over at 40 V."),
+    // ---- Optocouplers.
+    unit("PC817", Model::Opto { transfer: 1.0 }, Pack::Dip4, "An LED and a phototransistor facing each other in one case: as much current out as in, and 5000 V between the two sides."),
+    unit("4N25", Model::Opto { transfer: 0.5 }, Pack::Dip4, "Half as much current out as in: the old standard, in a case of six legs."),
+    unit("4N35", Model::Opto { transfer: 1.0 }, Pack::Dip4, "As the 4N25, with as much out as in."),
+    unit("TLP281", Model::Opto { transfer: 1.5 }, Pack::Mini, "A PC817 soldered flat, one and a half times as much out as in."),
+    // ---- Lamps.
+    unit("6V 0.3A", Model::Lamp { volts: 6.0, watts: 1.8 }, Pack::Bulb, "A torch bulb for 6 V: 0.3 A when it is hot, ten times that for the first moment."),
+    unit("2.5V 0.3A", Model::Lamp { volts: 2.5, watts: 0.75 }, Pack::Bulb, "A torch bulb for two cells."),
+    unit("12V 0.1A", Model::Lamp { volts: 12.0, watts: 1.2 }, Pack::Bulb, "A pilot lamp for 12 V."),
+    unit("12V 5W", Model::Lamp { volts: 12.0, watts: 5.0 }, Pack::Bulb, "The tail lamp of a car."),
+    unit("12V 21W", Model::Lamp { volts: 12.0, watts: 21.0 }, Pack::Bulb, "The brake lamp of a car: 1.75 A hot, and a rush of 15 A cold."),
+    unit("220V 25W", Model::Lamp { volts: 220.0, watts: 25.0 }, Pack::Bulb, "A small lamp for the mains."),
+    unit("220V 40W", Model::Lamp { volts: 220.0, watts: 40.0 }, Pack::Bulb, "A lamp for the mains: 0.18 A when it is hot."),
+    unit("220V 100W", Model::Lamp { volts: 220.0, watts: 100.0 }, Pack::Bulb, "A bright lamp for the mains: 0.45 A hot, 5 A for the first moment."),
+    // ---- Fuses.
+    unit("F100mA", Model::Fuse { amps: 0.1, slow: false }, Pack::Glass, "Fast, 100 mA."),
+    unit("F250mA", Model::Fuse { amps: 0.25, slow: false }, Pack::Glass, "Fast, 250 mA."),
+    unit("F500mA", Model::Fuse { amps: 0.5, slow: false }, Pack::Glass, "Fast, 500 mA."),
+    unit("F1A", Model::Fuse { amps: 1.0, slow: false }, Pack::Glass, "Fast, 1 A: it goes within a second at twice that."),
+    unit("F2A", Model::Fuse { amps: 2.0, slow: false }, Pack::Glass, "Fast, 2 A."),
+    unit("F5A", Model::Fuse { amps: 5.0, slow: false }, Pack::Glass, "Fast, 5 A."),
+    unit("F10A", Model::Fuse { amps: 10.0, slow: false }, Pack::Glass, "Fast, 10 A."),
+    unit("T500mA", Model::Fuse { amps: 0.5, slow: true }, Pack::Glass, "Slow, 500 mA: it lets the rush of a transformer or a motor pass."),
+    unit("T1A", Model::Fuse { amps: 1.0, slow: true }, Pack::Glass, "Slow, 1 A."),
+    unit("T2A", Model::Fuse { amps: 2.0, slow: true }, Pack::Glass, "Slow, 2 A."),
+    // ---- Modules: a sensor on a small board, read over two wires.
+    unit(
+        "GY-521",
+        Model::Motion { small: false },
+        Pack::Breakout,
+        "The MPU-6050 on its usual blue board: three axes of acceleration and three of turning, at address 0x68, or 0x69 with AD0 high. It has its own 3.3 V regulator, so VCC takes 3.3 V or 5 V.",
+    ),
+    unit(
+        "MPU-6050 mini",
+        Model::Motion { small: true },
+        Pack::Breakout,
+        "The same sensor on a board of 15 by 12 mm with six pads: V, G, S (clock), D (data), I (interrupt) and A (address).",
+    ),
+];
+
+/// What stands for a number that this version does not know: a part of a later one.
+static UNKNOWN: UnitDef = unit("?", Model::Fuse { amps: 1.0, slow: false }, Pack::Glass, "A part this version of Kislap does not know.");
+
+/// The part of this number, whatever the case of its letters.
+pub fn find(number: &str) -> Option<&'static UnitDef> {
+    UNITS.iter().find(|def| def.number.eq_ignore_ascii_case(number))
+}
+
+/// The part of this number, or what stands for one that is not known.
+pub fn def(number: &str) -> &'static UnitDef {
+    find(number).unwrap_or(&UNKNOWN)
+}
+
+// ---- Where the pins of each family are on its symbol.
+
+static PINS_REG: [PinDef; 3] = [pin(-3, 0, "IN"), pin(3, 0, "OUT"), pin(0, 2, "GND")];
+static PINS_REG_ADJ: [PinDef; 3] = [pin(-3, 0, "IN"), pin(3, 0, "OUT"), pin(0, 2, "ADJ")];
+static PINS_REG_EN: [PinDef; 4] = [pin(-3, 0, "IN"), pin(3, 0, "OUT"), pin(0, 2, "GND"), pin(-3, 1, "EN")];
+/// The legs of a 555 in the order they are numbered, 1 to 8, each where a schematic has
+/// it: what times it on the left, its supply above, ground below, its output on the right.
+/// Wired so, its usual circuits are drawn without one wire crossing another. On the board it
+/// is the chip it is, with its legs in two rows.
+static PINS_TIMER: [PinDef; 8] = [
+    pin(-1, 5, "GND"),
+    pin(-4, 2, "TRIG"),
+    pin(4, 0, "OUT"),
+    pin(-1, -5, "RESET"),
+    pin(1, 5, "CTRL"),
+    pin(-4, 0, "THRES"),
+    pin(-4, -2, "DISCH"),
+    pin(1, -5, "VCC"),
+];
+static PINS_COMPARE: [PinDef; 5] = [pin(-3, 1, "IN+"), pin(-3, -1, "IN-"), pin(3, 0, "OUT"), pin(0, -2, "V+"), pin(0, 2, "V-")];
+static PINS_BRIDGE: [PinDef; 4] = [pin(-3, 0, "~"), pin(3, 0, "~"), pin(0, -3, "+"), pin(0, 3, "-")];
+static PINS_RELAY: [PinDef; 5] = [pin(-3, -1, "A1"), pin(-3, 1, "A2"), pin(0, 3, "COM"), pin(3, -1, "NO"), pin(3, 1, "NC")];
+static PINS_TRAFO: [PinDef; 4] = [pin(-3, -2, "P1"), pin(-3, 2, "P2"), pin(3, -2, "S1"), pin(3, 2, "S2")];
+static PINS_TRAFO_TAP: [PinDef; 5] = [pin(-3, -2, "P1"), pin(-3, 2, "P2"), pin(3, -2, "S1"), pin(3, 2, "S2"), pin(3, 0, "CT")];
+static PINS_NJFET: [PinDef; 3] = [pin(1, -2, "drain"), pin(-2, 0, "gate"), pin(1, 2, "source")];
+static PINS_PJFET: [PinDef; 3] = [pin(1, 2, "drain"), pin(-2, 0, "gate"), pin(1, -2, "source")];
+static PINS_NPAIR: [PinDef; 3] = [pin(1, -2, "collector"), pin(-2, 0, "base"), pin(1, 2, "emitter")];
+static PINS_PPAIR: [PinDef; 3] = [pin(1, 2, "collector"), pin(-2, 0, "base"), pin(1, -2, "emitter")];
+static PINS_SCR: [PinDef; 3] = [pin(-2, 0, "anode"), pin(2, 0, "cathode"), pin(1, 2, "gate")];
+static PINS_TRIAC: [PinDef; 3] = [pin(-2, 0, "MT2"), pin(2, 0, "MT1"), pin(1, 2, "gate")];
+static PINS_TWO: [PinDef; 2] = [pin(-2, 0, "A"), pin(2, 0, "B")];
+static PINS_OPTO: [PinDef; 4] = [pin(-3, -1, "anode"), pin(-3, 1, "cathode"), pin(3, -1, "collector"), pin(3, 1, "emitter")];
+/// The pins of a GY-521 in the order they stand on it, each where a schematic has it: the
+/// supply above, ground below, the bus on the left, what it tells and is told on the right.
+static PINS_MOTION: [PinDef; 8] = [
+    pin(0, -4, "VCC"),
+    pin(0, 4, "GND"),
+    pin(-4, -1, "SCL"),
+    pin(-4, 1, "SDA"),
+    pin(4, 2, "XDA"),
+    pin(4, 1, "XCL"),
+    pin(4, -1, "AD0"),
+    pin(4, -2, "INT"),
+];
+static PINS_MOTION_SMALL: [PinDef; 6] = [pin(0, -4, "VCC"), pin(0, 4, "GND"), pin(-4, -1, "SCL"), pin(-4, 1, "SDA"), pin(4, -1, "INT"), pin(4, 1, "AD0")];
+
+// Which pin is which, by name, for what wires the parts and what reads them.
+pub const REG_IN: usize = 0;
+pub const REG_OUT: usize = 1;
+pub const REG_REF: usize = 2;
+pub const REG_EN: usize = 3;
+pub const TIMER_GND: usize = 0;
+pub const TIMER_TRIG: usize = 1;
+pub const TIMER_OUT: usize = 2;
+pub const TIMER_RESET: usize = 3;
+pub const TIMER_CTRL: usize = 4;
+pub const TIMER_THRES: usize = 5;
+pub const TIMER_DISCH: usize = 6;
+pub const TIMER_VCC: usize = 7;
+pub const RELAY_COM: usize = 2;
+pub const RELAY_NO: usize = 3;
+pub const RELAY_NC: usize = 4;
+
+// Which of its devices is which, in the order [`build`] makes them.
+/// Of a 555: its output stage, and the transistor on its discharge leg.
+pub const TIMER_STAGE: usize = 7;
+pub const TIMER_DRAIN: usize = 8;
+/// Of a relay: its coil, and its two contacts.
+pub const RELAY_COIL: usize = 0;
+pub const RELAY_MAKE: usize = 1;
+pub const RELAY_BREAK: usize = 2;
+/// Of a thyristor: what switches it, the junction its current passes, and its gate (a
+/// TRIAC has two of each of those, one for each way).
+// The pins of a motion sensor that both of its boards have in the same place, its devices
+// in the order `build` makes them, and the point inside it: what its regulator makes.
+pub const MOTION_VCC: usize = 0;
+pub const MOTION_GND: usize = 1;
+pub const MOTION_SCL: usize = 2;
+pub const MOTION_SDA: usize = 3;
+pub const MOTION_DRIVER: usize = 5;
+pub const MOTION_RAIL: usize = 0;
+
+/// Where the address pin and the interrupt pin of a motion sensor are on its board.
+pub const fn motion_pins(small: bool) -> (usize, usize) {
+    if small {
+        (5, 4)
+    } else {
+        (6, 7)
+    }
+}
+
+pub const LATCH_SWITCH: usize = 0;
+pub const LATCH_PATH: usize = 1;
+pub const SCR_GATE: usize = 2;
+pub const TRIAC_GATE: usize = 3;
+
+impl UnitDef {
+    pub fn family(&self) -> Family {
+        match self.model {
+            Model::Regulator { .. } => Family::Regulator,
+            Model::Timer { .. } => Family::Timer,
+            Model::Comparator { .. } => Family::Comparator,
+            Model::Bridge { .. } => Family::Bridge,
+            Model::Relay { .. } => Family::Relay,
+            Model::Transformer { .. } => Family::Transformer,
+            Model::Jfet { .. } => Family::Jfet,
+            Model::Darlington { .. } => Family::Darlington,
+            Model::Scr { .. } => Family::Scr,
+            Model::Triac { .. } => Family::Triac,
+            Model::Diac { .. } => Family::Diac,
+            Model::Opto { .. } => Family::Opto,
+            Model::Lamp { .. } => Family::Lamp,
+            Model::Fuse { .. } => Family::Fuse,
+            Model::Motion { .. } => Family::Module,
+        }
+    }
+
+    pub fn pins(&self) -> &'static [PinDef] {
+        match self.model {
+            Model::Regulator { enable: true, .. } => &PINS_REG_EN,
+            Model::Regulator { adjustable: true, .. } => &PINS_REG_ADJ,
+            Model::Regulator { .. } => &PINS_REG,
+            Model::Timer { .. } => &PINS_TIMER,
+            Model::Comparator { .. } => &PINS_COMPARE,
+            Model::Bridge { .. } => &PINS_BRIDGE,
+            Model::Relay { .. } => &PINS_RELAY,
+            Model::Transformer { tapped: true, .. } => &PINS_TRAFO_TAP,
+            Model::Transformer { .. } => &PINS_TRAFO,
+            Model::Jfet { n_channel: true, .. } => &PINS_NJFET,
+            Model::Jfet { .. } => &PINS_PJFET,
+            Model::Darlington { npn: true, .. } => &PINS_NPAIR,
+            Model::Darlington { .. } => &PINS_PPAIR,
+            Model::Scr { .. } => &PINS_SCR,
+            Model::Triac { .. } => &PINS_TRIAC,
+            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } => &PINS_TWO,
+            Model::Opto { .. } => &PINS_OPTO,
+            Model::Motion { small: true } => &PINS_MOTION_SMALL,
+            Model::Motion { .. } => &PINS_MOTION,
+        }
+    }
+
+    /// What it is called, as the head of its panel.
+    pub fn title(&self) -> &'static str {
+        match self.model {
+            Model::Regulator { adjustable: true, .. } => "Adjustable regulator",
+            Model::Regulator { negative: true, .. } => "Negative regulator",
+            Model::Regulator { enable: true, .. } => "Regulator with enable",
+            Model::Regulator { .. } => "Voltage regulator",
+            Model::Timer { .. } => "555 timer",
+            Model::Comparator { .. } => "Comparator",
+            Model::Bridge { .. } => "Bridge rectifier",
+            Model::Relay { .. } => "Relay",
+            Model::Transformer { .. } => "Transformer",
+            Model::Jfet { n_channel: true, .. } => "N-channel JFET",
+            Model::Jfet { .. } => "P-channel JFET",
+            Model::Darlington { npn: true, .. } => "NPN Darlington transistor",
+            Model::Darlington { .. } => "PNP Darlington transistor",
+            Model::Scr { .. } => "Thyristor (SCR)",
+            Model::Triac { .. } => "TRIAC",
+            Model::Diac { .. } => "DIAC",
+            Model::Opto { .. } => "Optocoupler",
+            Model::Lamp { .. } => "Lamp",
+            Model::Fuse { .. } => "Fuse",
+            Model::Motion { .. } => "Motion sensor",
+        }
+    }
+
+    /// What it does, in words for someone who has never used one.
+    pub fn plain(&self) -> &'static str {
+        match self.model {
+            Model::Regulator { adjustable: true, .. } => "Makes a steady voltage that two resistors choose, out of a higher one that is not steady.",
+            Model::Regulator { negative: true, .. } => "Makes a steady negative voltage out of a lower one that is not steady.",
+            Model::Regulator { enable: true, .. } => "Makes a steady voltage out of a higher one, and has a leg that switches it on and off.",
+            Model::Regulator { .. } => "Makes a steady voltage out of a higher one that is not steady. What it takes away becomes heat.",
+            Model::Timer { .. } => "A chip that times with a resistor and a capacitor: it blinks, beeps, waits, or stretches a pulse.",
+            Model::Comparator { .. } => "Says which of two voltages is the higher: its output is up when IN+ is above IN-, and down when it is below.",
+            Model::Bridge { .. } => "Four diodes in one case: whichever way the alternating voltage goes in, it comes out the same way round.",
+            Model::Relay { .. } => "A switch that a coil throws: a small current through the coil switches a large one that never touches it.",
+            Model::Transformer { .. } => "Two coils on one core: an alternating voltage on the first appears on the second, lower or higher by the ratio of their turns.",
+            Model::Jfet { .. } => "A transistor that is on by itself: a voltage on its gate pinches the current off. Nothing flows into the gate.",
+            Model::Darlington { .. } => "Two transistors in one case, one feeding the other: a current a thousand times smaller than the load's switches it. It needs 1.3 V at its base, and never goes quite to nothing.",
+            Model::Scr { .. } => "A diode with a trigger: it blocks until its gate is given a little current, then conducts until the current through it stops.",
+            Model::Triac { .. } => "A switch for alternating current: a pulse at its gate turns it on, either way, until the current next passes through nothing.",
+            Model::Diac { .. } => "Blocks either way until the voltage across it reaches its own, then conducts suddenly: it fires a TRIAC.",
+            Model::Opto { .. } => "A light and something that sees it in one case: a signal crosses from one circuit to another with no wire between them.",
+            Model::Lamp { .. } => "A filament that glows. Cold, it has a tenth of the resistance it has hot.",
+            Model::Fuse { .. } => "A thin wire that melts when too much current passes, before something dearer does.",
+            Model::Motion { .. } => "Feels which way is down and how it is shaken and turned: an accelerometer and a gyroscope in one chip, the MPU-6050. A board reads it over two wires.",
+        }
+    }
+
+    /// The letters its name on the board begins with.
+    pub fn prefix(&self) -> &'static str {
+        match self.family() {
+            Family::Regulator | Family::Timer | Family::Comparator | Family::Opto | Family::Module => "U",
+            Family::Bridge => "BR",
+            Family::Relay => "K",
+            Family::Transformer => "T",
+            Family::Jfet | Family::Darlington | Family::Scr | Family::Triac => "Q",
+            Family::Diac => "D",
+            Family::Lamp => "LA",
+            Family::Fuse => "F",
+        }
+    }
+
+    /// What is written beside its symbol.
+    pub fn value(&self) -> String {
+        match self.model {
+            Model::Transformer { primary, secondary, tapped: false, .. } => {
+                format!("{} : {}", format_si(primary, "V"), format_si(secondary, "V"))
+            }
+            Model::Transformer { primary, secondary, .. } => {
+                let half = format_si(0.5 * secondary, "V");
+                format!("{} : {}-0-{}", format_si(primary, "V"), half.trim_end_matches(" V"), half)
+            }
+            Model::Lamp { volts, watts } => format!("{} {}", format_si(volts, "V"), format_si(watts, "W")),
+            Model::Fuse { amps, slow } => format!("{} {}", if slow { "slow" } else { "fast" }, format_si(amps, "A")),
+            // What it is stands on its board.
+            Model::Motion { .. } => String::new(),
+            _ => self.number.to_owned(),
+        }
+    }
+
+    /// The outline of its symbol in its own coordinates: min x, min y, max x, max y.
+    pub fn body(&self) -> [f32; 4] {
+        match self.family() {
+            Family::Regulator => [-2.0, -1.1, 2.0, 1.4],
+            Family::Timer => [-3.0, -4.0, 3.0, 4.0],
+            Family::Comparator => [-2.1, -1.9, 2.1, 1.9],
+            Family::Bridge => [-2.0, -2.0, 2.0, 2.0],
+            Family::Relay => [-2.3, -2.0, 2.3, 2.2],
+            Family::Transformer => [-2.0, -2.6, 2.0, 2.6],
+            Family::Jfet | Family::Darlington => [-1.2, -1.6, 1.7, 1.6],
+            Family::Scr | Family::Triac => [-1.2, -1.0, 1.2, 1.6],
+            Family::Diac => [-1.0, -0.9, 1.0, 0.9],
+            Family::Opto => [-2.0, -1.8, 2.0, 1.8],
+            Family::Lamp => [-1.0, -1.0, 1.0, 1.0],
+            Family::Fuse => [-1.2, -0.5, 1.2, 0.5],
+            Family::Module => [-3.0, -3.0, 3.0, 3.0],
+        }
+    }
+
+    /// How it heats up, for a part that can get too hot.
+    pub fn thermal(&self) -> Option<Thermal> {
+        let pack = match self.pack {
+            Pack::To220 => 55.0,
+            Pack::To126 => 100.0,
+            Pack::To92 => 200.0,
+            Pack::Sot223 => 90.0,
+            Pack::Sot23 | Pack::Mini => 250.0,
+            Pack::Dip8 | Pack::Dip4 => 100.0,
+            Pack::Round | Pack::Flat => 40.0,
+            Pack::Square => 12.0,
+            Pack::Block => 60.0,
+            Pack::Core | Pack::Bulb | Pack::Glass | Pack::Breakout => 100.0,
+        };
+        let spec = |kelvin_per_watt: f64, rated_c: f64, fail_c: f64| {
+            Some(Thermal {
+                kelvin_per_watt,
+                rated_c,
+                fail_c,
+            })
+        };
+        match self.model {
+            // It shuts itself down before it burns: see `Shut` in `unitlive.rs`.
+            Model::Regulator { .. } => spec(pack, 125.0, f64::INFINITY),
+            Model::Timer { .. } | Model::Comparator { .. } | Model::Opto { .. } => spec(pack, 100.0, 170.0),
+            Model::Bridge { .. } => spec(pack, 125.0, 190.0),
+            Model::Relay { .. } => spec(pack, 85.0, 155.0),
+            // The larger it is, the more it can give off: about 40 degrees of rise at its
+            // full load, whatever its size.
+            Model::Transformer { .. } => spec(40.0 / self.copper_watts().max(0.05), 100.0, 150.0),
+            Model::Jfet { .. } => spec(350.0, 125.0, 175.0),
+            Model::Darlington { .. } => spec(pack, 125.0, 175.0),
+            Model::Scr { .. } | Model::Triac { .. } => spec(pack, 110.0, 175.0),
+            Model::Diac { .. } => spec(300.0, 110.0, 175.0),
+            // A lamp is meant to be hot, and a fuse to melt: each ends in its own way.
+            Model::Lamp { .. } | Model::Fuse { .. } => None,
+            Model::Motion { .. } => spec(120.0, 85.0, 150.0),
+        }
+    }
+
+    /// What a transformer is to the solver: turns of its first winding for each turn of
+    /// its second, the ohms of the first and of the second winding, and the henries that
+    /// take its magnetising current.
+    pub fn windings(&self) -> (f64, f64, f64, f64) {
+        let Model::Transformer { primary, secondary, amps, .. } = self.model else {
+            return (1.0, 0.0, 0.0, 1.0);
+        };
+        let va = secondary * amps;
+        // How far its voltage falls from no load to full load: a small one a fifth, a
+        // large one a fourteenth.
+        let sag = if va <= 5.0 {
+            0.20
+        } else if va <= 15.0 {
+            0.15
+        } else if va <= 40.0 {
+            0.10
+        } else {
+            0.07
+        };
+        let open = secondary * (1.0 + sag);
+        let ratio = primary / open;
+        // The fall is the current through the wire of both windings, half of it in each.
+        let second_ohms = 0.5 * sag * secondary / amps;
+        let first_ohms = second_ohms * ratio * ratio;
+        // What magnetises the core is about a third of the full current of the first winding.
+        let magnetising = 0.3 * va / primary;
+        let henries = primary / magnetising / (std::f64::consts::TAU * 60.0);
+        (ratio, first_ohms, second_ohms, henries)
+    }
+
+    /// The heat in the wire of a transformer at its full load, W.
+    fn copper_watts(&self) -> f64 {
+        let Model::Transformer { amps, .. } = self.model else {
+            return 1.0;
+        };
+        let (_, _, second_ohms, _) = self.windings();
+        // As much again in the first winding.
+        2.0 * amps * amps * second_ohms
+    }
+
+    /// The resistance of a lamp's filament hot and cold, Ω.
+    pub fn filament(&self) -> (f64, f64) {
+        let Model::Lamp { volts, watts } = self.model else {
+            return (1.0, 1.0);
+        };
+        let hot = volts * volts / watts;
+        (hot, hot / 12.0)
+    }
+
+    /// The resistance of a fuse's wire, Ω.
+    pub fn fuse_ohms(&self) -> f64 {
+        let Model::Fuse { amps, .. } = self.model else {
+            return 0.1;
+        };
+        0.1 / amps.powf(1.5)
+    }
+
+    /// The pins that are joined inside it by something that conducts, group by group: the
+    /// two sides of a transformer, a relay or an optocoupler have nothing between them.
+    pub fn sides(&self) -> &'static [&'static [usize]] {
+        match self.model {
+            Model::Transformer { tapped: true, .. } => &[&[0, 1], &[2, 3, 4]],
+            Model::Transformer { .. } | Model::Opto { .. } => &[&[0, 1], &[2, 3]],
+            Model::Relay { .. } => &[&[0, 1], &[2, 3, 4]],
+            Model::Regulator { enable: true, .. } => &[&[0, 1, 2, 3]],
+            Model::Timer { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
+            Model::Comparator { .. } => &[&[0, 1, 2, 3, 4]],
+            Model::Bridge { .. } => &[&[0, 1, 2, 3]],
+            Model::Regulator { .. } | Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => &[&[0, 1, 2]],
+            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } => &[&[0, 1]],
+            Model::Motion { small: true } => &[&[0, 1, 2, 3, 4, 5]],
+            Model::Motion { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
+        }
+    }
+
+    /// The pin that is its ground, if it has one: what its voltages are reckoned from
+    /// when nothing else says.
+    pub fn ground(&self) -> Option<usize> {
+        match self.model {
+            Model::Regulator { adjustable: false, .. } => Some(REG_REF),
+            Model::Timer { .. } => Some(TIMER_GND),
+            Model::Motion { .. } => Some(MOTION_GND),
+            _ => None,
+        }
+    }
+
+    /// Whether a pin of it that is joined to nothing is something to be told about.
+    pub fn open_matters(&self) -> bool {
+        !matches!(self.model, Model::Timer { .. } | Model::Relay { .. } | Model::Transformer { tapped: true, .. } | Model::Motion { .. })
+    }
+
+    /// What its datasheet says, as lines for its panel: a name, a value, and what it means.
+    pub fn facts(&self) -> Vec<(&'static str, String, &'static str)> {
+        let v = |value: f64| format_si(value, "V");
+        let a = |value: f64| format_si(value, "A");
+        match self.model {
+            Model::Regulator { volts, dropout, limit, own, most, negative, adjustable, enable } => {
+                let sign = if negative { -1.0 } else { 1.0 };
+                let mut facts = vec![
+                    if adjustable {
+                        ("Reference", v(sign * volts), "What it holds between OUT and ADJ. Two resistors multiply it: Vout = 1.25 V × (1 + R2 / R1).")
+                    } else {
+                        ("Output", v(sign * volts), "The voltage it holds at OUT.")
+                    },
+                    ("Headroom", v(dropout), "How far IN has to be beyond OUT. With less it falls out of regulation, and OUT follows IN down."),
+                    ("Most current", a(limit), "It lets no more through: past it the output voltage falls."),
+                    ("For itself", a(own), if adjustable { "What flows out of its ADJ leg." } else { "What it draws with nothing connected: it flows out of its GND leg." }),
+                    ("Most input", v(sign * most), "A higher voltage at IN destroys it."),
+                ];
+                if enable {
+                    facts.push(("Enable", "above 1.5 V".to_owned(), "EN above 1.5 V switches it on, below 0.4 V off. Left open it is off: tie it to IN if it is not used."));
+                }
+                facts
+            }
+            Model::Timer { cmos, least, most } => vec![
+                ("Supply", format!("{} to {}", v(least), v(most)), "The voltage between VCC and GND it works with."),
+                (
+                    "Thresholds",
+                    "1/3 and 2/3".to_owned(),
+                    "TRIG below a third of the supply sets the output high; THRES above two thirds sets it low again.",
+                ),
+                (
+                    "Output",
+                    if cmos { "10 mA up, 100 mA down" } else { "200 mA" }.to_owned(),
+                    if cmos { "It reaches both rails with a light load." } else { "High, it is about 1.4 V below the supply." },
+                ),
+                (
+                    "For itself",
+                    if cmos { "0.17 mA" } else { "3 mA at 5 V" }.to_owned(),
+                    "What it draws with nothing on its output.",
+                ),
+            ],
+            Model::Comparator { open, sink, seconds, least, most } => vec![
+                ("Supply", format!("{} to {}", v(least), v(most)), "Between V+ and V-."),
+                (
+                    "Output",
+                    if open { format!("open collector, {}", a(sink)) } else { format!("both ways, {}", a(sink)) },
+                    if open { "It only pulls down. A resistor from OUT up to a supply makes the high level." } else { "It drives high and low by itself." },
+                ),
+                ("Answers in", format_si(seconds, "s"), "How long its output takes to follow its inputs."),
+            ],
+            Model::Bridge { amps, volts } => vec![
+                ("Current", a(amps), "The most it rectifies, averaged."),
+                ("Blocks", v(volts), "The most each diode stands the wrong way round."),
+                ("Drops", "about 2 V".to_owned(), "Two of its diodes are in the path at any moment: what comes out is two diode drops less than what goes in."),
+            ],
+            Model::Relay { volts, ohms, amps } => vec![
+                ("Coil", format!("{}, {}", v(volts), format_si(ohms, "Ω")), "The voltage the coil is made for, and the resistance of its wire."),
+                ("Coil current", a(volts / ohms), "More than a pin of a chip can give: it is switched with a transistor."),
+                ("Pulls in at", v(0.75 * volts), "From three quarters of its voltage the contact changes over."),
+                ("Lets go at", v(0.15 * volts), "It holds on down to a few tenths of its voltage."),
+                ("Contact", a(amps), "The most the contact switches."),
+            ],
+            Model::Transformer { primary, secondary, amps, tapped } => {
+                let (ratio, first_ohms, second_ohms, _) = self.windings();
+                vec![
+                    ("First winding", v(primary), "What it is made to be connected to, as a meter reads it."),
+                    (
+                        "Second winding",
+                        if tapped { format!("{} + {}", v(0.5 * secondary), v(0.5 * secondary)) } else { v(secondary) },
+                        "With the full load on, as a meter reads it. The peaks are 1.41 times higher.",
+                    ),
+                    ("Full load", a(amps), "The most it is made to give."),
+                    ("Without load", v(primary / ratio), "With nothing connected the second winding gives more: its wire drops nothing yet."),
+                    ("Turns", format!("{ratio:.1} to 1"), "Turns of the first winding for each turn of the second."),
+                    ("Wire", format!("{} and {}", format_si(first_ohms, "Ω"), format_si(second_ohms, "Ω")), "The resistance of the first and of the second winding."),
+                ]
+            }
+            Model::Jfet { idss, pinch, n_channel } => vec![
+                ("IDSS", a(idss), "The current through it with the gate joined to the source: the most it passes."),
+                (
+                    "Pinch-off",
+                    v(if n_channel { -pinch } else { pinch }),
+                    "The voltage from gate to source that shuts it. Between nothing and this, ID = IDSS × (1 - VGS / VP)².",
+                ),
+            ],
+            Model::Darlington { gain, amps, volts, .. } => vec![
+                ("Gain", format!("about {gain:.0}"), "The current it switches for each ampere into its base: the gains of its two transistors multiplied."),
+                ("Current", a(amps), "The most its collector carries."),
+                ("Stands", v(volts), "The most between collector and emitter while it is off."),
+                ("Base", "1.3 V".to_owned(), "Two junctions in a row: it needs twice the 0.65 V of one transistor before it conducts."),
+                ("Fully on", "about 0.9 V".to_owned(), "It cannot go lower: its first transistor needs that much to keep working. At 2 A that is nearly 2 W of heat."),
+            ],
+            Model::Scr { amps, volts, gate, hold } | Model::Triac { amps, volts, gate, hold } => vec![
+                ("Current", a(amps), "The most it carries."),
+                ("Blocks", v(volts), "The most it stands while it is off."),
+                ("Fires at", a(gate), "The gate current that turns it on."),
+                ("Holds down to", a(hold), "Below this current through it, it lets go and is off again."),
+            ],
+            Model::Diac { volts } => vec![
+                ("Breaks over at", v(volts), "Either way. Below it, it passes nothing."),
+                ("Then", v(volts - 8.0), "Once it conducts, the voltage across it falls back to about this."),
+            ],
+            Model::Opto { transfer } => vec![
+                ("Transfer", format!("{:.0} %", 100.0 * transfer), "The current of its transistor for the current through its LED."),
+                ("LED", "1.2 V".to_owned(), "An infrared LED: it needs a resistor, as every LED does."),
+                ("Between the sides", "5000 V".to_owned(), "What the gap between the LED and the transistor stands."),
+            ],
+            Model::Lamp { volts, watts } => {
+                let (hot, cold) = self.filament();
+                vec![
+                    ("Made for", format!("{}, {}", v(volts), format_si(watts, "W")), "The voltage at which it gives its light and lasts."),
+                    ("Hot", format!("{}, {}", format_si(hot, "Ω"), a(volts / hot)), "Its resistance and its current while it glows."),
+                    ("Cold", format!("{}, {}", format_si(cold, "Ω"), a(volts / cold)), "For the first moment after it is switched on: the rush that welds contacts and trips supplies."),
+                ]
+            }
+            Model::Fuse { amps, slow } => vec![
+                ("Rated", a(amps), "It carries this for ever."),
+                (
+                    "Melts",
+                    if slow { "slowly".to_owned() } else { "fast".to_owned() },
+                    if slow { "It stands several times its current for a moment: the rush of a motor or a transformer." } else { "At twice its current it is gone within a second." },
+                ),
+                ("Wire", format_si(self.fuse_ohms(), "Ω"), "Its own resistance: it drops a little even when whole."),
+            ],
+            Model::Motion { .. } => vec![
+                ("Supply", "3.3 V or 5 V".to_owned(), "At VCC. A regulator on the board makes the 3.3 V the chip runs on, and the chip takes 3.9 mA of it."),
+                ("Address", "0x68 or 0x69".to_owned(), "What it answers to on the bus: 0x68 with AD0 low, as a resistor on the board holds it, and 0x69 with AD0 high. Two of them can share one bus."),
+                ("Bus", "I2C, to 400 kHz".to_owned(), "SCL is the clock and SDA the data. Each has a resistor of 4.7 kΩ up to 3.3 V on the board."),
+                ("Acceleration", "±2, 4, 8 or 16 g".to_owned(), "A sketch chooses the range. At ±2 g one g is 16 384 counts. Lying flat it reads one g on Z: that is gravity."),
+                ("Turning", "±250 to ±2000 °/s".to_owned(), "At ±250 degrees a second, one degree a second is 131 counts."),
+                ("Samples", "4 to 8000 a second".to_owned(), "1000 a second with its filter on, divided by one more than its register 0x19 holds."),
+                ("Buffer", "1024 bytes".to_owned(), "It keeps its samples until they are read. When it is full the oldest are lost."),
+                ("INT", "a pulse of 50 µs".to_owned(), "It goes high for a moment each time a sample is ready, when a sketch asks for that."),
+                ("Clock", "within 1 %".to_owned(), "Its own, not the board's: two of them never sample at quite the same rate."),
+            ],
+        }
+    }
+}
+
+// ---- What a unit is to the solver.
+
+/// Where a leg of a device of the solver goes: to a pin of the part, or to a point inside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum At {
+    Pin(usize),
+    Inner(usize),
+}
+
+/// What [`build`] has made of a part: its devices, in an order its family fixes, and the
+/// points inside it.
+#[derive(Clone, Debug, Default)]
+pub struct Built {
+    pub devices: Vec<usize>,
+    /// The solver's nodes of the points inside it.
+    pub inner: Vec<usize>,
+    /// For each pin of the part, the devices that end there: (device, which of its pins).
+    pub attached: Vec<Vec<(usize, usize)>>,
+}
+
+struct Recipe<'a> {
+    circuit: &'a mut Circuit,
+    nodes: &'a [usize],
+    built: Built,
+}
+
+impl Recipe<'_> {
+    fn inner(&mut self) -> At {
+        self.built.inner.push(self.circuit.node());
+        At::Inner(self.built.inner.len() - 1)
+    }
+
+    fn add(&mut self, kind: DeviceKind, at: &[At]) -> usize {
+        let nodes: Vec<usize> = at
+            .iter()
+            .map(|place| match place {
+                At::Pin(pin) => self.nodes[*pin],
+                At::Inner(inner) => self.built.inner[*inner],
+            })
+            .collect();
+        let device = self.circuit.add(kind, &nodes);
+        for (leg, place) in at.iter().enumerate() {
+            if let At::Pin(pin) = place {
+                self.built.attached[*pin].push((device, leg));
+            }
+        }
+        self.built.devices.push(device);
+        device
+    }
+
+    fn resistor(&mut self, ohms: f64, a: At, b: At) -> usize {
+        self.add(DeviceKind::Resistor { ohms }, &[a, b])
+    }
+}
+
+/// What a thyristor that is off still lets through, Ω.
+pub const LATCH_OPEN: f64 = 1e8;
+/// The resistance of a thyristor that is on, beside the drop of its junction, Ω.
+pub const LATCH_SHUT: f64 = 0.01;
+/// What an open contact of a relay still lets through, and what a closed one has, Ω.
+pub const CONTACT_OPEN: f64 = 1e10;
+pub const CONTACT_SHUT: f64 = 0.03;
+
+/// The diodes of a bridge for so many amperes: the larger, the more junction.
+fn bridge_diode(amps: f64, volts: f64) -> DiodeModel {
+    DiodeModel {
+        is: 7e-9 * amps,
+        n: 1.8,
+        rs: 0.04 / amps,
+        bv: volts,
+    }
+}
+
+/// The junction of a thyristor that is on: about a volt and a quarter at its current.
+fn latch_diode(amps: f64, volts: f64) -> DiodeModel {
+    DiodeModel {
+        is: 1e-10 * amps,
+        n: 2.0,
+        rs: 0.3 / amps,
+        bv: volts,
+    }
+}
+
+/// The gate of a thyristor: a junction with some resistance before it.
+fn gate_diode() -> DiodeModel {
+    DiodeModel {
+        is: 1e-12,
+        n: 1.5,
+        rs: 30.0,
+        bv: 10.0,
+    }
+}
+
+/// The regulator of the solver for a part number.
+pub fn regulator_model(model: &Model) -> Option<RegModel> {
+    let Model::Regulator { volts, dropout, limit, own, negative, enable, .. } = *model else {
+        return None;
+    };
+    Some(RegModel {
+        volts,
+        dropout,
+        limit,
+        quiescent: own,
+        negative,
+        // One without the leg is always on.
+        enable: if enable { 1.2 } else { f64::NEG_INFINITY },
+        // From no load to all it gives, its output falls by about thirty millivolts,
+        // whatever its size.
+        ohms: 0.03 / limit,
+        ..RegModel::fixed(volts)
+    })
+}
+
+/// What the output of a 555 is to the solver at a supply voltage: volts behind ohms.
+pub fn timer_output(cmos: bool, high: bool, supply: f64) -> (f64, f64) {
+    match (cmos, high) {
+        // A bipolar one loses two junctions on the way up.
+        (false, true) => ((supply - 1.4).max(0.0), 10.0),
+        (false, false) => (0.05, 8.0),
+        (true, true) => (supply, 60.0),
+        (true, false) => (0.0, 12.0),
+    }
+}
+
+/// Puts a part into the circuit. `nodes` are the solver's nodes of its pins. A burnt part
+/// is left out: its pins are joined to nothing.
+pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit) -> Built {
+    use At::Pin;
+    let mut r = Recipe {
+        circuit,
+        nodes,
+        built: Built {
+            attached: vec![Vec::new(); nodes.len()],
+            ..Built::default()
+        },
+    };
+    if burnt || nodes.len() != def.pins().len() {
+        return r.built;
+    }
+    match def.model {
+        Model::Regulator { enable, .. } => {
+            let model = regulator_model(&def.model).unwrap_or_else(|| RegModel::fixed(5.0));
+            let switch = if enable { Pin(REG_EN) } else { Pin(REG_IN) };
+            r.add(DeviceKind::Regulator(model), &[Pin(REG_IN), Pin(REG_OUT), Pin(REG_REF), switch]);
+        }
+        Model::Timer { cmos, .. } => {
+            let (gnd, vcc, ctrl) = (Pin(TIMER_GND), Pin(TIMER_VCC), Pin(TIMER_CTRL));
+            // The three equal resistors it is named after: 5 kΩ each in the bipolar one.
+            let each = if cmos { 100_000.0 } else { 5000.0 };
+            let third = r.inner();
+            r.resistor(each, vcc, ctrl);
+            r.resistor(each, ctrl, third);
+            r.resistor(each, third, gnd);
+            // What the rest of it draws.
+            r.resistor(if cmos { 33_000.0 } else { 1800.0 }, vcc, gnd);
+            // What its inputs take: next to nothing, and it keeps them from floating.
+            r.resistor(20e6, Pin(TIMER_THRES), gnd);
+            r.resistor(10e6, Pin(TIMER_TRIG), vcc);
+            r.resistor(100_000.0, Pin(TIMER_RESET), vcc);
+            // Its output stage, low to begin with, and the transistor on its discharge leg.
+            let (volts, ohms) = timer_output(cmos, false, 0.0);
+            r.add(
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(volts),
+                    series_ohms: ohms,
+                },
+                &[Pin(TIMER_OUT), gnd],
+            );
+            r.add(
+                DeviceKind::Switch {
+                    closed: false,
+                    on_ohms: 12.0,
+                    off_ohms: 1e9,
+                },
+                &[Pin(TIMER_DISCH), gnd],
+            );
+        }
+        Model::Comparator { open, sink, seconds, .. } => {
+            let (plus, minus, out, up, down) = (Pin(0), Pin(1), Pin(2), Pin(3), Pin(4));
+            let slew = 5.0 / seconds.max(1e-9);
+            let amplifier = |limit: f64, drop: f64| OpAmpModel {
+                gain: 2e5,
+                gbw: 50.0 / seconds.max(1e-9),
+                slew,
+                rin: 1e9,
+                rout: if open { 1000.0 } else { 40.0 },
+                drop_high: drop,
+                drop_low: 0.02,
+                i_limit: limit,
+                i_quiescent: 0.25e-3,
+            };
+            if open {
+                // An amplifier, turned round, that feeds the base of a transistor whose
+                // collector is the output: IN- above IN+ switches the transistor on. The
+                // amplifier gives the base only so much that the collector sinks its
+                // current and no more.
+                let base = r.inner();
+                r.add(DeviceKind::OpAmp(amplifier(sink / 200.0, 1.5)), &[minus, plus, base, up, down]);
+                r.add(
+                    DeviceKind::Bjt(BjtModel {
+                        npn: true,
+                        is: 1e-14,
+                        bf: 200.0,
+                        br: 2.0,
+                        cbe: 5e-12,
+                        cbc: 2e-12,
+                    }),
+                    &[out, base, down],
+                );
+            } else {
+                r.add(DeviceKind::OpAmp(amplifier(sink, 0.03)), &[plus, minus, out, up, down]);
+            }
+        }
+        Model::Bridge { amps, volts } => {
+            let diode = DeviceKind::Diode(bridge_diode(amps, volts));
+            // From each alternating leg up to plus, and from minus up to each of them.
+            r.add(diode, &[Pin(0), Pin(2)]);
+            r.add(diode, &[Pin(1), Pin(2)]);
+            r.add(diode, &[Pin(3), Pin(0)]);
+            r.add(diode, &[Pin(3), Pin(1)]);
+        }
+        Model::Relay { ohms, .. } => {
+            // The coil comes up to its current in about two thousandths of a second.
+            r.add(
+                DeviceKind::Inductor {
+                    henries: ohms * 2e-3,
+                    series_ohms: ohms,
+                },
+                &[Pin(0), Pin(1)],
+            );
+            let contact = |closed: bool| DeviceKind::Switch {
+                closed,
+                on_ohms: CONTACT_SHUT,
+                off_ohms: CONTACT_OPEN,
+            };
+            r.add(contact(false), &[Pin(RELAY_COM), Pin(RELAY_NO)]);
+            r.add(contact(true), &[Pin(RELAY_COM), Pin(RELAY_NC)]);
+        }
+        Model::Transformer { tapped, .. } => {
+            let (ratio, first_ohms, second_ohms, henries) = def.windings();
+            let core = r.inner();
+            r.resistor(first_ohms.max(1e-3), Pin(0), core);
+            r.add(
+                DeviceKind::Inductor {
+                    henries,
+                    series_ohms: 0.0,
+                },
+                &[core, Pin(1)],
+            );
+            if tapped {
+                // Two halves, each with half the turns, joined at the middle leg.
+                for (start, end) in [(Pin(2), Pin(4)), (Pin(4), Pin(3))] {
+                    let turn = r.inner();
+                    r.add(DeviceKind::Coupling { ratio: 2.0 * ratio }, &[core, Pin(1), turn, end]);
+                    r.resistor((0.5 * second_ohms).max(1e-3), turn, start);
+                }
+            } else {
+                let turn = r.inner();
+                r.add(DeviceKind::Coupling { ratio }, &[core, Pin(1), turn, Pin(3)]);
+                r.resistor(second_ohms.max(1e-3), turn, Pin(2));
+            }
+        }
+        Model::Jfet { n_channel, idss, pinch } => {
+            let pinch = pinch.max(0.05);
+            // The same square law as a MOSFET that is on with nothing at its gate.
+            r.add(
+                DeviceKind::Mosfet(MosModel {
+                    n_channel,
+                    vth: -pinch,
+                    kp: 2.0 * idss / (pinch * pinch),
+                    lambda: 0.01,
+                    cgs: 4e-12,
+                    cgd: 1.5e-12,
+                }),
+                &[Pin(0), Pin(1), Pin(2)],
+            );
+            // And a gate that is a junction: forwards, it conducts.
+            let junction = DeviceKind::Diode(DiodeModel {
+                is: 1e-14,
+                n: 1.0,
+                rs: 50.0,
+                bv: 40.0,
+            });
+            for channel in [Pin(2), Pin(0)] {
+                if n_channel {
+                    r.add(junction, &[Pin(1), channel]);
+                } else {
+                    r.add(junction, &[channel, Pin(1)]);
+                }
+            }
+        }
+        Model::Darlington { npn, gain, amps, .. } => {
+            // The emitter of the first is the base of the second; their collectors are one.
+            let each = gain.sqrt();
+            let between = r.inner();
+            let transistor = |is: f64, cbe: f64, cbc: f64| {
+                DeviceKind::Bjt(BjtModel {
+                    npn,
+                    is,
+                    bf: each,
+                    br: if npn { 1.0 } else { 4.0 },
+                    cbe,
+                    cbc,
+                })
+            };
+            r.add(transistor(2e-14, 25e-12, 6e-12), &[Pin(0), Pin(1), between]);
+            r.add(transistor(2e-14 * (10.0 * amps).max(1.0), 200e-12, 60e-12), &[Pin(0), between, Pin(2)]);
+            // The two resistors of a power Darlington: they let it switch off cleanly.
+            if amps >= 2.0 {
+                r.resistor(8000.0, Pin(1), between);
+                r.resistor(120.0, between, Pin(2));
+            }
+        }
+        Model::Scr { amps, volts, .. } => {
+            let middle = r.inner();
+            r.add(
+                DeviceKind::Switch {
+                    closed: false,
+                    on_ohms: LATCH_SHUT,
+                    off_ohms: LATCH_OPEN,
+                },
+                &[Pin(0), middle],
+            );
+            r.add(DeviceKind::Diode(latch_diode(amps, volts)), &[middle, Pin(1)]);
+            r.add(DeviceKind::Diode(gate_diode()), &[Pin(2), Pin(1)]);
+        }
+        Model::Triac { amps, .. } => {
+            let middle = r.inner();
+            r.add(
+                DeviceKind::Switch {
+                    closed: false,
+                    on_ohms: LATCH_SHUT,
+                    off_ohms: LATCH_OPEN,
+                },
+                &[Pin(0), middle],
+            );
+            let junction = DeviceKind::Diode(latch_diode(amps, f64::INFINITY));
+            r.add(junction, &[middle, Pin(1)]);
+            r.add(junction, &[Pin(1), middle]);
+            let gate = DeviceKind::Diode(DiodeModel {
+                bv: f64::INFINITY,
+                ..gate_diode()
+            });
+            r.add(gate, &[Pin(2), Pin(1)]);
+            r.add(gate, &[Pin(1), Pin(2)]);
+        }
+        Model::Diac { volts } => {
+            let (middle, between) = (r.inner(), r.inner());
+            r.add(
+                DeviceKind::Switch {
+                    closed: false,
+                    on_ohms: 1.0,
+                    off_ohms: LATCH_OPEN,
+                },
+                &[Pin(0), middle],
+            );
+            // Once it conducts it holds about eight volts less than it broke over at:
+            // two Zener diodes back to back.
+            let holds = DeviceKind::Diode(DiodeModel::zener((volts - 8.7).max(1.0)));
+            r.add(holds, &[between, middle]);
+            r.add(holds, &[between, Pin(1)]);
+        }
+        Model::Opto { transfer } => {
+            r.add(
+                DeviceKind::Opto(OptoModel {
+                    led: DiodeModel::led(1.2),
+                    transfer,
+                }),
+                &[Pin(0), Pin(1), Pin(2), Pin(3)],
+            );
+        }
+        Model::Lamp { .. } => {
+            let (_, cold) = def.filament();
+            r.resistor(cold, Pin(0), Pin(1));
+        }
+        Model::Fuse { .. } => {
+            r.resistor(def.fuse_ohms(), Pin(0), Pin(1));
+        }
+        Model::Motion { small } => {
+            let (vcc, gnd) = (Pin(MOTION_VCC), Pin(MOTION_GND));
+            let (address, interrupt) = motion_pins(small);
+            // The regulator of the board: 3.3 V from whatever VCC is given, with a quarter
+            // of a volt of headroom. On 3.3 V it passes a little less, which the chip stands.
+            let rail = r.inner();
+            let regulator = RegModel {
+                volts: 3.3,
+                dropout: 0.25,
+                limit: 0.15,
+                quiescent: 60e-6,
+                ohms: 0.5,
+                enable: f64::NEG_INFINITY,
+                ..RegModel::fixed(3.3)
+            };
+            r.add(DeviceKind::Regulator(regulator), &[vcc, rail, gnd, vcc]);
+            // What the chip takes while it measures: 3.9 mA.
+            r.resistor(846.0, rail, gnd);
+            // The resistors that hold the two wires of the bus up, and the address pin down.
+            r.resistor(4700.0, Pin(MOTION_SDA), rail);
+            r.resistor(4700.0, Pin(MOTION_SCL), rail);
+            r.resistor(4700.0, Pin(address), gnd);
+            // Its interrupt pin: low until it has something to tell.
+            r.add(
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(0.0),
+                    series_ohms: 100.0,
+                },
+                &[Pin(interrupt), gnd],
+            );
+            if !small {
+                // The two pins for a second sensor behind it: nothing drives them here.
+                r.resistor(10e6, Pin(4), rail);
+                r.resistor(10e6, Pin(5), rail);
+            }
+        }
+    }
+    r.built
+}
+
+// ---- What a unit is doing, in a line.
+
+use crate::doing::{Doing, Mood};
+use crate::symbols::PartLive;
+
+fn works(says: impl Into<String>) -> Option<Doing> {
+    Some(Doing {
+        mood: Mood::Works,
+        says: says.into(),
+    })
+}
+
+fn rests(says: impl Into<String>) -> Option<Doing> {
+    Some(Doing {
+        mood: Mood::Rests,
+        says: says.into(),
+    })
+}
+
+fn wrong(says: impl Into<String>) -> Option<Doing> {
+    Some(Doing {
+        mood: Mood::Wrong,
+        says: says.into(),
+    })
+}
+
+/// What the part is doing right now; and when it does nothing, why, and what would make it.
+pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
+    const FLOWS: f64 = 1e-6;
+    let volts = |pin: usize| f64::from(live.volts[pin]);
+    let amps = |pin: usize| f64::from(live.amps[pin]);
+    let v = |value: f64| format_si(value, "V");
+    let a = |value: f64| format_si(value, "A");
+    match def.model {
+        Model::Regulator { volts: rated, dropout, limit, own, negative, adjustable, enable, .. } => {
+            let sign = if negative { -1.0 } else { 1.0 };
+            let input = sign * (volts(REG_IN) - volts(REG_REF));
+            let output = sign * (volts(REG_OUT) - volts(REG_REF));
+            let passes = sign * -amps(REG_OUT);
+            if live.unit[7] > 0.5 {
+                return wrong(
+                    "Shut down by its own heat. It starts again when it has cooled, and shuts down again: it was turning more into heat than its case gives off. Lower the voltage at its input, draw less, or use a switching regulator.",
+                );
+            }
+            if input < 0.5 {
+                return rests("Nothing at its input: it gives nothing.");
+            }
+            if enable && volts(REG_EN) - volts(REG_REF) < 1.0 {
+                return rests(format!(
+                    "Switched off: its EN leg is at {}. Above 1.5 V it is on. Left open it is off: join EN to IN if you do not use it.",
+                    v(volts(REG_EN) - volts(REG_REF))
+                ));
+            }
+            // What it takes away from what it passes, and what it draws for itself.
+            let heat = format_si((input - output).max(0.0) * passes.max(0.0) + input.max(0.0) * own, "W");
+            if (output - rated).abs() <= 0.03 * rated {
+                let what = if adjustable {
+                    format!("Holding {} between OUT and ADJ, as it should, and passing {}.", v(sign * output), a(passes))
+                } else {
+                    format!("Holding {} and passing {}. With the {} it takes away, it gives off {} of heat.", v(sign * output), a(passes), v(input - output), heat)
+                };
+                return if live.stressed {
+                    wrong(format!("{what} It is getting too hot: lower its input voltage, or draw less."))
+                } else {
+                    works(what)
+                };
+            }
+            if output > 1.03 * rated {
+                return wrong(format!(
+                    "Its output is at {}, beyond the {} it holds: something else is driving that point.",
+                    v(sign * output),
+                    v(sign * rated)
+                ));
+            }
+            if passes >= 0.93 * limit {
+                return wrong(format!(
+                    "Overloaded: {} is all it gives, and its output has fallen to {}. Draw less, or use one made for more.",
+                    a(passes),
+                    v(sign * output)
+                ));
+            }
+            if input - output < dropout + 0.2 {
+                return wrong(format!(
+                    "Out of regulation: {} at its input is too little. It needs {} more than it gives, so {} or more. Until then its output follows its input: {}.",
+                    v(sign * input),
+                    v(dropout),
+                    v(sign * (rated + dropout)),
+                    v(sign * output)
+                ));
+            }
+            None
+        }
+        Model::Timer { least, .. } => {
+            let supply = volts(TIMER_VCC) - volts(TIMER_GND);
+            if live.unit[2] < 0.5 {
+                return if supply < -0.3 {
+                    wrong("Its supply is the wrong way round: VCC is below GND.")
+                } else if supply < 0.3 {
+                    rests("No supply: join VCC to the plus and GND to the minus.")
+                } else {
+                    wrong(format!("Only {} of supply: it needs {} or more.", v(supply), v(least)))
+                };
+            }
+            if volts(TIMER_RESET) - volts(TIMER_GND) < 0.7 {
+                return rests("Held in reset: its RESET leg is low, and its output stays low. Join RESET to VCC to let it run.");
+            }
+            // How much of the last moments its output was high.
+            let share = f64::from(live.glow);
+            if share > 0.03 && share < 0.97 {
+                works(format!("Switching: its output is high {:.0} % of the time.", 100.0 * share))
+            } else if share >= 0.97 {
+                works(format!(
+                    "Output high, at {}. It stays so until THRES passes two thirds of the supply ({}).",
+                    v(volts(TIMER_OUT) - volts(TIMER_GND)),
+                    v(volts(TIMER_CTRL) - volts(TIMER_GND))
+                ))
+            } else {
+                rests(format!(
+                    "Output low, and DISCH pulls down. It goes high when TRIG falls below a third of the supply ({}).",
+                    v(0.5 * (volts(TIMER_CTRL) - volts(TIMER_GND)))
+                ))
+            }
+        }
+        Model::Comparator { open, least, .. } => {
+            let supply = volts(3) - volts(4);
+            if supply < 0.9 * least {
+                return if supply < 0.3 {
+                    rests("No supply: join V+ to the plus and V- to the minus or to ground.")
+                } else {
+                    wrong(format!("Only {} of supply: it needs {} or more.", v(supply), v(least)))
+                };
+            }
+            let (plus, minus, out) = (volts(0), volts(1), volts(2) - volts(4));
+            if plus > minus {
+                if open && out < 0.5 * supply && amps(2).abs() < 2e-6 {
+                    wrong(format!(
+                        "IN+ ({}) is above IN- ({}), so it lets its output go, and nothing pulls it up. An open collector only pulls down: put a resistor, 4.7 kΩ will do, from OUT to the supply.",
+                        v(plus),
+                        v(minus)
+                    ))
+                } else {
+                    works(format!("IN+ ({}) is above IN- ({}): its output is high, at {}.", v(plus), v(minus), v(volts(2))))
+                }
+            } else {
+                works(format!(
+                    "IN+ ({}) is below IN- ({}): its output is low, at {}{}.",
+                    v(plus),
+                    v(minus),
+                    v(volts(2)),
+                    if amps(2) > FLOWS { format!(", and takes in {}", a(amps(2))) } else { String::new() }
+                ))
+            }
+        }
+        Model::Bridge { .. } => {
+            let (out, gives) = (volts(2) - volts(3), -amps(2));
+            if gives > FLOWS {
+                works(format!("Rectifying: {} leaves its plus, with {} between plus and minus.", a(gives), v(out)))
+            } else if out.abs() > 0.3 {
+                rests(format!("{} stands between its plus and its minus, and nothing draws from it.", v(out)))
+            } else {
+                rests("Nothing comes out: is there an alternating voltage on its two ~ legs?")
+            }
+        }
+        Model::Relay { volts: rated, .. } => {
+            let across = (volts(0) - volts(1)).abs();
+            let coil = f64::from(live.unit[1]);
+            let through = amps(RELAY_COM).abs();
+            let passes = if through > FLOWS { format!(" {} passes its contact.", a(through)) } else { String::new() };
+            if live.unit[0] > 0.9 {
+                works(format!("Pulled in, with {} in its coil: COM is joined to NO.{passes}", a(coil)))
+            } else if live.unit[0] > 0.1 {
+                works("Changing over.")
+            } else if across > 0.2 * rated {
+                wrong(format!(
+                    "Not pulled in: {} across its coil is too little. It pulls in from {}.",
+                    v(across),
+                    v(0.75 * rated)
+                ))
+            } else {
+                rests(format!("At rest: no current in its coil, and COM is joined to NC.{passes}"))
+            }
+        }
+        Model::Transformer { .. } => {
+            if live.watts > 2e-4 {
+                if live.stressed {
+                    wrong(format!(
+                        "Overloaded: {} is being lost in its wire, and it is getting hot. More is being drawn than it is made for.",
+                        format_si(f64::from(live.watts), "W")
+                    ))
+                } else {
+                    works(format!("Working: {} is lost as heat in the wire of its windings.", format_si(f64::from(live.watts), "W")))
+                }
+            } else {
+                rests("Nothing drives its first winding. It passes alternating voltage only: a battery shows on the other side for a moment, and no longer.")
+            }
+        }
+        Model::Jfet { n_channel, pinch, .. } => {
+            let sign = if n_channel { 1.0 } else { -1.0 };
+            let gate = sign * (volts(1) - volts(2));
+            let span = sign * (volts(0) - volts(2));
+            let drain = sign * amps(0);
+            if gate > 0.5 {
+                wrong(format!(
+                    "Its gate is {} the wrong side of its source, and the gate conducts: a JFET is worked with its gate held back, between nothing and {}.",
+                    v(gate),
+                    v(-sign * pinch)
+                ))
+            } else if gate <= -pinch {
+                rests(format!("Pinched off: with {} from gate to source it passes nothing. It shuts at {}.", v(sign * gate), v(-sign * pinch)))
+            } else if drain > FLOWS {
+                if span < gate + pinch {
+                    works(format!("On, and behaving as a resistor: {} with only {} across it.", a(drain), v(span)))
+                } else {
+                    works(format!("Passing {}: its gate, at {} from its source, sets that current whatever the voltage across it.", a(drain), v(sign * gate)))
+                }
+            } else {
+                rests("No current: nothing drives its drain.")
+            }
+        }
+        Model::Darlington { npn, .. } => {
+            // Collector, base, emitter; a PNP one is the same with every sign turned.
+            let sign = if npn { 1.0 } else { -1.0 };
+            let base = sign * (volts(1) - volts(2));
+            let span = sign * (volts(0) - volts(2));
+            let collector = sign * amps(0);
+            if collector > FLOWS && span < 1.3 {
+                works(format!("Fully on: {} passes, with {} left across it. A Darlington goes no lower than that.", a(collector), v(span)))
+            } else if collector > FLOWS {
+                works(format!("Partly on: {} passes, with {} across it.", a(collector), v(span)))
+            } else if base < 1.0 {
+                rests(format!("Off: {} at its base is not enough. Two junctions in a row begin to conduct at about 1.2 V.", v(base)))
+            } else {
+                rests("Its base is driven, but nothing can flow through its collector: that loop is open.")
+            }
+        }
+        Model::Scr { gate, hold, .. } => {
+            let (across, through) = (volts(0) - volts(1), amps(0));
+            if live.glow > 0.5 {
+                works(format!("On: {} passes. It stays on, whatever its gate does, until that falls below {}.", a(through), a(hold)))
+            } else if across < -0.5 {
+                rests("Blocking: the voltage across it is the wrong way round for it.")
+            } else if across > 0.8 {
+                rests(format!("Off, and holding back {}: it waits for {} into its gate.", v(across), a(gate)))
+            } else {
+                rests("No voltage across it.")
+            }
+        }
+        Model::Triac { gate, .. } => {
+            if live.glow > 0.03 {
+                works(format!("Conducting {:.0} % of the time: each half wave it is on from its trigger until the current is next nothing.", 100.0 * f64::from(live.glow).min(1.0)))
+            } else if live.watts > 1e-5 || (volts(0) - volts(1)).abs() > 0.8 {
+                rests(format!("Off: it waits for {} at its gate, either way round.", a(gate)))
+            } else {
+                rests("No voltage across it.")
+            }
+        }
+        Model::Diac { volts: breaks } => {
+            if live.glow > 0.03 {
+                works("Breaking over: each time the voltage across it reaches its own it conducts for a moment.")
+            } else {
+                rests(format!("Blocking {}: it breaks over at {}.", v((volts(0) - volts(1)).abs()), v(breaks)))
+            }
+        }
+        Model::Opto { .. } => {
+            let (lamp, passes) = (amps(0), amps(2));
+            if lamp > 1e-4 {
+                if passes > FLOWS {
+                    works(format!("Its LED has {}, and its transistor passes {} on the other side.", a(lamp), a(passes)))
+                } else {
+                    wrong(format!(
+                        "Its LED is lit with {}, but nothing flows on the other side: its transistor needs a voltage across it, collector above emitter, through a resistor.",
+                        a(lamp)
+                    ))
+                }
+            } else if volts(0) - volts(1) < -0.5 {
+                wrong("Its LED is the wrong way round: current passes only from its anode to its cathode.")
+            } else {
+                rests("Its LED is dark, so its transistor is off: the two sides have nothing to do with each other.")
+            }
+        }
+        Model::Lamp { volts: rated, .. } => {
+            let (light, share) = (f64::from(live.unit[0]), f64::from(live.unit[1]));
+            if share > 1.3 {
+                wrong(format!("Too bright: it has {:.0} % of the power it is made for, at {}. It will not last.", 100.0 * share, v(rated)))
+            } else if light > 0.02 {
+                works(format!("Glowing with {:.0} % of its light.", 100.0 * light))
+            } else if share > 0.01 {
+                rests(format!("Warm, but too little to glow: it is made for {}.", v(rated)))
+            } else {
+                rests("Dark: no voltage across it. Is the loop closed?")
+            }
+        }
+        Model::Fuse { amps: rated, .. } => {
+            let through = (f64::from(live.watts).max(0.0) / def.fuse_ohms()).sqrt();
+            if through > rated {
+                wrong(format!("Carrying {}, more than the {} it is made for: it is about to melt.", a(through), a(rated)))
+            } else if through > FLOWS {
+                works(format!("Whole: {} passes, of the {} it carries.", a(through), a(rated)))
+            } else {
+                rests("Whole. Nothing flows through it.")
+            }
+        }
+        Model::Motion { small } => {
+            // What it shows of itself: whether it has power, whether a sketch has woken
+            // it, what it measures, how often, and which address it answers to.
+            let supply = volts(MOTION_VCC) - volts(MOTION_GND);
+            let (address_pin, _) = motion_pins(small);
+            let address = if volts(address_pin) - volts(MOTION_GND) > 2.0 { "0x69 (AD0 is high)" } else { "0x68 (AD0 is low)" };
+            if supply > 6.5 {
+                wrong(format!("{} at VCC: its regulator stands 6 V. It takes 3.3 V or 5 V.", v(supply)))
+            } else if live.unit[0] < 0.5 {
+                rests(format!("No supply: {} between VCC and GND. It needs 3.3 V or 5 V there.", v(supply)))
+            } else if live.unit[1] < 0.5 {
+                rests(format!(
+                    "It has power and is asleep, as it always is when it gets power. It answers at {address}: a sketch wakes it by writing 1 to its register 0x6B."
+                ))
+            } else {
+                works(format!(
+                    "Awake at {address}, taking {:.0} samples a second: X {:+.2} g, Y {:+.2} g, Z {:+.2} g. Turn and shake it with the sliders.",
+                    live.unit[5], live.unit[2], live.unit[3], live.unit[4]
+                ))
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doc::{Doc, PartId, PartKind, WaveShape, Wire, P};
+    use crate::live::Bench;
+
+    /// A circuit of parts tied pin to pin by wires that run straight between them, the
+    /// parts far enough apart, and on a curve, so that no wire passes over a pin by chance.
+    struct Rig {
+        doc: Doc,
+    }
+
+    impl Rig {
+        /// `timebase` is what the scope would be set to: the solver steps a twenty-fifth
+        /// of it at the most.
+        fn new(timebase: f64) -> Self {
+            let mut doc = Doc::default();
+            doc.timebase = timebase;
+            Self { doc }
+        }
+
+        fn put(&mut self, kind: PartKind) -> (PartId, Vec<P>) {
+            let count = self.doc.parts.len() as i32;
+            let at = P::new(53 * count * count + 7 * count, 40 * count);
+            let id = self.doc.add_part(kind, at, 0, false);
+            (id, self.doc.part(id).unwrap().pin_positions())
+        }
+
+        fn unit(&mut self, number: &str) -> (PartId, Vec<P>) {
+            assert!(find(number).is_some(), "{number} is not in the catalogue");
+            self.put(PartKind::unit(number))
+        }
+
+        fn tie(&mut self, points: &[P]) {
+            for point in &points[1..] {
+                self.doc.wires.push(Wire { a: points[0], b: *point });
+            }
+        }
+
+        /// A source of this voltage with its minus on a ground: its plus, and the ground.
+        fn supply(&mut self, volts: f64) -> (P, P) {
+            let (_, battery) = self.put(PartKind::Battery { volts, ohms: 0.1 });
+            let (_, ground) = self.put(PartKind::Ground);
+            self.tie(&[battery[1], ground[0]]);
+            (battery[0], battery[1])
+        }
+
+        fn resistor(&mut self, ohms: f64) -> Vec<P> {
+            self.put(PartKind::Resistor { ohms, watts: 0.25, make: Default::default() }).1
+        }
+
+        fn capacitor(&mut self, farads: f64) -> Vec<P> {
+            self.put(PartKind::Capacitor { farads, polarized: false, volts: 400.0, make: Default::default() }).1
+        }
+
+        /// A sine of this many volts, as a meter reads it, at 60 Hz.
+        fn mains(&mut self, rms: f64) -> Vec<P> {
+            self.put(PartKind::FunctionGen {
+                shape: WaveShape::Sine,
+                amplitude: rms * std::f64::consts::SQRT_2,
+                offset: 0.0,
+                freq: 60.0,
+                duty: 0.5,
+                ohms: 0.5,
+                tone: 1000.0,
+                depth: 0.5,
+            })
+            .1
+        }
+
+        fn bench(&self) -> Bench {
+            Bench::new(&self.doc)
+        }
+    }
+
+    /// What the panel would be given for a unit, from a bench.
+    fn live_of(bench: &Bench, part: PartId, pins: &[P]) -> PartLive {
+        let mut live = PartLive::default();
+        for (index, pin) in pins.iter().enumerate() {
+            live.volts[index] = bench.volts(*pin) as f32;
+            live.amps[index] = bench.amps(part, index) as f32;
+        }
+        live.unit = bench.shown(part);
+        live.watts = bench.heat(part) as f32;
+        live.glow = live.unit[0];
+        live
+    }
+
+    fn mood(def: &UnitDef, live: &PartLive) -> Mood {
+        doing(def, live).map_or(Mood::Rests, |doing| doing.mood)
+    }
+
+    /// The heat a unit gives off, averaged over `seconds`: what its panel is given.
+    fn mean_heat(bench: &mut Bench, part: PartId, seconds: f64) -> f32 {
+        let (mut sum, mut count) = (0.0, 0usize);
+        bench.watch(seconds, 400, |bench| {
+            sum += bench.heat(part);
+            count += 1;
+        });
+        (sum / count as f64) as f32
+    }
+
+    /// The square root of the mean of the squares of what `read` gives, over `seconds`.
+    fn rms(bench: &mut Bench, seconds: f64, read: impl Fn(&Bench) -> f64) -> f64 {
+        let (mut sum, mut count) = (0.0, 0usize);
+        bench.watch(seconds, 600, |bench| {
+            let value = read(bench);
+            sum += value * value;
+            count += 1;
+        });
+        (sum / count as f64).sqrt()
+    }
+
+    #[test]
+    fn the_catalogue_is_whole() {
+        let mut seen = std::collections::HashSet::new();
+        for def in UNITS {
+            assert!(seen.insert(def.number.to_lowercase()), "{} is there twice", def.number);
+            assert!(!def.about.is_empty() && !def.title().is_empty() && !def.plain().is_empty());
+            assert!(!def.facts().is_empty(), "{}", def.number);
+            assert_eq!(find(&def.number.to_lowercase()), Some(def));
+            // Every pin is on one of its sides, and on one only.
+            let mut on_a_side: Vec<usize> = def.sides().iter().flat_map(|side| side.iter().copied()).collect();
+            on_a_side.sort_unstable();
+            assert_eq!(on_a_side, (0..def.pins().len()).collect::<Vec<_>>(), "{}", def.number);
+            // Its pins are inside or on the edge of nothing else's: no two in one place.
+            let mut places: Vec<(i32, i32)> = def.pins().iter().map(|pin| (pin.x, pin.y)).collect();
+            places.sort_unstable();
+            places.dedup();
+            assert_eq!(places.len(), def.pins().len(), "{}", def.number);
+            // It comes in kinds, and is one of them.
+            let part = PartKind::unit(def.number);
+            let (_, kinds) = crate::variety::kinds_of(&part).expect("it has kinds");
+            assert_eq!(kinds[crate::variety::chosen(&part, &kinds)].part, part, "{}", def.number);
+            assert_eq!(part.pins().len(), def.pins().len());
+            assert_eq!(part.title(), def.title());
+        }
+        // A number that is not known is a part all the same, and wires nothing.
+        assert_eq!(def("no such part").number, "?");
+        assert!(find("7805").is_some() && find("ne555").is_some());
+    }
+
+    #[test]
+    fn every_unit_is_something_the_solver_takes() {
+        // Each on its own, every pin through 10 kΩ to one end or the other of a supply.
+        for def in UNITS {
+            let mut rig = Rig::new(1e-3);
+            let (plus, minus) = rig.supply(9.0);
+            let (part, pins) = rig.unit(def.number);
+            for (index, pin) in pins.iter().enumerate() {
+                let resistor = rig.resistor(10_000.0);
+                rig.tie(&[*pin, resistor[0]]);
+                rig.tie(&[resistor[1], if index % 2 == 0 { plus } else { minus }]);
+            }
+            let mut bench = rig.bench();
+            bench.run(5e-3);
+            assert_eq!(bench.unsettled(), 0, "{}", def.number);
+            // Whatever it is doing, the panel has something to say or nothing, and does not fall over.
+            let _ = doing(def, &live_of(&bench, part, &pins));
+            for pin in &pins {
+                assert!(bench.volts(*pin).is_finite(), "{}", def.number);
+            }
+        }
+    }
+
+    #[test]
+    fn every_regulator_holds_its_voltage_and_falls_out_without_headroom() {
+        for def in UNITS {
+            let Model::Regulator { volts, dropout, limit, negative, adjustable, enable, most, .. } = def.model else {
+                continue;
+            };
+            let sign = if negative { -1.0 } else { 1.0 };
+            // What it should hold: an adjustable one with 240 Ω and 720 Ω makes four
+            // times its reference.
+            let wanted = if adjustable { 4.0 * volts } else { volts };
+            let run = |source: f64, switched_on: bool| {
+                let mut rig = Rig::new(1e-3);
+                let (plus, ground) = rig.supply(source);
+                // A negative one has the plus of its source on ground.
+                let (rail, zero) = if negative { (ground, plus) } else { (plus, ground) };
+                let (part, pins) = rig.unit(def.number);
+                let load = rig.resistor(wanted / (0.2 * limit));
+                rig.tie(&[rail, pins[REG_IN]]);
+                rig.tie(&[pins[REG_OUT], load[0]]);
+                rig.tie(&[load[1], zero]);
+                if adjustable {
+                    let (first, second) = (rig.resistor(240.0), rig.resistor(720.0));
+                    rig.tie(&[pins[REG_OUT], first[0]]);
+                    rig.tie(&[first[1], pins[REG_REF], second[0]]);
+                    rig.tie(&[second[1], zero]);
+                } else {
+                    rig.tie(&[pins[REG_REF], zero]);
+                }
+                if enable {
+                    rig.tie(&[pins[REG_EN], if switched_on { rail } else { zero }]);
+                }
+                let mut bench = rig.bench();
+                bench.run(5e-3);
+                assert_eq!(bench.unsettled(), 0, "{}", def.number);
+                let out = sign * (bench.volts(pins[REG_OUT]) - bench.volts(zero));
+                (out, mood(def, &live_of(&bench, part, &pins)))
+            };
+            let enough = (wanted + dropout + 1.5).min(most);
+            let (out, how) = run(enough, true);
+            let allowed = if adjustable { 0.03 } else { 0.015 };
+            assert!((out / wanted - 1.0).abs() < allowed, "{}: {out} V for {wanted} V", def.number);
+            assert_eq!(how, Mood::Works, "{}", def.number);
+            // Given less than it is to hold, it follows its input down, its headroom
+            // below it, and says so.
+            let short = wanted - 0.4;
+            let (out, how) = run(short, true);
+            assert!((out - (short - dropout)).abs() < 0.2, "{}: {out} V from {short} V", def.number);
+            assert_eq!(how, Mood::Wrong, "{}", def.number);
+            if enable {
+                let (out, how) = run(enough, false);
+                assert!(out.abs() < 0.01, "{}: {out} V while switched off", def.number);
+                assert_eq!(how, Mood::Rests, "{}", def.number);
+            }
+        }
+    }
+
+    /// A 555 wired to run by itself: how often its output rises a second, and the share of
+    /// the time it is high.
+    fn astable(number: &str, supply: f64, first: f64, second: f64, farads: f64, timebase: Option<f64>) -> (f64, f64, f64, f64) {
+        // The scope set to show two periods to a division, unless it is told otherwise.
+        let mut rig = Rig::new(timebase.unwrap_or(2.0 * 0.693 * (first + 2.0 * second) * farads));
+        let (plus, ground) = rig.supply(supply);
+        let (part, pins) = rig.unit(number);
+        let (ra, rb, c) = (rig.resistor(first), rig.resistor(second), rig.capacitor(farads));
+        rig.tie(&[plus, pins[TIMER_VCC], pins[TIMER_RESET], ra[0]]);
+        rig.tie(&[ra[1], pins[TIMER_DISCH], rb[0]]);
+        rig.tie(&[rb[1], pins[TIMER_THRES], pins[TIMER_TRIG], c[0]]);
+        rig.tie(&[c[1], pins[TIMER_GND], ground]);
+        let mut bench = rig.bench();
+        let period = 0.693 * (first + 2.0 * second) * farads;
+        bench.run(3.0 * period);
+        let (mut rises, mut high, mut samples, mut before) = (Vec::new(), 0usize, 0usize, false);
+        let (mut top, mut bottom) = (f64::MIN, f64::MAX);
+        let out = pins[TIMER_OUT];
+        bench.watch(20.0 * period, 20_000, |bench| {
+            let volts = bench.volts(out);
+            let now = bench.shown(part)[0] > 0.5;
+            if now && !before {
+                rises.push(bench.time());
+            }
+            before = now;
+            high += usize::from(now);
+            samples += 1;
+            top = top.max(volts);
+            bottom = bottom.min(volts);
+        });
+        assert_eq!(bench.unsettled(), 0);
+        assert!(rises.len() >= 15, "{number}: it rose {} times", rises.len());
+        let hertz = (rises.len() - 1) as f64 / (rises[rises.len() - 1] - rises[0]);
+        (hertz, high as f64 / samples as f64, top, bottom)
+    }
+
+    #[test]
+    fn a_555_runs_at_the_frequency_of_its_formula() {
+        // 1 kΩ, 10 kΩ and 100 nF: 1.44 / (21 kΩ x 100 nF) = 686 Hz, high 11/21 of the time.
+        // The formula takes the discharge leg for a perfect switch; the chip's is not,
+        // and its inputs take a little: a real one is a few hundredths off it, and so is
+        // this.
+        for (number, supply) in [("NE555", 9.0), ("NE555", 5.0), ("TLC555", 5.0), ("LMC555", 3.0)] {
+            let (hertz, share, top, bottom) = astable(number, supply, 1000.0, 10_000.0, 100e-9, None);
+            let wanted = 1.0 / (0.693_147 * 21_000.0 * 100e-9);
+            assert!((hertz / wanted - 1.0).abs() < 0.025, "{number} at {supply} V: {hertz} Hz for {wanted} Hz");
+            assert!((share - 11.0 / 21.0).abs() < 0.015, "{number} at {supply} V: high {share} of the time");
+            // The bipolar one stops 1.4 V short of its supply; the CMOS one reaches it.
+            if def(number).model == (Model::Timer { cmos: false, least: 4.5, most: 16.0 }) {
+                assert!((top - (supply - 1.4)).abs() < 0.1 && bottom < 0.15, "{number}: from {bottom} V to {top} V");
+            } else {
+                assert!(top > supply - 0.2 && bottom < 0.1, "{number}: from {bottom} V to {top} V");
+            }
+        }
+        // Slow enough to see, and fast enough to hear: the formula holds over five decades.
+        let (hertz, ..) = astable("NE555", 9.0, 10_000.0, 100_000.0, 1e-6, None);
+        assert!((hertz / 6.871 - 1.0).abs() < 0.025, "{hertz} Hz");
+        let (hertz, ..) = astable("NE555", 9.0, 1000.0, 1000.0, 10e-9, None);
+        assert!((hertz / 48_090.0 - 1.0).abs() < 0.03, "{hertz} Hz");
+        // With the scope set far too slow to show it, it still runs at its frequency.
+        let (hertz, ..) = astable("NE555", 9.0, 1000.0, 10_000.0, 100e-9, Some(20e-3));
+        assert!((hertz / 687.0 - 1.0).abs() < 0.03, "{hertz} Hz with the scope at 20 ms");
+    }
+
+    #[test]
+    fn a_555_gives_one_pulse_of_the_length_of_its_formula() {
+        // 10 kΩ and 10 µF: 1.1 x R x C = 110 ms. Its trigger is held low for the first
+        // moments by a small capacitor that a resistor then fills.
+        let mut rig = Rig::new(2e-3);
+        let (plus, ground) = rig.supply(9.0);
+        let (part, pins) = rig.unit("NE555");
+        let (r, c) = (rig.resistor(10_000.0), rig.capacitor(10e-6));
+        let (pull, hold) = (rig.resistor(100_000.0), rig.capacitor(100e-9));
+        rig.tie(&[plus, pins[TIMER_VCC], pins[TIMER_RESET], r[0], pull[0]]);
+        rig.tie(&[r[1], pins[TIMER_THRES], pins[TIMER_DISCH], c[0]]);
+        rig.tie(&[pull[1], pins[TIMER_TRIG], hold[0]]);
+        rig.tie(&[c[1], hold[1], pins[TIMER_GND], ground]);
+        let mut bench = rig.bench();
+        let mut fell = None;
+        bench.watch(0.25, 2500, |bench| {
+            if fell.is_none() && bench.time() > 2e-3 && bench.shown(part)[0] < 0.5 {
+                fell = Some(bench.time());
+            }
+        });
+        let fell = fell.expect("the pulse ends");
+        assert!((fell / 0.1099 - 1.0).abs() < 0.02, "the pulse lasted {fell} s");
+        // Afterwards it rests, its capacitor emptied, and says so.
+        let live = live_of(&bench, part, &pins);
+        assert!(bench.volts(pins[TIMER_THRES]) < 0.3 && bench.volts(pins[TIMER_OUT]) < 0.2);
+        assert_eq!(mood(def("NE555"), &PartLive { glow: 0.0, ..live }), Mood::Rests);
+    }
+
+    #[test]
+    fn a_comparator_says_which_is_higher_and_an_open_collector_needs_its_resistor() {
+        let run = |number: &str, plus_volts: f64, pulled_up: bool| {
+            let mut rig = Rig::new(1e-3);
+            let (plus, ground) = rig.supply(5.0);
+            let (part, pins) = rig.unit(number);
+            // 2.5 V on IN-, from two equal resistors; what is asked for on IN+, from a
+            // source of its own.
+            let (upper, lower) = (rig.resistor(10_000.0), rig.resistor(10_000.0));
+            let (_, input) = rig.put(PartKind::Battery { volts: plus_volts, ohms: 100.0 });
+            rig.tie(&[plus, pins[3], upper[0]]);
+            rig.tie(&[upper[1], pins[1], lower[0]]);
+            rig.tie(&[input[0], pins[0]]);
+            rig.tie(&[ground, pins[4], lower[1], input[1]]);
+            if pulled_up {
+                let pull = rig.resistor(4700.0);
+                rig.tie(&[plus, pull[0]]);
+                rig.tie(&[pull[1], pins[2]]);
+            } else {
+                let meter = rig.put(PartKind::Voltmeter).1;
+                rig.tie(&[pins[2], meter[0]]);
+                rig.tie(&[meter[1], ground]);
+            }
+            let mut bench = rig.bench();
+            bench.run(3e-3);
+            assert_eq!(bench.unsettled(), 0, "{number}");
+            (bench.volts(pins[2]), mood(def(number), &live_of(&bench, part, &pins)))
+        };
+        for number in ["LM393", "LM339", "LM311", "LMV393"] {
+            let (out, how) = run(number, 3.0, true);
+            assert!(out > 4.9, "{number}: {out} V with IN+ above IN-");
+            assert_eq!(how, Mood::Works);
+            let (out, how) = run(number, 2.0, true);
+            assert!(out < 0.4, "{number}: {out} V with IN+ below IN-");
+            assert_eq!(how, Mood::Works);
+            // Without the resistor its output cannot go up, and the panel says why.
+            let (out, how) = run(number, 3.0, false);
+            assert!(out < 1.0, "{number}: {out} V with nothing to pull it up");
+            assert_eq!(how, Mood::Wrong, "{number}");
+        }
+        // One that drives both ways needs no resistor.
+        for number in ["TLV3501", "MCP6541"] {
+            let (out, _) = run(number, 3.0, false);
+            assert!(out > 4.8, "{number}: {out} V");
+            let (out, _) = run(number, 2.0, false);
+            assert!(out < 0.2, "{number}: {out} V");
+        }
+    }
+
+    #[test]
+    fn a_transformer_a_bridge_and_a_capacitor_make_a_supply() {
+        // 220 V into 12 V, rectified, with 1000 µF and 100 Ω: the peak of the winding
+        // without much load (about 13.5 V x 1.414), less two diodes.
+        let mut rig = Rig::new(2e-3);
+        let mains = rig.mains(220.0);
+        let (trafo, t) = rig.unit("220/12V 1A");
+        let (bridge, b) = rig.unit("W10M");
+        let (c, load) = (rig.capacitor(1000e-6), rig.resistor(100.0));
+        let ground = rig.put(PartKind::Ground).1;
+        rig.tie(&[mains[0], t[0]]);
+        rig.tie(&[mains[1], t[1]]);
+        rig.tie(&[t[2], b[0]]);
+        rig.tie(&[t[3], b[1]]);
+        rig.tie(&[b[2], c[0], load[0]]);
+        rig.tie(&[b[3], c[1], load[1], ground[0]]);
+        let mut bench = rig.bench();
+        bench.run(0.25);
+        let (mut least, mut most) = (f64::MAX, f64::MIN);
+        bench.watch(1.0 / 60.0, 200, |bench| {
+            least = least.min(bench.volts(b[2]));
+            most = most.max(bench.volts(b[2]));
+        });
+        assert_eq!(bench.unsettled(), 0);
+        assert!(most > 15.0 && most < 18.5, "it charges to {most} V");
+        // 0.16 A out of 1000 µF for most of a 120th of a second.
+        let ripple = most - least;
+        assert!(ripple > 0.6 && ripple < 1.5, "ripple of {ripple} V");
+        // The two sides of the transformer are not joined: the mains side floats on its own.
+        let trafo_def = def("220/12V 1A");
+        let watts = mean_heat(&mut bench, trafo, 1.0 / 60.0);
+        let live = PartLive { watts, ..live_of(&bench, trafo, &t) };
+        assert!(watts > 0.05 && watts < 1.0, "{watts} W in its wire");
+        assert_eq!(mood(trafo_def, &live), Mood::Works);
+        // What leaves the plus of the bridge comes in gulps at the peaks: over a whole
+        // wave it is what the load takes.
+        let (mut sum, mut count) = (0.0, 0usize);
+        bench.watch(1.0 / 60.0, 400, |bench| {
+            sum += bench.amps(bridge, 2);
+            count += 1;
+        });
+        let mut live = live_of(&bench, bridge, &b);
+        live.amps[2] = (sum / count as f64) as f32;
+        assert!((f64::from(-live.amps[2]) - most / 100.0).abs() < 0.03, "{} A leaves its plus", -live.amps[2]);
+        assert_eq!(mood(def("W10M"), &live), Mood::Works);
+    }
+
+    #[test]
+    fn a_transformer_gives_its_voltage_at_its_full_load_and_more_without() {
+        for (number, tapped) in [("220/12V 1A", false), ("220/24V 1A", false), ("220/6V 500mA", false), ("220/12-0-12V 1A", true)] {
+            let Model::Transformer { secondary, amps, .. } = def(number).model else {
+                unreachable!();
+            };
+            for loaded in [true, false] {
+                let mut rig = Rig::new(2e-3);
+                let mains = rig.mains(220.0);
+                let (_, t) = rig.unit(number);
+                let load = rig.resistor(if loaded { secondary / amps } else { 1e6 });
+                rig.tie(&[mains[0], t[0]]);
+                rig.tie(&[mains[1], t[1]]);
+                rig.tie(&[t[2], load[0]]);
+                rig.tie(&[t[3], load[1]]);
+                let mut bench = rig.bench();
+                bench.run(0.1);
+                let across = rms(&mut bench, 1.0 / 60.0, |bench| bench.volts(t[2]) - bench.volts(t[3]));
+                let (ratio, ..) = def(number).windings();
+                let wanted = if loaded { secondary } else { 220.0 / ratio };
+                assert!((across / wanted - 1.0).abs() < 0.04, "{number}, loaded {loaded}: {across} V for {wanted} V");
+                if tapped {
+                    // Its middle leg stands half way between the two ends.
+                    let half = rms(&mut bench, 1.0 / 60.0, |bench| bench.volts(t[2]) - bench.volts(t[4]));
+                    assert!((half / (0.5 * across) - 1.0).abs() < 0.03, "{number}: {half} V on one half");
+                }
+                assert_eq!(bench.unsettled(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_relay_pulls_in_changes_over_and_lets_go() {
+        // The coil across a source of its own; a second source, a resistor and the
+        // contact in a loop of their own.
+        let run = |coil_volts: f64| {
+            let mut rig = Rig::new(2e-3);
+            let (_, coil) = rig.put(PartKind::Battery { volts: coil_volts, ohms: 0.5 });
+            let (part, k) = rig.unit("SRD-05VDC-SL-C");
+            let (plus, ground) = rig.supply(9.0);
+            let (made, broken) = (rig.resistor(900.0), rig.resistor(450.0));
+            rig.tie(&[coil[0], k[0]]);
+            rig.tie(&[coil[1], k[1]]);
+            rig.tie(&[plus, k[RELAY_COM]]);
+            rig.tie(&[k[RELAY_NO], made[0]]);
+            rig.tie(&[k[RELAY_NC], broken[0]]);
+            rig.tie(&[made[1], broken[1], ground]);
+            let mut bench = rig.bench();
+            // On its way: it has left the contact it rests on, and has not reached the other.
+            bench.run(6e-3);
+            let moving = (bench.volts(made[0]), bench.volts(broken[0]), bench.shown(part)[0]);
+            bench.run(40e-3);
+            let live = live_of(&bench, part, &k);
+            (moving, bench.volts(made[0]), bench.volts(broken[0]), mood(def("SRD-05VDC-SL-C"), &live), live.unit[0])
+        };
+        let (moving, made, broken, how, armature) = run(5.0);
+        assert!(moving.0 < 0.01 && moving.1 < 0.01 && moving.2 == 0.5, "on its way: {moving:?}");
+        assert!(made > 8.9 && broken < 0.01 && armature == 1.0, "pulled in: {made} V and {broken} V");
+        assert_eq!(how, Mood::Works);
+        // Three volts are not enough for a coil of five: it stays where it is, and says why.
+        let (_, made, broken, how, armature) = run(3.0);
+        assert!(made < 0.01 && broken > 8.9 && armature == 0.0, "at rest: {made} V and {broken} V");
+        assert_eq!(how, Mood::Wrong);
+        let (.., how, _) = run(0.0);
+        assert_eq!(how, Mood::Rests);
+    }
+
+    #[test]
+    fn a_coil_that_is_switched_off_kicks_and_a_diode_tames_it() {
+        // A transistor switches the coil of a relay from a square wave. When it opens,
+        // the collector leaps far above the supply; with a diode across the coil it rises
+        // one diode drop above it and no further.
+        let run = |with_diode: bool| {
+            let mut rig = Rig::new(2e-3);
+            let (plus, ground) = rig.supply(5.0);
+            let (part, k) = rig.unit("SRD-05VDC-SL-C");
+            let (_, q) = rig.put(PartKind::npn("2N2222A"));
+            let base = rig.resistor(1000.0);
+            let (_, drive) = rig.put(PartKind::FunctionGen {
+                shape: WaveShape::Square,
+                amplitude: 2.5,
+                offset: 2.5,
+                freq: 10.0,
+                duty: 0.5,
+                ohms: 50.0,
+                tone: 1000.0,
+                depth: 0.5,
+            });
+            rig.tie(&[plus, k[0]]);
+            rig.tie(&[k[1], q[0]]);
+            rig.tie(&[q[2], ground, drive[1]]);
+            rig.tie(&[drive[0], base[0]]);
+            rig.tie(&[base[1], q[1]]);
+            if with_diode {
+                let (_, d) = rig.put(PartKind::diode("1N4007"));
+                rig.tie(&[d[0], q[0]]);
+                rig.tie(&[d[1], plus]);
+            }
+            let mut bench = rig.bench();
+            // The first half of the square wave: the transistor is on, and the relay pulls in.
+            bench.run(0.0499);
+            let pulled = bench.shown(part)[0] == 1.0;
+            // The moment it is switched off, looked at a twentieth of a millionth of a
+            // second at a time: the kick is over in less than a thousandth.
+            let mut peak = 0.0f64;
+            bench.watch(0.0012, 24_000, |bench| peak = peak.max(bench.volts(q[0])));
+            bench.run(0.04);
+            let released = bench.shown(part)[0] == 0.0;
+            assert!(pulled && released, "the relay follows the square wave");
+            peak
+        };
+        let bare = run(false);
+        assert!(bare > 40.0, "without a diode the collector reaches {bare} V");
+        let tamed = run(true);
+        assert!(tamed > 5.3 && tamed < 6.3, "with a diode it reaches {tamed} V");
+    }
+
+    #[test]
+    fn a_jfet_follows_shockley() {
+        // Gate on source: IDSS. With 500 Ω in the source of a 2N5457 (3 mA, -1.5 V) it
+        // settles where ID = IDSS x (1 - ID x RS / VP) squared: 1.15 mA.
+        let run = |number: &str, source_ohms: f64| {
+            let n_channel = matches!(def(number).model, Model::Jfet { n_channel: true, .. });
+            let mut rig = Rig::new(1e-3);
+            let (plus, ground) = rig.supply(9.0);
+            let (rail, zero) = if n_channel { (plus, ground) } else { (ground, plus) };
+            let (part, q) = rig.unit(number);
+            let (rs, rg) = (rig.resistor(source_ohms.max(0.01)), rig.resistor(1e6));
+            rig.tie(&[rail, q[0]]);
+            rig.tie(&[q[2], rs[0]]);
+            rig.tie(&[rs[1], zero, rg[1]]);
+            rig.tie(&[q[1], rg[0]]);
+            let mut bench = rig.bench();
+            bench.run(3e-3);
+            assert_eq!(bench.unsettled(), 0);
+            (bench.amps(part, 0).abs(), bench.amps(part, 1).abs(), mood(def(number), &live_of(&bench, part, &q)))
+        };
+        for def in UNITS {
+            let Model::Jfet { idss, pinch, .. } = def.model else {
+                continue;
+            };
+            let (drain, gate, how) = run(def.number, 0.0);
+            // A little more than IDSS, as the voltage across it lengthens its channel.
+            assert!(drain > idss && drain < 1.12 * idss, "{}: {drain} A for IDSS {idss} A", def.number);
+            assert!(gate < 1e-6, "{}: {gate} A into its gate", def.number);
+            assert_eq!(how, Mood::Works);
+            // Biased by a resistor in its source that drops half its pinch-off voltage at
+            // a quarter of IDSS: that is where it settles.
+            let ohms = 0.5 * pinch / (0.25 * idss);
+            let (drain, ..) = run(def.number, ohms);
+            assert!((drain / (0.25 * idss) - 1.0).abs() < 0.08, "{}: {drain} A with {ohms} Ω in its source", def.number);
+        }
+    }
+
+    #[test]
+    fn a_darlington_switches_an_ampere_from_a_pin() {
+        // A pin of a board gives 5 V through 1 kΩ: 3.7 mA into the base. The load is 12 Ω
+        // on 12 V: an ampere, which a single small transistor would need 10 mA for.
+        for def in UNITS {
+            let Model::Darlington { npn, amps, gain, .. } = def.model else {
+                continue;
+            };
+            let load_amps = (0.5 * amps).min(1.0);
+            let run = |driven: bool| {
+                let mut rig = Rig::new(1e-3);
+                let (plus, ground) = rig.supply(12.0);
+                let (rail, zero) = if npn { (plus, ground) } else { (ground, plus) };
+                let (part, q) = rig.unit(def.number);
+                let load = rig.resistor(12.0 / load_amps);
+                let base = rig.resistor(1000.0);
+                let (_, drive) = rig.put(PartKind::Battery { volts: if driven { 5.0 } else { 0.0 }, ohms: 25.0 });
+                rig.tie(&[rail, load[0]]);
+                rig.tie(&[load[1], q[0]]);
+                rig.tie(&[q[2], zero]);
+                rig.tie(&[q[1], base[0]]);
+                // The source that drives it stands on the same rail as its emitter.
+                let (near, far) = if npn { (drive[1], drive[0]) } else { (drive[0], drive[1]) };
+                rig.tie(&[near, zero]);
+                rig.tie(&[far, base[1]]);
+                let mut bench = rig.bench();
+                bench.run(3e-3);
+                assert_eq!(bench.unsettled(), 0, "{}", def.number);
+                let across = (bench.volts(q[0]) - bench.volts(q[2])).abs();
+                (bench.amps(part, 0).abs(), bench.amps(part, 1).abs(), across, mood(def, &live_of(&bench, part, &q)))
+            };
+            let (collector, base, across, how) = run(true);
+            assert!(collector > 0.85 * load_amps, "{}: {collector} A of {load_amps} A", def.number);
+            assert!(across > 0.6 && across < 1.6, "{}: {across} V left across it", def.number);
+            assert!(base > 2.5e-3 && base < 4.2e-3, "{}: {base} A into its base", def.number);
+            // It is driven harder than it needs: its own gain is far above what is asked of it.
+            assert!(gain > 3.0 * collector / base, "{}", def.number);
+            assert_eq!(how, Mood::Works, "{}", def.number);
+            let (collector, .., how) = run(false);
+            assert!(collector < 1e-5, "{}: {collector} A while it is off", def.number);
+            assert_eq!(how, Mood::Rests, "{}", def.number);
+        }
+    }
+
+    #[test]
+    fn a_thyristor_stays_on_after_its_gate_has_gone_if_enough_flows() {
+        // The gate gets a pulse through a capacitor when the supply comes on, and then
+        // nothing. With 19 mA through it a BT151 stays on; with 2 mA it lets go.
+        let run = |load_ohms: f64| {
+            let mut rig = Rig::new(1e-3);
+            let (plus, ground) = rig.supply(9.0);
+            let (part, q) = rig.unit("BT151-500R");
+            let (load, gate, pulse) = (rig.resistor(load_ohms), rig.resistor(1000.0), rig.capacitor(1e-6));
+            rig.tie(&[plus, load[0], pulse[0]]);
+            rig.tie(&[load[1], q[0]]);
+            rig.tie(&[pulse[1], gate[0]]);
+            rig.tie(&[gate[1], q[2]]);
+            rig.tie(&[q[1], ground]);
+            let mut bench = rig.bench();
+            bench.run(0.3e-3);
+            let fired = bench.shown(part)[0] > 0.5;
+            bench.run(60e-3);
+            let live = live_of(&bench, part, &q);
+            (fired, bench.amps(part, 0), bench.amps(part, 2).abs(), live.unit[0] > 0.5, mood(def("BT151-500R"), &live))
+        };
+        let (fired, through, gate, on, how) = run(470.0);
+        assert!(fired && on, "it fires and stays on");
+        assert!(gate < 1e-5, "its gate has nothing left: {gate} A");
+        assert!((through - (9.0 - 1.0) / 470.0).abs() < 1.5e-3, "{through} A through it");
+        assert_eq!(how, Mood::Works);
+        let (fired, through, _, on, how) = run(4700.0);
+        assert!(fired && !on && through.abs() < 1e-4, "it fires, and lets go: {through} A");
+        assert_eq!(how, Mood::Rests);
+    }
+
+    #[test]
+    fn a_triac_fired_through_a_diac_dims_a_lamp() {
+        // The mains, a load, and a TRIAC; a resistor fills a capacitor, and when that
+        // reaches the voltage of the DIAC it is dumped into the gate. The larger the
+        // resistor, the later in each half wave, and the less the load gets.
+        let run = |ohms: f64| {
+            let mut rig = Rig::new(1e-3);
+            let mains = rig.mains(220.0);
+            let ground = rig.put(PartKind::Ground).1;
+            let load = rig.resistor(1000.0);
+            let (triac, q) = rig.unit("BT136-600E");
+            let (diac, d) = rig.unit("DB3");
+            let (r, c) = (rig.resistor(ohms), rig.capacitor(100e-9));
+            rig.tie(&[mains[0], load[0]]);
+            rig.tie(&[load[1], q[0], r[0]]);
+            rig.tie(&[r[1], c[0], d[0]]);
+            rig.tie(&[d[1], q[2]]);
+            rig.tie(&[mains[1], q[1], c[1], ground[0]]);
+            let mut bench = rig.bench();
+            bench.run(2.0 / 60.0);
+            let (mut sum, mut count, mut up, mut down) = (0.0, 0usize, false, false);
+            let mut fired = false;
+            bench.watch(3.0 / 60.0, 3000, |bench| {
+                let across = bench.volts(load[0]) - bench.volts(load[1]);
+                sum += across * across;
+                count += 1;
+                up |= across > 50.0;
+                down |= across < -50.0;
+                fired |= bench.shown(diac)[0] > 0.5 || bench.shown(triac)[0] > 0.5;
+            });
+            assert!(fired, "with {ohms} Ω nothing fires");
+            assert!(up && down, "with {ohms} Ω it conducts one way only");
+            (sum / count as f64).sqrt()
+        };
+        // Turned from one end to the other, the knob of a dimmer: each step leaves less.
+        let across: Vec<f64> = [22_000.0, 47_000.0, 100_000.0, 150_000.0, 220_000.0].into_iter().map(run).collect();
+        assert!(across.windows(2).all(|pair| pair[1] < pair[0] - 3.0), "{across:?}");
+        assert!(across[0] > 205.0 && across[0] < 219.5, "nearly all of the 220 V with 22 kΩ: {} V", across[0]);
+        assert!(across[4] > 60.0 && across[4] < 140.0, "less than half the power with 220 kΩ: {} V", across[4]);
+    }
+
+    #[test]
+    fn an_optocoupler_carries_a_signal_between_two_circuits_that_do_not_touch() {
+        let run = |lit: bool| {
+            let mut rig = Rig::new(1e-3);
+            // One side with its own source and ground; the other with a source of its
+            // own and nothing in common with the first.
+            let (plus, ground) = rig.supply(if lit { 5.0 } else { 0.0 });
+            let (part, u) = rig.unit("PC817");
+            let lamp = rig.resistor(330.0);
+            let (_, far) = rig.put(PartKind::Battery { volts: 12.0, ohms: 0.1 });
+            let pull = rig.resistor(10_000.0);
+            rig.tie(&[plus, lamp[0]]);
+            rig.tie(&[lamp[1], u[0]]);
+            rig.tie(&[u[1], ground]);
+            rig.tie(&[far[0], pull[0]]);
+            rig.tie(&[pull[1], u[2]]);
+            rig.tie(&[u[3], far[1]]);
+            let mut bench = rig.bench();
+            bench.run(3e-3);
+            assert_eq!(bench.unsettled(), 0);
+            (bench.volts(u[2]) - bench.volts(u[3]), bench.amps(part, 0), mood(def("PC817"), &live_of(&bench, part, &u)))
+        };
+        let (across, lamp, how) = run(true);
+        assert!((lamp - 0.0115).abs() < 0.001, "{lamp} A through its LED");
+        assert!(across < 0.4, "its transistor is on: {across} V across it");
+        assert_eq!(how, Mood::Works);
+        let (across, _, how) = run(false);
+        assert!(across > 11.9, "its transistor is off: {across} V across it");
+        assert_eq!(how, Mood::Rests);
+    }
+
+    #[test]
+    fn a_lamp_rushes_when_cold_and_settles_when_hot() {
+        let run = |supply: f64| {
+            let mut rig = Rig::new(2e-3);
+            let (plus, ground) = rig.supply(supply);
+            let (part, lamp) = rig.unit("6V 0.3A");
+            rig.tie(&[plus, lamp[0]]);
+            rig.tie(&[lamp[1], ground]);
+            let mut bench = rig.bench();
+            bench.run(0.2e-3);
+            let first = bench.amps(part, 0);
+            bench.run(0.6);
+            let live = live_of(&bench, part, &lamp);
+            (first, bench.amps(part, 0), live.unit[0], mood(def("6V 0.3A"), &live))
+        };
+        let (first, settled, light, how) = run(6.0);
+        assert!(first > 2.0, "cold, it takes {first} A");
+        assert!((settled / 0.3 - 1.0).abs() < 0.05, "hot, it takes {settled} A");
+        assert!((light - 1.0).abs() < 0.12 && how == Mood::Works, "it gives {light} of its light");
+        // At half its voltage it takes more than half its current, and gives little light.
+        let (_, settled, light, _) = run(3.0);
+        assert!(settled > 0.19 && settled < 0.22, "at 3 V it takes {settled} A");
+        assert!(light > 0.03 && light < 0.2, "at 3 V it gives {light} of its light");
+        // At twice its voltage it is told that it will not last.
+        let (.., how) = run(12.0);
+        assert_eq!(how, Mood::Wrong);
+    }
+
+    #[test]
+    fn a_fuse_is_a_little_resistance_until_it_goes() {
+        let mut rig = Rig::new(1e-3);
+        let (plus, ground) = rig.supply(9.0);
+        let (part, fuse) = rig.unit("F1A");
+        let load = rig.resistor(18.0);
+        rig.tie(&[plus, fuse[0]]);
+        rig.tie(&[fuse[1], load[0]]);
+        rig.tie(&[load[1], ground]);
+        let mut bench = rig.bench();
+        bench.run(2e-3);
+        let live = live_of(&bench, part, &fuse);
+        assert!((bench.amps(part, 0) - 9.0 / 18.2).abs() < 0.01);
+        assert_eq!(mood(def("F1A"), &live), Mood::Works);
+        // Blown, it is out of the circuit.
+        rig.doc.parts.iter_mut().find(|other| other.id == part).unwrap().burnt = true;
+        let mut bench = rig.bench();
+        bench.run(2e-3);
+        assert!(bench.volts(load[0]).abs() < 1e-3);
+    }
+}

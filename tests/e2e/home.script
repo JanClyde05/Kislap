@@ -1,0 +1,41 @@
+# The home page, which Kislap opens on, and the ways in that it holds.
+wait 1.8
+dump home.json
+shot home.png
+# The line that says who made it is the way to the window that says more.
+click @home-credit
+wait 0.8
+dump about.json
+key Escape
+wait 0.4
+# A circuit that already works is a press away, and the page gives way to it.
+click @home-example:divider
+wait 1.2
+dump circuit.json
+# The house in the bar brings the page back, and Escape puts it away again.
+click @home-button
+wait 0.6
+dump back.json
+shot back.png
+key Escape
+wait 0.4
+dump away.json
+# From the page to a new circuit.
+click @home-button
+wait 0.5
+click @home-new
+wait 0.8
+dump new.json
+# The lessons lie over the page.
+click @home-button
+wait 0.5
+click @home-watch
+wait 0.6
+dump lessons.json
+key Escape
+wait 0.4
+# And the way to the Arcade Club.
+click @home-club
+wait 0.6
+dump club.json
+quit

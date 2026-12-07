@@ -1,0 +1,6 @@
+# Leaving as a person does: the closing plays, and the window goes by itself when it is
+# over. The run would otherwise last a minute.
+wait 1.0
+leave
+wait 60
+quit

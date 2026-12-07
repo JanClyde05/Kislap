@@ -1,0 +1,92 @@
+# Kislap and your privacy
+
+*Kislap 0.1.5. Last changed on 8 December 2026.*
+
+Kislap is a circuit lab that runs on your own computer. It has no accounts of its own, no
+advertising, and it does not watch what you do. This page says what it keeps, what it sends,
+and when.
+
+## The short of it
+
+- Your circuits and your settings stay on your computer.
+- Kislap asks the network for one thing by itself: the list of the Arcade Club, when you
+  press "Sign in" on the page of the club. What it sends is what you typed there.
+- A sketch of an ESP32 board can reach the internet or your network only after you have
+  switched that on.
+- Nothing is sent to the person who made Kislap. There is no telemetry and no crash report.
+
+## What Kislap keeps on your computer
+
+| What | Where |
+|---|---|
+| Your circuits | The files you save, in the folder you choose (`Documents\Kislap` until you choose another) |
+| Your settings: the folder, the files opened lately, sound, the lessons watched, the practice problems solved, the radio bench as you left it | `%APPDATA%\Kislap\settings.json` |
+| Your pass for the Arcade Club, if you signed in: the e-mail address or ID number you typed, the day you signed in, and the day the list last said yes | The same file |
+
+Nobody else is sent any of it. Deleting that file puts Kislap back as it was when it was new.
+"Sign out" on the page of the club takes the pass out of it. (A Kislap from the Microsoft
+Store keeps the same file in its own corner of your computer, under
+`%LOCALAPPDATA%\Packages\JanClydeJC.Kislap_bazsqty0rqz9g`, which Windows removes when Kislap
+is uninstalled.)
+
+## Signing in to the Arcade Club
+
+Some of Kislap is for the members of the Arcade Club of JIECEP - CSU. A member signs in once
+with the e-mail address or the ID number that is on the club's list.
+
+When you press "Sign in", and only then, Kislap does two things over an encrypted connection:
+
+1. It reads a small public file on GitHub (`club.json` in the project of Kislap) that says
+   where the club keeps its list. Nothing of yours is sent with that, except what every
+   request on the internet carries: your address on the network.
+2. It asks the club's list, a script on a Google Sheet that the club keeps, whether what you
+   typed is on it. **What you typed is sent, and nothing else.** The answer is yes or no.
+
+When the pass on your computer is a month old, Kislap asks the list once more when it starts,
+with the same address or number, to see that you are still a member.
+
+The list itself belongs to the club. What the club keeps about its members, and for how long,
+is the club's to say: ask its officers. The script runs on Google's servers, and Google
+handles those requests under its own privacy policy.
+
+There is no password. Do not type a password into that page.
+
+## ESP32 boards and the network
+
+Kislap can run the sketch of an ESP32 board, and such a sketch can use Wi-Fi. That Wi-Fi is
+inside Kislap: the boards of a circuit reach each other, and what Kislap answers itself. Three
+things let more through, and each of them is yours to do:
+
+- **"Open its page"**, and the door in the window of the broker, open a server of a board to
+  your own computer and to no other: your browser can then show the page the board serves, for
+  as long as the circuit runs.
+- **"Sketches may reach the internet"**, off until you switch it on: a sketch may then reach
+  real servers (a time server, a broker, a web service).
+- **"and this computer and its own network"**, off until you switch it on: a sketch may then
+  reach programs on your computer and machines on your network.
+
+With a switch on, the sketch you are running decides what is sent and where. A circuit somebody
+gave you carries a sketch too: read it before you let it out.
+
+## Links that open your browser
+
+"Look for a newer version", the creator's Facebook profile in the About window, and "How to
+join" on the page of the club open a page in your browser. From there on, that site's own
+policy applies. "Look for a newer version" tells the page which version you have, and nothing
+else.
+
+## Children
+
+Kislap is made for students. It asks for no personal information beyond what a member types
+to sign in.
+
+## Changes
+
+If Kislap ever sends anything more than this page says, this page will say so first, and the
+version at its head will change.
+
+## Questions
+
+Kislap was made by Jan Clyde Talosig for the students of JIECEP - CSU. Write an issue at
+<https://github.com/JanClyde05/Kislap/issues>, or use "Say hello" in the About window of
+Kislap.

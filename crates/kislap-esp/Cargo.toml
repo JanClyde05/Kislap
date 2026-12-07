@@ -1,0 +1,11 @@
+[package]
+name = "kislap-esp"
+description = "Kislap's ESP32: runs a sketch as the real compiler made it, instruction by instruction, and gives it pins, buses, timers and radios"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]

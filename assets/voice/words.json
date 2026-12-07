@@ -1,0 +1,5502 @@
+[
+ {
+  "lesson": "am",
+  "step": 0,
+  "say": "A voice is a slow wave: a few thousand swings a second. Slow waves need enormous antennas, so a voice cannot be sent as it is."
+ },
+ {
+  "lesson": "am",
+  "step": 1,
+  "say": "A radio wave is fast: a million swings a second, and it leaves a small antenna easily. It is called the carrier. By itself it carries nothing."
+ },
+ {
+  "lesson": "am",
+  "step": 2,
+  "say": "Amplitude modulation, AM, lets the voice set the height of the carrier. The outline of the fast wave is now the voice."
+ },
+ {
+  "lesson": "am",
+  "step": 3,
+  "say": "Seen by frequency, an AM signal is three things: the carrier in the middle, and a copy of the voice on each side of it. Those are the sidebands."
+ },
+ {
+  "lesson": "am",
+  "step": 4,
+  "say": "So the signal takes up room on both sides: twice the highest frequency in the message."
+ },
+ {
+  "lesson": "am",
+  "step": 5,
+  "say": "Speech up to 5 kHz needs 10 kHz. That is how far apart AM stations sit."
+ },
+ {
+  "lesson": "am",
+  "step": 6,
+  "say": "This example is an AM receiver. Two stations are on the air. The coil and the capacitor pick one. The diode and the second capacitor take the outline off the carrier: that is the voice again."
+ },
+ {
+  "lesson": "am",
+  "step": 7,
+  "say": "Channel 1 is the radio signal. Channel 2 is the tone that comes out. Scroll over the tuning capacitor to find the other station."
+ },
+ {
+  "lesson": "antenna-basics",
+  "step": 0,
+  "say": "An antenna turns the current in a wire into a radio wave, and a wave back into current. The same antenna sends and receives."
+ },
+ {
+  "lesson": "antenna-basics",
+  "step": 1,
+  "say": "It works because the current on it swings to and fro at the radio frequency. A wire about half a wavelength long suits that swing best. The current is largest in the middle, and zero at the ends."
+ },
+ {
+  "lesson": "antenna-basics",
+  "step": 2,
+  "say": "No antenna sends equally in all directions. The shape of where it sends is called its pattern. A dipole sends best sideways, and nothing at all off its ends."
+ },
+ {
+  "lesson": "antenna-basics",
+  "step": 3,
+  "say": "Gain says how much stronger an antenna is in its best direction than one that would send equally everywhere. It is given in dBi. A dipole has 2.15."
+ },
+ {
+  "lesson": "antenna-basics",
+  "step": 4,
+  "say": "Gain is not free power. An antenna with gain takes power from the directions you do not need, and puts it where you do. A Yagi sends one way, 7 dBi strong."
+ },
+ {
+  "lesson": "antenna-basics",
+  "step": 5,
+  "say": "One more thing: polarisation. The wave swings the way the antenna points, and both ends of a link must point the same way. One upright and one lying flat can lose 20 dB."
+ },
+ {
+  "lesson": "antenna-basics",
+  "step": 6,
+  "say": "On the bench, the antenna's gain is part of how far the link reaches. Choose another antenna here, and watch the distance."
+ },
+ {
+  "lesson": "apply",
+  "step": 0,
+  "say": "A lesson teaches one idea at a time. An application puts many of them to work on one real thing. Press Apply, at the top."
+ },
+ {
+  "lesson": "apply",
+  "step": 1,
+  "say": "Here are ten things to design: a supply, an amplifier, a light that knows when it is dark, a radio link. Each card says what is asked, and which of the three books it draws on."
+ },
+ {
+  "lesson": "apply",
+  "step": 2,
+  "say": "Open the first one: a 5 V supply from the wall."
+ },
+ {
+  "lesson": "apply",
+  "step": 3,
+  "say": "On the left is what is asked, the way an engineer is asked it. Under it are the stages, in the order the work is done."
+ },
+ {
+  "lesson": "apply",
+  "step": 4,
+  "say": "On the right is the stage that is open. First the idea. Then how it is solved, with the sums done for this very supply."
+ },
+ {
+  "lesson": "apply",
+  "step": 5,
+  "say": "Below the sums is where the books teach it, by chapter and section. And below that is what to do in Kislap: a lesson to watch, a circuit to open, a problem to solve."
+ },
+ {
+  "lesson": "apply",
+  "step": 6,
+  "say": "The three books lists every chapter and section of Boylestad, Frenzel and Tomasi, and marks what the applications put to use so far."
+ },
+ {
+  "lesson": "apply",
+  "step": 7,
+  "say": "Back to the applications. Tick a stage when you have done it, and go on to the next. When every stage is ticked, the thing is designed."
+ },
+ {
+  "lesson": "bench",
+  "step": 0,
+  "say": "This is the radio bench. It looks busy, so let us take it one part at a time."
+ },
+ {
+  "lesson": "bench",
+  "step": 1,
+  "say": "It has three parts. On the left, the chain from the radio to the antenna. In the middle, the Smith chart. On the right, the answer: how much power gets through, and how far it reaches."
+ },
+ {
+  "lesson": "bench",
+  "step": 2,
+  "say": "On the left is the chain: the radio at the top, the antenna at the bottom, and between them the parts you add."
+ },
+ {
+  "lesson": "bench",
+  "step": 3,
+  "say": "At the top of it is the lesson, with numbered things to do. Each one is ticked when you have done it."
+ },
+ {
+  "lesson": "bench",
+  "step": 4,
+  "say": "In the middle is the Smith chart. The white dot is the antenna. The gold ring is what the radio sees."
+ },
+ {
+  "lesson": "bench",
+  "step": 5,
+  "say": "The green circle is the target. Inside it, the match is good enough."
+ },
+ {
+  "lesson": "bench",
+  "step": 6,
+  "say": "On the right is the answer: how much of the radio's power reaches the antenna, and how much comes back."
+ },
+ {
+  "lesson": "bench",
+  "step": 7,
+  "say": "Below that is how far the link can reach, between two stations like this one."
+ },
+ {
+  "lesson": "bench",
+  "step": 8,
+  "say": "The big button does the matching for you. Press it, and watch."
+ },
+ {
+  "lesson": "bench",
+  "step": 9,
+  "say": "The parts it chose appear in the chain, and their paths on the chart."
+ },
+ {
+  "lesson": "bench",
+  "step": 10,
+  "say": "At the top right, Simple shows only this. Everything adds the numbers and the formulas, for when you want them."
+ },
+ {
+  "lesson": "bench",
+  "step": 11,
+  "say": "Start with the first lesson on the left, and do what it asks. That is the fastest way to learn the chart."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 0,
+  "say": "An antenna can be drawn in the copper of the board itself. The simplest is a straight trace, a quarter of a wave long, standing away from the edge of the ground."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 1,
+  "say": "Fold that trace to and fro, and it is a meander. It takes far less height, and pays for it with a narrower band and a little less range."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 2,
+  "say": "Lay it down along the ground, join one end to ground, and feed it a little way along. That is the inverted F, which most small radio boards have."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 3,
+  "say": "All three begin with the same sum. The wavelength is the speed of light over the frequency. At 2440 MHz, the middle of the Wi-Fi band, it is 122.9 mm."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 4,
+  "say": "A quarter of that is 30.7 mm. In air, that would be the length."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 5,
+  "say": "But a wave runs slower along copper that lies on a board. On a board 1.6 mm thick, the quarter wave is shorter by a factor of about 0.78. That makes 24 mm."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 6,
+  "say": "For an inverted F, part of that length stands up from the ground: about 5.5 mm."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 7,
+  "say": "The rest lies down. That is the arm: 24 less 5.5 is 18.4 mm."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 8,
+  "say": "And it is fed 3.7 mm from its grounded end. That distance sets the match: nearer the ground, the radio sees fewer ohms. Further away, it sees more."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 9,
+  "say": "Now in Kislap. In the Radio menu, choose Design an antenna for a board. This window opens."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 10,
+  "say": "Choose the kind here. The inverted F is chosen now."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 11,
+  "say": "The drawing is to scale. Below is the ground of the board. Above it is the trace, with its measures. The thin frame is the room that must stay free of other copper, on every layer."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 12,
+  "say": "The dots are the current. It is greatest where the antenna is fed, and there is none at the open end. The voltage is the other way round: the open end glows where it is highest."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 13,
+  "say": "On the right are the sums we did on the board, with the same answers: 24 mm, 5.5 mm, 18.4 mm and 3.7 mm."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 14,
+  "say": "Change the frequency to 915 MHz, for LoRa. The wave is longer, so every measure grows."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 15,
+  "say": "Standing straight, the trace would be 64 mm tall. That is too much for a small board."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 16,
+  "say": "Folded, it is 21 mm wide and only 7 mm high. That is what a meander is for."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 17,
+  "say": "Back to the inverted F at 2440 MHz. Save as a KiCad footprint writes a file that KiCad places on a board: the copper, a pad for the ground, and the area to keep clear."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 18,
+  "say": "One warning. These lengths are where to start, and a little long. A real antenna is measured, and trimmed at its open end, a millimetre at a time, until it rings at your frequency."
+ },
+ {
+  "lesson": "board-antenna",
+  "step": 19,
+  "say": "After that it still has to be matched. That is what the three pads between the chip and the antenna are for, and this exercise shows how."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 0,
+  "say": "A buzzer is a thin plate that a coil or a crystal pulls. Give a plain one a steady voltage, and the plate moves once. You hear one click, and then nothing."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 1,
+  "say": "Push it and let it go, again and again, a thousand times a second, and the clicks run together into a tone. That is all a sound is: air pushed to and fro."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 2,
+  "say": "How often it is pushed is the note you hear. Slowly gives a low note, quickly a high one. A plain buzzer plays whatever it is driven with."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 3,
+  "say": "An active buzzer has the pushing built in: a small oscillator sits inside its case. It needs only its voltage, the right way round, and it sounds its one note."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 4,
+  "say": "So the first question about any buzzer: active or passive. Active is the easy one. A pin goes high, and it beeps. But it only ever has one note."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 5,
+  "say": "Passive needs a signal that goes on and off, from a program or from a circuit. In return it plays any note you like: a tune, a siren, a quiet tick."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 6,
+  "say": "The second question is how it is fixed to the board. The common one is a small drum with two legs that go through holes. It is easy to solder by hand."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 7,
+  "say": "The flat kind has no legs. It is soldered onto the surface, and its sound comes out of a hole in its side. Machines place these, in things made by the thousand."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 8,
+  "say": "Two questions with two answers each: that makes the four buzzers among Kislap's parts. Active or passive, with legs or flat."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 9,
+  "say": "Turned over, they tell you which they are. An active one is sealed in black, with a label and a plus. A passive one shows a green board, and both its legs are alike."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 10,
+  "say": "Here is an active one. It gets its 5 V only while the button is held. Now the button is pressed."
+ },
+ {
+  "lesson": "buzzer-kinds",
+  "step": 11,
+  "say": "That is its own note: 2300 hertz. Select the buzzer, and the panel says what it is. Make it passive there, or flat, and hear the difference."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 0,
+  "say": "To pick a buzzer, ask five things in order. First: must it only beep, or play notes? One beep: take an active one. A tune or a siren: a passive one."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 1,
+  "say": "Second: who solders it? If you build by hand, take the one with legs. For a board that a machine will fill, take the flat one."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 2,
+  "say": "Third: the voltage you have. A buzzer is sold for 3, 5 or 12 V. An active one for 5 V starts to sound at about half of that, and is harmed by much more."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 3,
+  "say": "Fourth: how loud. The datasheet says it in decibels, measured 10 cm away. 85 dB is plenty for a room. Every 10 dB more sounds twice as loud."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 4,
+  "say": "Fifth: current. One with a coil takes about 30 mA. A piezo takes 5 mA or less, which matters when a small battery has to last."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 5,
+  "say": "Now, how to drive it. A pin of a microcontroller can give about 20 mA. So work out what the buzzer takes."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 6,
+  "say": "For a passive one, it is the supply over the resistance of its coil."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 7,
+  "say": "5 V across 42 Ω is 119 mA. Six times what a pin can give."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 8,
+  "say": "So the pin does not drive the buzzer. It drives a transistor, and the transistor switches the buzzer."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 9,
+  "say": "The buzzer goes between the supply and the collector. The pin goes to the base, through a resistor. What size of resistor?"
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 10,
+  "say": "The transistor has to carry the buzzer's current. Its collector sits at 0.2 V when it is hard on, so the coil has 4.8 V: 114 mA."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 11,
+  "say": "To switch it hard on, give its base a twentieth of that: 5.7 mA. A pin can give that easily."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 12,
+  "say": "The base resistor takes what is left of the pin's 5 V after the 0.7 V of the base. Divided by the current: 754 Ω."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 13,
+  "say": "Take the next size down that is sold, 680 Ω. Down, not up, so that the base gets a little more than it needs."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 14,
+  "say": "One part more for a buzzer with a coil: a diode across it, pointing up to the supply. A coil kicks back when it is switched off, and the diode catches the kick."
+ },
+ {
+  "lesson": "buzzer-pick",
+  "step": 15,
+  "say": "Here a transistor drives a passive buzzer in just this way. Q2 switches it a thousand times a second, and R4 keeps its current near 30 mA."
+ },
+ {
+  "lesson": "c-kinds",
+  "step": 0,
+  "say": "Capacitors come in kinds that suit different jobs. Ceramic ones are small and cheap, and have no polarity. They are everywhere: beside every chip, and in every radio circuit."
+ },
+ {
+  "lesson": "c-kinds",
+  "step": 1,
+  "say": "Electrolytic ones hold far more charge, so they smooth power supplies. But they have a plus and a minus. Put one in backwards, and it can burst."
+ },
+ {
+  "lesson": "c-kinds",
+  "step": 2,
+  "say": "Film capacitors are stable and exact. They are chosen for audio and for timing, where the value matters."
+ },
+ {
+  "lesson": "c-kinds",
+  "step": 3,
+  "say": "On a factory board the small ceramics are chips, and they carry no marking at all. Keep them in their labelled tape."
+ },
+ {
+  "lesson": "c-kinds",
+  "step": 4,
+  "say": "A ceramic or film capacitor is marked with a code, in picofarads. 1 0 4 means 10, and four zeros: 100 000 pF, which is 100 nF."
+ },
+ {
+  "lesson": "c-kinds",
+  "step": 5,
+  "say": "An electrolytic is printed in plain numbers, with the highest voltage it may ever see. Never go above that."
+ },
+ {
+  "lesson": "c-kinds",
+  "step": 6,
+  "say": "In Kislap the electrolytic shows its plus side, and the panel shows its voltage rating."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 0,
+  "say": "A capacitor does four jobs. First, smoothing. After a rectifier, a large capacitor holds the voltage up between the peaks."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 1,
+  "say": "Its size comes from three things: the current the load takes, how often the peaks come, and how much ripple you can accept."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 2,
+  "say": "Say the load takes 100 mA. After a bridge rectifier on 60 Hz mains, the peaks come 120 times a second. And we accept 1 V of ripple."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 3,
+  "say": "That needs 833 µF. The next size that is sold is 1000 µF."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 4,
+  "say": "Second, decoupling. A chip takes its current in sudden gulps. A 100 nF ceramic right beside its supply pin is a small tank that feeds those gulps. Every chip gets one."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 5,
+  "say": "Third, timing. A capacitor fills through a resistor in a time of R times C. 10 kΩ and 100 µF make one second."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 6,
+  "say": "Fourth, blocking. A capacitor in series lets a changing signal through, and stops a steady voltage. That is how sound passes from one stage of an amplifier to the next."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 7,
+  "say": "When you buy one, check its voltage rating. It should be at least one and a half times the voltage in your circuit. A 12 V supply wants capacitors rated for 25 V."
+ },
+ {
+  "lesson": "c-uses",
+  "step": 8,
+  "say": "Here is the first job. Close the switch, and this capacitor smooths the bumps."
+ },
+ {
+  "lesson": "capacitor",
+  "step": 0,
+  "say": "A capacitor stores charge, as a tank stores water. Fed through a resistor, a narrow pipe, it fills."
+ },
+ {
+  "lesson": "capacitor",
+  "step": 1,
+  "say": "Fast at first, then slower and slower as it gets full. This curve is its voltage."
+ },
+ {
+  "lesson": "capacitor",
+  "step": 2,
+  "say": "The time it takes is set by R times C. After that long, it is 63 % full."
+ },
+ {
+  "lesson": "capacitor",
+  "step": 3,
+  "say": "A bigger resistor or a bigger capacitor makes it slower."
+ },
+ {
+  "lesson": "capacitor",
+  "step": 4,
+  "say": "In this circuit a signal goes through a resistor into a capacitor."
+ },
+ {
+  "lesson": "capacitor",
+  "step": 5,
+  "say": "The yellow trace is the signal going in. The blue one is the capacitor: it cannot keep up, so it is smaller, and late."
+ },
+ {
+  "lesson": "capacitor",
+  "step": 6,
+  "say": "That makes a filter. Slow signals pass, fast ones are held back. It is in every audio circuit and behind every sensor."
+ },
+ {
+  "lesson": "chart",
+  "step": 0,
+  "say": "The Smith chart looks hard. It is not. Start with a line of resistances: none at the left end, endless at the right."
+ },
+ {
+  "lesson": "chart",
+  "step": 1,
+  "say": "In the middle is the resistance the radio wants. Here that is 35 Ω."
+ },
+ {
+  "lesson": "chart",
+  "step": 2,
+  "say": "But an antenna is never only a resistance. It also acts a little like a coil, or a little like a capacitor. So the line grows into a circle: coil above, capacitor below."
+ },
+ {
+  "lesson": "chart",
+  "step": 3,
+  "say": "Every point in this circle is one possible antenna. The fine lines are like the lines on a map: they let you read off the numbers."
+ },
+ {
+  "lesson": "chart",
+  "step": 4,
+  "say": "Two places matter most. The middle is a perfect match: nothing comes back. The rim is the worst: everything comes back."
+ },
+ {
+  "lesson": "chart",
+  "step": 5,
+  "say": "So the whole chart asks one thing: how far is this antenna from the middle?"
+ },
+ {
+  "lesson": "chart",
+  "step": 6,
+  "say": "Here is our antenna. It sits below the middle, so it is a little like a capacitor."
+ },
+ {
+  "lesson": "chart",
+  "step": 7,
+  "say": "And here is the same dot on the real chart. Matching means walking it to the middle. How, is the next lesson."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 0,
+  "say": "A chip that counts time needs a clock. A crystal is a thin slice of quartz that rings at one exact frequency, like a tiny bell. It has two legs, and goes in either way round."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 1,
+  "say": "The flat kind is the same slice in a smaller box. It has four pads, and two of them are the crystal."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 2,
+  "say": "A ceramic resonator is cheaper and less exact. Its two capacitors are inside it, which is why it has three legs: the middle one goes to ground."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 3,
+  "say": "And an oscillator module is a crystal with its circuit, in one can. Give it 5 V, and a finished clock comes out. It costs more, and needs no thought."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 4,
+  "say": "A bare crystal needs two small capacitors, one from each leg to ground. Their value comes from the crystal's datasheet."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 5,
+  "say": "The datasheet names a load capacitance. Often it is 18 pF."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 6,
+  "say": "From that, take away what the board and the legs of the chip add by themselves: about 5 pF."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 7,
+  "say": "Twice what is left: 26 pF."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 8,
+  "say": "The nearest value that is sold is 22 pF. That is why you see 22 pF beside nearly every crystal."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 9,
+  "say": "Which frequency? A watch crystal rings 32 768 times a second. Halve that fifteen times, and you have exactly one second."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 10,
+  "say": "11.0592 MHz looks odd. It is chosen because it divides exactly into the speeds of a serial port."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 11,
+  "say": "And 20 MHz is the fastest a PIC16F877A may be given."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 12,
+  "say": "The crystal sets the pace of everything. A PIC takes four of its beats for each instruction."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 13,
+  "say": "At 20 MHz an instruction takes 0.2 millionths of a second. That is five million instructions every second."
+ },
+ {
+  "lesson": "crystal-kinds",
+  "step": 14,
+  "say": "Here is the crystal, X1, with its two capacitors, on legs 13 and 14 of the chip. A program built for one crystal keeps wrong time on another: its delays are counted in instructions."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 0,
+  "say": "Every diode is a one-way valve, but they are built for different work. The small glass one, the 1N4148, is fast, and meant for signals."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 1,
+  "say": "The black 1N4007 is a rectifier. It carries 1 A, and stands 1000 V the wrong way round. It is slow, which does not matter at mains frequency."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 2,
+  "say": "A Schottky diode, like the 1N5819, keeps only about 0.3 V for itself, instead of 0.7. And it is fast. It is the one for switching converters, and for low voltages."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 3,
+  "say": "A zener is used backwards on purpose. It holds a fixed voltage across itself, which makes a simple regulator."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 4,
+  "say": "And an LED is a diode that gives light, and keeps 2 to 3 V."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 5,
+  "say": "To pick one, ask four things. How much current flows? Take a diode rated for one and a half times that."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 6,
+  "say": "How much voltage will push against it backwards? Take twice the peak."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 7,
+  "say": "Must it switch fast? And does the voltage it keeps matter? If either is yes, take a Schottky."
+ },
+ {
+  "lesson": "d-kinds",
+  "step": 8,
+  "say": "In Kislap, click a diode, and choose its part number in the panel. The circuit then behaves as that real part does."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 0,
+  "say": "The mains gives AC: the voltage swings up and down, sixty times a second. Electronics needs DC."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 1,
+  "say": "One diode lets only the upper halves through. That is a half-wave rectifier. Half of the power is thrown away."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 2,
+  "say": "Four diodes in a bridge turn the lower halves over as well. Now every half is used. The price: two diodes are always in the path, so 1.4 V is lost."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 3,
+  "say": "A capacitor after the bridge fills at each peak, and holds the voltage up in between. What is left is a small ripple."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 4,
+  "say": "Diodes also protect. A relay or a motor is a coil, and a coil that is switched off makes a spark. A diode across it, pointing against the supply, gives that current a safe way round."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 5,
+  "say": "A Schottky diode in series with the battery saves a circuit from a battery put in backwards."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 6,
+  "say": "And two diodes, from an input pin to the supply rails, keep it from being pushed above the supply or below ground."
+ },
+ {
+  "lesson": "d-uses",
+  "step": 7,
+  "say": "This example is the half-wave rectifier. Close the switch to add the capacitor, and watch the blue trace."
+ },
+ {
+  "lesson": "db",
+  "step": 0,
+  "say": "Radio powers are spread over an enormous range. A transmitter sends a tenth of a watt. A receiver hears a millionth of a millionth of that. Decibels put such numbers on one small scale."
+ },
+ {
+  "lesson": "db",
+  "step": 1,
+  "say": "A decibel says how many times larger, not how much. Twice the power is always plus 3 dB."
+ },
+ {
+  "lesson": "db",
+  "step": 2,
+  "say": "Ten times the power is plus 10 dB."
+ },
+ {
+  "lesson": "db",
+  "step": 3,
+  "say": "And because they count multiplying, decibels simply add. A hundred times is 10 plus 10: 20 dB."
+ },
+ {
+  "lesson": "db",
+  "step": 4,
+  "say": "Going down works the same. Half is minus 3 dB. A tenth is minus 10."
+ },
+ {
+  "lesson": "db",
+  "step": 5,
+  "say": "dBm is a real power: decibels compared with one milliwatt. 0 dBm is 1 mW. 20 dBm is 100 mW, which is what an ESP32 sends. And minus 100 dBm is what a good receiver can still hear."
+ },
+ {
+  "lesson": "db",
+  "step": 6,
+  "say": "On the bench, switch to Everything, and each gain and each loss is listed in decibels, with the total under them."
+ },
+ {
+  "lesson": "digital",
+  "step": 0,
+  "say": "Digital radio sends ones and zeros. The simplest way: carrier on for a one, off for a zero. That is amplitude shift keying. Cheap remote controls use it."
+ },
+ {
+  "lesson": "digital",
+  "step": 1,
+  "say": "Better: one frequency for a one, another for a zero. Frequency shift keying. Like FM, it shrugs off noise. Bluetooth and the nRF24 work this way."
+ },
+ {
+  "lesson": "digital",
+  "step": 2,
+  "say": "Or keep the frequency, and flip the wave over for a one. Phase shift keying. It packs the most data into the least room. Wi-Fi uses it."
+ },
+ {
+  "lesson": "digital",
+  "step": 3,
+  "say": "So three things can carry a bit: the height, the frequency, or the phase of the carrier."
+ },
+ {
+  "lesson": "digital",
+  "step": 4,
+  "say": "How fast can you send? There is a law for that."
+ },
+ {
+  "lesson": "digital",
+  "step": 5,
+  "say": "More bandwidth carries more data."
+ },
+ {
+  "lesson": "digital",
+  "step": 6,
+  "say": "And so does a signal that is stronger than the noise. Far away, the signal is weak, so the only way to stay connected is to send slower. Every radio you use makes this trade, all the time."
+ },
+ {
+  "lesson": "digital",
+  "step": 7,
+  "say": "On the bench, each radio has several settings. A slower one always reaches further."
+ },
+ {
+  "lesson": "diode",
+  "step": 0,
+  "say": "A diode is a one-way valve. Current that pushes this way opens the flap, and passes."
+ },
+ {
+  "lesson": "diode",
+  "step": 1,
+  "say": "Current that pushes the other way presses it shut. Nothing passes."
+ },
+ {
+  "lesson": "diode",
+  "step": 2,
+  "say": "It does not open for free. It takes about 0.7 V of push, and a diode always keeps that much for itself."
+ },
+ {
+  "lesson": "diode",
+  "step": 3,
+  "say": "Feed it a current that goes to and fro, and only the halves going one way come out."
+ },
+ {
+  "lesson": "diode",
+  "step": 4,
+  "say": "Here is that circuit. The generator pushes to and fro, and the diode lets one direction through."
+ },
+ {
+  "lesson": "diode",
+  "step": 5,
+  "say": "The scope shows it. Yellow is what goes in. Blue is what gets through: only the upper halves."
+ },
+ {
+  "lesson": "diode",
+  "step": 6,
+  "say": "Now close the switch, and a capacitor joins in. It fills at every peak, and feeds the circuit in between."
+ },
+ {
+  "lesson": "diode",
+  "step": 7,
+  "say": "The bumps have become almost steady DC. That is how every charger turns the AC of the wall socket into the DC your phone needs."
+ },
+ {
+  "lesson": "dipole",
+  "step": 0,
+  "say": "The half-wave dipole is the antenna all others are measured against. Two wires in a line, fed in the middle."
+ },
+ {
+  "lesson": "dipole",
+  "step": 1,
+  "say": "Designing one is a single sum. First the wavelength in metres: 300, divided by the frequency in megahertz. For 433 MHz, that is 0.693 m."
+ },
+ {
+  "lesson": "dipole",
+  "step": 2,
+  "say": "A dipole is half of that. In practice a little shorter, about 95 %, because a wave travels slower on a wire than in the air. 33 cm in all."
+ },
+ {
+  "lesson": "dipole",
+  "step": 3,
+  "say": "So each half is 16 and a half cm of wire."
+ },
+ {
+  "lesson": "dipole",
+  "step": 4,
+  "say": "To the radio, a dipole looks like about 73 Ω. On a radio made for 50 Ω, that is an SWR of 1.5: good enough with no matching at all. That is why it is everybody's first antenna."
+ },
+ {
+  "lesson": "dipole",
+  "step": 5,
+  "say": "It sends best broadside. So hang it across the direction you want to reach, not pointing at it. And stand it upright if the other station's antenna is upright."
+ },
+ {
+  "lesson": "dipole",
+  "step": 6,
+  "say": "On the bench, this exercise uses the half-wave dipole. Its impedance and its gain are filled in, and the chart shows where it sits."
+ },
+ {
+  "lesson": "dipole",
+  "step": 7,
+  "say": "A folded dipole is the same antenna with a second wire. It looks like 300 Ω: six times too much for the radio. The exercise called A folded dipole has you match it."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 0,
+  "say": "The simplest display is a single LED: one pin, on or off. For a yes or a no, nothing is better."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 1,
+  "say": "Seven bars in the shape of an eight make any digit. A seven-segment display is bright and can be read from across a room. It takes a pin for every bar."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 2,
+  "say": "A character LCD shows two rows of sixteen letters. It is cheap, and clear in daylight. In the dark it needs its backlight."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 3,
+  "say": "An OLED has 128 by 64 points, each one its own tiny light. It can draw anything: letters of any size, a graph, a picture. And it needs only two pins."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 4,
+  "say": "To pick one, ask what must be shown. On or off: an LED. A number: seven segments. Words or a picture: an LCD or an OLED."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 5,
+  "say": "Then count your free pins. A display on the two-wire bus needs only two, however much it shows."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 6,
+  "say": "Where will it be read? In sunlight, an LCD is clearest. In the dark, an OLED or LEDs."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 7,
+  "say": "And on a battery, mind the current. An LCD with its backlight off takes one milliampere. An OLED takes ten or twenty, by how many of its points are lit."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 8,
+  "say": "This is the OLED. Four wires: two for its supply, and two for everything it is told. Select it to see its picture large."
+ },
+ {
+  "lesson": "display-kinds",
+  "step": 9,
+  "say": "How two wires can carry a whole picture is the lesson called A display on two wires, on the shelf of boards and chips."
+ },
+ {
+  "lesson": "divider",
+  "step": 0,
+  "say": "Often you need a smaller voltage than your battery gives. Two resistors in a row can make one."
+ },
+ {
+  "lesson": "divider",
+  "step": 1,
+  "say": "The voltage is shared between them. Here the lower one is twice as large, so it keeps twice as much: 6 of the 9 V."
+ },
+ {
+  "lesson": "divider",
+  "step": 2,
+  "say": "The rule: the output is the supply, times the lower resistor, over both together."
+ },
+ {
+  "lesson": "divider",
+  "step": 3,
+  "say": "Two resistors alike share it equally: exactly half."
+ },
+ {
+  "lesson": "divider",
+  "step": 4,
+  "say": "A potentiometer is a divider you can turn. Its knob moves the point between the two resistors."
+ },
+ {
+  "lesson": "divider",
+  "step": 5,
+  "say": "Turn it, and the voltmeter follows."
+ },
+ {
+  "lesson": "divider",
+  "step": 6,
+  "say": "Turn it the other way, and the voltage rises again."
+ },
+ {
+  "lesson": "divider",
+  "step": 7,
+  "say": "This is how a volume knob works, and how a sensor's reading becomes a voltage that a microcontroller can measure."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 0,
+  "say": "This is the simplest radio there is: a crystal set. Let us follow the signal through it, part by part."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 1,
+  "say": "These two generators stand for two stations on the air. One at 600 kHz, and one at 1 MHz."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 2,
+  "say": "This resistor stands for the aerial: a long wire that picks the signals up, weakly."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 3,
+  "say": "The coil, and the tuning capacitor beside it, are the heart of it. Together they ring at one frequency, and only a station at that frequency builds up a voltage across them."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 4,
+  "say": "That frequency comes from their two values."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 5,
+  "say": "220 µH with 320 pF rings at 600 kHz: the first station."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 6,
+  "say": "The diode lets through only the upper half of the radio wave."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 7,
+  "say": "And this capacitor smooths the fast carrier away. What is left is the outline: the tone that the station is sending."
+ },
+ {
+  "lesson": "ex-radio",
+  "step": 8,
+  "say": "Now tune it yourself. Scroll over the tuning capacitor, down to about 115 pF, and the other station comes in."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 0,
+  "say": "A MOSFET is a tap turned by voltage. No current flows into its gate, so a small pin can drive a very large one directly."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 1,
+  "say": "Its datasheet gives the voltage it stands, and the current it carries."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 2,
+  "say": "The number that matters most is its resistance when it is fully on. The smaller, the less heat. Here, 22 thousandths of an ohm."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 3,
+  "say": "And beware of the threshold voltage. That is where it only begins to open, not where it is fully on. Look for the gate voltage at which the on resistance is given."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 4,
+  "say": "For a 3.3 V or a 5 V pin you need a logic-level MOSFET: one that is fully on at that voltage."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 5,
+  "say": "Add a resistor of about 10 kΩ from the gate to ground. While a microcontroller starts up, its pins float, and this keeps the load off."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 6,
+  "say": "How hot does it get? Current squared, times the on resistance. Take 5 A."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 7,
+  "say": "0.55 W. Warm, and no heat sink is needed. A transistor doing the same job would waste five times as much."
+ },
+ {
+  "lesson": "fet-kinds",
+  "step": 8,
+  "say": "Practice has it, as A MOSFET as a switch."
+ },
+ {
+  "lesson": "first",
+  "step": 0,
+  "say": "This is Kislap. Let us build a circuit that lights an LED, starting from nothing."
+ },
+ {
+  "lesson": "first",
+  "step": 1,
+  "say": "Think of a circuit as water in a pipe. The battery is a pump: it pushes."
+ },
+ {
+  "lesson": "first",
+  "step": 2,
+  "say": "What it pushes round is the current. It only flows when the pipe is a closed loop. So we are going to build a loop."
+ },
+ {
+  "lesson": "first",
+  "step": 3,
+  "say": "The parts are on the left. Click one, then click on the canvas to put it down. First, a 9 V battery."
+ },
+ {
+  "lesson": "first",
+  "step": 4,
+  "say": "Next, a resistor. It will keep the current small enough for the LED."
+ },
+ {
+  "lesson": "first",
+  "step": 5,
+  "say": "Then the LED itself. Pressing R turns a part before you put it down."
+ },
+ {
+  "lesson": "first",
+  "step": 6,
+  "say": "And a ground: the point every voltage is measured from. Every circuit needs one."
+ },
+ {
+  "lesson": "first",
+  "step": 7,
+  "say": "Now the wires. Press W, and click from pin to pin: from the battery to the resistor."
+ },
+ {
+  "lesson": "first",
+  "step": 8,
+  "say": "From the resistor to the LED."
+ },
+ {
+  "lesson": "first",
+  "step": 9,
+  "say": "And back to the battery through the ground, which closes the loop."
+ },
+ {
+  "lesson": "first",
+  "step": 10,
+  "say": "The moment the loop is closed, the circuit is live. The moving dots are the current, and the colour of a wire is its voltage."
+ },
+ {
+  "lesson": "first",
+  "step": 11,
+  "say": "Click a part to see what it is doing right now: its voltage, its current, and the formulas behind them."
+ },
+ {
+  "lesson": "first",
+  "step": 12,
+  "say": "Change a value and the circuit follows at once. With 330 Ω instead of 1 kΩ, three times the current flows, and the LED is brighter."
+ },
+ {
+  "lesson": "first",
+  "step": 13,
+  "say": "The 3D view shows the same circuit as real parts on a board."
+ },
+ {
+  "lesson": "first",
+  "step": 14,
+  "say": "And the thermal view shows where the heat is."
+ },
+ {
+  "lesson": "first",
+  "step": 15,
+  "say": "That is all there is to it. Now it is your turn: change a part, add a switch, or open one of the examples."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 0,
+  "say": "An Arduino program is called a sketch. Every sketch has two parts, and here is the smallest one there is. It blinks a light."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 1,
+  "say": "The first part is called setup. It runs once, when the board gets its power. Here it says: pin 13 is an output."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 2,
+  "say": "The second part is called loop. It sets pin 13 high, which lights the LED. It waits. It sets the pin low. It waits again."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 3,
+  "say": "And when loop reaches its end, it starts again from its top. For ever, or until the power is gone."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 4,
+  "say": "The wait is given in thousandths of a second. A thousand of them make one second."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 5,
+  "say": "Here it runs. Pin 13 is on the right of the board. From it the current goes through R1 and the LED to ground."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 6,
+  "say": "The scope shows the pin: 5 V for a second, 0 V for a second."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 7,
+  "say": "R1 is there for the usual reason: an LED needs a resistor. 5 V minus the LED's 1.9 V, over 220 Ω, is 14 mA."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 8,
+  "say": "Now the board is selected. Its panel shows what every pin is doing, and the sketch it runs."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 9,
+  "say": "To change the sketch, press Write one. A window opens with the code, and Kislap compiles it with the Arduino compiler on this computer."
+ },
+ {
+  "lesson": "first-sketch",
+  "step": 10,
+  "say": "Try this first: make the two delays 200 instead of 1000, and watch the light blink five times as fast."
+ },
+ {
+  "lesson": "fm",
+  "step": 0,
+  "say": "Here is a message again: a slow wave."
+ },
+ {
+  "lesson": "fm",
+  "step": 1,
+  "say": "Frequency modulation, FM, leaves the carrier's height alone. The message moves its frequency instead: up when the message is high, down when it is low."
+ },
+ {
+  "lesson": "fm",
+  "step": 2,
+  "say": "Why bother? Lightning, motors and switches all add to the height of a wave. An AM receiver hears every crackle. An FM receiver ignores the height altogether."
+ },
+ {
+  "lesson": "fm",
+  "step": 3,
+  "say": "The price is room. An FM signal spreads over many sidebands."
+ },
+ {
+  "lesson": "fm",
+  "step": 4,
+  "say": "Carson's rule says how much. Add two things. How far the carrier is pushed: that is called the deviation."
+ },
+ {
+  "lesson": "fm",
+  "step": 5,
+  "say": "And the highest frequency in the message. Then double the sum."
+ },
+ {
+  "lesson": "fm",
+  "step": 6,
+  "say": "An FM radio station pushes its carrier 75 kHz, for sound up to 15. That needs 180 kHz: eighteen times the room of an AM station."
+ },
+ {
+  "lesson": "fm",
+  "step": 7,
+  "say": "That is why FM radio lives up at 100 MHz, where there is room, and AM down at 1 MHz."
+ },
+ {
+  "lesson": "gamma",
+  "step": 0,
+  "say": "When a wave reaches an antenna that does not match, part of it bounces back. How large a part is given by one number."
+ },
+ {
+  "lesson": "gamma",
+  "step": 1,
+  "say": "It is called the reflection coefficient, and written with the Greek letter gamma."
+ },
+ {
+  "lesson": "gamma",
+  "step": 2,
+  "say": "Gamma is the share of the wave's voltage that returns. Zero means nothing comes back. One means all of it does."
+ },
+ {
+  "lesson": "gamma",
+  "step": 3,
+  "say": "You get it from two impedances: the load, and what the line expects. Their difference, over their sum."
+ },
+ {
+  "lesson": "gamma",
+  "step": 4,
+  "say": "Take an antenna of 75 Ω, on a radio made for 50."
+ },
+ {
+  "lesson": "gamma",
+  "step": 5,
+  "say": "25 over 125 is 0.2. A fifth of the voltage comes back."
+ },
+ {
+  "lesson": "gamma",
+  "step": 6,
+  "say": "Power goes with the square. 0.2 times 0.2 is 0.04. So only 4 % of the power returns. Not bad at all."
+ },
+ {
+  "lesson": "gamma",
+  "step": 7,
+  "say": "On the bench, gamma is how far the dot is from the middle of the chart. In the middle it is zero. On the rim it is one."
+ },
+ {
+  "lesson": "handbench",
+  "step": 0,
+  "say": "This is the chip antenna from the first exercise: the white dot, below the middle. This time no button will match it. You will."
+ },
+ {
+  "lesson": "handbench",
+  "step": 1,
+  "say": "Switch on Match it yourself. Five parts come out: a coil and a capacitor in series, a coil and a capacitor to ground, and a cable."
+ },
+ {
+  "lesson": "handbench",
+  "step": 2,
+  "say": "The chart now has two dashed circles. They are the two roads into the middle. Land the dot on either one, and one more part finishes the match."
+ },
+ {
+  "lesson": "handbench",
+  "step": 3,
+  "say": "At the dot, four arrows show where each part would take it. The blue ones ride a circle of resistance: parts in series. The violet ones ride a circle of conductance: parts to ground."
+ },
+ {
+  "lesson": "handbench",
+  "step": 4,
+  "say": "Beside the chart, Kislap reads it for you: z, and its upside-down, y. Below that is the next move. It says there are two ways from here."
+ },
+ {
+  "lesson": "handbench",
+  "step": 5,
+  "say": "We take a coil in series. Press its button. Its dot climbs the blue circle."
+ },
+ {
+  "lesson": "handbench",
+  "step": 6,
+  "say": "Drag that dot until it lands on the dashed circle marked g equals one. Here, that is 2.4 nanohenries."
+ },
+ {
+  "lesson": "handbench",
+  "step": 7,
+  "say": "The advice has changed. We are on the circle, and it has done the sum for us: what is left of y, turned into ohms, and into a capacitor to ground."
+ },
+ {
+  "lesson": "handbench",
+  "step": 8,
+  "say": "So add a capacitor to ground. It comes in too big, and overshoots the middle."
+ },
+ {
+  "lesson": "handbench",
+  "step": 9,
+  "say": "Drag it back along the violet circle to one picofarad. The dot is in the middle, and the advice turns green."
+ },
+ {
+  "lesson": "handbench",
+  "step": 10,
+  "say": "You did what Match it for me does, and you know why each part is there. On the right, nearly all of the power now reaches the antenna."
+ },
+ {
+  "lesson": "handbench",
+  "step": 11,
+  "say": "One more switch: Only sizes that are sold. With it on, a dragged dot jumps from one real size to the next, so what you match with is what you can buy."
+ },
+ {
+  "lesson": "handbench",
+  "step": 12,
+  "say": "Now take the parts out and try the other road: a capacitor to ground first, to the circle marked r equals one."
+ },
+ {
+  "lesson": "heat",
+  "step": 0,
+  "say": "Every part turns some power into heat. This resistor is turning half a watt into heat, and it is only made for a quarter."
+ },
+ {
+  "lesson": "heat",
+  "step": 1,
+  "say": "The thermal view shows it. Bright means hot."
+ },
+ {
+  "lesson": "heat",
+  "step": 2,
+  "say": "How hot a part gets is easy to estimate. Start from the air around it, and add the power, times a number that says how badly the part sheds heat."
+ },
+ {
+  "lesson": "heat",
+  "step": 3,
+  "say": "The power is voltage times current. Here, 0.54 W."
+ },
+ {
+  "lesson": "heat",
+  "step": 4,
+  "say": "The second number is in the datasheet, in degrees for every watt. A small part has a large one: about 290 for a quarter-watt resistor."
+ },
+ {
+  "lesson": "heat",
+  "step": 5,
+  "say": "So this resistor climbs to about 180 degrees. It will scorch the board."
+ },
+ {
+  "lesson": "heat",
+  "step": 6,
+  "say": "Now close the second switch. It puts an LED straight across the battery, with no resistor at all."
+ },
+ {
+  "lesson": "heat",
+  "step": 7,
+  "say": "It burns out at once. Kislap tells you which part failed, and why."
+ },
+ {
+  "lesson": "heat",
+  "step": 8,
+  "say": "Three cures. A larger resistor value, so that less power is made. A part with a higher power rating. Or a heat sink, for transistors and regulators."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 0,
+  "say": "A display has thousands of points. It cannot have a wire for each. Instead it is told what to show over two wires. One carries the data. The other is a clock, which says when to look."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 1,
+  "say": "Many chips can hang on the same two wires. Each has a number of its own: its address. This display is 0x3C, which is sixty in everyday numbers."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 2,
+  "say": "The board begins by calling an address. Every chip hears it. Only the one whose number it is answers. The others stay quiet."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 3,
+  "say": "Then the bytes follow: eight bits each, one bit at every tick of the clock. For this display, a whole picture is 1024 bytes."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 4,
+  "say": "This is called I²C, or the two-wire bus. On a Nano the data wire is A4 and the clock is A5. With supply and ground, that makes four wires."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 5,
+  "say": "Here they are: VCC and GND, and the two wires of the bus, from A4 and A5 of the board to SDA and SCL of the display."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 6,
+  "say": "Both wires need a resistor up to the supply. The display module has them on its own board, which is why you see none here."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 7,
+  "say": "Select the display to see its picture large. The program draws into its own memory first, and then sends the whole picture."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 8,
+  "say": "In the sketch a library does the talking. display.print writes letters, display.drawLine draws, and display.display sends it all down the two wires."
+ },
+ {
+  "lesson": "i2c-oled",
+  "step": 9,
+  "say": "If a display stays dark, check three things: its supply, whether SDA and SCL are swapped, and its address. Some of these displays are 0x3D."
+ },
+ {
+  "lesson": "impedance",
+  "step": 0,
+  "say": "A resistor resists the same at every frequency. But a radio signal is AC, and to AC, coils and capacitors resist as well."
+ },
+ {
+  "lesson": "impedance",
+  "step": 1,
+  "say": "A coil resists more, the higher the frequency. Think of the heavy wheel in the pipe: the faster you try to shake it to and fro, the harder it fights."
+ },
+ {
+  "lesson": "impedance",
+  "step": 2,
+  "say": "A capacitor resists less, the higher the frequency. It is a small tank: quick ripples pass straight through it."
+ },
+ {
+  "lesson": "impedance",
+  "step": 3,
+  "say": "This kind of resisting is called reactance. Together with resistance it makes impedance, written Z."
+ },
+ {
+  "lesson": "impedance",
+  "step": 4,
+  "say": "R is the resistance. It really uses power up. In an antenna, that is the power that leaves as radio waves."
+ },
+ {
+  "lesson": "impedance",
+  "step": 5,
+  "say": "X is the reactance. It only stores power for a moment, and gives it back. Plus means it acts like a coil. Minus, like a capacitor."
+ },
+ {
+  "lesson": "impedance",
+  "step": 6,
+  "say": "The letter j is only a label. It says: do not add this to the resistance. They are two different things."
+ },
+ {
+  "lesson": "impedance",
+  "step": 7,
+  "say": "So our chip antenna, 28 minus j 22 Ω, has 28 Ω of resistance, and acts a little like a capacitor."
+ },
+ {
+  "lesson": "impedance",
+  "step": 8,
+  "say": "A coil's plus and a capacitor's minus can cancel. Where they do, only resistance is left. That is the whole trick of matching."
+ },
+ {
+  "lesson": "impedance",
+  "step": 9,
+  "say": "On the bench, the antenna's impedance is written under its name, and the white dot shows it on the chart."
+ },
+ {
+  "lesson": "inductor",
+  "step": 0,
+  "say": "An inductor is a coil of wire. Picture it as a heavy wheel in the pipe: the water has to turn it to get past."
+ },
+ {
+  "lesson": "inductor",
+  "step": 1,
+  "say": "A heavy wheel is slow to start. When the push begins, the current builds up gradually."
+ },
+ {
+  "lesson": "inductor",
+  "step": 2,
+  "say": "And it is slow to stop. Take the push away, and the wheel keeps the current going for a moment. That is why switching a coil off can make a spark."
+ },
+ {
+  "lesson": "inductor",
+  "step": 3,
+  "say": "Put a coil together with a capacitor, and they pass energy to and fro, like a swing. They ring at one frequency of their own."
+ },
+ {
+  "lesson": "inductor",
+  "step": 4,
+  "say": "In this circuit a coil and a capacitor are kicked by a square wave: the yellow trace."
+ },
+ {
+  "lesson": "inductor",
+  "step": 5,
+  "say": "The blue trace is the capacitor. After every kick it swings above and below, and dies away. That is ringing."
+ },
+ {
+  "lesson": "inductor",
+  "step": 6,
+  "say": "The resistor is the brake. Make it larger, 470 Ω, and the ringing is gone."
+ },
+ {
+  "lesson": "inductor",
+  "step": 7,
+  "say": "A coil and a capacitor that ring at one frequency are how a radio picks one station out of all the others."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 0,
+  "say": "This counts things that pass, without touching them. An infrared pair looks out. A board watches it. A display shows the count."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 1,
+  "say": "The sensor is the pair from the lesson on the obstacle sensor. R1 sets the LED's current, and R2 turns what the eye catches into a voltage."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 2,
+  "say": "That voltage goes straight to pin 2. There is no comparator this time: a digital pin is one already. Above about 3 V it reads high. Below about 1.5 V it reads low."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 3,
+  "say": "With nothing in front, the yellow trace sits near 5 V: high."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 4,
+  "say": "Now a hand comes near. The trace drops to nearly 0 V: low. The program adds one, and writes the count on the display."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 5,
+  "say": "The hand goes away, and the pin is high again. Nothing is counted on the way up."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 6,
+  "say": "And a second hand. The display says two."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 7,
+  "say": "The trick is in three lines of the sketch. It remembers whether something was there the last time round. It counts only when something is there now and was not there before."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 8,
+  "say": "Without that memory it would count the same hand hundreds of times: once every time round the loop, for as long as the hand stayed."
+ },
+ {
+  "lesson": "ir-counter",
+  "step": 9,
+  "say": "The same three lines count presses of a button, turns of a wheel, or people through a door. It is called detecting an edge."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 0,
+  "say": "Infrared is light with a wave a little longer than red. Your eye cannot see it, but an LED can make it and a transistor can catch it. With nothing in front, it goes out and is gone."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 1,
+  "say": "Put something in front, and some of the light comes back. The eye of the sensor sits beside the LED, looking the same way, and catches it."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 2,
+  "say": "The nearer the thing, the more comes back. White paper sends back most. Black swallows nearly all of it: that is how a robot tells a black line from a white floor."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 3,
+  "say": "A sensor that must only say whether something is there compares what comes back with a threshold. Above it: seen. Below it: clear."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 4,
+  "say": "The LED is the kind that is in a remote control. It keeps 1.2 V for itself, and likes 20 mA."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 5,
+  "say": "The eye is a phototransistor: a transistor whose base is light. More light, more current through it."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 6,
+  "say": "In Kislap the two come as one part, as they do in the sensor called TCRT5000. Its upper half is the LED, its lower half the eye."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 7,
+  "say": "The slider in its panel is how near something is. Nothing is there now, so no current flows through the eye."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 8,
+  "say": "Now something comes near. Current flows through the eye, and the yellow trace, the voltage above it, falls."
+ },
+ {
+  "lesson": "ir-how",
+  "step": 9,
+  "say": "Daylight has infrared in it too. That is why these sensors work badly in the sun, and why a remote control flashes its light instead of leaving it on."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 0,
+  "say": "The obstacle sensor that robots carry is four small jobs in a row. Send light. Catch what comes back. Decide whether that is enough. And say so."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 1,
+  "say": "Here it is, built from its parts. First the sending: an infrared LED, the upper half of IR1, with R1 in series."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 2,
+  "say": "The LED keeps 1.2 V of the 5 V. The other 3.8 V are across R1."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 3,
+  "say": "We want 20 mA. 3.8 V over 20 mA is 190 Ω."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 4,
+  "say": "The next size that is sold is 220 Ω. That gives 17 mA: a little less light, and a safe LED."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 5,
+  "say": "Now the catching. The lower half of IR1 is a phototransistor, with R2 above it. Light makes it conduct, and its current comes down through R2."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 6,
+  "say": "With nothing in front, no current flows. Nothing is lost in R2, so the point between them sits at 5 V."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 7,
+  "say": "With a white card close by, about a tenth of the LED's current comes through: 1.7 mA."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 8,
+  "say": "That current is drawn through R2, and the voltage between them falls by the current times R2."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 9,
+  "say": "With 10 kΩ, half a milliampere already brings it all the way down. A larger R2 makes the sensor see further. Too large, and daylight alone trips it."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 10,
+  "say": "Third, the deciding. U1 compares that voltage with the one from the screw, RV1. A comparator's output is either high or low, with nothing between."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 11,
+  "say": "RV1 divides the 5 V. In the middle it gives 2.5 V: that is the threshold."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 12,
+  "say": "When the voltage from the eye falls below it, the output of U1 goes low."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 13,
+  "say": "And a low output lets current through LED1 from the supply: about 3 mA, through R3. The light says: something is there."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 14,
+  "say": "Turn the screw, and the threshold moves: how near is near. It is the small blue trimmer on the module you can buy."
+ },
+ {
+  "lesson": "ir-module",
+  "step": 15,
+  "say": "The output of U1 is what a microcontroller reads: one wire, high for clear and low for seen. The lesson on the obstacle counter uses it so."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 0,
+  "say": "Inductors, too, come in kinds. A small choke on a supply line lets DC through, and holds back fast noise."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 1,
+  "say": "A power inductor, on a ferrite core, stores energy in a converter: the circuit that turns 12 V into 5 V without wasting heat. It has a current rating. Above it, the core is full, and the coil stops working."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 2,
+  "say": "And at radio frequencies, a chip inductor of a few nanohenries is what matches an antenna."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 3,
+  "say": "To AC, a coil resists. How much is called its reactance. It is measured in ohms, like resistance, but it wastes no power."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 4,
+  "say": "It grows with the frequency. A coil that is nothing at DC is a wall at radio frequencies."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 5,
+  "say": "And it grows with the inductance."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 6,
+  "say": "Take Wi-Fi's frequency, 2.45 GHz, and a coil of only 2.4 nH."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 7,
+  "say": "That is 37 Ω. So in radio, even a millimetre of wire matters."
+ },
+ {
+  "lesson": "l-kinds",
+  "step": 8,
+  "say": "In this circuit you can change the coil, and watch the ringing change with it."
+ },
+ {
+  "lesson": "led",
+  "step": 0,
+  "say": "An LED is not like a lamp. Once it is on, it lets almost any current through, until it burns out."
+ },
+ {
+  "lesson": "led",
+  "step": 1,
+  "say": "So something else has to set the current. That is the job of this resistor."
+ },
+ {
+  "lesson": "led",
+  "step": 2,
+  "say": "Follow the voltage. The battery gives 9 V."
+ },
+ {
+  "lesson": "led",
+  "step": 3,
+  "say": "The LED keeps about 2 V of them. The other 7 V are left across the resistor."
+ },
+ {
+  "lesson": "led",
+  "step": 4,
+  "say": "Ohm's law does the rest. 7 V across 470 Ω makes 15 mA."
+ },
+ {
+  "lesson": "led",
+  "step": 5,
+  "say": "That is exactly what the panel on the right reads."
+ },
+ {
+  "lesson": "led",
+  "step": 6,
+  "say": "Now make the resistor ten times smaller: 47 Ω. The current is ten times larger."
+ },
+ {
+  "lesson": "led",
+  "step": 7,
+  "say": "The thermal view shows what that means. The LED is far hotter than it can stand."
+ },
+ {
+  "lesson": "led",
+  "step": 8,
+  "say": "And it burns out. On a real bench that is a dead part, and a smell you do not forget."
+ },
+ {
+  "lesson": "led",
+  "step": 9,
+  "say": "So, to choose the resistor: take the supply voltage, subtract what the LED keeps, and divide by the current you want. Then take the next size up that is sold."
+ },
+ {
+  "lesson": "led",
+  "step": 10,
+  "say": "Try it yourself. Open Practice at the top, and work out the resistor for an LED before the circuit shows you."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 0,
+  "say": "Not every LED keeps the same voltage. A red one keeps about 1.9 V."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 1,
+  "say": "Blue and white ones keep about 3 V. That matters: on a 3.3 V supply, a blue LED leaves almost nothing for its resistor."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 2,
+  "say": "Infrared ones, the kind in a remote control, keep only about 1.3 V, and are usually driven harder."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 3,
+  "say": "Several LEDs can share one resistor if they are in a row. Their voltages add up. Three red LEDs on 12 V keep 5.55 V between them, and leave 6.45 V for the resistor."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 4,
+  "say": "For 15 mA, that is 430 Ω."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 5,
+  "say": "The next size that is sold is 470 Ω, which gives 13.7 mA. One resistor, three LEDs, and the same current through all of them."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 6,
+  "say": "What you must not do is put LEDs side by side on one resistor. No two LEDs are alike. One takes most of the current, and burns out first."
+ },
+ {
+  "lesson": "led-uses",
+  "step": 7,
+  "say": "Change the colour of this LED in the panel, and watch the current change with its voltage."
+ },
+ {
+  "lesson": "line",
+  "step": 0,
+  "say": "A radio signal cannot run along just any wire. It needs a transmission line: two conductors kept an exact distance apart. Coaxial cable is one: a wire inside a shield."
+ },
+ {
+  "lesson": "line",
+  "step": 1,
+  "say": "A track on a circuit board, over a ground plane, is another."
+ },
+ {
+  "lesson": "line",
+  "step": 2,
+  "say": "Every line has a characteristic impedance. It is not a resistance that a meter can measure. It is what the line looks like to a wave travelling along it."
+ },
+ {
+  "lesson": "line",
+  "step": 3,
+  "say": "It comes from the shape: how wide the shield is, compared with the wire inside."
+ },
+ {
+  "lesson": "line",
+  "step": 4,
+  "say": "And from the plastic between them."
+ },
+ {
+  "lesson": "line",
+  "step": 5,
+  "say": "Cables for radio are made to be 50 Ω. That is why radios and antennas are made for 50 Ω too: so that nothing bounces where they join."
+ },
+ {
+  "lesson": "line",
+  "step": 6,
+  "say": "A cable also turns power into heat: more at higher frequencies, and more the thinner it is. 10 m of thin RG-174, at 915 MHz, lose nearly 10 dB. Only a tenth arrives."
+ },
+ {
+  "lesson": "line",
+  "step": 7,
+  "say": "The same length of thick LMR-400 loses just over 1 dB."
+ },
+ {
+  "lesson": "line",
+  "step": 8,
+  "say": "This exercise has a dipole at the end of a cable. Change the cable, or its length, and watch what reaches the antenna."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 0,
+  "say": "Will a link work? Add it up in decibels. Start with what the transmitter sends. A LoRa module: 17 dBm, which is 50 mW."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 1,
+  "say": "Add the gain of its antenna: 2 dBi."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 2,
+  "say": "Then comes the big loss: the way through the air. The wave spreads out, and only a tiny part of it lands on the other antenna."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 3,
+  "say": "It depends on the frequency. Higher frequencies lose more."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 4,
+  "say": "And on the distance. Every time the distance doubles, another 6 dB are lost."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 5,
+  "say": "For 433 MHz over 1 km, that is 85 dB."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 6,
+  "say": "85 dB is a factor of three hundred million. That is normal. Receivers are built for it."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 7,
+  "say": "Add the 2 dBi of the receiving antenna. What arrives is minus 64 dBm."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 8,
+  "say": "Now compare that with what the receiver can still hear. A LoRa receiver on its slowest setting hears minus 136 dBm. We have 72 dB to spare. That spare is the link margin. It pays for walls, trees and rain."
+ },
+ {
+  "lesson": "linkbudget",
+  "step": 9,
+  "say": "The bench does this sum on the right. In Everything, each line of it is shown."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 0,
+  "say": "Two parts can match any antenna to any radio: one in series, and one across. One of them is a coil, and the other a capacitor. It is called an L network, and there is a recipe for it."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 1,
+  "say": "Our antenna has 28 Ω of resistance, and the radio wants 35. First, a number called Q. Divide the larger by the smaller: 1.25. Take one away: 0.25. Its square root is 0.5."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 2,
+  "say": "The part in series must have a reactance of Q, times the smaller resistance: 0.5 times 28 is 14 Ω."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 3,
+  "say": "The part across must have the larger resistance, over Q: 35 over 0.5 is 70 Ω."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 4,
+  "say": "Now the antenna's own reactance. It is minus 22 Ω, like a capacitor. Our series coil has to cancel that first, and then add the 14. So the coil needs 36 Ω."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 5,
+  "say": "Turn ohms into henries: divide by 2 pi, times the frequency. At 2.45 GHz, 36 Ω is 2.34 nH."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 6,
+  "say": "And the capacitor: one, over 2 pi, times the frequency, times its 70 Ω. That is 0.93 pF."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 7,
+  "say": "Now press Match it for me, and compare. Kislap finds the same two parts: 2.34 nH, and 0.93 pF."
+ },
+ {
+  "lesson": "lmatch",
+  "step": 8,
+  "say": "The recipe and the chart always agree. The chart lets you see why."
+ },
+ {
+  "lesson": "lora-chirp",
+  "step": 0,
+  "say": "LoRa sends its data in an unusual way: as chirps. A chirp is a tone that sweeps from the bottom of the band to the top."
+ },
+ {
+  "lesson": "lora-chirp",
+  "step": 1,
+  "say": "The data is in where each chirp starts. A chirp that begins partway up, and wraps round, stands for a different number."
+ },
+ {
+  "lesson": "lora-chirp",
+  "step": 2,
+  "say": "A receiver that knows what a chirp looks like can pick it out, even when it is far weaker than the noise. No ordinary radio can do that. It is why LoRa reaches kilometres on a few milliwatts."
+ },
+ {
+  "lesson": "lora-chirp",
+  "step": 3,
+  "say": "You choose how long each chirp lasts, with the spreading factor. SF7 chirps are short: fast data."
+ },
+ {
+  "lesson": "lora-chirp",
+  "step": 4,
+  "say": "SF12 chirps last 32 times as long. The data is nineteen times slower. But the receiver hears signals 13 dB weaker, which is more than four times the distance."
+ },
+ {
+  "lesson": "lora-chirp",
+  "step": 5,
+  "say": "Set the radio from SF7 to SF12 here, and the reach on the right grows."
+ },
+ {
+  "lesson": "lora-chirp",
+  "step": 6,
+  "say": "The price is time on the air. A slow message uses the battery longer, and keeps the channel from others. Use the fastest setting that still gets through."
+ },
+ {
+  "lesson": "match",
+  "step": 0,
+  "say": "A radio sends its power down a line to the antenna."
+ },
+ {
+  "lesson": "match",
+  "step": 1,
+  "say": "If the antenna looks to the radio exactly as the radio expects, all of the power goes out. That is a match."
+ },
+ {
+  "lesson": "match",
+  "step": 2,
+  "say": "If it does not, part of the wave bounces off the antenna and comes back, like a wave hitting a wall."
+ },
+ {
+  "lesson": "match",
+  "step": 3,
+  "say": "What comes back is wasted. Here 12 % returns, and only 88 % is sent."
+ },
+ {
+  "lesson": "match",
+  "step": 4,
+  "say": "The number for this is the standing wave ratio, SWR. 1 is perfect. Up to 2 is good enough. Much more, and you lose range, and can even harm the radio."
+ },
+ {
+  "lesson": "match",
+  "step": 5,
+  "say": "What a radio expects is a resistance: 50 Ω for most radios, 35 Ω for an ESP32 chip."
+ },
+ {
+  "lesson": "match",
+  "step": 6,
+  "say": "Making an antenna look like that is called matching. The tool for it is the Smith chart, which is the next lesson."
+ },
+ {
+  "lesson": "mcu",
+  "step": 0,
+  "say": "A microcontroller is a whole computer in one chip. It has a processor, which does one small step after another, millions of them every second."
+ },
+ {
+  "lesson": "mcu",
+  "step": 1,
+  "say": "It has a memory for its program. The program stays there when the power is off, and starts from its beginning each time the power comes back."
+ },
+ {
+  "lesson": "mcu",
+  "step": 2,
+  "say": "It has a small working memory, for whatever it is counting or remembering at the moment."
+ },
+ {
+  "lesson": "mcu",
+  "step": 3,
+  "say": "And it has pins. Through them it switches things on and off, measures voltages, and talks to other chips. Everything it does to the world, it does through a pin."
+ },
+ {
+  "lesson": "mcu",
+  "step": 4,
+  "say": "You tell it what to do by writing a program, in a language called C."
+ },
+ {
+  "lesson": "mcu",
+  "step": 5,
+  "say": "A compiler turns your words into the chip's own: a file of numbers called a HEX file."
+ },
+ {
+  "lesson": "mcu",
+  "step": 6,
+  "say": "A programmer writes that file into the chip."
+ },
+ {
+  "lesson": "mcu",
+  "step": 7,
+  "say": "From then on the chip runs it by itself. No computer is needed any more."
+ },
+ {
+  "lesson": "mcu",
+  "step": 8,
+  "say": "This board is an Arduino Nano. The black square in its middle is the microcontroller. The rest of the board is its supply, its clock, and the plug to your computer."
+ },
+ {
+  "lesson": "mcu",
+  "step": 9,
+  "say": "It is running a program now. Pin 13 goes high for a second and low for a second: the light blinks."
+ },
+ {
+  "lesson": "mcu",
+  "step": 10,
+  "say": "Select the board, and the panel shows every pin, what the program prints, and the program itself."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 0,
+  "say": "There are thousands of microcontrollers. Here are five you will meet. The ATtiny85 is the smallest: eight legs, of which five are yours. It needs no crystal, and runs from a coin cell."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 1,
+  "say": "The ATmega328P is the chip on an Arduino Uno and Nano: 28 legs, room for a large program, and more ready-made code than for any other chip."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 2,
+  "say": "The PIC16F84A is the classic to learn on: eighteen legs, two ports, and nothing hidden. Its program memory is small: 1024 instructions."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 3,
+  "say": "The PIC16F877A is its big brother: forty legs, five ports, and a converter, timers and a serial port built in."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 4,
+  "say": "And the ESP32 has radio in it: Wi-Fi and Bluetooth. It is far faster than the others, and runs on 3.3 V only."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 5,
+  "say": "To pick one, count first. Every LED, button, sensor and bus needs pins. Add them up, and keep two or three spare."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 6,
+  "say": "Then the size of the program. Blinking a light takes one kilobyte. The library for a display takes twelve: more than an ATtiny85 can hold."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 7,
+  "say": "Then the supply. On a coin cell, take a chip that runs at 3 V. And remember that an ESP32 is harmed by 5 V on its pins."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 8,
+  "say": "If the project must talk without wires, the choice is made: a chip with radio in it."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 9,
+  "say": "And last, how the program gets in. An Arduino board has its own plug. A bare ATtiny or PIC needs a programmer, as the next lessons show."
+ },
+ {
+  "lesson": "mcu-pick",
+  "step": 10,
+  "say": "A good habit: prove the idea on an Arduino first, where everything is easy. When it works, move it to the smallest chip that fits."
+ },
+ {
+  "lesson": "meters",
+  "step": 0,
+  "say": "Two meters, two rules. A voltmeter measures the push between two points. So it goes across the part: one lead on each side."
+ },
+ {
+  "lesson": "meters",
+  "step": 1,
+  "say": "An ammeter measures the flow. The current has to go through it. So you break the circuit, and put the meter in the gap."
+ },
+ {
+  "lesson": "meters",
+  "step": 2,
+  "say": "Never put an ammeter across a battery. It is almost a piece of wire, and it will short the battery out."
+ },
+ {
+  "lesson": "meters",
+  "step": 3,
+  "say": "This circuit has a voltmeter on the output of a divider. It reads the voltage directly."
+ },
+ {
+  "lesson": "meters",
+  "step": 4,
+  "say": "A real voltmeter takes a tiny current itself: it is like a resistor of 10 megohms. Across a divider made of large resistors, that pulls the reading down. Kislap's meters do the same, so that you can see it happen."
+ },
+ {
+  "lesson": "meters",
+  "step": 5,
+  "say": "You find both meters among the parts, on the left."
+ },
+ {
+  "lesson": "monopole",
+  "step": 0,
+  "say": "Cut a dipole in half, stand one half on a sheet of metal, and the metal acts as a mirror for the missing half. That is a quarter-wave whip."
+ },
+ {
+  "lesson": "monopole",
+  "step": 1,
+  "say": "Its length is a quarter of a wavelength: about 71, divided by the frequency in megahertz, in metres. For 433 MHz, that is 16 cm. This is the antenna on most LoRa boards."
+ },
+ {
+  "lesson": "monopole",
+  "step": 2,
+  "say": "For 2.45 GHz, it is only 3 cm."
+ },
+ {
+  "lesson": "monopole",
+  "step": 3,
+  "say": "The metal under it is half of the antenna. It is called the ground plane. On a small board there is very little of it, and the antenna works badly. Give it a board, or wires, at least a quarter wave long."
+ },
+ {
+  "lesson": "monopole",
+  "step": 4,
+  "say": "A whip sends equally all round the horizon, and nothing straight up. That suits anything that moves, or that does not know where the other station is."
+ },
+ {
+  "lesson": "monopole",
+  "step": 5,
+  "say": "Over a good ground plane it looks like 36 Ω. Bending the ground wires downward brings it near 50."
+ },
+ {
+  "lesson": "monopole",
+  "step": 6,
+  "say": "The little spring that comes with LoRa modules is a whip wound up to save room. It is far shorter than a quarter wave, and it pays for that. This exercise shows how far it is from the middle."
+ },
+ {
+  "lesson": "moving",
+  "step": 0,
+  "say": "Our antenna is the white dot. We want it in the middle."
+ },
+ {
+  "lesson": "moving",
+  "step": 1,
+  "say": "Put a coil in the path, an inductor in series, and the dot climbs, round a circle."
+ },
+ {
+  "lesson": "moving",
+  "step": 2,
+  "say": "Then a capacitor from the path to ground swings it down, into the middle."
+ },
+ {
+  "lesson": "moving",
+  "step": 3,
+  "say": "Two small parts, and the antenna is matched. All of the power gets through."
+ },
+ {
+  "lesson": "moving",
+  "step": 4,
+  "say": "Now on the real bench. Here is the same antenna, the white dot."
+ },
+ {
+  "lesson": "moving",
+  "step": 5,
+  "say": "Add a part: an inductor in series. Its path starts at the antenna and climbs."
+ },
+ {
+  "lesson": "moving",
+  "step": 6,
+  "say": "You can drag the dot at the end of the path to make the coil bigger or smaller. Or let Kislap find both parts: press Match it for me."
+ },
+ {
+  "lesson": "moving",
+  "step": 7,
+  "say": "Watch them walk the dot to the middle."
+ },
+ {
+  "lesson": "moving",
+  "step": 8,
+  "say": "Now try the lessons on this bench. Each one is a different antenna to match."
+ },
+ {
+  "lesson": "night-code",
+  "step": 0,
+  "say": "This is the night light from the shelf of modules, built again. There, a transistor decided when it was dark. Here, a program decides."
+ },
+ {
+  "lesson": "night-code",
+  "step": 1,
+  "say": "The sensing is the same: a light sensor and R1 in a row across 5 V. The darker it gets, the larger the sensor's resistance, and the higher the voltage between them."
+ },
+ {
+  "lesson": "night-code",
+  "step": 2,
+  "say": "It is a voltage divider, with the sensor as its lower half."
+ },
+ {
+  "lesson": "night-code",
+  "step": 3,
+  "say": "In a bright room the sensor is 900 Ω. The divider gives 0.41 V, and A0 reads 84."
+ },
+ {
+  "lesson": "night-code",
+  "step": 4,
+  "say": "At dusk it is 6.7 kΩ: 2 V, and a reading of 409."
+ },
+ {
+  "lesson": "night-code",
+  "step": 5,
+  "say": "In the dark, 250 kΩ: 4.8 V, and 984."
+ },
+ {
+  "lesson": "night-code",
+  "step": 6,
+  "say": "The sketch has one number in it: the threshold, 400. Below it the light stays off. Above it the light fades up, brighter the darker it gets."
+ },
+ {
+  "lesson": "night-code",
+  "step": 7,
+  "say": "Now the light in the room is taken away. The yellow trace, the voltage on A0, climbs."
+ },
+ {
+  "lesson": "night-code",
+  "step": 8,
+  "say": "Past 400 the pin begins to pulse, and the LED comes on. It is the same PWM as with the knob."
+ },
+ {
+  "lesson": "night-code",
+  "step": 9,
+  "say": "What is gained over the transistor: to change how dark is dark, you change one number and load the sketch again. Nothing is soldered."
+ },
+ {
+  "lesson": "night-light",
+  "step": 0,
+  "say": "Every sensor module has three jobs: sense, decide, act. In a night light, a light sensor does the sensing. It is an LDR: a resistor that light opens."
+ },
+ {
+  "lesson": "night-light",
+  "step": 1,
+  "say": "A transistor decides. It switches on when its base reaches about 0.7 V."
+ },
+ {
+  "lesson": "night-light",
+  "step": 2,
+  "say": "And an LED acts, with the resistor that protects it. Now the sums, one job at a time, starting at the end."
+ },
+ {
+  "lesson": "night-light",
+  "step": 3,
+  "say": "The LED. A white one keeps about 3 V, and 15 mA is plenty."
+ },
+ {
+  "lesson": "night-light",
+  "step": 4,
+  "say": "Its resistor has what is left of the 9 V: less the LED, less 0.2 V across the transistor. At 15 mA, that is 387 Ω."
+ },
+ {
+  "lesson": "night-light",
+  "step": 5,
+  "say": "The next size that is sold is 470 Ω. That gives 12 mA: bright enough."
+ },
+ {
+  "lesson": "night-light",
+  "step": 6,
+  "say": "Next, the transistor. To switch it fully on, give its base a fiftieth of the LED current: a quarter of a milliamp."
+ },
+ {
+  "lesson": "night-light",
+  "step": 7,
+  "say": "That current comes through R1, from 9 V down to the 0.7 V of the base. So R1 is 33 kΩ."
+ },
+ {
+  "lesson": "night-light",
+  "step": 8,
+  "say": "Last, the sensor. It sits between the base and ground, and steals R1's current. The transistor comes on only when the voltage across the sensor reaches 0.65 V."
+ },
+ {
+  "lesson": "night-light",
+  "step": 9,
+  "say": "At that moment a quarter of a milliamp flows through R1, and all of it goes on through the sensor."
+ },
+ {
+  "lesson": "night-light",
+  "step": 10,
+  "say": "0.65 V at a quarter of a milliamp: the sensor must be 2.6 kΩ."
+ },
+ {
+  "lesson": "night-light",
+  "step": 11,
+  "say": "This LDR is 2.6 kΩ at about 70 lux: a dim room. Darker than that, and the light comes on."
+ },
+ {
+  "lesson": "night-light",
+  "step": 12,
+  "say": "Now run it. The room is bright: 300 lux. The sensor is under a thousand ohms, the base is held near zero, and the LED is off."
+ },
+ {
+  "lesson": "night-light",
+  "step": 13,
+  "say": "Dusk falls. At 20 lux the sensor is 6 kΩ, the base reaches 0.7 V, and the LED lights."
+ },
+ {
+  "lesson": "night-light",
+  "step": 14,
+  "say": "Should it come on earlier, while there is still some light? Make R1 smaller. Later? Make it bigger. That one resistor decides how dark, dark is."
+ },
+ {
+  "lesson": "night-light",
+  "step": 15,
+  "say": "In 3D, the sensor is the disc with the snaking track. This is a module you can build on a breadboard tonight."
+ },
+ {
+  "lesson": "noise",
+  "step": 0,
+  "say": "A receiver cannot hear forever, because the world is never silent. Every warm thing makes radio noise, the receiver itself included."
+ },
+ {
+  "lesson": "noise",
+  "step": 1,
+  "say": "How much noise depends on how wide the receiver's ear is open."
+ },
+ {
+  "lesson": "noise",
+  "step": 2,
+  "say": "In every single hertz of bandwidth, at room temperature, there is minus 174 dBm of noise. That number never changes."
+ },
+ {
+  "lesson": "noise",
+  "step": 3,
+  "say": "A wider receiver lets more of it in."
+ },
+ {
+  "lesson": "noise",
+  "step": 4,
+  "say": "A LoRa receiver 125 kHz wide collects minus 123 dBm of noise."
+ },
+ {
+  "lesson": "noise",
+  "step": 5,
+  "say": "A signal normally has to be stronger than the noise. LoRa's slowest setting can dig 13 dB under it. That is how SF12 gets down to minus 136."
+ },
+ {
+  "lesson": "noise",
+  "step": 6,
+  "say": "So there are only three ways to hear further: a narrower bandwidth, a slower setting, or a quieter receiver. Sending slower is nearly always the cheapest."
+ },
+ {
+  "lesson": "ohm",
+  "step": 0,
+  "say": "Electricity is easier to picture as water. Voltage is the push. A battery is a pump: it pushes."
+ },
+ {
+  "lesson": "ohm",
+  "step": 1,
+  "say": "Current is the flow: how much goes round each second. It only flows when the pipe is a closed loop."
+ },
+ {
+  "lesson": "ohm",
+  "step": 2,
+  "say": "Resistance is a narrow place in the pipe. A resistor holds the flow back."
+ },
+ {
+  "lesson": "ohm",
+  "step": 3,
+  "say": "Push twice as hard, and twice as much flows."
+ },
+ {
+  "lesson": "ohm",
+  "step": 4,
+  "say": "Make the pipe twice as narrow, and half as much flows."
+ },
+ {
+  "lesson": "ohm",
+  "step": 5,
+  "say": "That is all of Ohm's law. Current is voltage, divided by resistance."
+ },
+ {
+  "lesson": "ohm",
+  "step": 6,
+  "say": "With numbers: 9 V across 470 Ω."
+ },
+ {
+  "lesson": "ohm",
+  "step": 7,
+  "say": "9 divided by 470 is 0.019 amperes. That is 19 mA."
+ },
+ {
+  "lesson": "ohm",
+  "step": 8,
+  "say": "The same law can be turned round, to find the voltage, or the resistance."
+ },
+ {
+  "lesson": "ohm",
+  "step": 9,
+  "say": "Now see it in a real circuit. The panel on the right shows the law at work: the voltage across this resistor, and the current through it."
+ },
+ {
+  "lesson": "ohm",
+  "step": 10,
+  "say": "Make the resistor smaller, 330 Ω, and the current goes up, just as the law says."
+ },
+ {
+  "lesson": "ohm",
+  "step": 11,
+  "say": "Whenever you are unsure, come back to the picture: a push, a flow, and a narrow place."
+ },
+ {
+  "lesson": "opamp",
+  "step": 0,
+  "say": "An op-amp with two resistors works like a lever. The pivot is held still, at 0 V."
+ },
+ {
+  "lesson": "opamp",
+  "step": 1,
+  "say": "Push the short end a little, and the long end moves the other way, further. That is the output."
+ },
+ {
+  "lesson": "opamp",
+  "step": 2,
+  "say": "How much further is set by the two resistors alone. The gain is the feedback resistor, over the input resistor."
+ },
+ {
+  "lesson": "opamp",
+  "step": 3,
+  "say": "And it cannot go past its supply. Ask for more, and the top of the signal is cut flat."
+ },
+ {
+  "lesson": "opamp",
+  "step": 4,
+  "say": "Here is the real thing: an inverting amplifier."
+ },
+ {
+  "lesson": "opamp",
+  "step": 5,
+  "say": "The scope shows the signal going in, and coming out larger, and upside down."
+ },
+ {
+  "lesson": "opamp",
+  "step": 6,
+  "say": "Make the feedback resistor half as large, 4.7 kΩ, and the output is half as large."
+ },
+ {
+  "lesson": "opamp",
+  "step": 7,
+  "say": "Two resistors, and you decide how much it amplifies. Now change one yourself."
+ },
+ {
+  "lesson": "opamp-circuits",
+  "step": 0,
+  "say": "Five circuits cover most of what op-amps do. The follower has a gain of one. It copies a voltage, and can feed a load that the source could not."
+ },
+ {
+  "lesson": "opamp-circuits",
+  "step": 1,
+  "say": "The non-inverting amplifier. Two resistors set its gain: one, plus the feedback resistor over the other."
+ },
+ {
+  "lesson": "opamp-circuits",
+  "step": 2,
+  "say": "The inverting amplifier. Its gain is the feedback resistor over the input resistor, and the signal comes out upside down."
+ },
+ {
+  "lesson": "opamp-circuits",
+  "step": 3,
+  "say": "The comparator has no feedback at all. It compares its two inputs, and its output slams all the way up, or all the way down. It turns a slow sensor voltage into a clean on or off."
+ },
+ {
+  "lesson": "opamp-circuits",
+  "step": 4,
+  "say": "And the summing amplifier adds several inputs together. An audio mixer is this circuit."
+ },
+ {
+  "lesson": "opamp-circuits",
+  "step": 5,
+  "say": "The example here is the inverting one. Practice has both amplifiers to solve."
+ },
+ {
+  "lesson": "opamp-kinds",
+  "step": 0,
+  "say": "An op-amp is the lever of electronics. But real ones have limits, and the datasheet tells you four of them."
+ },
+ {
+  "lesson": "opamp-kinds",
+  "step": 1,
+  "say": "The supply. An LM358 runs from a single battery, from 3 V up. A TL081 or an LM741 wants a positive and a negative supply."
+ },
+ {
+  "lesson": "opamp-kinds",
+  "step": 2,
+  "say": "How close the output gets to the supply. An LM741 on 12 V cannot go above about 10 V. If your signal is cut flat at the top, this is why."
+ },
+ {
+  "lesson": "opamp-kinds",
+  "step": 3,
+  "say": "Gain times bandwidth. With 1 MHz of it, an op-amp can give a gain of 10 up to 100 kHz, or a gain of 100 up to only 10 kHz. More gain, less speed."
+ },
+ {
+  "lesson": "opamp-kinds",
+  "step": 4,
+  "say": "And the slew rate: how fast the output can move. Too slow, and a sine wave comes out as a triangle."
+ },
+ {
+  "lesson": "opamp-kinds",
+  "step": 5,
+  "say": "So: an LM358 for sensors and battery circuits. A TL081 for audio and fast signals."
+ },
+ {
+  "lesson": "opamp-kinds",
+  "step": 6,
+  "say": "In Kislap, click the op-amp, and change its type. The scope shows the difference."
+ },
+ {
+  "lesson": "pattern",
+  "step": 0,
+  "say": "Every set-up on the radio bench can be seen as things. Press 3D, at the top."
+ },
+ {
+  "lesson": "pattern",
+  "step": 1,
+  "say": "This is the dipole from the exercise. In front is the radio's board. Two metres of cable run to the antenna on its mast."
+ },
+ {
+  "lesson": "pattern",
+  "step": 2,
+  "say": "Gold lights run from the radio to the antenna: power on its way out. Red lights run back: power the antenna refused, because it is not matched."
+ },
+ {
+  "lesson": "pattern",
+  "step": 3,
+  "say": "The gold cloud round the antenna is its radiation pattern. Where the cloud reaches farther out, the antenna sends more strongly."
+ },
+ {
+  "lesson": "pattern",
+  "step": 4,
+  "say": "A dipole's cloud is a doughnut round the wire. Broadside to the wire it is fat. Off the ends of the wire there is a hole: almost nothing goes that way."
+ },
+ {
+  "lesson": "pattern",
+  "step": 5,
+  "say": "The ripples are the wave leaving, like rings on water. From one crest to the next is one wavelength: 69 centimetres at 433 megahertz."
+ },
+ {
+  "lesson": "pattern",
+  "step": 6,
+  "say": "Now a Yagi with five elements, on the same mast."
+ },
+ {
+  "lesson": "pattern",
+  "step": 7,
+  "say": "Its cloud is no doughnut. It is one long lobe pointing forward, with a small one behind. The same power, squeezed into one direction: that is what gain means."
+ },
+ {
+  "lesson": "pattern",
+  "step": 8,
+  "say": "9.5 dBi: nearly nine times what an all-round antenna would send that way. And far less to the sides and behind."
+ },
+ {
+  "lesson": "pattern",
+  "step": 9,
+  "say": "Now match it. Watch the red lights go out, and the cloud grow: more of the power is reaching the antenna."
+ },
+ {
+  "lesson": "pattern",
+  "step": 10,
+  "say": "Drag to turn the view. Scroll to come closer. And Chart, at the top, goes back to the Smith chart."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 0,
+  "say": "On a small board, the antenna is often part of the board itself. An inverted-F antenna is just a track of copper, about a quarter wave long, folded over. It costs nothing."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 1,
+  "say": "A chip antenna is a tiny ceramic block. It is smaller still, but less efficient, and fussy about what is near it."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 2,
+  "say": "Both work like a short whip. The copper of the board is the other half of the antenna, so the size of the board matters as much as the antenna itself."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 3,
+  "say": "Three rules for both. One: keep copper away. No ground and no tracks under the antenna, on any layer. Its datasheet draws the area to keep clear."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 4,
+  "say": "Two: put it at the edge of the board, pointing outward, away from batteries and metal cases."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 5,
+  "say": "Three: between the radio chip and the antenna, always leave room for three small parts. Your first board will not be matched. With those pads, you can put that right without a new board."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 6,
+  "say": "The parts that go on those pads are chip inductors and chip capacitors of size 0402: nanohenries and picofarads."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 7,
+  "say": "That is exactly this exercise. A chip antenna on a small board, 28 minus j 22 Ω, and an ESP32-S3 that wants 35."
+ },
+ {
+  "lesson": "pcb-antenna",
+  "step": 8,
+  "say": "Match it, then round to real parts. Those are the two values you would order."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 0,
+  "say": "A PIC is programmed in two stages, with two programs on the computer. First you write the code and build it. That is mikroC PRO for PIC."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 1,
+  "say": "Building makes a HEX file: the instructions as numbers, and at its end the configuration bits."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 2,
+  "say": "Then a second program sends the HEX file to the programmer: MPLAB IPE, with a PICkit 3. The programmer writes it into the chip."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 3,
+  "say": "And the chip runs it, alone."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 4,
+  "say": "Kislap has both in small. Select the programmer, PG1. Its panel is MPLAB IPE, and the HEX file loaded in it is Blink."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 5,
+  "say": "Blink came out of mikroC. Write code shows its source, and is where you write your own."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 6,
+  "say": "This is all of it. TRISB equals nought: every pin of port B is an output. Then, for ever: all of port B on, wait a second, all off, wait a second."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 7,
+  "say": "Delay_ms is worked out by mikroC from the frequency of the crystal, which you give it when you make the project. This project said 20 MHz."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 8,
+  "say": "Build makes the HEX file and loads it into the programmer. For that, mikroC PRO for PIC must be installed on this computer. The programs that come with Kislap need nothing."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 9,
+  "say": "A mistake in the code is reported with its line, as mikroC's own window reports it."
+ },
+ {
+  "lesson": "pic-code",
+  "step": 10,
+  "say": "In mikroC itself the same happens under Build, and the HEX file appears in the folder of your project. That is the file MPLAB IPE asks for."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 0,
+  "say": "A chip does not have to leave its circuit to be programmed. Five wires from the PICkit to the right legs are enough. This is called in-circuit serial programming."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 1,
+  "say": "Pin 1 of the PICkit is at the arrow on its case: 13 V, to MCLR. Pin 2 is the supply, pin 3 ground. Pin 4 is the data, to RB7. Pin 5 is the clock, to RB6. Pin 6 stays free."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 2,
+  "say": "Here they are, wired to a PIC16F877A on its board. The two at the top go over the chip to legs 40 and 39."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 3,
+  "say": "The 13 V wire goes to MCLR, leg 1. R1 is still there, to hold MCLR high when the PICkit lets go. It also keeps the 13 V away from the supply."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 4,
+  "say": "Select the PICkit. The list under its buttons checks each of the five wires against the legs of the chip it finds."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 5,
+  "say": "This board has no supply of its own, so the PICkit must give it one. Power target circuit from tool is ticked."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 6,
+  "say": "Then Program is pressed, as before."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 7,
+  "say": "While it writes, the chip is stopped: 13 V on MCLR is what tells it to listen instead of run."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 8,
+  "say": "Done, and the PICkit lets go. The program starts at once, and the lights blink."
+ },
+ {
+  "lesson": "pic-icsp",
+  "step": 9,
+  "say": "Two things to mind on a board of your own. Keep RB6 and RB7 free of anything that loads them heavily. And give the board five pins in a row for the PICkit: a programming header."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 0,
+  "say": "Every PIC is programmed over the same five wires. But they are different legs on chips with different numbers of legs. On a chip with 40 legs, MCLR is leg 1."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 1,
+  "say": "On one with 18 legs, MCLR is leg 4, the supply is leg 14, and the data and the clock are legs 13 and 12."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 2,
+  "say": "The seat is made for both. A small chip goes lower in the socket, with its leg 1 at the second mark. And the 13 V must now go to another pin: that is what J1 is for."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 3,
+  "say": "The table is printed on the board. 28 or 40 legs: J1 on 3. 8, 14, 18 or 20 legs: J1 on 2. J2 to J7 stay on 2-3 for all of them."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 4,
+  "say": "Here the chip is a PIC16F84A, with 18 legs. The seat is still set as the big chip left it. The chip goes into the socket."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 5,
+  "say": "The PICkit is selected, its device is set to PIC16F84A with a program for that chip, and it is told to supply the chip."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 6,
+  "say": "Program. It fails: target device ID is an invalid device ID. Nothing answered. The panel says why: the chip sits at the wrong mark."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 7,
+  "say": "Select the seat. Its panel shows the socket and the jumpers. The chip's leg 1 is moved to the 8/14/18/20P mark."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 8,
+  "say": "And the cap of J1 is moved from 3 to 2. Now the 13 V goes to the pin where this chip has its MCLR."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 9,
+  "say": "Back to the PICkit, and Program is pressed once more."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 10,
+  "say": "Complete. The same PICkit, the same seat, another chip: only the mark and one jumper changed."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 11,
+  "say": "The chip is put back in its circuit, and its count runs on the four lights."
+ },
+ {
+  "lesson": "pic-pins",
+  "step": 12,
+  "say": "Remember the message. Invalid device ID nearly always means the seat: the wrong mark, J1 in the wrong place, or the chip in backwards. Check those before anything else."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 0,
+  "say": "This is how a PIC gets its program on a bench. A PICkit 3, plugged into its seat: a board with a lever socket. The chip comes out of its circuit and goes into the socket."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 1,
+  "say": "The seat is only wiring. It leads the PICkit's five wires to the pins of the socket where the chip has its MCLR, its supply, its ground, its data pin and its clock pin."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 2,
+  "say": "Here is the bench: the circuit above, the PICkit and its seat below. First the chip goes into the socket: select it, and press Put it in the socket."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 3,
+  "say": "Its place in the circuit is empty now. The chip sits in the green socket, its notch towards the lever, at the mark for chips with 40 legs."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 4,
+  "say": "Select the PICkit. Its panel is MPLAB IPE. The device is set to PIC16F877A, and the HEX file is Blink."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 5,
+  "say": "Program is pressed, and it fails. Read what it says: target device was not found, could not detect target voltage. The chip has no supply."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 6,
+  "say": "In the seat, only the PICkit can supply it. Tick Power target circuit from tool. In the real MPLAB IPE that box hides under Settings, Advanced Mode, Power."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 7,
+  "say": "Program again. It finds the chip, erases it, writes the 36 words of Blink and the configuration bits, and reads everything back."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 8,
+  "say": "Programming and verify complete. The blue light on the PICkit was the writing."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 9,
+  "say": "Now the chip goes back. Select it, and press Put it back in its circuit."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 10,
+  "say": "It has its supply, its crystal, and now a program. The lights on port B go on and off."
+ },
+ {
+  "lesson": "pic-program",
+  "step": 11,
+  "say": "Once a second, as it was written: Blink was built for a crystal of 20 MHz, and that is the crystal here. A program built for another crystal runs fast or slow by as much: Blink8 is there to try."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 0,
+  "say": "This is a PIC16F877A: a microcontroller with forty legs. It is new and empty. Around it is everything it needs before it can run."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 1,
+  "say": "It needs four things. First a supply: 5 V on its VDD legs, ground on its VSS legs. This chip has two of each, on opposite sides."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 2,
+  "say": "Second, its reset leg, MCLR, must be held high. A resistor of 10 kΩ to the supply does that. Left unconnected, the chip resets itself at random."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 3,
+  "say": "Third, a clock: a crystal between OSC1 and OSC2, with 22 pF from each of them to ground."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 4,
+  "say": "And fourth, a program. A new chip has none."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 5,
+  "say": "Here they are. BT1 is the supply, on legs 11 and 12."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 6,
+  "say": "R1 holds MCLR, leg 1, up at 5 V."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 7,
+  "say": "X1 is the crystal, 20 MHz, on legs 13 and 14, with C1 and C2."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 8,
+  "say": "Its pins come in ports of eight, named by letters. Port B is legs 33 to 40. Four lights hang on its lowest four pins."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 9,
+  "say": "In a program, two registers belong to each port. TRISB says which way each pin goes: a nought makes it an output. PORTB is what the outputs are set to."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 10,
+  "say": "One word more is written into the chip with the program: the configuration bits. They say how the chip itself is set. The oscillator: HS, for a crystal above 4 MHz."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 11,
+  "say": "The watchdog timer: off. Left on, it resets the chip again and again, unless the program keeps clearing it."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 12,
+  "say": "And low-voltage programming: off, so that leg 36 stays an ordinary pin. With these set wrong, a perfectly good program does nothing at all."
+ },
+ {
+  "lesson": "pic-what",
+  "step": 13,
+  "say": "The panel says what the chip lacks: now, a program. The next lessons write one, and put it in."
+ },
+ {
+  "lesson": "pins",
+  "step": 0,
+  "say": "Every pin can be an output or an input. As an output, it is a pair of switches inside the chip. Set high, the pin is joined to 5 V, and current flows out of it."
+ },
+ {
+  "lesson": "pins",
+  "step": 1,
+  "say": "Set low, it is joined to ground instead: 0 V on the pin."
+ },
+ {
+  "lesson": "pins",
+  "step": 2,
+  "say": "A pin is not a power supply. It can give about 20 mA: enough for an LED with its resistor. Anything hungrier needs a transistor in between."
+ },
+ {
+  "lesson": "pins",
+  "step": 3,
+  "say": "As an input, the pin only listens: is the voltage on it high, or low? But a pin with nothing joined to it reads anything at all. It floats."
+ },
+ {
+  "lesson": "pins",
+  "step": 4,
+  "say": "So an input needs something to hold it. The chip has a resistor inside for just that. With it switched on, the pin reads high, until a button joins it to ground."
+ },
+ {
+  "lesson": "pins",
+  "step": 5,
+  "say": "Here is that circuit. The button, SW1, goes from pin 2 to ground. There is nothing else: the resistor is inside the chip."
+ },
+ {
+  "lesson": "pins",
+  "step": 6,
+  "say": "The yellow trace is pin 2. It sits at 5 V, held up from inside."
+ },
+ {
+  "lesson": "pins",
+  "step": 7,
+  "say": "Now the button is pressed. Pin 2 falls to 0 V. The program sees it go low, and switches the light on pin 13 over."
+ },
+ {
+  "lesson": "pins",
+  "step": 8,
+  "say": "It is let go, and the light stays as it is. The program acts on the moment the pin goes low, not on how long it stays low."
+ },
+ {
+  "lesson": "pins",
+  "step": 9,
+  "say": "In the sketch that is three lines. pinMode with INPUT_PULLUP in setup. digitalRead in loop. And a comparison with what was read the last time round."
+ },
+ {
+  "lesson": "pins",
+  "step": 10,
+  "say": "Two rules keep a chip alive. First: never put more than its supply voltage on a pin."
+ },
+ {
+  "lesson": "pins",
+  "step": 11,
+  "say": "Second: always join its ground to the ground of whatever it talks to. Without a shared ground, high and low mean nothing."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 0,
+  "say": "A potentiometer is a resistor with a third leg: a wiper that slides along it. The common one has a shaft for a knob. Its value, say 10 kΩ, is what it measures from end to end."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 1,
+  "say": "A trimmer is the same thing made small, and turned with a screwdriver. It is set once when the circuit is built, and then left alone."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 2,
+  "say": "A slide potentiometer moves in a straight line instead of a circle. You know it from a mixing desk."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 3,
+  "say": "And where a setting has to be exact, a multi-turn trimmer takes 25 turns to go from one end to the other."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 4,
+  "say": "It is used in two ways. With all three legs it is a voltage divider: the wiper picks off a share of the voltage across the two ends."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 5,
+  "say": "That share is simply how far it has been turned."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 6,
+  "say": "A third of the way round, on 9 V, gives 3 V."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 7,
+  "say": "With two legs, the wiper and one end, it is a resistor that you can change. That sets a current. Always put a fixed resistor in series, for the end of its travel, where it is 0 Ω."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 8,
+  "say": "To pick one, first its value. For a pin of a microcontroller to read, 10 kΩ is right. Much smaller wastes current. Much larger makes the reading unsteady."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 9,
+  "say": "Then its law. Linear, marked B, changes evenly: use it for settings. Logarithmic, marked A, starts slowly: the ear hears loudness that way, so it is for volume."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 10,
+  "say": "And mind its power. Most take a tenth of a watt. A potentiometer is for signals. It is never the dimmer of a lamp."
+ },
+ {
+  "lesson": "pot-kinds",
+  "step": 11,
+  "say": "Here is one as a divider. The wheel of the mouse turns it, and the voltmeter follows the wiper."
+ },
+ {
+  "lesson": "propagation",
+  "step": 0,
+  "say": "A radio wave can reach a receiver in three ways. Low frequencies hug the ground, and follow the curve of the Earth. That is the ground wave."
+ },
+ {
+  "lesson": "propagation",
+  "step": 1,
+  "say": "Shortwave goes up, and is bent back down by a layer of the upper air, the ionosphere. That is the sky wave. It can skip a thousand kilometres, and miss everything in between."
+ },
+ {
+  "lesson": "propagation",
+  "step": 2,
+  "say": "Above about 30 MHz, the wave goes straight, and on through the ionosphere into space. The two antennas have to see each other. That is line of sight."
+ },
+ {
+  "lesson": "propagation",
+  "step": 3,
+  "say": "How far can they see? The Earth curves away. With the heights in metres, the distance in kilometres is about 4, times the two square roots added."
+ },
+ {
+  "lesson": "propagation",
+  "step": 4,
+  "say": "Two people holding radios at 1.5 m can see each other for about 10 km, on flat, open ground."
+ },
+ {
+  "lesson": "propagation",
+  "step": 5,
+  "say": "Raise one antenna to 10 m, and it becomes 18 km. Height is the cheapest way to more range."
+ },
+ {
+  "lesson": "propagation",
+  "step": 6,
+  "say": "Long before the horizon, the signal has usually faded too far anyway. And buildings and trees take a great deal more."
+ },
+ {
+  "lesson": "propagation",
+  "step": 7,
+  "say": "The bench works out the reach for open ground, and stops at the horizon. Indoors, expect a tenth of it."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 0,
+  "say": "A pin can do more than tell high from low. The analogue pins, A0 to A5, measure how many volts are on them."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 1,
+  "say": "The chip cannot write down a voltage, so it counts steps. It cuts the range from 0 V to 5 V into 1024 steps, and says which one the voltage is on: a number from 0 to 1023."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 2,
+  "say": "Half of 5 V reads as half of 1023: that is 512."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 3,
+  "say": "The rule: the reading is the voltage over 5 V, times 1023. So 3.3 V reads as 675."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 4,
+  "say": "Going the other way is harder. A pin can only be at 5 V or at 0 V. But it can switch very quickly. On for a quarter of the time, a light gets a quarter of the power."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 5,
+  "say": "On for half of the time: half the power."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 6,
+  "say": "On for three quarters of the time: three quarters. This is called pulse width modulation, or PWM. It happens 490 times a second, so the eye sees steady light."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 7,
+  "say": "In a sketch it is one line: analogWrite, with a pin and a number from 0 to 255. 191 of 255 is three quarters."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 8,
+  "say": "Here both are at work. The knob, RV1, divides 5 V, and its wiper goes to A0."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 9,
+  "say": "The sketch reads A0, a number up to 1023. It divides that by 4, to get a number up to 255, and writes it to pin 9."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 10,
+  "say": "The yellow trace is pin 9: only ever 0 V or 5 V. Now the knob is turned up. The pulses grow wider, and the light is brighter."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 11,
+  "say": "Turned down, the pulses are narrow slivers, and the light is dim."
+ },
+ {
+  "lesson": "pwm-adc",
+  "step": 12,
+  "say": "Only some pins can do this: 3, 5, 6, 9, 10 and 11 on this board. The same trick sets the speed of a motor."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 0,
+  "say": "Opened only part of the way, a transistor is an amplifier. A small wiggle in the base current becomes a large wiggle in the collector current."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 1,
+  "say": "First it has to be set half open. That is called biasing. Two resistors, a voltage divider, hold the base at a steady voltage."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 2,
+  "say": "The signal comes in through a capacitor, which lets the wiggle pass, and keeps the steady bias from leaking away."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 3,
+  "say": "And it comes out at the collector: larger, and upside down."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 4,
+  "say": "How much larger is set by two resistors. The gain is about the collector resistor, over the emitter resistor."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 5,
+  "say": "The minus sign says that the output goes down when the input goes up."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 6,
+  "say": "With 2.2 kΩ and 1 kΩ, the gain is 2.2. For more, a capacitor is put across the emitter resistor."
+ },
+ {
+  "lesson": "q-amp",
+  "step": 7,
+  "say": "Practice has this circuit, as Voltage-divider bias. Work out its voltages by hand, then let the circuit check you."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 0,
+  "say": "A transistor is a tap that a small current opens. There are two kinds. An NPN is opened by current flowing into its base. A PNP, by current flowing out of it. NPN is the one you will use most."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 1,
+  "say": "They come in sizes. Small-signal ones, like the 2N3904 and the BC547, switch up to about 100 mA: LEDs, buzzers, small relays."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 2,
+  "say": "Power transistors carry amperes. They have a metal tab, to bolt to a heat sink."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 3,
+  "say": "And the same transistors come as tiny chips, for factory boards."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 4,
+  "say": "A datasheet has pages of numbers. Four matter at first. The largest collector current: stay well under it."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 5,
+  "say": "The largest voltage it stands while it is off."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 6,
+  "say": "Its gain, written h F E: how many times the base current the collector current can be. It varies a lot from one part to the next, so never count on the exact number."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 7,
+  "say": "And the heat it can get rid of."
+ },
+ {
+  "lesson": "q-kinds",
+  "step": 8,
+  "say": "In Kislap, click a transistor, and choose its part number. The panel shows these same numbers."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 0,
+  "say": "A microcontroller pin gives only a few milliamps. To switch something bigger, a relay, a buzzer, a strip of LEDs, it needs a transistor."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 1,
+  "say": "The circuit is always the same. The load goes between the supply and the collector. The emitter goes to ground. And the pin drives the base, through a resistor."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 2,
+  "say": "The only sum is that base resistor. Start with the load current. Say a relay that takes 100 mA."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 3,
+  "say": "The transistor must be opened fully, so give the base plenty: a twentieth of the load current. That is 5 mA."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 4,
+  "say": "The pin gives 3.3 V. The base keeps 0.7. So the resistor has 2.6 V across it, at 5 mA: 520 Ω."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 5,
+  "say": "Take the next size down that is sold: 470 Ω. A little more base current only opens it harder."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 6,
+  "say": "If the load is a coil, a relay or a motor, add a diode across it. Without one, the spark at switch-off kills the transistor."
+ },
+ {
+  "lesson": "q-switch",
+  "step": 7,
+  "say": "Practice has this circuit, as Switched hard on. Solve it by hand, then let the circuit check you."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 0,
+  "say": "Put two resistors one after the other, in series, and the current has to squeeze through both. Their resistances add up."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 1,
+  "say": "Put them side by side, in parallel, and the current has two ways through. Together they resist less than either one alone."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 2,
+  "say": "For two in parallel there is a shortcut: their product, over their sum."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 3,
+  "say": "Take 100 Ω and 220 Ω. Multiply them, and divide by their sum."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 4,
+  "say": "That gives 68.8 Ω. Less than the smaller of the two, as it must be."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 5,
+  "say": "In series, the same two make 320 Ω. So two parts give you three values: each alone, both in a row, and both side by side."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 6,
+  "say": "Two checks that catch most mistakes. In series, the total is larger than the largest. In parallel, it is smaller than the smallest."
+ },
+ {
+  "lesson": "r-combine",
+  "step": 7,
+  "say": "Try it here. Put a second resistor beside this one, wire it across, and watch the current rise."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 0,
+  "say": "Resistors come in a few kinds. The everyday one is a small film resistor with coloured bands. It can take a quarter of a watt."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 1,
+  "say": "When there is real heat to get rid of, 2 W or more, a power resistor is used. It is larger, so that it can shed the heat."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 2,
+  "say": "On factory-made boards you find chip resistors, soldered flat onto the surface. They are tiny, and are named by their size."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 3,
+  "say": "And a trimmer, or a potentiometer, is a resistor you can turn: for anything that has to be set by hand."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 4,
+  "say": "The value is printed as a code. On a film resistor, the first two bands are digits, and the third says how many zeros follow. Yellow, violet, red is 4, 7, and two zeros: 4700 Ω."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 5,
+  "say": "Brown, black, orange is 1, 0, and three zeros: 10 kΩ. The last band, gold, says the value is within 5 %."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 6,
+  "say": "A chip resistor says the same thing in numbers. 4 7 2 is 4, 7, and two zeros: again 4.7 kΩ. And 1 0 3 is 10 kΩ."
+ },
+ {
+  "lesson": "r-kinds",
+  "step": 7,
+  "say": "In Kislap, click a resistor, and the panel shows its value and its power rating. Change either, and the circuit follows."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 0,
+  "say": "Three things decide which resistor to buy. First, its value. You work it out with Ohm's law, then take the nearest size that is sold."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 1,
+  "say": "Resistors are not sold in every value. The common series has twelve values in every ten: 10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82. Then the same again, ten times larger."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 2,
+  "say": "Second, power. A resistor turns power into heat, and each size can only get rid of so much."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 3,
+  "say": "The heat is the current squared, times the resistance."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 4,
+  "say": "Say 20 mA flows through 470 Ω."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 5,
+  "say": "That makes 0.19 W of heat. A quarter-watt resistor would run far too hot."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 6,
+  "say": "The rule: choose a resistor rated for at least twice the heat it has to take. Here, half a watt."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 7,
+  "say": "Third, tolerance: how far the real value may be off. 5 % is fine for LEDs and pull-ups. For a divider that has to set a voltage exactly, use 1 %."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 8,
+  "say": "Here is one that was chosen badly. This quarter-watt resistor is making half a watt of heat. The thermal view shows it glowing."
+ },
+ {
+  "lesson": "r-pick",
+  "step": 9,
+  "say": "The panel says so too: far above its rating. A resistor made for 1 W would survive here."
+ },
+ {
+  "lesson": "r-uses",
+  "step": 0,
+  "say": "Almost every resistor in a circuit is doing one of four jobs. The first: limiting a current, as for an LED."
+ },
+ {
+  "lesson": "r-uses",
+  "step": 1,
+  "say": "The second: a pull-up, or a pull-down. A microcontroller pin with nothing on it picks up noise. A resistor of 10 kΩ to the supply, or to ground, holds it at a known level until a button says otherwise."
+ },
+ {
+  "lesson": "r-uses",
+  "step": 2,
+  "say": "The third: dividing a voltage. Two resistors in a row bring a 12 V battery down to something a 3.3 V pin may measure."
+ },
+ {
+  "lesson": "r-uses",
+  "step": 3,
+  "say": "The rule: the input, times the lower resistor, over both together. Try 27 kΩ on top, and 10 kΩ below."
+ },
+ {
+  "lesson": "r-uses",
+  "step": 4,
+  "say": "12 V, times 10, over 37, is 3.24 V. Just under the limit of the pin."
+ },
+ {
+  "lesson": "r-uses",
+  "step": 5,
+  "say": "The fourth: measuring a current. Put a small resistor in the path, measure the voltage across it, and Ohm's law gives the current. That is how chargers know what they deliver."
+ },
+ {
+  "lesson": "r-uses",
+  "step": 6,
+  "say": "This example is the third job, with a knob in place of the two resistors. Turn it, and the voltmeter follows."
+ },
+ {
+  "lesson": "reach",
+  "step": 0,
+  "say": "A radio signal spreads out as it travels, so it gets weaker with distance."
+ },
+ {
+  "lesson": "reach",
+  "step": 1,
+  "say": "Twice as far, and only a quarter of the strength arrives."
+ },
+ {
+  "lesson": "reach",
+  "step": 2,
+  "say": "Every receiver has a weakest signal it can still hear. Where the signal sinks below that, the link ends. That distance is the reach."
+ },
+ {
+  "lesson": "reach",
+  "step": 3,
+  "say": "To reach further you can raise the antennas, use a better antenna, or pick a slower setting, which hears weaker signals."
+ },
+ {
+  "lesson": "reach",
+  "step": 4,
+  "say": "The bench works this out for you, here on the right. This is LoRa at 433 MHz, with its small coil antenna."
+ },
+ {
+  "lesson": "reach",
+  "step": 5,
+  "say": "Now set the radio from SF7 to SF12, the slowest setting."
+ },
+ {
+  "lesson": "reach",
+  "step": 6,
+  "say": "It reaches further, because a slow signal can still be heard when it is much weaker."
+ },
+ {
+  "lesson": "reach",
+  "step": 7,
+  "say": "These distances are for open ground with nothing in the way. Walls and trees take most of it: indoors, expect a tenth."
+ },
+ {
+  "lesson": "reading",
+  "step": 0,
+  "say": "A circuit in Kislap is alive. Let us learn to read it."
+ },
+ {
+  "lesson": "reading",
+  "step": 1,
+  "say": "The colour of a wire is its voltage. Red is the highest: here, the 9 V at the top of the battery. Grey is 0 V, the ground."
+ },
+ {
+  "lesson": "reading",
+  "step": 2,
+  "say": "The moving dots are current. They go from plus to minus, and the faster they move, the more current there is."
+ },
+ {
+  "lesson": "reading",
+  "step": 3,
+  "say": "Click the switch, and the loop is broken. The dots stop, and the LED goes dark."
+ },
+ {
+  "lesson": "reading",
+  "step": 4,
+  "say": "Click it again, and the current is back."
+ },
+ {
+  "lesson": "reading",
+  "step": 5,
+  "say": "Click a part to read it. This is the resistor: about 7 V across it, and 15 mA through it."
+ },
+ {
+  "lesson": "reading",
+  "step": 6,
+  "say": "Under the numbers are the formulas, with this circuit's own values filled in."
+ },
+ {
+  "lesson": "reading",
+  "step": 7,
+  "say": "To see a voltage change in time, press P and click a wire. That puts a probe on it, and the scope draws it."
+ },
+ {
+  "lesson": "reading",
+  "step": 8,
+  "say": "And when things happen too fast to see, slow time down with the box at the top."
+ },
+ {
+  "lesson": "reading",
+  "step": 9,
+  "say": "Reading is half of electronics. The other half is changing something, and watching what follows. Try it now."
+ },
+ {
+  "lesson": "returnloss",
+  "step": 0,
+  "say": "Engineers also give the bounce in decibels. That is the return loss: how much weaker the returning wave is than the one going forward."
+ },
+ {
+  "lesson": "returnloss",
+  "step": 1,
+  "say": "A large return loss is good. It means that very little comes back."
+ },
+ {
+  "lesson": "returnloss",
+  "step": 2,
+  "say": "For a gamma of 0.2, it is 14 dB."
+ },
+ {
+  "lesson": "returnloss",
+  "step": 3,
+  "say": "SWR, return loss and gamma are three ways of saying one thing. An SWR of 1.5 is a return loss of 14 dB."
+ },
+ {
+  "lesson": "returnloss",
+  "step": 4,
+  "say": "An SWR of 2 is 9.5 dB. Datasheets of antennas usually promise better than 10."
+ },
+ {
+  "lesson": "returnloss",
+  "step": 5,
+  "say": "The last column is what you really lose because of the mismatch. Even at an SWR of 3, it is only 1.25 dB. A poor match costs range, but less than people fear."
+ },
+ {
+  "lesson": "returnloss",
+  "step": 6,
+  "say": "What really costs is a long, thin cable. This exercise shows one. The SWR at the radio looks perfect, because the cable swallows the wave on its way to the antenna, and the echo on its way back."
+ },
+ {
+  "lesson": "scope",
+  "step": 0,
+  "say": "The oscilloscope is the most useful instrument on the bench. It draws a voltage against time. Let us learn its controls."
+ },
+ {
+  "lesson": "scope",
+  "step": 1,
+  "say": "The screen is a grid of squares. Up and down is voltage. Each square is worth so many volts: that is the volts per division."
+ },
+ {
+  "lesson": "scope",
+  "step": 2,
+  "say": "Left to right is time. Each square is worth so much time: the time per division. Make it smaller to stretch a fast signal out. Make it larger to see more waves."
+ },
+ {
+  "lesson": "scope",
+  "step": 3,
+  "say": "A wave never stands still, so the scope needs a rule for when to start drawing. That rule is the trigger: start each sweep when the signal rises through this level. Then every sweep lands on the last, and the picture is steady."
+ },
+ {
+  "lesson": "scope",
+  "step": 4,
+  "say": "In Kislap, the time per division is at the top of the scope, with two arrows to change it."
+ },
+ {
+  "lesson": "scope",
+  "step": 5,
+  "say": "The volts per division are chosen for you, so that the trace always fits. The numbers under the grid say what one square is worth."
+ },
+ {
+  "lesson": "scope",
+  "step": 6,
+  "say": "Each channel has its own colour, and its own line of readings: the average, the peak to peak, and the frequency."
+ },
+ {
+  "lesson": "scope",
+  "step": 7,
+  "say": "To look at any wire, press P and click it. Click it again to take the probe off. There are four channels."
+ },
+ {
+  "lesson": "scope",
+  "step": 8,
+  "say": "And when things happen too fast to follow, slow the circuit's own time down, with the box at the top."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 0,
+  "say": "To measure a voltage, count squares. This wave is 4 squares tall, at 1 V a square. So it is 4 V from its lowest point to its highest. That is its peak to peak."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 1,
+  "say": "A sine wave has three sizes. Peak to peak: 4 V. Peak: half of that, 2 V. And RMS, the one that matters for power: 0.707 times the peak, 1.41 V. A multimeter shows RMS."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 2,
+  "say": "To measure a frequency, count squares across one whole wave. Here, 5 squares, at 200 µs each."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 3,
+  "say": "That is 1 millisecond. Frequency is one, divided by that: 1000 waves a second. 1 kHz."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 4,
+  "say": "With two channels you can measure how late one signal is. The blue wave crosses the middle 125 µs after the yellow one."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 5,
+  "say": "As a share of the whole wave, times 360: that is 45 degrees of phase."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 6,
+  "say": "Kislap does this counting for you. The readings beside the picture give the peak to peak and the frequency of each channel."
+ },
+ {
+  "lesson": "scope-measure",
+  "step": 7,
+  "say": "But count the squares yourself a few times. On a real bench, that is how you know the scope is telling the truth."
+ },
+ {
+  "lesson": "screen",
+  "step": 0,
+  "say": "Welcome to Kislap. I am Kisla, and I will show you round. Before we build anything, let us look at what is on the screen. If I go too fast for you, press Space, and I will wait. Or switch on wait for me, here in this bar."
+ },
+ {
+  "lesson": "screen",
+  "step": 1,
+  "say": "The screen has five parts. The canvas in the middle. The parts on the left. The panel that explains, on the right. The oscilloscope below. And the bar across the top."
+ },
+ {
+  "lesson": "screen",
+  "step": 2,
+  "say": "In the middle is the canvas. This is where a circuit is drawn, and where it runs."
+ },
+ {
+  "lesson": "screen",
+  "step": 3,
+  "say": "This one is already running. The red glow is a lit LED, and the yellow dots are current, moving round the loop."
+ },
+ {
+  "lesson": "screen",
+  "step": 4,
+  "say": "On the left are the parts: batteries, resistors, LEDs and many more. You click one, then click on the canvas to put it down."
+ },
+ {
+  "lesson": "screen",
+  "step": 5,
+  "say": "On the right is the panel that explains. Click any part, and it tells you what that part is doing, with the numbers and the formula."
+ },
+ {
+  "lesson": "screen",
+  "step": 6,
+  "say": "At the bottom is the oscilloscope. It draws how a voltage changes with time, like a heart monitor for the circuit."
+ },
+ {
+  "lesson": "screen",
+  "step": 7,
+  "say": "At the top right are three views of the same circuit. Schematic is the drawing you see now."
+ },
+ {
+  "lesson": "screen",
+  "step": 8,
+  "say": "3D shows it as real parts on a board."
+ },
+ {
+  "lesson": "screen",
+  "step": 9,
+  "say": "And Thermal shows where the heat is."
+ },
+ {
+  "lesson": "screen",
+  "step": 10,
+  "say": "The top bar has the menus. File saves your work. Examples opens circuits that already work. Practice gives you problems. Radio opens the radio bench. Watch has lessons like this one, and Apply has real things to design."
+ },
+ {
+  "lesson": "screen",
+  "step": 11,
+  "say": "And the line at the very bottom always tells you what you can do next. When you are lost, read that line."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 0,
+  "say": "A sensor turns something in the world into something a circuit can read. Sensors differ most in what comes out of them. The simplest is only a resistance that changes."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 1,
+  "say": "An analogue module gives a voltage that follows what it measures. One wire to an analogue pin, and the program reads a number."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 2,
+  "say": "A digital module has decided already. Inside it is a comparator, and a small screw sets the point where it changes over. One pin: high or low."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 3,
+  "say": "And some sensors are whole chips. They measure, do the sums, and answer in numbers over the two-wire bus."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 4,
+  "say": "To pick one, begin with what must be measured, and over what range. A thermistor made for a room is of no use in an oven."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 5,
+  "say": "Then what your program needs. To know how bright or how far, it needs a number: analogue, or a bus. To know only whether something is there, yes or no will do."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 6,
+  "say": "And the supply. A module made for 3.3 V is harmed on a 5 V board. One made for 5 V does not work on 3.3 V."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 7,
+  "say": "Infrared sensors work in pairs. An infrared LED sends light that the eye cannot see."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 8,
+  "say": "A phototransistor catches it. Its black case lets infrared through, and keeps daylight out."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 9,
+  "say": "The receiver of a remote control has three legs, and hears only infrared that flashes 38 000 times a second. So sunlight and lamps cannot fool it."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 10,
+  "say": "This circuit is an obstacle sensor of the yes-or-no kind, built from its parts: the pair, a comparator, and the screw that sets how near is near."
+ },
+ {
+  "lesson": "sensor-kinds",
+  "step": 11,
+  "say": "Now something comes near it. The voltage from the pair falls, crosses the setting, and the light comes on."
+ },
+ {
+  "lesson": "sensors",
+  "step": 0,
+  "say": "Some resistors answer to the world. A light sensor, an LDR, is hundreds of kilohms in the dark, and under a thousand ohms in a bright room. Light opens it, like a tap."
+ },
+ {
+  "lesson": "sensors",
+  "step": 1,
+  "say": "A thermistor answers to heat. This kind is 10 kΩ at 25 °C, and less as it warms: about 3.6 kΩ at 50."
+ },
+ {
+  "lesson": "sensors",
+  "step": 2,
+  "say": "A microcontroller cannot read ohms. It reads volts. So the sensor goes into a divider, with a fixed resistor above it."
+ },
+ {
+  "lesson": "sensors",
+  "step": 3,
+  "say": "The voltage between the two is the supply, times the sensor's share of the total resistance."
+ },
+ {
+  "lesson": "sensors",
+  "step": 4,
+  "say": "A thermistor of 10 kΩ, under a resistor of 10 kΩ, on 5 V: half. 2.5 V at 25 °C."
+ },
+ {
+  "lesson": "sensors",
+  "step": 5,
+  "say": "At 50 °C it is 3.6 kΩ, and the voltage is 1.32 V. The voltage has followed the temperature."
+ },
+ {
+  "lesson": "sensors",
+  "step": 6,
+  "say": "Both sensors are in the parts list, under Sensors. This is the night light, from the examples. Its light sensor is LDR1."
+ },
+ {
+  "lesson": "sensors",
+  "step": 7,
+  "say": "In the panel, move the light that falls on it. Or point at the part and roll the mouse wheel. Its resistance follows, and so does the circuit."
+ },
+ {
+  "lesson": "sensors",
+  "step": 8,
+  "say": "In 3D the light sensor is a disc with a snaking track under clear lacquer. A thermistor is a black bead on two legs."
+ },
+ {
+  "lesson": "sensors",
+  "step": 9,
+  "say": "Build a module has two whole circuits made with them: a night light, and a thermometer."
+ },
+ {
+  "lesson": "showcase",
+  "step": 0,
+  "say": "Hi! I am Kisla, and this is Kislap: a live circuit lab, made in the Philippines for students of electronics. Give me five minutes, and I will show you all of it."
+ },
+ {
+  "lesson": "showcase",
+  "step": 1,
+  "say": "This is a circuit, and it is alive. The red glow is a lit LED. The yellow dots are the current, moving round the loop."
+ },
+ {
+  "lesson": "showcase",
+  "step": 2,
+  "say": "Every part explains itself. Choose one, and the panel gives its voltage, its current and its heat, and the formulas with this circuit's own numbers in them."
+ },
+ {
+  "lesson": "showcase",
+  "step": 3,
+  "say": "The same circuit as real parts on a board, in 3D. Turn it, and look at it from any side."
+ },
+ {
+  "lesson": "showcase",
+  "step": 4,
+  "say": "And this is what a thermal camera would see: where the heat is. Parts get hot in Kislap, and they fail the way real ones do."
+ },
+ {
+  "lesson": "showcase",
+  "step": 5,
+  "say": "Watch. I make this resistor far too small. The LED takes all the current it can get, and burns out."
+ },
+ {
+  "lesson": "showcase",
+  "step": 6,
+  "say": "There are twenty-five circuits ready to run, from a first LED to an AM radio that you can tune."
+ },
+ {
+  "lesson": "showcase",
+  "step": 7,
+  "say": "Here two transistors take turns, and the oscilloscope draws what each of them does. Put a probe on any wire to see it."
+ },
+ {
+  "lesson": "showcase",
+  "step": 8,
+  "say": "To build your own, there are more than forty parts on the left: sources, resistors, capacitors, diodes, transistors, sensors, boards, chips and buzzers."
+ },
+ {
+  "lesson": "showcase",
+  "step": 9,
+  "say": "A part that does nothing tells you why. This buzzer is silent, and the panel says what it waits for."
+ },
+ {
+  "lesson": "showcase",
+  "step": 10,
+  "say": "Press the button, and it sounds."
+ },
+ {
+  "lesson": "showcase",
+  "step": 11,
+  "say": "Boards run real programs. This Arduino Nano runs the same code a real one would, and draws on its display, dot for dot."
+ },
+ {
+  "lesson": "showcase",
+  "step": 12,
+  "say": "And the program is yours to write. This window holds the sketch: ordinary Arduino code, built by the real Arduino compiler."
+ },
+ {
+  "lesson": "showcase",
+  "step": 13,
+  "say": "Chips are programmed as on a real bench: an ATtiny85 through an Arduino, and a PIC like this one in the lever socket of its seat."
+ },
+ {
+  "lesson": "showcase",
+  "step": 14,
+  "say": "The PICkit 3 writes the program into it. Then the chip goes back, and its lights begin to blink."
+ },
+ {
+  "lesson": "showcase",
+  "step": 15,
+  "say": "Practice problems are worked out by hand first. The circuit stays dark until you give your answer."
+ },
+ {
+  "lesson": "showcase",
+  "step": 16,
+  "say": "Twelve volts over 2.2 kΩ is 5.45 mA. I type it in, the circuit is switched on, and it agrees."
+ },
+ {
+  "lesson": "showcase",
+  "step": 17,
+  "say": "Radio has a bench of its own: a radio, an antenna, and between them the Smith chart, which shows how well the two fit."
+ },
+ {
+  "lesson": "showcase",
+  "step": 18,
+  "say": "One press, and two small parts walk the dot to the middle of the chart. Matched: all of the power now reaches the antenna."
+ },
+ {
+  "lesson": "showcase",
+  "step": 19,
+  "say": "You can also match it by your own hand. The chart shows which way each kind of part moves the dot."
+ },
+ {
+  "lesson": "showcase",
+  "step": 20,
+  "say": "In 3D you see the board and its antenna, the waves that leave it, and where it sends most strongly."
+ },
+ {
+  "lesson": "showcase",
+  "step": 21,
+  "say": "Need an antenna on your own board? Kislap works it out, draws it to scale, and writes a footprint that KiCad opens."
+ },
+ {
+  "lesson": "showcase",
+  "step": 22,
+  "say": "For all of it there are lessons: more than a hundred, with drawings, my voice, and the application itself doing the work."
+ },
+ {
+  "lesson": "showcase",
+  "step": 23,
+  "say": "And when you know the ideas, apply them. Ten real things to design, a stage at a time, with the chapters of Boylestad, Frenzel and Tomasi that each one uses."
+ },
+ {
+  "lesson": "showcase",
+  "step": 24,
+  "say": "And I am with you all the while, in my lab above the panel. I watch what you build, I cheer when it works, and I know which lesson fits what you are doing."
+ },
+ {
+  "lesson": "showcase",
+  "step": 25,
+  "say": "Kislap was created by Jan Clyde Talosig, of JIECEP at Cagayan State University, for the students who come after him."
+ },
+ {
+  "lesson": "showcase",
+  "step": 26,
+  "say": "It is free. Build something, break something, and find out why. See you at the bench. Paalam!"
+ },
+ {
+  "lesson": "signal",
+  "step": 0,
+  "say": "A signal is a voltage that changes with time. An oscilloscope draws it: time runs from left to right, and voltage goes up and down."
+ },
+ {
+  "lesson": "signal",
+  "step": 1,
+  "say": "How high it goes is its amplitude. This one reaches 2 V above the middle, and 2 V below."
+ },
+ {
+  "lesson": "signal",
+  "step": 2,
+  "say": "How long one whole wave takes is its period. Here, one wave takes 1 millisecond."
+ },
+ {
+  "lesson": "signal",
+  "step": 3,
+  "say": "How many waves fit into one second is its frequency: one, divided by the period. That makes 1000 waves a second, or 1 kHz."
+ },
+ {
+  "lesson": "signal",
+  "step": 4,
+  "say": "Not every signal is a smooth wave. A square wave is fully on, then fully off. That is what digital signals look like."
+ },
+ {
+  "lesson": "signal",
+  "step": 5,
+  "say": "Here is a real one. This generator makes the wave, and it travels along the wire."
+ },
+ {
+  "lesson": "signal",
+  "step": 6,
+  "say": "The scope at the bottom draws it. Each channel has its own colour: yellow is channel 1, blue is channel 2."
+ },
+ {
+  "lesson": "signal",
+  "step": 7,
+  "say": "The squares are the ruler. The numbers under them say how much time, and how many volts, one square is worth."
+ },
+ {
+  "lesson": "signal",
+  "step": 8,
+  "say": "And beside the picture, Kislap says in words what each channel shows. To look at another wire, press P and click it."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 0,
+  "say": "Kislap runs sketches that you write yourself. Select the board. Its panel lists the sketches that come with Kislap, and has a button to write one."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 1,
+  "say": "Write one opens this window, with the sketch the board is running now."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 2,
+  "say": "It is ordinary Arduino code. Whatever compiles in the Arduino IDE for an Uno or a Nano compiles here, libraries too."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 3,
+  "say": "Compile and load turns it into the chip's own words and puts it on the board. That takes some seconds: it is the real Arduino compiler at work."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 4,
+  "say": "For that, the Arduino IDE has to be installed on this computer. It is free. Without it, the sketches that come with Kislap still run."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 5,
+  "say": "If there is a mistake in the code, the compiler says on which line, just as the Arduino IDE does. Mend it, and compile again."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 6,
+  "say": "Whatever the sketch prints with Serial.print appears in the board's panel. It is the best tool there is for finding out what a program really does."
+ },
+ {
+  "lesson": "sketch-ide",
+  "step": 7,
+  "say": "A good first change: in Blink, make the delays 200 and 800. A short flash and a long pause. Then try to make it flash twice."
+ },
+ {
+  "lesson": "smd",
+  "step": 0,
+  "say": "Most parts you have met stand on wire legs that go through holes. In a phone, a laptop or an ESP32 board, almost nothing does. The parts are tiny bricks, soldered flat on the surface."
+ },
+ {
+  "lesson": "smd",
+  "step": 1,
+  "say": "They are named by their size, in hundredths of an inch. An 0402 is 0.04 by 0.02 inches: one millimetre by a half. Almost too small to see."
+ },
+ {
+  "lesson": "smd",
+  "step": 2,
+  "say": "An 0805 is 2 mm by 1.25: the size to learn soldering with."
+ },
+ {
+  "lesson": "smd",
+  "step": 3,
+  "say": "Smaller is weaker in one way: heat. An 0402 resistor may turn only a sixteenth of a watt into heat. A 1206 takes a quarter of a watt, like the resistor with legs."
+ },
+ {
+  "lesson": "smd",
+  "step": 4,
+  "say": "So choose the size by the heat first, and by how well you can solder second."
+ },
+ {
+  "lesson": "smd",
+  "step": 5,
+  "say": "A chip resistor has no colour bands. Its value is printed as three figures: two figures of the value, and then how many noughts follow."
+ },
+ {
+  "lesson": "smd",
+  "step": 6,
+  "say": "So 103 is ten, with three noughts after it: ten thousand ohms."
+ },
+ {
+  "lesson": "smd",
+  "step": 7,
+  "say": "471 is 470 Ω. And below ten ohms, the letter R stands where the point would be."
+ },
+ {
+  "lesson": "smd",
+  "step": 8,
+  "say": "Four figures mean a part made to 1 %: three figures of the value, and then the noughts."
+ },
+ {
+  "lesson": "smd",
+  "step": 9,
+  "say": "Now in Kislap. This is the LED and its resistor. Select the resistor."
+ },
+ {
+  "lesson": "smd",
+  "step": 10,
+  "say": "Under its values is Made as. Choose 0805."
+ },
+ {
+  "lesson": "smd",
+  "step": 11,
+  "say": "The schematic does not change: a resistor is a resistor. But its power rating is now an eighth of a watt, and it is already warm."
+ },
+ {
+  "lesson": "smd",
+  "step": 12,
+  "say": "In 3D it is a small black brick between two pads, with its value printed on it: 471."
+ },
+ {
+  "lesson": "smd",
+  "step": 13,
+  "say": "Capacitors, coils, diodes and LEDs can be made the same way. Chip capacitors carry no marking at all, so keep them in their tape."
+ },
+ {
+  "lesson": "smd",
+  "step": 14,
+  "say": "Learn with legs, and build small with chips. The circuit is the same."
+ },
+ {
+  "lesson": "smith",
+  "step": 0,
+  "say": "A radio only gives all of its power to an antenna that looks the way it expects. This chip, an ESP32-S3, expects 35 Ω."
+ },
+ {
+  "lesson": "smith",
+  "step": 1,
+  "say": "This is a Smith chart. Every point on it is an impedance, and the middle is a perfect match."
+ },
+ {
+  "lesson": "smith",
+  "step": 2,
+  "say": "The white dot is our antenna. It sits below the middle, so it behaves a little like a capacitor, and 12 % of the power comes back to the radio."
+ },
+ {
+  "lesson": "smith",
+  "step": 3,
+  "say": "Two parts can move the dot to the middle. Kislap works them out: press Match it for me."
+ },
+ {
+  "lesson": "smith",
+  "step": 4,
+  "say": "First an inductor in series lifts the dot along a circle. Then a capacitor to ground swings it into the middle."
+ },
+ {
+  "lesson": "smith",
+  "step": 5,
+  "say": "Now all of the power reaches the antenna. But nobody sells an inductor of 2.34 nH."
+ },
+ {
+  "lesson": "smith",
+  "step": 6,
+  "say": "So we round to parts that are sold: 2.4 nH and 0.91 pF. The dot hardly moves. That is engineering: close enough, with parts you can buy."
+ },
+ {
+  "lesson": "smith",
+  "step": 7,
+  "say": "The curve at the bottom shows the match frequency by frequency. The dip is where little comes back, and it should sit on the band the radio uses."
+ },
+ {
+  "lesson": "smith",
+  "step": 8,
+  "say": "And on the right is how far the link reaches. Change the antenna, the cable or the radio, and see what each one costs."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 0,
+  "say": "Now the same match, drawn instead of calculated. First, divide the antenna's impedance by what the radio wants. 28 minus j 22, over 35, is 0.8 minus j 0.63. That is called normalising."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 1,
+  "say": "Find the circle marked 0.8. It holds every impedance with that resistance. Follow it down to minus 0.63. That point is our antenna."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 2,
+  "say": "A coil in series changes only the reactance. So the dot stays on its circle, and climbs. We stop where that circle crosses this other one: the circle that passes through the middle."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 3,
+  "say": "Read how far it climbed: from minus 0.63, to plus 0.4. That is 1.03. Times 35 Ω, it is 36 Ω of coil: 2.34 nH. The same as the formula gave."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 4,
+  "say": "A capacitor to ground moves the dot along the second circle, and that one leads straight into the middle. The distance along it is 0.5."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 5,
+  "say": "0.5, divided by 35 Ω, is the size of the capacitor as a conductance. It works out to 0.93 pF. Two moves, and we are in the middle."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 6,
+  "say": "Two rules to remember. A part in series moves the dot along a circle of one resistance. A part to ground moves it along the mirror image of such a circle."
+ },
+ {
+  "lesson": "smithhand",
+  "step": 7,
+  "say": "Coils move the dot up. Capacitors move it down. With those four moves, you can walk from any point to the middle."
+ },
+ {
+  "lesson": "solve-bjt-divider",
+  "step": 0,
+  "say": "Here is a problem like yours. R1 and R2 set the base voltage of the transistor. R3 is in the collector, and R4 in the emitter. What is the voltage at the collector?"
+ },
+ {
+  "lesson": "solve-bjt-divider",
+  "step": 1,
+  "say": "R1 and R2 are a voltage divider. The base sits at 12 V, times 10 kΩ, over 43 kΩ. That is 2.79 V."
+ },
+ {
+  "lesson": "solve-bjt-divider",
+  "step": 2,
+  "say": "The emitter is 0.7 V below the base: 2.09 V."
+ },
+ {
+  "lesson": "solve-bjt-divider",
+  "step": 3,
+  "say": "That voltage across R4 sets the current: 2.09 V over 1 kΩ is 2.09 mA. Nearly the same current flows in the collector."
+ },
+ {
+  "lesson": "solve-bjt-divider",
+  "step": 4,
+  "say": "It makes a drop across R3: 2.09 mA times 2.2 kΩ is 4.6 V. Take that off the 12 V supply, and 7.4 V are left at the collector."
+ },
+ {
+  "lesson": "solve-bjt-divider",
+  "step": 5,
+  "say": "Switch it on. The circuit reads a little more. The difference is the small current the base takes, which we left out."
+ },
+ {
+  "lesson": "solve-bjt-divider",
+  "step": 6,
+  "say": "Now yours, with 47 kΩ for R1. The steps are the same: base, emitter, current, collector. Type the collector voltage in the box."
+ },
+ {
+  "lesson": "solve-bjt-fixed",
+  "step": 0,
+  "say": "Here is a problem like yours. The base of this transistor is fed from 9 V through 330 kΩ. Its gain, beta, is 200. How much current flows into the collector?"
+ },
+ {
+  "lesson": "solve-bjt-fixed",
+  "step": 1,
+  "say": "Start at the base. A transistor that is on has about 0.7 V from base to emitter. So R1 has 9 V at one end and 0.7 V at the other: 8.3 V across it."
+ },
+ {
+  "lesson": "solve-bjt-fixed",
+  "step": 2,
+  "say": "That gives the base current: 8.3 V divided by 330 kΩ is about 25 µA."
+ },
+ {
+  "lesson": "solve-bjt-fixed",
+  "step": 3,
+  "say": "The collector current is beta times that: 200 times 25 µA is 5 mA."
+ },
+ {
+  "lesson": "solve-bjt-fixed",
+  "step": 4,
+  "say": "Switch it on. The collector carries about 5 mA: two hundred times what goes into the base."
+ },
+ {
+  "lesson": "solve-bjt-fixed",
+  "step": 5,
+  "say": "Now yours: 12 V, and 470 kΩ. Find the base current first, then multiply by beta. Type the collector current in the box."
+ },
+ {
+  "lesson": "solve-bjt-switch",
+  "step": 0,
+  "say": "Here is a problem like yours. 5 V drives the base through 10 kΩ. The collector hangs from 12 V on a 470 Ω resistor. Beta is 200. How much current flows into the collector?"
+ },
+ {
+  "lesson": "solve-bjt-switch",
+  "step": 1,
+  "say": "First the base current. 5 minus 0.7 is 4.3 V, across 10 kΩ. That is 430 µA."
+ },
+ {
+  "lesson": "solve-bjt-switch",
+  "step": 2,
+  "say": "Beta times that would be 86 mA."
+ },
+ {
+  "lesson": "solve-bjt-switch",
+  "step": 3,
+  "say": "But can R1 let that much through? Even with all 12 V across it, 470 Ω passes only 25.5 mA. So the transistor is fully on. That is called saturated."
+ },
+ {
+  "lesson": "solve-bjt-switch",
+  "step": 4,
+  "say": "A saturated transistor is a closed switch, with about 0.2 V left across it. So the current is 11.8 V over 470 Ω: 25.1 mA."
+ },
+ {
+  "lesson": "solve-bjt-switch",
+  "step": 5,
+  "say": "Switch it on. The collector carries about 25 mA. The resistor decides the current, not the transistor."
+ },
+ {
+  "lesson": "solve-bjt-switch",
+  "step": 6,
+  "say": "Now yours, with 1 kΩ for R1. Check first whether the transistor is saturated. Then type the collector current in the box."
+ },
+ {
+  "lesson": "solve-diode-led",
+  "step": 0,
+  "say": "Here is a problem like yours. This LED should carry 15 mA from a 12 V supply. Which resistor does that?"
+ },
+ {
+  "lesson": "solve-diode-led",
+  "step": 1,
+  "say": "A red LED keeps about 1.85 V when it is lit. The resistor has to take up the rest: 12 minus 1.85 is 10.15 V."
+ },
+ {
+  "lesson": "solve-diode-led",
+  "step": 2,
+  "say": "We want 15 mA through it. Ohm's law, turned round: resistance is voltage divided by current. That gives 677 Ω."
+ },
+ {
+  "lesson": "solve-diode-led",
+  "step": 3,
+  "say": "Nobody sells 677 Ω. Take the next size up that is sold: 680 Ω. A little more resistance is the safe side for the LED."
+ },
+ {
+  "lesson": "solve-diode-led",
+  "step": 4,
+  "say": "With 680 Ω, the current is 10.15 V over 680 Ω: 14.9 mA. Close enough."
+ },
+ {
+  "lesson": "solve-diode-led",
+  "step": 5,
+  "say": "So set R1 to 680 Ω, and read the current of the LED. That is how every LED resistor is chosen."
+ },
+ {
+  "lesson": "solve-diode-led",
+  "step": 6,
+  "say": "Now yours: a 5 V supply, and 10 mA. Select R1, and change its value until the LED current is 10 mA."
+ },
+ {
+  "lesson": "solve-diode-reverse",
+  "step": 0,
+  "say": "Here is a problem like yours. The same circuit, but the diode is put in backwards. What is the voltage across the diode?"
+ },
+ {
+  "lesson": "solve-diode-reverse",
+  "step": 1,
+  "say": "The arrow now points against the current. A diode the wrong way round is a closed valve: no current flows."
+ },
+ {
+  "lesson": "solve-diode-reverse",
+  "step": 2,
+  "say": "With no current, the resistor has no voltage across it. Ohm's law: nothing, times 1000 Ω, is nothing."
+ },
+ {
+  "lesson": "solve-diode-reverse",
+  "step": 3,
+  "say": "So all 9 V of the supply stand across the diode. It holds the whole voltage back."
+ },
+ {
+  "lesson": "solve-diode-reverse",
+  "step": 4,
+  "say": "Switch it on. No dots move, and the diode has 9 V across it."
+ },
+ {
+  "lesson": "solve-diode-reverse",
+  "step": 5,
+  "say": "Now yours, with a 12 V supply. Type the voltage across the diode in the box, and press Check."
+ },
+ {
+  "lesson": "solve-diode-series",
+  "step": 0,
+  "say": "Here is a problem like yours. A diode and a 1 kΩ resistor in a row, across 9 V. How much current flows?"
+ },
+ {
+  "lesson": "solve-diode-series",
+  "step": 1,
+  "say": "First, look which way the diode points. Its arrow points the way the current wants to go, so it conducts."
+ },
+ {
+  "lesson": "solve-diode-series",
+  "step": 2,
+  "say": "A silicon diode that conducts keeps about 0.7 V for itself."
+ },
+ {
+  "lesson": "solve-diode-series",
+  "step": 3,
+  "say": "The resistor gets what is left: 9 minus 0.7 is 8.3 V."
+ },
+ {
+  "lesson": "solve-diode-series",
+  "step": 4,
+  "say": "And Ohm's law gives the current: 8.3 V divided by 1000 Ω is 8.3 mA."
+ },
+ {
+  "lesson": "solve-diode-series",
+  "step": 5,
+  "say": "Switch it on. The circuit reads a little more, because a real diode keeps slightly less than 0.7 V. That is close enough."
+ },
+ {
+  "lesson": "solve-diode-series",
+  "step": 6,
+  "say": "Now yours: 12 V, and 2.2 kΩ. Take 0.7 V off for the diode, then use Ohm's law. Type the current in the box, and press Check."
+ },
+ {
+  "lesson": "solve-diode-two",
+  "step": 0,
+  "say": "Here is a problem like yours. Two diodes and a 1 kΩ resistor in a row, across 12 V. How much current flows?"
+ },
+ {
+  "lesson": "solve-diode-two",
+  "step": 1,
+  "say": "Both diodes point the way of the current, so both conduct, and each keeps its 0.7 V. Together that is 1.4 V."
+ },
+ {
+  "lesson": "solve-diode-two",
+  "step": 2,
+  "say": "The resistor gets the rest: 12 minus 1.4 is 10.6 V."
+ },
+ {
+  "lesson": "solve-diode-two",
+  "step": 3,
+  "say": "Ohm's law: 10.6 V divided by 1000 Ω is 10.6 mA."
+ },
+ {
+  "lesson": "solve-diode-two",
+  "step": 4,
+  "say": "Switch it on. The circuit agrees: 10.6 mA."
+ },
+ {
+  "lesson": "solve-diode-two",
+  "step": 5,
+  "say": "Now yours: 9 V, and 680 Ω. Take off 0.7 V for each diode first. Type the current in the box, and press Check."
+ },
+ {
+  "lesson": "solve-diode-zener",
+  "step": 0,
+  "say": "Here is a problem like yours. A zener diode holds 5.1 V across a 1 kΩ load. The supply is 9 V, and the series resistor is 220 Ω. How much current flows through the zener?"
+ },
+ {
+  "lesson": "solve-diode-zener",
+  "step": 1,
+  "say": "The zener holds its own voltage: 5.1 V. So R1 has 9 V on one side and 5.1 V on the other. That leaves 3.9 V across it."
+ },
+ {
+  "lesson": "solve-diode-zener",
+  "step": 2,
+  "say": "That makes the current through R1: 3.9 V divided by 220 Ω is 17.7 mA."
+ },
+ {
+  "lesson": "solve-diode-zener",
+  "step": 3,
+  "say": "Part of it goes to the load. The load has 5.1 V across 1 kΩ, so it takes 5.1 mA."
+ },
+ {
+  "lesson": "solve-diode-zener",
+  "step": 4,
+  "say": "The zener takes what is left: 17.7 minus 5.1 is 12.6 mA."
+ },
+ {
+  "lesson": "solve-diode-zener",
+  "step": 5,
+  "say": "Switch it on. The zener carries a little over 12 mA, and the load sits at 5.1 V. That is close to what we worked out."
+ },
+ {
+  "lesson": "solve-diode-zener",
+  "step": 6,
+  "say": "Now yours: 12 V, and 470 Ω. Find the current in R1, take off what the load uses, and type the zener's current in the box."
+ },
+ {
+  "lesson": "solve-mos-switch",
+  "step": 0,
+  "say": "Here is a problem like yours. 5 V on the gate switches a MOSFET on. Its load is 47 Ω, on a 12 V supply. Fully on, the MOSFET itself is only 0.025 Ω. How much current flows through the load?"
+ },
+ {
+  "lesson": "solve-mos-switch",
+  "step": 1,
+  "say": "A MOSFET that is on is a very small resistance, in series with the load. Add the two: 47 Ω, and 0.025 Ω. It hardly matters."
+ },
+ {
+  "lesson": "solve-mos-switch",
+  "step": 2,
+  "say": "It is as good as a piece of wire. So the current is 12 V over 47 Ω: 255 mA."
+ },
+ {
+  "lesson": "solve-mos-switch",
+  "step": 3,
+  "say": "And nothing flows into the gate. That is the difference from a transistor: a MOSFET is switched by voltage alone."
+ },
+ {
+  "lesson": "solve-mos-switch",
+  "step": 4,
+  "say": "Switch it on. 255 mA through the load, and the MOSFET stays cold."
+ },
+ {
+  "lesson": "solve-mos-switch",
+  "step": 5,
+  "say": "Now yours, with a load of 100 Ω. Type the current through R1 in the box, and press Check."
+ },
+ {
+  "lesson": "solve-ohm-current",
+  "step": 0,
+  "say": "Here is a problem like the one you are about to get. A 9 V supply across a resistor of 1.5 kΩ. How much current flows?"
+ },
+ {
+  "lesson": "solve-ohm-current",
+  "step": 1,
+  "say": "Start by writing down what you know. The supply gives 9 V."
+ },
+ {
+  "lesson": "solve-ohm-current",
+  "step": 2,
+  "say": "The resistor is 1.5 kΩ. Kilo means a thousand, so that is 1500 Ω."
+ },
+ {
+  "lesson": "solve-ohm-current",
+  "step": 3,
+  "say": "The law that ties them together is Ohm's law: current is voltage, divided by resistance."
+ },
+ {
+  "lesson": "solve-ohm-current",
+  "step": 4,
+  "say": "Put the numbers in. 9 divided by 1500 is 0.006 A. That is 6 mA."
+ },
+ {
+  "lesson": "solve-ohm-current",
+  "step": 5,
+  "say": "Now let the circuit check us. Switched on, it reads 6 mA through the resistor."
+ },
+ {
+  "lesson": "solve-ohm-current",
+  "step": 6,
+  "say": "Now it is your turn: 12 V, and 2.2 kΩ. The steps are the same. Type the current in the box, and press Check."
+ },
+ {
+  "lesson": "solve-ohm-divider",
+  "step": 0,
+  "say": "Here is a problem like yours. Two resistors in a row across 9 V. R1 is 2 kΩ, and R2 is 1 kΩ. What is the voltage across R2?"
+ },
+ {
+  "lesson": "solve-ohm-divider",
+  "step": 1,
+  "say": "The two are in series, so the same current flows through both, and their resistances add up: 3 kΩ in all."
+ },
+ {
+  "lesson": "solve-ohm-divider",
+  "step": 2,
+  "say": "So the current is 9 V divided by 3 kΩ. That is 3 mA."
+ },
+ {
+  "lesson": "solve-ohm-divider",
+  "step": 3,
+  "say": "That current through R2 makes a voltage: 3 mA times 1 kΩ is 3 V."
+ },
+ {
+  "lesson": "solve-ohm-divider",
+  "step": 4,
+  "say": "There is a shortcut that does both steps at once: the supply, times R2, over the two added together."
+ },
+ {
+  "lesson": "solve-ohm-divider",
+  "step": 5,
+  "say": "Switch it on. The circuit agrees: 3 V across R2."
+ },
+ {
+  "lesson": "solve-ohm-divider",
+  "step": 6,
+  "say": "Now yours: 12 V, with 10 kΩ and 4.7 kΩ. Work out the voltage across R2 the same way, type it in the box, and press Check."
+ },
+ {
+  "lesson": "solve-ohm-power",
+  "step": 0,
+  "say": "Here is a problem like yours. A resistor of 1 kΩ across a 12 V supply. How much power does it turn into heat, and can it take that?"
+ },
+ {
+  "lesson": "solve-ohm-power",
+  "step": 1,
+  "say": "Power is voltage times current. With Ohm's law that becomes: voltage squared, divided by resistance."
+ },
+ {
+  "lesson": "solve-ohm-power",
+  "step": 2,
+  "say": "12 squared is 144. Divided by 1000 Ω, that is 0.144 W, or 144 mW."
+ },
+ {
+  "lesson": "solve-ohm-power",
+  "step": 3,
+  "say": "Now compare it with what the part is rated for. A quarter of a watt is 250 mW, and 144 is well inside that."
+ },
+ {
+  "lesson": "solve-ohm-power",
+  "step": 4,
+  "say": "Switch it on. The panel reads 144 mW of heat: warm, but safe."
+ },
+ {
+  "lesson": "solve-ohm-power",
+  "step": 5,
+  "say": "Now yours: 330 Ω across 9 V. Work out the power, type it in the box, and press Check. Then ask yourself: is it inside a quarter of a watt?"
+ },
+ {
+  "lesson": "solve-opamp-inverting",
+  "step": 0,
+  "say": "Here is a problem like yours. 1 V goes into an inverting amplifier through R1, which is 1 kΩ. The feedback resistor R2 is 4.7 kΩ. What is the voltage at the output?"
+ },
+ {
+  "lesson": "solve-opamp-inverting",
+  "step": 1,
+  "say": "In an inverting amplifier, the gain is set by the two resistors alone: the feedback resistor, over the input resistor, with a minus sign."
+ },
+ {
+  "lesson": "solve-opamp-inverting",
+  "step": 2,
+  "say": "Here that is 4.7 kΩ over 1 kΩ: a gain of minus 4.7."
+ },
+ {
+  "lesson": "solve-opamp-inverting",
+  "step": 3,
+  "say": "The output is the gain times the input: minus 4.7, times 1 V, is minus 4.7 V. The minus means the signal is turned upside down."
+ },
+ {
+  "lesson": "solve-opamp-inverting",
+  "step": 4,
+  "say": "Switch it on. The output sits at minus 4.7 V."
+ },
+ {
+  "lesson": "solve-opamp-inverting",
+  "step": 5,
+  "say": "Now yours: 0.5 V in, and 10 kΩ of feedback. Mind the sign when you type the output voltage in the box."
+ },
+ {
+  "lesson": "solve-opamp-noninverting",
+  "step": 0,
+  "say": "Here is a problem like yours. 0.5 V goes straight to the plus input. R1, 1 kΩ, goes to ground, and R2, 10 kΩ, comes back from the output. What is the voltage at the output?"
+ },
+ {
+  "lesson": "solve-opamp-noninverting",
+  "step": 1,
+  "say": "In a non-inverting amplifier, the gain is one, plus the feedback resistor over the other one."
+ },
+ {
+  "lesson": "solve-opamp-noninverting",
+  "step": 2,
+  "say": "Here: 1, plus 10 kΩ over 1 kΩ. A gain of 11."
+ },
+ {
+  "lesson": "solve-opamp-noninverting",
+  "step": 3,
+  "say": "The output is the gain times the input: 11 times 0.5 V is 5.5 V. No minus sign this time: the signal stays the right way up."
+ },
+ {
+  "lesson": "solve-opamp-noninverting",
+  "step": 4,
+  "say": "Switch it on. The output sits at 5.5 V."
+ },
+ {
+  "lesson": "solve-opamp-noninverting",
+  "step": 5,
+  "say": "Now yours: 0.4 V in, and 4.7 kΩ of feedback. Type the output voltage in the box, and press Check."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 0,
+  "say": "All radio shares one thing: the spectrum, from a few kilohertz up to hundreds of gigahertz. It is divided into bands, and each band behaves differently."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 1,
+  "say": "Medium frequencies, around 1 MHz. Waves hundreds of metres long, that follow the ground for hundreds of kilometres. AM radio lives here."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 2,
+  "say": "High frequencies, 3 to 30 MHz: shortwave. These bounce off the sky, and can cross oceans."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 3,
+  "say": "Very high frequencies, 30 to 300 MHz. FM radio and television. From here upward, waves travel in straight lines."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 4,
+  "say": "Ultra high, 300 MHz to 3 GHz. This is where you will work: LoRa at 433 and 915 MHz, mobile phones, and Wi-Fi and Bluetooth at 2.4 GHz."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 5,
+  "say": "Above 3 GHz: faster Wi-Fi, satellites, radar. There is more room for data, but the waves are stopped by walls, and even by rain."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 6,
+  "say": "The rule behind it all: the higher the frequency, the shorter the wave, the smaller the antenna, the more data, and the shorter the reach."
+ },
+ {
+  "lesson": "spectrum",
+  "step": 7,
+  "say": "Every radio on the bench says which frequency it uses. The bands at 433 MHz and 2.4 GHz may be used at low power without a licence in most countries. Check the rules of your own."
+ },
+ {
+  "lesson": "superhet",
+  "step": 0,
+  "say": "This crystal set picks a station with one coil and one capacitor. It works, but it is not sharp: a strong neighbour leaks through."
+ },
+ {
+  "lesson": "superhet",
+  "step": 1,
+  "say": "Real receivers use a trick, called the superheterodyne. First, amplify everything the antenna brings."
+ },
+ {
+  "lesson": "superhet",
+  "step": 2,
+  "say": "Then mix it with a tone made inside the radio. Mixing two frequencies produces their difference. So the wanted station is moved down, to one fixed frequency."
+ },
+ {
+  "lesson": "superhet",
+  "step": 3,
+  "say": "At that fixed frequency sits a very sharp filter. Because the station is moved to the filter, the filter never has to be tuned."
+ },
+ {
+  "lesson": "superhet",
+  "step": 4,
+  "say": "Last, the message is taken off the carrier."
+ },
+ {
+  "lesson": "superhet",
+  "step": 5,
+  "say": "To tune, you only change the tone inside. For a station at 1000 kHz, and a filter at 455, the tone is set to 1455."
+ },
+ {
+  "lesson": "superhet",
+  "step": 6,
+  "say": "One catch. A station at 1910 kHz also lands 455 away from the tone. It is called the image, and a filter at the front has to keep it out."
+ },
+ {
+  "lesson": "superhet",
+  "step": 7,
+  "say": "Every radio chip you will use, from an ESP32 to a LoRa module, is a superheterodyne inside."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 0,
+  "say": "Every circuit needs something to push the current round. The smallest is a coin cell: 3 V, the size of a button. It suits things that sip current, like a clock or a remote control."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 1,
+  "say": "An AA cell gives 1.5 V, and can give a lot of current. Put cells in a row, and their voltages add up: three of them make 4.5 V."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 2,
+  "say": "The 9 V block is six tiny cells in one case. Its voltage is handy, but it holds little: about 500 mAh. It is for things that are switched on now and then."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 3,
+  "say": "A lithium cell gives 3.7 V and can be charged hundreds of times. It must never be shorted or overcharged, so it comes with a small board that protects it."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 4,
+  "say": "And a USB plug gives a steady 5 V for as long as it is plugged in. That is what feeds an Arduino on your desk."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 5,
+  "say": "How long will a battery last? Its capacity is printed on it in mAh: milliampere-hours. Divide that by what your circuit draws."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 6,
+  "say": "The capacity on top, the current underneath. The answer comes out in hours."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 7,
+  "say": "A circuit that draws 20 mA runs for 125 hours on an AA cell. That is five days."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 8,
+  "say": "The same circuit on a 9 V block: 25 hours. One day. That is the difference capacity makes."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 9,
+  "say": "One more thing. No battery is perfect: each has a small resistance inside it. The more current you draw, the more of its voltage is lost on the way out."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 10,
+  "say": "What you get is what the cell makes, minus the current times that resistance inside."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 11,
+  "say": "A coin cell has about 15 Ω inside. Draw 20 mA, and 0.3 V are gone: you get 2.7 V. That is why a coin cell cannot run a motor."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 12,
+  "say": "So, to pick a supply: first the voltage the circuit needs, then the most current it will ever draw. A coin cell gives a few milliamps, an AA cell a whole ampere."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 13,
+  "say": "Then how long it must last: capacity over current. And if the voltage has to be exact, put a regulator after the battery, because a battery's voltage falls as it empties."
+ },
+ {
+  "lesson": "supply-kinds",
+  "step": 14,
+  "say": "In Kislap, select a source. The panel shows its voltage and the resistance inside it. Raise that resistance, and watch the voltage sag as the LED draws its current."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 0,
+  "say": "A switch opens and closes a path. The simplest is a push button: it is closed only while your finger is on it. It carries a small current, enough for a pin to read."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 1,
+  "say": "A slide switch stays where you put it. It has three legs: the middle one is joined to one side or to the other."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 2,
+  "say": "A toggle switch is the lever you find on a panel. It is built for amperes, where the others are built for milliamperes."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 3,
+  "say": "A DIP switch is a row of tiny switches in one case. You set them once, with the tip of a pen: an address, an option."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 4,
+  "say": "And a relay is a switch that a current throws instead of a finger. A coil pulls its contact shut. A small circuit can switch a large one with it, and the two never touch."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 5,
+  "say": "Switches are named by their poles and throws. A pole is a path that is switched. A throw is a way it can go. One pole, one throw: a plain on and off."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 6,
+  "say": "One pole, two throws: the path goes one way or the other. That is the slide switch with three legs."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 7,
+  "say": "Two poles, two throws: two paths switched together. Wired crosswise, it turns a motor round the other way."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 8,
+  "say": "To pick one, start with the current it must carry. A button is good for 50 mA. A lamp or a motor needs a switch rated in amperes."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 9,
+  "say": "Then the voltage it must break. A switch made for 12 V must never be put on the mains: the gap inside it is too small."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 10,
+  "say": "And whether it should stay, or spring back. To switch a whole device on and off: a switch. For something a program should notice: a button."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 11,
+  "say": "A button on a pin needs something to hold the pin while it is open. Here a resistor inside the chip holds it at 5 V, and the button pulls it down to ground."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 12,
+  "say": "Now it is pressed. The yellow trace falls to 0 V, the program sees it fall, and the light changes over."
+ },
+ {
+  "lesson": "switch-kinds",
+  "step": 13,
+  "say": "A real contact bounces for a few thousandths of a second as it closes. So this sketch waits 10 ms before it looks again. Without that, one press could count as five."
+ },
+ {
+  "lesson": "swr",
+  "step": 0,
+  "say": "Send a wave down a matched line, and it only travels forward. The voltage is the same height everywhere along the line."
+ },
+ {
+  "lesson": "swr",
+  "step": 1,
+  "say": "With a mismatch, a second wave comes back the other way."
+ },
+ {
+  "lesson": "swr",
+  "step": 2,
+  "say": "The two add up. In some places they help each other, in others they cancel. That pattern stands still: a standing wave. The voltage is now high in some places, and low in others."
+ },
+ {
+  "lesson": "swr",
+  "step": 3,
+  "say": "The standing wave ratio, SWR, is the highest voltage on the line, divided by the lowest."
+ },
+ {
+  "lesson": "swr",
+  "step": 4,
+  "say": "You do not have to measure along the line. SWR follows from gamma."
+ },
+ {
+  "lesson": "swr",
+  "step": 5,
+  "say": "One plus gamma, over one minus gamma."
+ },
+ {
+  "lesson": "swr",
+  "step": 6,
+  "say": "For the 75 Ω antenna, gamma was 0.2. That gives 1.2, over 0.8."
+ },
+ {
+  "lesson": "swr",
+  "step": 7,
+  "say": "That makes an SWR of 1.5. Very good."
+ },
+ {
+  "lesson": "swr",
+  "step": 8,
+  "say": "What does it cost? At 1.5, only 4 % comes back. At 2, 11 %. Up to 2 is usually called good enough."
+ },
+ {
+  "lesson": "swr",
+  "step": 9,
+  "say": "At 3, a quarter of the power returns. At 6, half."
+ },
+ {
+  "lesson": "swr",
+  "step": 10,
+  "say": "And with no antenna at all, everything comes back. The SWR is endless. That can damage a transmitter. Never switch one on without its antenna."
+ },
+ {
+  "lesson": "swr",
+  "step": 11,
+  "say": "In Kislap, switch the bench to Everything, and the SWR is written on the right, with the share that comes back."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 0,
+  "say": "A thermistor is a resistor that heat opens. This one is 10 kΩ at 25 °C. To make a thermometer of it, it needs one more part: a fixed resistor."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 1,
+  "say": "Here they are, in a row across 5 V. The meter reads the voltage between them."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 2,
+  "say": "At 25 °C the thermistor is 10 kΩ, the same as the resistor above it."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 3,
+  "say": "The divider gives the thermistor its share of the 5 V: half. 2.5 V, as the meter says."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 4,
+  "say": "Now warm it to 50 °C. Its resistance falls to 3.6 kΩ."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 5,
+  "say": "Its share of the 5 V falls with it, to 1.32 V. Warmer means a lower voltage."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 6,
+  "say": "A microcontroller does this sum backwards. It reads 1.32 V, and must find the temperature."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 7,
+  "say": "First the resistance, from the divider turned round: 3.6 kΩ."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 8,
+  "say": "Then the thermistor's own formula, turned round. B is 3950, from its datasheet. It gives one over the temperature, in kelvin."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 9,
+  "say": "323 kelvin. Take away 273: 50 °C. Those two lines are all the code a thermometer needs."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 10,
+  "say": "Select the thermistor and move its temperature, or point at it and roll the mouse wheel. The meter follows."
+ },
+ {
+  "lesson": "thermometer",
+  "step": 11,
+  "say": "Why 10 kΩ for the fixed resistor? Because the voltage moves most where the two are equal. Choose it equal to the sensor at the temperature you care about."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 0,
+  "say": "An ATtiny85 has no plug for a computer. So another board does the talking for it: an Arduino, running a sketch called ArduinoISP. That makes the Arduino a programmer."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 1,
+  "say": "Six wires go from the Arduino to the chip. Two are its supply: 5 V to leg 8, and ground to leg 4."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 2,
+  "say": "Three carry the program. Pin 13 is the clock, to leg 7. Pin 11 carries data to the chip, on leg 5. Pin 12 brings the chip's answers back, from leg 6."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 3,
+  "say": "The sixth is reset: pin 10 to leg 1. While the Arduino holds it low, the chip stops running and listens."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 4,
+  "say": "One part more, on the Arduino itself: a capacitor of 10 µF from its reset pin to ground. Without it the Arduino is reset when the upload begins, and answers for itself."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 5,
+  "say": "Here it all is. A1 is the Arduino, with ArduinoISP on it. U1 is the new chip. C1 is the capacitor. And on leg 2 hangs an LED for the sketch to blink."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 6,
+  "say": "Select the chip. Its panel is the Arduino IDE in small. It lists the six wires and the capacitor, with a tick on each one that is right."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 7,
+  "say": "First, Burn bootloader. For this chip it burns no bootloader at all: it only sets the fuses, so that the chip runs at 8 MHz. It is done once in a chip's life."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 8,
+  "say": "What scrolls past is avrdude, the program the Arduino IDE itself uses. It asked the chip for its signature, got the right three bytes back, and wrote the fuses."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 9,
+  "say": "Now Upload. The sketch goes to the Arduino over its serial port, and from the Arduino into the chip, a bit at a time, down the wires you see."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 10,
+  "say": "It writes the program, then reads all of it back and compares. Verified: the chip holds what was sent."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 11,
+  "say": "And the Arduino lets go of reset. The chip starts its sketch, and the light on leg 2 blinks once a second."
+ },
+ {
+  "lesson": "tiny-program",
+  "step": 12,
+  "say": "If you see Yikes, invalid device signature, a wire is on the wrong leg. If the Arduino's own signature comes back, the capacitor is missing. Take a wire away, and try it."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 0,
+  "say": "This small chip, U1, is an ATtiny85. It is a whole computer, like the one on the Arduino beside it, with eight legs instead of twenty-eight."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 1,
+  "say": "Leg 1 is its reset. The legs are counted from the dot: down one side, and up the other."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 2,
+  "say": "Legs 2 and 3 are two of its pins. In a sketch they are called 3 and 4."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 3,
+  "say": "Leg 4 is its ground: the 0 V of the circuit."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 4,
+  "say": "Legs 5, 6 and 7 are pins 0, 1 and 2. They are also the three wires on which a programmer talks to the chip."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 5,
+  "say": "And leg 8 is its supply. Anything from 2.7 V to 5.5 V will do: two AA cells, a coin cell, or 5 V."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 6,
+  "say": "It needs no crystal: it has its own clock inside, at 8 MHz. But as it is sold, it divides that clock by eight."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 7,
+  "say": "So a new chip runs at 1 MHz, and a sketch built for 8 MHz runs eight times too slowly. A light meant to blink each second takes eight."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 8,
+  "say": "Three bytes called fuses hold that setting. Burn Bootloader in the Arduino IDE writes them, once. Kislap has the same button."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 9,
+  "say": "When is it the right chip? When the job is small and the space smaller: a light that blinks or fades, one sensor, one button. It costs less than the board it replaces."
+ },
+ {
+  "lesson": "tiny-what",
+  "step": 10,
+  "say": "It comes empty. The next lesson puts a sketch into it, through the six wires you see here."
+ },
+ {
+  "lesson": "tone",
+  "step": 0,
+  "say": "Two transistors can make a tone out of nothing but a battery. Each one, when it switches on, switches the other off. Then they change places, again and again."
+ },
+ {
+  "lesson": "tone",
+  "step": 1,
+  "say": "Watched over time, each collector is a square wave. One is high while the other is low."
+ },
+ {
+  "lesson": "tone",
+  "step": 2,
+  "say": "What sets the pace is a capacitor at each base. It fills through a resistor. When the base reaches 0.7 V, that transistor switches on, and the pair flips over."
+ },
+ {
+  "lesson": "tone",
+  "step": 3,
+  "say": "A whole turn is two such waits: 1.38 times R times C. And the frequency is one over that."
+ },
+ {
+  "lesson": "tone",
+  "step": 4,
+  "say": "Here is the circuit. R2 and R3 are the two resistors, 10 kΩ each. C1 and C2 are the two capacitors, 68 nF each."
+ },
+ {
+  "lesson": "tone",
+  "step": 5,
+  "say": "Each half lasts 0.69 times R times C."
+ },
+ {
+  "lesson": "tone",
+  "step": 6,
+  "say": "With 10 kΩ and 68 nF, that is 0.47 thousandths of a second."
+ },
+ {
+  "lesson": "tone",
+  "step": 7,
+  "say": "Two halves make a whole turn: 0.94 ms."
+ },
+ {
+  "lesson": "tone",
+  "step": 8,
+  "say": "One divided by that: 1070 turns a second. A little over 1 kHz."
+ },
+ {
+  "lesson": "tone",
+  "step": 9,
+  "say": "The scope agrees: about 1.1 kHz, measured on the collector of Q2."
+ },
+ {
+  "lesson": "tone",
+  "step": 10,
+  "say": "On that collector hangs the buzzer, a passive one, with R4 to keep its current near 30 mA. It is pushed a thousand times a second: that is the note you hear."
+ },
+ {
+  "lesson": "tone",
+  "step": 11,
+  "say": "This buzzer is loudest near 2.3 kHz. So let us design for that."
+ },
+ {
+  "lesson": "tone",
+  "step": 12,
+  "say": "One turn must then last 0.43 ms."
+ },
+ {
+  "lesson": "tone",
+  "step": 13,
+  "say": "Turn the formula round to find C. With the same 10 kΩ: 31 nF."
+ },
+ {
+  "lesson": "tone",
+  "step": 14,
+  "say": "The size that is sold is 33 nF. In it goes, on both sides."
+ },
+ {
+  "lesson": "tone",
+  "step": 15,
+  "say": "The note has risen to about 2.2 kHz. And it is louder, because the buzzer now rings at the frequency it is made for."
+ },
+ {
+  "lesson": "tone",
+  "step": 16,
+  "say": "The LED on the other side looks steady. It is really flashing two thousand times a second: far too fast for an eye."
+ },
+ {
+  "lesson": "transistor",
+  "step": 0,
+  "say": "A transistor is a tap in a pipe. With nothing coming in at the side, it is shut."
+ },
+ {
+  "lesson": "transistor",
+  "step": 1,
+  "say": "A small current into the base opens it, and a large current flows from collector to emitter."
+ },
+ {
+  "lesson": "transistor",
+  "step": 2,
+  "say": "About a hundred times as large. That number is the transistor's gain."
+ },
+ {
+  "lesson": "transistor",
+  "step": 3,
+  "say": "So a weak signal can switch something strong: an LED, a motor, a relay."
+ },
+ {
+  "lesson": "transistor",
+  "step": 4,
+  "say": "A MOSFET does the same job, but its tap is turned by voltage alone. Nothing flows into its gate, which is why it is used wherever power matters."
+ },
+ {
+  "lesson": "transistor",
+  "step": 5,
+  "say": "In this circuit two transistors switch each other on and off, and take turns lighting two LEDs."
+ },
+ {
+  "lesson": "transistor",
+  "step": 6,
+  "say": "Watch the dots. Each LED lights only while its own transistor is open."
+ },
+ {
+  "lesson": "transistor",
+  "step": 7,
+  "say": "Every microcontroller pin that drives something bigger than an LED does it through a transistor."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 0,
+  "say": "Three parts make an instrument: something to measure, a board to do the sum, and a display to show it. This is a voltmeter."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 1,
+  "say": "RV1 stands in for whatever is measured. Its wiper gives a voltage between 0 V and 5 V, and that goes to A0."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 2,
+  "say": "The board reads A0 as a number: the voltage over 5 V, times 1023."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 3,
+  "say": "To show volts, the sketch turns that round: the reading, times 5 V, over 1023."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 4,
+  "say": "A reading of 470 comes out as 2.30 V."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 5,
+  "say": "The finest it can tell apart is one step: 4.9 thousandths of a volt."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 6,
+  "say": "The display shows both: the raw reading on top, the volts in large figures, and a bar."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 7,
+  "say": "Now the knob is turned, and the figures follow."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 8,
+  "say": "A pin must never see more than 5 V. To measure a higher voltage, put a divider in front of it."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 9,
+  "say": "The divider passes on a fixed share of what comes in."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 10,
+  "say": "30 kΩ above 10 kΩ passes on a quarter."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 11,
+  "say": "So 20 V in gives 5 V on the pin. The sketch then multiplies by four, and the meter reads up to 20 V."
+ },
+ {
+  "lesson": "voltmeter",
+  "step": 12,
+  "say": "That is all a bought multimeter does on its volts range: a divider, a converter, a sum and a display."
+ },
+ {
+  "lesson": "wave",
+  "step": 0,
+  "say": "Radio is a wave of electricity and magnetism. It leaves an antenna and travels at the speed of light."
+ },
+ {
+  "lesson": "wave",
+  "step": 1,
+  "say": "The length of one wave is its wavelength. How many waves pass in a second is its frequency."
+ },
+ {
+  "lesson": "wave",
+  "step": 2,
+  "say": "The two go together. LoRa at 433 MHz has waves 69 cm long. Wi-Fi at 2.4 GHz has waves of 12 and a half cm."
+ },
+ {
+  "lesson": "wave",
+  "step": 3,
+  "say": "An antenna works best when it fits its wave. About a quarter of a wavelength is right: 17 cm for LoRa, 3 cm for Wi-Fi."
+ },
+ {
+  "lesson": "wave",
+  "step": 4,
+  "say": "That is why a 433 MHz antenna is long, and the antenna inside your phone is tiny."
+ },
+ {
+  "lesson": "wave",
+  "step": 5,
+  "say": "So the first question about any radio is: what frequency? Everything else follows from it."
+ },
+ {
+  "lesson": "yagi",
+  "step": 0,
+  "say": "A Yagi is a dipole with company. Only one element is connected to the cable. The others are plain rods, which steer the wave."
+ },
+ {
+  "lesson": "yagi",
+  "step": 1,
+  "say": "Behind the dipole is the reflector. It is about 5 % longer, and it throws the wave forward."
+ },
+ {
+  "lesson": "yagi",
+  "step": 2,
+  "say": "In front are one or more directors, about 5 % shorter. They pull the wave onward."
+ },
+ {
+  "lesson": "yagi",
+  "step": 3,
+  "say": "The elements sit about a fifth of a wavelength apart."
+ },
+ {
+  "lesson": "yagi",
+  "step": 4,
+  "say": "The result is a beam. Three elements give about 7 dBi. That is three times the power of a dipole in one direction, and much less in all the others."
+ },
+ {
+  "lesson": "yagi",
+  "step": 5,
+  "say": "The price: the rods pull the dipole's impedance down to 20 or 30 Ω, so a Yagi needs matching. And it has to be pointed."
+ },
+ {
+  "lesson": "yagi",
+  "step": 6,
+  "say": "On the bench, choose the Yagi as the antenna, and see how much further the link reaches. Then remember: only in one direction."
+ },
+ {
+  "lesson": "zener",
+  "step": 0,
+  "say": "An ordinary diode blocks when it is turned backwards. A zener blocks too, but only up to its own voltage."
+ },
+ {
+  "lesson": "zener",
+  "step": 1,
+  "say": "Above that voltage it conducts, backwards, and holds the voltage steady. With one resistor in front of it, that makes a simple regulator."
+ },
+ {
+  "lesson": "zener",
+  "step": 2,
+  "say": "The resistor takes up the difference between the supply and the zener voltage."
+ },
+ {
+  "lesson": "zener",
+  "step": 3,
+  "say": "Its value is that difference, divided by the current through it: what the load needs, plus a little that keeps the zener working. 10 mA is usual."
+ },
+ {
+  "lesson": "zener",
+  "step": 4,
+  "say": "An example. From 12 V, we want 5.1 V, for a load that takes 20 mA."
+ },
+ {
+  "lesson": "zener",
+  "step": 5,
+  "say": "6.9 V, over 30 mA, is 230 Ω. The next size that is sold is 220 Ω."
+ },
+ {
+  "lesson": "zener",
+  "step": 6,
+  "say": "One check. If the load is unplugged, all of the current goes through the zener: 31 mA, at 5.1 V, is 160 mW. A half-watt zener is safe."
+ },
+ {
+  "lesson": "zener",
+  "step": 7,
+  "say": "A zener regulator wastes power, so it is for small loads. Above about 50 mA, use a regulator chip. Practice has this circuit, as A zener regulator."
+ }
+]

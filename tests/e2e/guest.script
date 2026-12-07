@@ -1,0 +1,44 @@
+# Nobody is signed in to the Arcade Club: what the first Kislap had is open, and what came
+# after it carries a lock.
+wait 1.5
+dump start.json
+# A circuit of the club is asked for: it is not opened, and the page of the club says why.
+example esp-blink
+wait 0.8
+dump asked.json
+shot asked.png
+click @club-close
+wait 0.4
+# One that is open to everybody.
+example blink
+wait 1.2
+dump has.json
+# A part of the club, searched for by its number: it is found with a lock on it, and a
+# press on it leads to that page again.
+click 108 144
+type NE555
+wait 0.6
+shot search.png
+click @tile:NE555
+wait 0.6
+dump locked.json
+key Escape
+wait 0.4
+dump closed.json
+# The menu of examples: the circuits of the club are there, each with its lock.
+click @examples
+wait 0.6
+shot examples.png
+key Escape
+wait 0.3
+view about
+wait 0.8
+shot about.png
+key Escape
+wait 0.3
+# A circuit of a member, in a file that was handed to somebody who is not one: it is not
+# opened, and the page says why. (The test that runs this has put the file there.)
+open member.kislap
+wait 0.6
+dump file.json
+quit

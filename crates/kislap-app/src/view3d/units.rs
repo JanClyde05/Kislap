@@ -1,0 +1,395 @@
+//! The bodies of the parts of `units.rs` on the board: each in the case its catalogue line
+//! names, built from the same solids as the other parts and to the same scale (one grid
+//! step is 2.54 mm), with a trace from where the schematic has each pin to where the real
+//! part has its leg.
+
+use super::mesh::{Material, MeshBuilder};
+use super::parts::{black_plastic, dark, dip, dip8, gold, lead, lead_metal, marking, pad, readable, stub, to220, to92, COPPER, PAD};
+use super::silk;
+use crate::units::{Model, Pack, UnitDef};
+use glam::{Mat4, Vec3};
+
+/// Lettering on a face that stands upright and looks to the front, its base line at
+/// `height` above the board and `front` in front of the middle of the part.
+fn face_print(b: &mut MeshBuilder, text: &str, height: f32, front: f32, size: f32, ink: &Material) {
+    let outer = b.transform();
+    b.set_transform(
+        outer
+            * Mat4::from_cols(
+                Vec3::X.extend(0.0),
+                Vec3::Z.extend(0.0),
+                (-Vec3::Y).extend(0.0),
+                Vec3::new(0.0, height, front).extend(1.0),
+            )
+            * readable(outer),
+    );
+    silk::print(b, text, 0.0, 0.006, 0.0, size, ink);
+    b.set_transform(outer);
+}
+
+/// Lettering that lies on top of a part, read from the front.
+fn top_print(b: &mut MeshBuilder, text: &str, top: f32, base: f32, size: f32, ink: &Material) {
+    let outer = b.transform();
+    b.set_transform(outer * readable(outer));
+    silk::print(b, text, 0.0, top + 0.006, base, size, ink);
+    b.set_transform(outer);
+}
+
+/// The size of lettering that fits `text` into `room`, and is no taller than `most`.
+fn fit(text: &str, room: f32, most: f32) -> f32 {
+    (room / silk::width(text, 1.0).max(0.1)).min(most)
+}
+
+/// A part that stands on three legs in a row: a TO-220 with its tab, a TO-126, or the small
+/// TO-92. `pins` are where the schematic has the pins that go to the left, the middle and
+/// the right leg.
+fn standing(b: &mut MeshBuilder, pack: Pack, pins: [(f32, f32); 3], number: &str) -> (f32, f32) {
+    let pitch = if pack == Pack::To92 { 0.5 } else { 1.0 };
+    for (index, pin) in pins.iter().enumerate() {
+        let x = (index as f32 - 1.0) * pitch;
+        // Round a corner where the pin is not in line with its leg.
+        if (pin.0 - x).abs() > 0.01 && pin.1.abs() > 0.01 {
+            b.ribbon(*pin, (x, pin.1), 0.26, COPPER, &gold());
+            stub(b, (x, pin.1), (x, 0.0));
+        } else {
+            stub(b, *pin, (x, 0.0));
+        }
+    }
+    match pack {
+        Pack::To92 => {
+            for index in 0..3 {
+                let x = (index as f32 - 1.0) * pitch;
+                lead(b, &[Vec3::new(x, -0.35, 0.0), Vec3::new(x, 1.15, 0.0)]);
+            }
+            // A cylinder with its front cut flat.
+            let mut outline = vec![(-0.86, 0.42), (0.86, 0.42)];
+            for step in 0..=10 {
+                let angle = (27.6 - 235.2 * step as f32 / 10.0).to_radians();
+                outline.push((0.95 * angle.cos(), -0.02 + 0.95 * angle.sin()));
+            }
+            b.prism(&outline, 1.12, 3.0, &black_plastic());
+            let split = number.len().min(number.len().div_ceil(2));
+            for (line, height) in [(&number[..split], 2.42), (&number[split..], 1.86)] {
+                face_print(b, line, height - 0.36, 0.42, fit(line, 1.5, 0.34), &marking());
+            }
+            (3.0, 1.5)
+        }
+        _ => {
+            let (wide, tall) = if pack == Pack::To126 { (1.5, 1.5) } else { (1.97, 1.6) };
+            for index in 0..3 {
+                let x = (index as f32 - 1.0) * pitch;
+                b.cuboid(Vec3::new(x, 0.55, 0.0), Vec3::new(0.16, 0.9, 0.05), &lead_metal());
+            }
+            // The tab stands at the back, the body in front of it.
+            if pack != Pack::To126 {
+                let tab = Material::metal([188, 190, 196], 0.32);
+                b.cuboid(Vec3::new(0.0, 3.3, -0.42), Vec3::new(wide, 2.3, 0.1), &tab);
+                b.cylinder(Vec3::new(0.0, 4.9, -0.31), Vec3::new(0.0, 4.9, -0.53), 0.7, 20, &dark(), true, true);
+            }
+            b.cuboid(Vec3::new(0.0, 1.0 + tall, 0.2), Vec3::new(wide, tall, 0.56), &black_plastic());
+            face_print(b, number, 2.3, 0.76, fit(number, 3.3, 0.46), &marking());
+            (if pack == Pack::To126 { 4.1 } else { 5.6 }, 2.4)
+        }
+    }
+}
+
+/// A part that is soldered flat: a small black block with feet on pads. `feet` are where
+/// each foot stands, in the order of `pins`.
+fn flat(b: &mut MeshBuilder, half: (f32, f32, f32), pins: &[(f32, f32)], feet: &[(f32, f32)], number: &str) -> (f32, f32) {
+    for (pin, foot) in pins.iter().zip(feet) {
+        if (pin.0 - foot.0).abs() > 0.01 && (pin.1 - foot.1).abs() > 0.01 {
+            b.ribbon(*pin, (pin.0, foot.1), 0.24, COPPER, &gold());
+            b.ribbon((pin.0, foot.1), *foot, 0.24, COPPER, &gold());
+        } else {
+            b.ribbon(*pin, *foot, 0.24, COPPER, &gold());
+        }
+        b.cuboid(Vec3::new(foot.0, PAD, foot.1), Vec3::new(0.2, 0.002, 0.2), &gold());
+        b.cuboid(Vec3::new(foot.0, 0.1, foot.1), Vec3::new(0.13, 0.06, 0.13), &lead_metal());
+    }
+    b.cuboid(Vec3::new(0.0, 0.06 + half.1, 0.0), Vec3::new(half.0, half.1, half.2), &black_plastic());
+    let top = 0.06 + 2.0 * half.1;
+    let size = fit(number, 1.7 * half.0, 0.4 * half.2.max(0.5));
+    top_print(b, number, top, 0.5 * size, size, &marking());
+    (top, half.0.max(half.2) + 0.5)
+}
+
+/// A chip in two rows of legs whose schematic symbol has its pins elsewhere: the chip stands
+/// in the middle, and from each pin of the symbol, in the order of the legs, a trace runs to
+/// its leg on the other side of the board, where traces may cross under each other as they
+/// do on a real board of two layers.
+fn dip_wired(b: &mut MeshBuilder, pins: &[(f32, f32)], number: &str) -> f32 {
+    let per_side = pins.len() / 2;
+    let half_long = 0.5 * per_side as f32 + 0.3;
+    let first = -0.5 * (per_side as f32 - 1.0);
+    let under = Material::new([18, 60, 108], 0.42);
+    let metal = lead_metal();
+    for (index, pin) in pins.iter().enumerate() {
+        // Down the left from the notch, and back up the right.
+        let (x, z) = if index < per_side {
+            (-1.5, first + index as f32)
+        } else {
+            (1.5, first + (pins.len() - 1 - index) as f32)
+        };
+        pad(b, pin.0, pin.1, 0.36);
+        let corner = if pin.1.abs() > half_long + 0.4 { (pin.0, z) } else { (x, pin.1) };
+        b.ribbon(*pin, corner, 0.22, 0.5 * COPPER, &under);
+        b.ribbon(corner, (x, z), 0.22, 0.5 * COPPER, &under);
+        pad(b, x, z, 0.32);
+        let side = x.signum();
+        b.cuboid(Vec3::new(x, 0.3, z), Vec3::new(0.05, 0.62, 0.11), &metal);
+        b.cuboid(Vec3::new(x - 0.14 * side, 0.92, z), Vec3::new(0.19, 0.05, 0.2), &metal);
+    }
+    b.cuboid(Vec3::new(0.0, 0.98, 0.0), Vec3::new(1.25, 0.66, half_long), &black_plastic());
+    // The notch at the end where leg 1 is, and the dot beside it.
+    let mark = Material::new([70, 72, 78], 0.6);
+    b.disc(Vec3::new(0.0, 1.642, -half_long), Vec3::Y, 0.36, 16, &mark);
+    b.disc(Vec3::new(-0.82, 1.642, -half_long + 0.43), Vec3::Y, 0.15, 12, &mark);
+    // Its number runs along the case, read with leg 1 at the lower left.
+    let outer = b.transform();
+    b.set_transform(
+        outer
+            * Mat4::from_cols(
+                Vec3::Z.extend(0.0),
+                Vec3::Y.extend(0.0),
+                (-Vec3::X).extend(0.0),
+                Vec3::new(-0.22, 1.642, 0.1).extend(1.0),
+            )
+            * readable(outer),
+    );
+    silk::print(b, number, 0.0, 0.004, 0.0, fit(number, 1.7 * half_long, 0.5), &marking());
+    b.set_transform(outer);
+    1.64
+}
+
+/// A sensor on its small board: the board on a row of pins, a trace from where the
+/// schematic has each pin to the pin of the board, the chip, and the name of each pin.
+/// `across` and `along` are half the board; the pins stand in a row along its front edge,
+/// and, of a board with pads on two edges, the last `behind` of them along its back.
+fn breakout(b: &mut MeshBuilder, pins: &[(f32, f32)], names: &[&str], half: (f32, f32), behind: usize, chip: &str) -> (f32, Vec3) {
+    let deck = 0.92;
+    let top = deck + 0.12;
+    let metal = gold();
+    let under = Material::new([18, 60, 108], 0.42);
+    let front = pins.len() - behind;
+    let place = |index: usize| -> (f32, f32) {
+        if index < front {
+            (-0.5 * (front as f32 - 1.0) + index as f32, half.1 - 0.5)
+        } else {
+            (0.5 * (behind as f32 - 1.0) - (index - front) as f32, -half.1 + 0.5)
+        }
+    };
+    for (index, pin) in pins.iter().enumerate() {
+        let (x, z) = place(index);
+        pad(b, pin.0, pin.1, 0.36);
+        // Out to the side of the board first, then along to its pin: no trace under another.
+        let corner = if pin.0.abs() > half.0 { (pin.0, z) } else { (x, pin.1) };
+        b.ribbon(*pin, corner, 0.2, 0.5 * COPPER, &under);
+        b.ribbon(corner, (x, z), 0.2, 0.5 * COPPER, &under);
+        pad(b, x, z, 0.3);
+        b.cuboid(Vec3::new(x, 0.45, z), Vec3::new(0.1, 0.72, 0.1), &metal);
+        b.ring(Vec3::new(x, top + 0.004, z), Vec3::Y, 0.13, 0.3, 12, &metal);
+    }
+    for (count, z) in [(front, half.1 - 0.5), (behind, -half.1 + 0.5)] {
+        if count > 0 {
+            b.cuboid(Vec3::new(0.0, 0.5, z), Vec3::new(0.5 * count as f32, 0.42, 0.4), &black_plastic());
+        }
+    }
+    let board = Material::new([22, 62, 150], 0.36);
+    b.prism(&super::parts::rounded_outline(-half.0, -half.1, half.0, half.1, 0.25), deck, top, &board);
+    // The chip, with its dot, and the regulator and capacitors beside it.
+    b.cuboid(Vec3::new(0.0, top + 0.1, -0.25), Vec3::new(0.82, 0.1, 0.82), &black_plastic());
+    b.disc(Vec3::new(-0.55, top + 0.202, -0.8), Vec3::Y, 0.09, 10, &Material::new([70, 72, 78], 0.6));
+    b.cuboid(Vec3::new(-half.0 + 0.75, top + 0.09, -half.1 + 0.9), Vec3::new(0.42, 0.09, 0.26), &black_plastic());
+    b.cuboid(Vec3::new(half.0 - 0.7, top + 0.07, -half.1 + 0.9), Vec3::new(0.2, 0.07, 0.34), &Material::new([176, 150, 110], 0.5));
+    let outer = b.transform();
+    b.set_transform(outer * Mat4::from_translation(Vec3::new(0.0, top + 0.204, -0.25)) * readable(outer));
+    silk::print(b, chip, 0.0, 0.0, 0.14, 0.26, &marking());
+    b.set_transform(outer);
+    let ink = Material::new([226, 230, 236], 0.6);
+    b.set_transform(outer * Mat4::from_translation(Vec3::new(0.0, top + 0.004, 0.0)) * readable(outer));
+    let turned = if outer.determinant() < 0.0 { -1.0 } else { 1.0 };
+    for (index, name) in names.iter().enumerate() {
+        let (x, z) = place(index);
+        let inward = if index < front { -0.62 } else { 0.75 };
+        silk::print(b, name, x * turned, 0.0, z + inward, 0.2, &ink);
+    }
+    b.set_transform(outer);
+    // Where its small light is, that says it has power.
+    (top + 0.6, Vec3::new(half.0 - 0.55, top + 0.3, 0.2))
+}
+
+/// Builds the body of a unit; returns the height of its top and the radius of a ball around
+/// it, and where its light comes from if it gives any.
+pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec3, [f32; 3])>) {
+    let pins: Vec<(f32, f32)> = def.pins().iter().map(|pin| (pin.x as f32, pin.y as f32)).collect();
+    let none = |(top, radius): (f32, f32)| (top, radius, None);
+    match def.model {
+        Model::Regulator { enable, .. } => match def.pack {
+            Pack::To220 | Pack::To126 | Pack::To92 => none(standing(b, def.pack, [pins[0], pins[2], pins[1]], def.number)),
+            Pack::Sot223 => {
+                // Three feet at the front, and the wide tab at the back, which is its output too.
+                b.cuboid(Vec3::new(0.0, 0.1, -0.95), Vec3::new(0.6, 0.06, 0.25), &lead_metal());
+                none(flat(b, (1.28, 0.3, 0.7), &[pins[0], pins[2], pins[1]], &[(-0.9, 1.0), (0.0, 1.0), (0.9, 1.0)], def.number))
+            }
+            _ => {
+                // Five feet at the most: three on one side, two on the other.
+                let mut feet = vec![(-0.37, 0.62), (0.37, -0.62), (0.0, 0.62)];
+                if enable {
+                    feet.push((0.37, 0.62));
+                }
+                none(flat(b, (0.6, 0.2, 0.34), &pins, &feet, def.number))
+            }
+        },
+        Model::Timer { .. } => none((dip_wired(b, &pins, def.number), 2.4)),
+        Model::Comparator { .. } => none((dip8(b, def.number), 2.6)),
+        Model::Bridge { .. } => match def.pack {
+            Pack::Round => {
+                for (pin, hole) in pins.iter().zip([(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)]) {
+                    stub(b, *pin, hole);
+                    lead(b, &[Vec3::new(hole.0, -0.35, hole.1), Vec3::new(hole.0, 0.5, hole.1)]);
+                }
+                b.cylinder(Vec3::new(0.0, 0.45, 0.0), Vec3::new(0.0, 2.6, 0.0), 1.8, 32, &black_plastic(), true, true);
+                // What is moulded into its top: plus, minus, and the name.
+                top_print(b, "+", 2.6, -0.85, 0.5, &marking());
+                top_print(b, "-", 2.6, 1.45, 0.5, &marking());
+                let size = fit(def.number, 2.6, 0.42);
+                top_print(b, def.number, 2.6, 0.5 * size, size, &marking());
+                none((2.6, 2.3))
+            }
+            Pack::Flat | Pack::Square => {
+                // Four legs in a row: plus, the two alternating ones, minus.
+                let order = [2, 0, 1, 3];
+                for (place, pin) in order.iter().enumerate() {
+                    let x = -1.5 + place as f32;
+                    let from = pins[*pin];
+                    if from.1.abs() > 0.01 {
+                        b.ribbon(from, (x, from.1), 0.26, COPPER, &gold());
+                        stub(b, (x, from.1), (x, 0.0));
+                    } else {
+                        stub(b, from, (x, 0.0));
+                    }
+                    b.cuboid(Vec3::new(x, 0.5, 0.0), Vec3::new(0.13, 0.85, 0.05), &lead_metal());
+                }
+                let square = def.pack == Pack::Square;
+                let (half_x, half_y, half_z) = if square { (2.3, 1.9, 1.0) } else { (2.6, 1.7, 0.45) };
+                b.cuboid(Vec3::new(0.0, 1.2 + half_y, 0.0), Vec3::new(half_x, half_y, half_z), &if square { Material::metal([96, 98, 104], 0.4) } else { black_plastic() });
+                if square {
+                    b.cylinder(Vec3::new(0.0, 1.2 + half_y, -half_z - 0.01), Vec3::new(0.0, 1.2 + half_y, half_z + 0.01), 0.5, 20, &dark(), true, true);
+                }
+                face_print(b, def.number, 1.55 + half_y * 1.1, half_z + 0.004, fit(def.number, 1.7 * half_x, 0.5), &marking());
+                face_print(b, "+", 1.5, half_z + 0.004, 0.42, &marking());
+                none((1.2 + 2.0 * half_y, 3.0))
+            }
+            _ => {
+                let feet = [(-0.9, 0.0), (0.9, 0.0), (0.0, -0.75), (0.0, 0.75)];
+                none(flat(b, (0.75, 0.35, 0.6), &pins, &feet, def.number))
+            }
+        },
+        Model::Relay { .. } => {
+            for pin in &pins {
+                pad(b, pin.0, pin.1, 0.36);
+                lead(b, &[Vec3::new(pin.0, -0.35, pin.1), Vec3::new(pin.0, 0.3, pin.1)]);
+            }
+            // The blue block, with what it is printed on its top.
+            let blue = Material::new([28, 92, 186], 0.38);
+            b.cuboid(Vec3::new(0.0, 0.12, 0.0), Vec3::new(3.7, 0.1, 3.4), &black_plastic());
+            b.cuboid(Vec3::new(0.0, 3.1, 0.0), Vec3::new(3.7, 2.9, 3.4), &blue);
+            let ink = Material::new([236, 240, 248], 0.7);
+            let size = fit(def.number, 6.4, 0.62);
+            top_print(b, def.number, 6.0, 0.2, size, &ink);
+            top_print(b, "10A 250VAC", 6.0, 1.6, 0.46, &ink);
+            none((6.0, 4.6))
+        }
+        Model::Transformer { .. } => {
+            for pin in &pins {
+                pad(b, pin.0, pin.1, 0.36);
+                let toward = if pin.0 < 0.0 { -1.0 } else { 1.0 };
+                lead(b, &[Vec3::new(pin.0, -0.35, pin.1), Vec3::new(pin.0, 0.7, pin.1), Vec3::new(1.9 * toward, 1.2, 0.8 * pin.1.signum())]);
+            }
+            // The iron: a stack of sheets, with the frame that holds it down.
+            let iron = Material::metal([92, 94, 102], 0.5);
+            b.cuboid(Vec3::new(0.0, 2.5, 0.0), Vec3::new(1.5, 2.2, 2.9), &iron);
+            b.cuboid(Vec3::new(0.0, 0.2, 0.0), Vec3::new(1.7, 0.1, 3.4), &Material::metal([170, 172, 178], 0.4));
+            // The windings on their bobbin, under yellow tape, coming out of the iron to
+            // both sides.
+            let tape = Material::new([214, 172, 44], 0.55);
+            b.cuboid(Vec3::new(0.0, 2.5, 0.0), Vec3::new(2.6, 1.55, 1.75), &tape);
+            b.cuboid(Vec3::new(0.0, 2.5, 0.0), Vec3::new(2.75, 1.7, 0.12), &Material::new([36, 36, 40], 0.6));
+            top_print(b, "220V", 4.06, 0.3, 0.44, &Material::new([40, 40, 44], 0.7));
+            none((4.7, 3.8))
+        }
+        Model::Jfet { n_channel, .. } => none((to92(b, !n_channel, def.number), 1.5)),
+        // Its legs are where a transistor's are: collector and emitter change places for a PNP.
+        Model::Darlington { npn, .. } => match def.pack {
+            Pack::To92 => none((to92(b, !npn, def.number), 1.5)),
+            _ => none((to220(b, !npn, def.number), 2.4)),
+        },
+        Model::Scr { .. } | Model::Triac { .. } => none(standing(b, def.pack, [pins[0], pins[2], pins[1]], def.number)),
+        Model::Diac { .. } => {
+            // A bead of blue glass on two wires.
+            for side in [-1.0f32, 1.0] {
+                lead(b, &[Vec3::new(2.0 * side, -0.35, 0.0), Vec3::new(2.0 * side, 0.5, 0.0), Vec3::new(0.55 * side, 0.5, 0.0)]);
+            }
+            let glass = Material::new([64, 120, 196], 0.18);
+            let profile = [(0.0, 0.14), (0.1, 0.34), (1.1, 0.34), (1.2, 0.14)];
+            b.lathe(Vec3::new(-0.6, 0.5, 0.0), Vec3::X, &profile, 16, true, &|_, _| glass);
+            none((0.85, 1.6))
+        }
+        Model::Opto { .. } => {
+            let top = dip(b, def.pins(), def.number);
+            none((top, 2.2))
+        }
+        Model::Lamp { .. } => {
+            for side in [-1.0f32, 1.0] {
+                stub(b, (2.0 * side, 0.0), (0.7 * side, 0.0));
+                lead(b, &[Vec3::new(0.7 * side, -0.35, 0.0), Vec3::new(0.7 * side, 0.4, 0.0)]);
+            }
+            // Its holder, the screw base, and the glass with the filament in it.
+            b.cylinder(Vec3::new(0.0, 0.05, 0.0), Vec3::new(0.0, 1.0, 0.0), 1.05, 24, &black_plastic(), true, true);
+            b.cylinder(Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 1.75, 0.0), 0.68, 20, &Material::metal([198, 164, 92], 0.35), true, true);
+            let warm = [1.0, 0.72, 0.36];
+            b.sphere(Vec3::new(0.0, 2.55, 0.0), 0.2, 10, &Material::linear(warm, 0.3).emissive(12.0));
+            b.sphere(Vec3::new(0.0, 2.6, 0.0), 1.0, 20, &Material::linear([0.9, 0.9, 0.86], 0.08).alpha(0.3).emissive(1.4));
+            (3.6, 1.6, Some((Vec3::new(0.0, 2.6, 0.0), warm)))
+        }
+        Model::Fuse { .. } => {
+            let metal = Material::metal([206, 209, 215], 0.3);
+            for side in [-1.0f32, 1.0] {
+                stub(b, (2.0 * side, 0.0), (1.45 * side, 0.0));
+                // A clip that holds its cap.
+                b.cuboid(Vec3::new(1.45 * side, 0.45, 0.0), Vec3::new(0.3, 0.45, 0.5), &metal);
+                b.cylinder(Vec3::new(1.75 * side, 0.85, 0.0), Vec3::new(1.05 * side, 0.85, 0.0), 0.46, 16, &metal, true, true);
+            }
+            let glass = Material::linear([0.86, 0.9, 0.92], 0.06).alpha(0.28);
+            b.cylinder(Vec3::new(-1.05, 0.85, 0.0), Vec3::new(1.05, 0.85, 0.0), 0.4, 18, &glass, false, false);
+            b.cylinder(Vec3::new(-1.05, 0.85, 0.0), Vec3::new(1.05, 0.85, 0.0), 0.035, 6, &Material::metal([190, 190, 196], 0.4), false, false);
+            none((1.35, 2.0))
+        }
+        Model::Motion { small } => {
+            let names: Vec<&str> = def.pins().iter().map(|pin| if small { &pin.name[..1] } else { pin.name }).collect();
+            // 20 by 16 mm, and the small one 15 by 12 mm with pads on two of its edges.
+            let (half, behind) = if small { ((2.9, 2.3), 2) } else { ((4.0, 3.1), 0) };
+            let (top, lamp) = breakout(b, &pins, &names, half, behind, "MPU");
+            b.cuboid(lamp - Vec3::new(0.0, 0.24, 0.0), Vec3::new(0.14, 0.05, 0.1), &Material::new([30, 70, 44], 0.4));
+            (top, half.0 + 0.6, Some((lamp, [0.2, 1.0, 0.45])))
+        }
+    }
+}
+
+/// Half of what a unit covers on the board, across and front to back: where its name must
+/// not be printed.
+pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
+    match def.model {
+        Model::Relay { .. } => (3.9, 3.6),
+        Model::Transformer { .. } => (3.2, 3.6),
+        Model::Timer { .. } => (4.3, 5.2),
+        Model::Comparator { .. } => (3.1, 2.1),
+        Model::Bridge { .. } => (3.1, 3.1),
+        Model::Opto { .. } => (3.2, 1.9),
+        Model::Regulator { .. } => (3.1, 2.1),
+        Model::Lamp { .. } | Model::Fuse { .. } | Model::Diac { .. } => (2.2, 1.2),
+        Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => (2.1, 2.1),
+        Model::Motion { small: true } => (4.3, 4.3),
+        Model::Motion { .. } => (4.4, 4.3),
+    }
+}

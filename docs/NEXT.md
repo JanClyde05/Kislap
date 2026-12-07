@@ -1,0 +1,1136 @@
+# What is asked now, and how it will be done
+
+Written on 2026-12-06, at the owner's word: "carefully plan out and document first, so you
+cannot lose track, and finish what is told afterwards". This is the list to work from. Tick a
+line when it is done **and seen**; write under it what was found. `CONTEXT.md`, section 0, has
+what was finished before this list (the working notes, kept beside the project).
+
+## Where things stand
+
+**On 8 December 2026** Kislap is 0.1.5: one program for everybody, which opens on a home
+page, with a sign-in for the members of the Arcade Club. It is on GitHub
+(<https://github.com/JanClyde05/Kislap>) and packed for the Microsoft Store
+(`docs/STORE.md`). The section after this one says what was asked and what was done. The
+program he runs (`target/release/kislap.exe`), the installer and the website are still
+0.1.0. `CONTEXT.md` is the working notes: it is kept beside the project and is not on
+GitHub.
+
+Everything on the list of 6 December is done (2026-12-07). The program in `target/release/kislap.exe`, the
+installer in `dist/Kislap-Setup.exe` and the website (https://kislap-circuit-lab.netlify.app,
+Netlify project `a145632d-6b7e-4eef-a238-736091f1cb3b`) were all made from the same code, in
+that order. What changes the program after this needs the three of them again:
+`cargo build --release -p kislap-app`, `tools/make_setup.ps1`, `tools/make_site.ps1`, and
+`npx --yes netlify-cli deploy --prod --dir site --site a145632d-6b7e-4eef-a238-736091f1cb3b`.
+Words of a lesson that change need `tools/make_voice.py` before the build; the film of the
+whole application needs `tools/make_showcase.py` after it (and `tools/make_site_pictures.py
+--film` for the copy of it on the website).
+
+What is not done, and was said so to the owner: the films of the single lessons in `videos/`
+are from an earlier pass (33 of 114, with the lessons as they were then); the installer is
+not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
+`stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
+books.
+
+## One Kislap, a home page, and the Store (the second message of 8 December 2026)
+
+What he asked, in his words, shortened: "for the ver 0.1.5, we can upload that to the
+microsoft. but we need to make a log in page. a simple one. just to check if they are in
+this list [a Google Sheet] ... this list is dynamic, and people are going to get added more
+... can we use this as a database? ... so we can just release one version. but we can just
+restrict the access of advanced features if they are not part of the Arcade Club"; "for my
+PIC code, just make some examples, dont use my code"; "dont showcase the workbench on opening
+the app, specially for first time users. go and showcase the home tab"; "check the Next task
+too if there are still unfinished updates and issues, and bugs, so run the checks well. and
+make sure to properly document everything". He gave the product identity of the Store and
+the repository on GitHub, <https://github.com/JanClyde05/Kislap>, which he made public.
+
+### Done, each tried by a test
+
+- [x] **One Kislap in place of two** (`edition.rs`). The feature `public` and the Kislap that
+      said 0.1.1 are gone. Whether a member of the Arcade Club is signed in is one thing
+      known to the whole program while it runs. What is open to everybody is still written
+      down by name (45 tiles, 25 circuits: what 0.1.0 had); the rest (30 tiles, 17 circuits)
+      opens when a member signs in.
+- [x] **What is the club's is shown with a lock, not hidden.** The tiles of the palette, the
+      parts found by their number, the circuits of the Examples menu and of the Apply page
+      are all there for everybody; those of the club are faint and carry a lock, and a press
+      on one opens the page where a member signs in, which says what was pressed. A file
+      with a part of the club in it is not opened for somebody who is not signed in, and the
+      page says why. Somebody who signs out keeps the circuit that is open.
+- [x] **Signing in** (`club.rs`, `clubpage.rs`, `tools/club`). The list is the Google Sheet
+      the club keeps, and the sheet stays private: Kislap cannot read it (it answers 401 to
+      anybody who is not signed in to Google), and does not need to. A script that belongs
+      to the sheet (`tools/club/Code.gs`, an Apps Script web app) is asked
+      `?id=what was typed` and answers `{"kislap":1,"member":true}` or `false`. It looks in
+      the columns whose heading names an e-mail address or an ID number, takes capitals and
+      spaces as they come, and compares an ID number by its letters and figures alone.
+      Where the script is, Kislap reads from `club.json` at the head of the project on
+      GitHub, so the club can move its list, or give the page where one joins, without a
+      new Kislap. What is kept is a pass in the settings: what was typed, since when, and
+      when the list last said yes. It is looked at again when it is a month old, and holds
+      ninety days without the network. **There is no password**: it is a list of names at a
+      door, as he asked ("a simple one, just to check if they are in this list"), and
+      `tools/club/README.md` says what that is and is not.
+      Tried: the arithmetic of the pass; what is typed and what is not taken; every answer
+      of the list; a list on this computer that the program asks over the network (unit
+      test, and a window test that signs a stranger and a member in and out with mouse and
+      keyboard); the script itself, run without Google against a sheet as a form leaves it
+      (`node tools/club/check.js`, 19 questions).
+- [x] **The home page** (`home.rs`). A person who starts Kislap is no longer put in front of
+      the bench with a circuit running. The home page says what Kislap is and who made it
+      (the line under the name is the way to the About window), and holds every way in: for
+      somebody who is new "Watch it being done" comes first, then a new circuit, a circuit
+      of one's own, the circuits opened lately, lessons, practice, the applications, the
+      radio bench, six circuits that already work, and the Arcade Club. The house in the top
+      bar brings it back; Escape, its cross or anything chosen puts it away. The bench is
+      behind it as it was left, with the first circuit there ever was on it. A file that was
+      double-clicked opens as before, without the page. In a run that a script works the
+      page is asked for with `--home` or `view home`.
+- [x] **The PIC programs are Kislap's own** (`assets/pic`, `tools/make_pic.py`). The five
+      programs of his laboratory classes are out. In their place: `Blink`, `Count`, `Button`,
+      `Blink8` (the same Blink in a project told that its crystal is 8 MHz) and `Count84A`,
+      each written for Kislap and built with mikroC as the lessons say it is done. The two
+      lessons that named his programs name these, and their six changed steps were spoken
+      again.
+- [x] **Faults found on the way, each with a test that would have found it:**
+      - Names in the Examples menu ran out of their cards ("ESP32: a web page that switches
+        a light" was cut off at "switches"). The eleven long names are shorter, a name that
+        is still too long would end in three dots, and a test lays every name out in the
+        real font and holds it to the room of its card.
+      - What an example shows was cut off at the foot of its card where it took three or
+        four lines: nineteen of them on an empty canvas. The cards there are as wide as
+        those of the menu now, the long ones were shortened, and a test holds every one to
+        two lines.
+      - The File menu was taller than a screen of 768 dots once four circuits had been
+        opened lately, and its last rows could not be reached. It scrolls now, and the test
+        of the look opens it with five.
+      - The day somebody signed in was written by universal time: at two in the morning in
+        Manila it was still yesterday. It is written by the clock on the wall now.
+      - A circuit that was started from the home page of a member began with a board of the
+        ESP32 family, because that is first in the list; everybody now begins with the LED.
+- [x] **The check knows about all of it** (`tools/check.ps1`). New steps: `guest` (every
+      page that is not the same for somebody who is not signed in, looked at in four sizes:
+      nothing cut off), `club` (the script of the sheet), `ship` (the Kislap that is handed
+      out is nobody's until somebody signs in, and does not take `--member`). The tests that
+      work the application from outside are built with the feature `club-test`; the Kislap
+      that is handed out is built without it, last, and `kislap --version` tells the two
+      apart so that the scripts that pack refuse the one for the tests.
+- [x] **The package for the Store** (`tools/make_msix.py`, `docs/STORE.md`). With his three
+      values, and the capabilities it really uses. **The Store takes no version that begins
+      with 0**: Kislap 0.1.5 is the package 1.1.5.0. The screenshots of the listing are
+      taken by `tools/make_store_pictures.py` (eight, 1366 by 768), which draws its logos
+      too. `docs/STORE.md` has every field of the submission ready to paste.
+- [x] **What Kislap keeps and sends is written out** (`docs/PRIVACY.md`): the Store asks
+      for the address of such a page for every desktop program. The page of the club and
+      the About window lead to it.
+- [x] **G2: the project is on GitHub**, as it stands, in one commit. The history before it
+      is not there: its older commits held his two sketches and his five PIC programs, and
+      described the board of his own project. It is kept beside the project, in one file
+      (G2 below says where). The places of other projects on his disk that some tools named
+      are in `tools/local.json` now, which git does not keep. `CONTEXT.md`, the working
+      notes, is kept beside the project and is not in the repository: it says more about
+      him than about Kislap. He decides whether it goes there.
+
+### What waits for him
+
+1. **Open the club's list** (five minutes, `tools/club/README.md`): the script on the sheet,
+   its address into `club.json`. Until then "Sign in" says that the club has not opened its
+   list yet.
+2. **Send Kislap in** (`docs/STORE.md`): the package is `dist\Kislap-1.1.5.0.msix`. Do 1
+   first, and put a line for the Store's tester on the list.
+3. **`CONTEXT.md` on GitHub, or not?**
+4. **The website** still hands out 0.1.0. When the Store has Kislap, its page is the
+   download; nothing goes to Netlify until he says so.
+
+### What is not done, said plainly
+
+- The package was not installed on this computer (Windows wants it signed, or Developer
+  Mode on): it was made, read back and compared, no more. `docs/STORE.md` says how to try
+  it.
+- Signing in was tried against a list on this computer and against the script run without
+  Google. It was not tried against his sheet, which only he can open.
+- None of the stages below (M, W, B, A, E4) was touched in this pass, and the lessons for
+  the ESP32 are still to be written and spoken.
+
+## Version 0.1.5, and the two Kislaps (the messages of 7 and 8 December 2026)
+
+What he asked, shortened, in his words: he made a Microsoft developer account ("I am now
+an Individual Developer");
+which licence to choose on GitHub; "the app should support the use of webservers and
+websockets, for users who want to make IoT projects ... if they want to control their circuit
+with their own UI"; "don't really give my source codes here, just give them simple examples";
+"make the esp32 boot and reset buttons here interactable"; "make sure again nothing gets a
+problem on the UI, and the functionalities of everything, make a regular check on these";
+"check if we missed any component"; "we need to add the modules people use for learning
+projects ... all the motors ... the TT, the N20 ... servo motors, or brushless motors for
+drone or plane projects ... import their 3D designs to be used inside a new section for
+simulation ... a PCB design section ... SDR ... LoRa ... NRF24L01 ... a walkie talkie"; "this
+update should be labelled 0.1.5 ... 0.1.1 is the ver 0.1.0's bug fix only ... this new update
+is exclusive for Arcade Club members ... we can create a database for the registered ones";
+"fix all of the components to become real world accurate for the PCB design section,
+reference KiCad ... also reference LTspice"; "carefully research and plan ... surprise me,
+because JIECEP wants to use this as their main app for learning."
+
+### Done in this pass, each tried by a test
+
+- [x] **His own sketches are out of Kislap.** The two sketches of his project came with the
+      application for a while. They are gone from the tree; in their place are `esp-motion`
+      (one MPU-6050 asked with nothing but `Wire`) and `esp-sine` (a sine wave out of a
+      pulsed pin), written for Kislap. What his sketches proved about the chip is kept by a
+      test sketch written for the purpose (`crates/kislap-esp/tests/sketches/motion-three`).
+      They were cut out of the older commits too, before the push (G2 below).
+- [x] **The two buttons of every ESP32 board work** (`esp.rs`, `esplive.rs`, `symbols.rs`,
+      `view3d`, `esppanel.rs`). They are on the symbol and on the board in 3D, where the real
+      board has them, and are held with the mouse there or under "Its buttons" in the panel.
+      BOOT pulls its pin to ground (GPIO 9 on the C3, GPIO 0 on the others): a sketch reads
+      it as any button, and on the C3, where the pin is one of the board's, the circuit feels
+      it. The other button holds the chip in reset; on the DevKit it pulls the EN pin down,
+      and a capacitor there slows the start as it does on the bench (10 µF against 10 kΩ:
+      45 ms, measured by the test). **BOOT held while the board is reset makes the chip wait
+      for a program**, with the words of its ROM on the serial port, as the real one does:
+      Shift on the reset button, or the third button of the panel. A BOOT pin that the
+      circuit holds low does the same. New example and sketch: `esp-button`.
+      The ESP32-C3 SuperMini now has the three 10 kΩ resistors of its schematic, from
+      GPIO 2, 8 and 9 to 3.3 V (`EspBoard::pulls`): a circuit on those pins feels them.
+- [x] **WebSockets.** The real library (WebSockets 2.7.2 by Markus Sattler, LGPL 2.1) comes
+      with Kislap and runs unchanged on its chip: for that the core got SHA-1 and SHA-256
+      (`esp_sha`), base64 (`libb64`, `base64.h`), `READ_PERI_REG` for the random number of
+      the hardware, and `WiFiClientSecure` (which compiles, and says why it does not
+      connect). New example and sketch: `esp-socket`, a page with a slider that dims an LED
+      while a knob and the BOOT button of the board move the page.
+- [x] **Every board has an address of the computer to itself.** "Open its page" used to put
+      a server on 127.0.0.1 and a port near its own (8080 for 80). A page that then looks
+      for the board's other server "at the address I came from, port 81" found nothing. Now
+      the board at 10.77.0.11 is at 127.77.0.11 on the computer, every server on its own
+      port, and all of them are opened together (`Air::expose`, `home_of`). A server begun
+      later, or again after a reset, is opened too. Where the computer does not give the
+      address or the port, the old way is the fallback, and the panel says so.
+- [x] **Found by a real browser: a page written as a raw string was spoiled.** The making of
+      a program from a sketch looks for the first function, to announce the functions before
+      it. It took `function show(...)` inside the JavaScript of a page for one, and wrote the
+      announcements into the page. `make.rs` now knows raw strings (`R"PAGE( ... )PAGE"`),
+      with a test; and the test of the example compares the page as served with the page as
+      written, to the letter.
+- [x] **The scope shows what happens when it happens.** A slow sweep that had ended was held
+      for a whole screen while a trigger was waited for: a pin that fell (a button pressed)
+      was not drawn for up to two seconds. A signal that does not repeat now gets its next
+      sweep at once (`next_sweep` in `scope.rs`, with a test).
+- [x] **Two Kislaps from one code** (`edition.rs`). The workspace is version **0.1.5**: the
+      club's, with everything. `--features public` makes the one for everybody, which says
+      **0.1.1**: the 45 tiles and the 25 circuits of 0.1.0, by name, and every fix. It does
+      not open a circuit that holds a part it does not have. `kislap --public` runs the
+      club's build as the other one, for the tests. `tools/make_setup.ps1 -Edition public`
+      or `club` packs either; the program says which it is (`kislap --edition`).
+      Left in both: the kinds of the passive parts (stage S1). They replaced the small list
+      0.1.0 had in the panel, and that list is no longer in the code.
+      **Replaced on 8 December by one Kislap with a sign-in** (the section above): the
+      feature `public`, `--public`, `--edition` and the version 0.1.1 are gone.
+- [x] **The regular check: `tools/check.ps1`.** One command (as it was then; the section
+      above has what it does now): both Kislaps compile without a
+      warning; every unit test; every step of every lesson looked at; the application worked
+      with the mouse (`tests/e2e`); a real browser on the page of a board
+      (`tools/browser_check.py`); and the house rule of no long dash. On 8 December: 317 unit
+      tests, 114 lessons, 25 window tests, the browser, all well, in eleven minutes.
+      `.github/workflows/check.yml` runs the build and the unit tests on GitHub at each push.
+- [x] **The yardstick for boards: KiCad's footprints** (`tools/kicad_footprints.py` writes
+      `docs/FOOTPRINTS.md`): 58 footprints, with pads, pitch, holes and room, read from the
+      KiCad 10 on this computer. What it showed about Kislap as it is: the ESP32 boards have
+      their real row distance (15.24 mm and 25.4 mm); the other symbols are drawn for
+      reading, not to measure (the Nano's rows are 25.4 mm apart on its symbol and 15.24 mm
+      on the board; the pins of the OLED are 5.08 mm apart, not 2.54). So a board cannot be
+      made of the present bench: stage B gives every part a footprint of its own.
+
+### What only he can decide
+
+Decided on 8 December, in the order of the list: (1) one Kislap in the Store, with a sign-in
+that asks the club's list; (3) out, with examples of Kislap's own in their place; (4) the
+page where one joins is the `join` of `club.json`, which he fills in when there is one.
+(2) holds as it stands: the list is the club's and never in this repository. (5) is open.
+
+1. **How the club's Kislap reaches the members.** Three ways, which can be combined:
+   (a) the Microsoft Store: the public gets 0.1.1, and a *package flight* gives 0.1.5 to a
+   *known user group*, a list of up to 10,000 e-mail addresses of Microsoft accounts. The
+   list is the database of members; no code is needed, and updates come by themselves.
+   (b) the club hands out `Kislap-Club-Setup.exe` from its own page, behind its registration.
+   (c) a key of membership in the application, signed, checked without a network: only if
+   copies handed on become a problem. Not built.
+   The licence lets anybody pass a copy on where no money is made, so (a) and (b) keep the
+   club's Kislap to the members in practice, not by law. If it is to be by law, the club's
+   edition needs a line of its own in `LICENSE`. A fair rule that keeps his word of 7
+   December ("anyone is free to do anything here"): what is the club's today is everybody's when the next one is
+   out.
+2. **The list of members is personal data** (Republic Act 10173): name and e-mail and no
+   more, with consent, kept by the club and never in this repository.
+3. **The five PIC programs of his laboratory classes** (`assets/pic`) are still in. Out, as
+   his sketches?
+4. **The page of the Arcade Club**: its address, for the line in the About window of the
+   public Kislap (`edition::MORE_IN_THE_CLUB`) and for the website.
+5. **The example sketches** are meant to be copied into a student's own project. A line that
+   says so (they may be used freely, CC0) would make that plain.
+
+### G2. Before the first push to GitHub
+
+- [x] He made the repository himself: <https://github.com/JanClyde05/Kislap>, public, empty.
+- [x] **Nothing of his own code is on GitHub.** His two project sketches and the five
+      programs of his laboratory classes were out of the tree, but still in the older
+      commits, which also described the board of his project and named places on his disk.
+      Cutting the files out of every commit (`git filter-repo`) was tried, and took the
+      files; what the other files of those commits said about them stayed. So the project
+      went to GitHub as it stands on 8 December, **in one commit, without the history
+      before it**. That history (26 commits) is kept in one file beside the project,
+      `backups\history-before-2026-12-08.bundle`: git does not keep that folder, and
+      `git clone` of that file brings all of it back. The commit carries the address GitHub
+      keeps for him, not his own.
+- [x] Pushed; `.github/workflows/check.yml` runs the build and the unit tests there.
+
+### The Microsoft Store
+
+- The account is made (individual, free since September 2025: `docs/RESEARCH.md`, 5.1).
+- [x] He chose "MSIX or PWA app", reserved the name Kislap, and gave the three values of
+      "Product identity". They are in `tools/make_msix.py` and in `docs/STORE.md`.
+- [x] `tools/make_msix.py` makes the package: `AppxManifest.xml` with those values, the
+      capabilities `runFullTrust`, `internetClient` and `privateNetworkClientServer`, the
+      file type `.kislap`, the logos in the sizes a package carries (`assets/logo/store`),
+      packed with `makeappx.exe` (Windows SDK 10.0.26100 is on this computer) and read back.
+      It refuses a Kislap that was built for the tests.
+- [x] One Kislap goes in, 0.1.5, as the package 1.1.5.0 (the Store takes no version that
+      begins with 0). The plan of a public 0.1.1 with a flight for the club is dropped: the
+      sign-in does what the flight would have done, and the list stays the club's own.
+- [ ] He opens the club's list (`tools/club/README.md`), then sends the package in
+      (`docs/STORE.md`). It was not installed on this computer first: that needs a
+      certificate that Windows trusts, or Developer Mode.
+
+### The stages that follow (the ledger of parts is `docs/PARTS.md`, section 12)
+
+Each is months of work for one pair of hands. They are written so that every step leaves
+something that works and is tried by a test.
+
+**Stage M: things that move.** Motors, what drives them, and what they do to the supply.
+- [ ] M1. A DC motor as a unit: the resistance and inductance of its winding and a source
+      for what it generates as it turns, with its speed kept beside the solver (torque from
+      the current, friction, a load to set, a hand that holds the shaft). The 130 motor, the
+      TT gear motor, the N20 by its ratios. The shaft turns in 3D at the speed that was
+      reckoned. Tried against the two figures every such motor is sold with: speed with no
+      load, current when stalled.
+- [ ] M2. What drives them, each a unit from its datasheet: L298N and L293D (what their
+      transistors drop), TB6612FNG, DRV8833 and MX1508 (MOSFETs: what little they drop),
+      ULN2003, a MOSFET module, a relay module. With the libraries students use, unchanged.
+- [ ] M3. Servos: SG90, MG90S, MG996R, and the one that turns without end. The pulse of 500
+      to 2400 µs sets the angle; the horn moves at the speed of its datasheet and draws its
+      stall current when held. `Servo` (AVR) and `ESP32Servo` unchanged; PCA9685 on the
+      two-wire bus.
+- [ ] M4. Steppers: 28BYJ-48 with its ULN2003 board (4096 half steps to a turn), NEMA 17
+      with A4988 and DRV8825 (STEP and DIR, microsteps, the current limit, steps lost when
+      asked for too much). `Stepper` and `AccelStepper` unchanged. His `stepperKeyLCD.c`
+      waits for this and for the LCD and the keypad of S3.
+- [ ] M5. Brushless: an outrunner by its kV with its ESC (the servo pulse of 1000 to 2000 µs
+      and its arming), a propeller by its thrust, a LiPo that sags. Four of them and the
+      MPU-6050 are a quadcopter: that needs stage W to be seen flying.
+- [ ] M6. **What every robot teaches first: the supply.** The board's regulator limits, the
+      chip resets when its 3.3 V sags (the brown-out of the ESP32, with its own line on the
+      serial port), a motor on the same battery as the chip. A lesson for it.
+
+**Stage W: the workshop.** His words: "import their 3D designs to be used inside a new
+section for simulation of their work with those 3D objects".
+- [ ] W1. Bring in a design: STL (both forms), OBJ, 3MF. In millimetres, with a material
+      (PLA, PETG, ABS, aluminium) and how full it is printed: its mass, its centre and how
+      hard it is to turn are reckoned from the mesh itself. STEP is not read (that needs a
+      CAD kernel): every CAD program writes STL or 3MF.
+- [ ] W2. A new section beside Schematic and 3D: the workshop. Designs are put down, moved
+      and turned; one is fixed to a shaft, a horn or a board (a wheel on a TT motor, an arm
+      on a servo) and turns with it. The mass on a shaft is the load the motor of stage M
+      feels.
+- [ ] W3. Things that drive: two wheels and a castor on a floor (where the robot goes from
+      what its wheels do), a line to follow that reflectance sensors see, walls that the
+      HC-SR04 hears. Then things that fly: thrust and weight, six degrees of freedom, the
+      MPU-6050 feeling what the frame does, so that a flight controller written by a
+      student has something to control. Collisions with a ready-made engine (`rapier3d`,
+      Apache 2.0) when the simple cases are in.
+- [ ] W4. Send it back out: the design with its parts as STL or 3MF for the slicer.
+
+**Stage B: the board.** His words: "a PCB design section, where they now can accurately
+layout their design ... reference KiCad".
+- [ ] B1. A footprint for every part and every way it is made (with leads, surface mount),
+      taken from KiCad's libraries by `tools/kicad_footprints.py`, which then writes the
+      data for the program as well, with KiCad's credit and licence at its head
+      (`docs/FOOTPRINTS.md` is the first 58). Boards and modules that KiCad does not have
+      (the SuperMinis, the DOIT DevKit, GY-521, the OLED) are measured from their own
+      drawings.
+- [ ] B2. A new section: the board. The parts of the schematic stand on it as footprints,
+      with thin lines for every connection that is still to be made. Place, turn, put on
+      the other side; the outline of the board; a grid in millimetres and in mils.
+- [ ] B3. Tracks by hand on two layers, with widths and vias; then copper areas. The rules
+      of a board house checked as one draws (clearance, width, ring, hole), with the usual
+      numbers of JLCPCB and PCBWay as the first set.
+- [ ] B4. Out: a `.kicad_pcb` that KiCad opens, Gerber and drill files in a zip for the
+      board house, the list of parts.
+- [ ] B5. What only Kislap can show: the board live. Current in every track as on the
+      schematic, what a thin track drops and how warm it gets (IPC-2221), the board in 3D
+      with its parts, and the antenna of `pcbant.rs` on the very board it is for.
+
+**Stage A: the air.** His words: "SDR ... LoRa communication, or NRF24L01 projects, or maybe
+someone might create a walkie talkie".
+- [ ] A1. Devices on the four-wire bus of the boards (`SPI`), which today answers 0xFF.
+- [ ] A2. nRF24L01+: its registers, its two queues, acknowledgement and sending again, six
+      pipes, 126 channels, three speeds. `RF24` unchanged. Two boards meet in the air of the
+      circuit when channel, address and speed agree, and lose packets as the link of the
+      radio bench says they must.
+- [ ] A3. LoRa: SX1276/78 (RFM95W, Ra-02). Spreading factor, bandwidth and coding rate set
+      the time in the air and how weak a signal is still heard. `LoRa` and `RadioHead`
+      unchanged.
+- [ ] A4. Radios on a serial port: HC-12, HC-05 with a phone in a window, 433 MHz pairs.
+      And a voice: SA818, the module walkie-talkies are built from, with the microphone and
+      the speakers of the computer.
+- [ ] A5. **An SDR as an instrument**: a window that tunes across the air of the circuit and
+      shows its spectrum falling down the screen. Every sender there is in Kislap (Wi-Fi,
+      nRF24, LoRa, the radio signal source) is seen and heard as what it is; samples go out
+      to a file for GNU Radio, and a file of samples can be a sender. Needs an FFT, which
+      the code does not have yet.
+
+**Stage E4: what is left of the ESP32.**
+- [ ] Encrypted streams (https, wss, mqtts) by the TLS of the computer itself.
+- [ ] `ESPAsyncWebServer` and `AsyncTCP` (he has both installed; most tutorials with a
+      WebSocket on port 80 use them): its classes written for Kislap's core.
+- [ ] A file system for pages (LittleFS and the `data` folder of a sketch), `ArduinoOTA`,
+      `DNSServer` and a portal, mDNS that this computer answers (`panel.local` in the
+      browser), Bluetooth LE with a phone in a window (`NimBLE-Arduino`).
+- [ ] The registers of the pins (`GPIO.out_w1ts`), the two-wire bus on the scope, sleep and
+      waking, the brown-out (with M6).
+- [ ] Lessons, spoken, for the buttons, the page, the WebSocket and the broker.
+
+**What is honest to say about "real world accurate, as LTspice is":** LTspice may be used
+freely and may not be handed on, neither its models nor anything made of them
+(`docs/RESEARCH.md`, 5.4). So it is a yardstick and not a source: a circuit is run in both
+and the curves are laid over each other, and the numbers in Kislap come from the makers'
+datasheets, as they do now (`library.rs`). LTspice is not on this computer yet.
+
+## No limits: the plan (the 29th and 30th messages, 2026-12-07)
+
+The 29th message asked what is not done and what the limits are: the answer, with what a
+search gave for each, is `docs/RESEARCH.md`. The 30th: "this project is open source, anyone
+is free to do anything here as long as it is an improvement, fix, and does not break, or
+trash the project. Let's use GitHub... let's not stop until we address the not done yet
+section, and the limitations. We need those Wi-Fi for IoT here... carefully plan everything
+up, and then fix things based on your research. If there are no solutions, let's make some.
+The end goal is to make everything work. No limitations."
+
+What follows from it:
+
+- **Free, open to all, never sold.** MIT was proposed first, and he asked what it does (the
+  33rd message). Told that it lets anybody sell Kislap, he decided (the 34th): "they should
+  not sell Kislap at all cost. It is free." So `LICENSE` is the PolyForm Noncommercial
+  License 1.0.0, word for word, with his name in its `Required Notice:` line: anyone may use
+  Kislap, change it and hand it on where no money is earned, schools and public bodies
+  however they are funded, and nobody may sell it or earn with it without asking him.
+  `CONTRIBUTING.md` says what he said: improvements and fixes, nothing that breaks or
+  trashes the project, every test passing, no price on anything. What follows from it:
+  Kislap is "free, with the source open", not open source as the Open Source Initiative
+  means it, so **SignPath's free signing is closed to it**; the free way past the warning
+  of Windows is the Microsoft Store (`docs/RESEARCH.md`, 4.2). All the crates it is built
+  on allow this (none is under a GPL; `README.md`, "Licences"). The other licence that
+  would do is MIT with the Commons Clause, which forbids only the selling and would let a
+  company use Kislap at work; changing between the two is one file for as long as nothing
+  is public.
+- **GitHub.** The project is under git since 7 December (the first commit is the work as it
+  stood). GitHub's own tool is in `tools/gh` (not part of the project); he signs in once in
+  the browser.
+- **The order.** Wi-Fi first, because he named it. Then what a release needs, then the rest,
+  each stream below from its first line down. A line is ticked when it is in the program
+  **and tried by a test**; each tick is a commit.
+- **Honestly:** this list is months of work. It is worked through, not promised for a day.
+
+### Where the work is built
+As before: into `target-next`, never over the build he runs. After a file of
+`assets/esp/core` changes: `python tools/make_esp.py`.
+
+### E. The ESP32 (stage E1 is in; `docs/PARTS.md`, section 11, is what is wanted)
+
+How a radio is made here (decided from `docs/RESEARCH.md`, 4.5): a sketch is compiled
+against Kislap's own Arduino core, so a radio is the Arduino classes, written anew over one
+call of the chip (`KISLAP_RADIO`, call 80). Behind the call is **the air** (`kislap-esp`,
+`air.rs`): one for a circuit, shared by its boards. It has the Wi-Fi of the place (any name
+and password are let in, and it says so), an address for every board, streams and packets
+between the boards, a clock that answers offline, and, when the circuit is allowed to reach
+outside, the real network of the PC: a board's web page is then at `http://127.0.0.1:PORT`
+in the student's own browser, and a sketch reaches real servers. Nothing of it needs a new
+dependency.
+
+- [x] **E2, Wi-Fi for IoT** (done on 7 December; 254 tests pass, 24 of them new):
+  - [x] the call and the air (`kislap-esp/src/air.rs`, `machine.rs`): station, access
+        point, scan, addresses, names (`hostByName`, `name.local`); a call that has to wait
+        for the outside puts the sketch to sleep and not the whole program; news (a network
+        joined, a frame that came) is an interrupt to the sketch; a turn of `loop` that only
+        looks at the radio is still a turn that did nothing (20 s of a web server that waits
+        run in 0.4 s). 13 tests of the air by itself.
+  - [x] `WiFi`, `WiFiClient`, `WiFiServer`, `WiFiUDP` and the names `Network...` of core 3
+        (`assets/esp/core`), after the signatures of the Arduino core 3.3.5 on this computer.
+  - [x] `HTTPClient` (GET, POST, PUT, PATCH, headers, pieces, redirects, a login) and
+        `WebServer` (routes, arguments, forms, headers, pieces, a login, `{}` in a route).
+  - [x] ESP-NOW (`esp_now.h`): both generations of its callbacks are taken; a frame to an
+        address nobody has is told as not delivered.
+  - [x] the hour: `configTime`, `configTzTime`, `getLocalTime`; a time server by any of the
+        usual names is answered inside, from the clock of the computer, also offline.
+  - [x] `Preferences`, `EEPROM`, `ESPmDNS`.
+  - [x] in the application: the boards of a circuit share an air (`esplive.rs`, `live.rs`);
+        "Its radio" in the panel of a board (`esppanel.rs`): the network, the address, its
+        servers with **Open its page** (the page opens in the browser of this computer, at
+        `127.0.0.1` only), frames of ESP-NOW, bytes; four circuits to open (`esp-web`,
+        `esp-mirror`, `esp-now`, `esp-time`), each tried through the circuit by a test.
+  - What a sketch may reach outside Kislap is **off until the user ticks it** in that panel
+    ("Sketches may reach the internet", "and this computer and its own network"), and is
+    remembered (`settings.esp_internet`, `esp_own_network`). Off, a sketch reaches the
+    boards of its circuit, the gateway (`http://kislap.test/` with `/time`, `/hello`,
+    `/boards`, `/echo`) and the clock.
+  - Tried with libraries as they are on this computer: NTPClient and ArduinoJson build and
+    run unchanged.
+  - Found on the way and put right: the library of the compiler brought everything that
+    throwing an error needs into every sketch, Blink too (53 kB had become 91 kB): the core
+    now answers for it (`abi.cpp`). A long name of a sketch made the whole panel of a board
+    wider than it is, and its texts were cut off at the right. The space between thousands
+    ("47 018 turns") was one the faces do not have, and was drawn as an empty box.
+  - **Not in E2, and said so in the panel or on the serial port where it matters:** https
+    (stage E4); `ESP32_NOW.h` (the classes over ESP-NOW of core 3) and `WiFi.STA` / `WiFi.AP`;
+    files sent to a `WebServer` in pieces and pages read from a file system; a network a
+    board makes at another address than 192.168.4.1; a router as a part with a name of its
+    own (the air can have one: `Air::place`); an end-to-end script that presses "Open its
+    page"; lessons.
+- [ ] **E3, what is on its buses, and MQTT** (begun on 7 December, after the 34th message,
+      "go and continue the update"; 305 unit tests pass, 26 of them new, and 23 window
+      tests, one new: `boards_meet_at_a_broker_and_a_display_shows_the_hour` presses the
+      button, types into the window of the broker and reads the display, as a user would):
+  - [x] **an MQTT broker inside the air** (`kislap-esp/src/broker.rs`, 11 tests of its own):
+        MQTT 3.1.1 and 3.1 as Mosquitto speaks them. Clients with a name, a last will, a
+        keep-alive (one that is silent for one and a half times its keep-alive is put out and
+        its will published, by the clock of its own board); topics with `+` and `#`; retained
+        messages; the three qualities of service, each answered as the standard has it;
+        sessions that are kept for a client that is away; a second client with the same name
+        puts the first out; packets in pieces. It is at `broker.kislap.test`, port 1883 (and
+        `mqtt.kislap.test`, and the address of the gateway). **A sketch that names a broker
+        outside Kislap** (`test.mosquitto.org`, `192.168.1.100`) is answered by this one for
+        as long as the outside is switched off, and the panel says so: a sketch from a
+        tutorial runs as it is. With the internet allowed it reaches the real one.
+  - [x] **PubSubClient tried: the real one.** `assets/esp/libraries` is new: libraries that
+        come with Kislap, other people's work, unchanged, each with its licence
+        (PubSubClient 2.8 by Nick O'Leary, MIT). The compiler looks through them before the
+        libraries of the Arduino IDE, and a library of the same name there is taken in its
+        place (`make.rs`, `library_files.rs`, written by `tools/make_esp.py`). Two sketches
+        of the tests (`mqtt-ask`, `mqtt-hear`) go through all of the library on the chip:
+        a will, a name and a password, retained, subscribe and unsubscribe, a message of
+        500 bytes sent a byte at a time, the pings, being put out for silence, coming back,
+        the goodbye. 40 s of a board that only waits for messages run in 1.5 s.
+  - [x] **in the application:** the circuit `esp-mqtt` ("two boards and a broker": a button
+        on one board publishes, the lamp of the other subscribed, and the light of the first
+        follows what the lamp says it is), its two sketches (`esp-mqtt-lamp`,
+        `esp-mqtt-switch`), a card "It speaks MQTT" under Its radio, and **the window of the
+        broker** (`brokerwin.rs`, "See the broker"): who is connected and what each listens
+        to, what is kept for late comers, every message as it goes through (who said it, how
+        many heard it, whether it is a last will), and a topic and a message to publish
+        oneself. Seen: `docs/pictures/0.1.1/esp-mqtt.png`. In a script: `view broker`,
+        `click @broker-message`, `type on`, `key enter`.
+  - [x] **the broker opened to this computer**, as a board's web page is: "Open it to this
+        computer" in the window of the broker (`Air::open_broker`, `Air::tend`). A program
+        on the PC then connects to `127.0.0.1:1883` as the boards do (port 1883 where it is
+        free, the next that is where not; this computer only, never its network), and is
+        answered also while the circuit is paused. Asked for once, it is open again in every
+        circuit that is started after it. Tried by two tests with a stream of the computer,
+        and by hand with **paho-mqtt 2.2**, the client most programs use: it was greeted,
+        got the retained messages marked as retained, published "on" at quality 1 and "off"
+        at quality 2, the lamp of the simulated board obeyed both, and its pings kept it
+        connected. MQTT Explorer and Node-RED were not tried: they are not on this computer.
+  - [x] **the OLED on an ESP32.** A display that is on no Arduino's A4 and A5 is found by a
+        board of this family on whichever two pins it is wired to (`DisplayUnit` in
+        `esplive.rs`; the same SSD1306 as the Arduino's, from `kislap-avr`). It answers
+        only with its supply, and only when its two wires rest high: the part now has the
+        two 4.7 kΩ resistors of the real module from each wire to its VCC (`netlist.rs`).
+        Its panel says on which pins of which board it is. **The real Adafruit SSD1306,
+        GFX and BusIO come with Kislap** (`assets/esp/libraries`, 79 files, the same bytes
+        as their releases on GitHub) and run on the chip unchanged; with nothing of the
+        Arduino IDE's libraries in sight the sketch compiles to the same program, byte for
+        byte. What that took in the core: the compiler is told `ARDUINO`, `ESP32` and
+        `ARDUINO_ARCH_ESP32` before any header, as the Arduino IDE does (Adafruit GFX asked
+        for `WProgram.h` without it), and `portOutputRegister` and its kin are there. A
+        library of Kislap stands back, whole, when the Arduino IDE has that library itself,
+        and a file a library has itself is not looked for in another (`libraries_for` in
+        `make.rs`). One circuit to open, `esp-oled`: a clock, the hour of Manila from the
+        network in large figures (`docs/pictures/0.1.1/esp-oled.png`); a test reads the
+        letters and the bar of the seconds off the picture, point by point.
+        **U8g2 tried by hand** (2.35.30, as the Arduino IDE has it on this computer; it
+        does not come with Kislap, it is 30 MB of fonts): it compiles in 22 s and draws its
+        letters and two discs on the display over the hardware bus. The way to try any
+        library so: `espc` makes the program, and the ignored test
+        `a_program_named_by_hand_draws_on_the_display` (`KISLAP_TRY_ELF=the.elf`) runs it
+        on the display circuit and prints what it said and what it drew. His own library
+        for robot eyes (`BotEyes_ByJanClyde_for_OLED_Displays`, on U8g2) was tried too and
+        does not compile yet, here as in the Arduino IDE: its header calls
+        `getScreenConstraint_X` and `getScreenConstraint_Y`, which it does not have. It is
+        his to finish; once it compiles there is a display here to see it on.
+  - [ ] **the pins as words of memory.** A library that writes to the registers of the pins
+        directly to be fast (the software SPI of Adafruit BusIO, FastLED, a strip of
+        WS2812 bit by bit) moves no pin: Kislap's chip has no such registers yet. It says
+        so on the serial port, once (`kislap_pin_register` in `wiring.cpp`).
+  - [ ] other parts on the two-wire bus of an ESP32 (the motion sensor is there since E1):
+        a real-time clock, a BME280, an INA219; and the same bus seen on the scope, which
+        shows nothing of it now: a message is handed over whole, not edge by edge.
+  - [ ] the four-wire bus (SPI) with a first device.
+  - [ ] mDNS beyond a name (`name.local` is found; services are not announced or looked for).
+  - [ ] `DNSServer` (for a portal that a phone is sent to when it joins).
+  - [ ] lessons of MQTT, written and spoken.
+- [ ] **E4, the rest of the internet**: TLS (`WiFiClientSecure`, https) done by the PC for the
+      sketch; the `ESPAsyncWebServer` that many tutorials use, as a part of the core.
+- [ ] **E5, Bluetooth LE**: `BLEDevice` and its kin between two boards, and to a "phone".
+- [ ] **E6, Zigbee** on the C6 and H2: coordinator, router, end device, the light and switch.
+- [ ] **E7, the family**: the other boards and chips of the table in `docs/PARTS.md`, 10.2; a
+      module from the bare chip.
+- [ ] **E8, the compiler for students**: fetch Espressif's RISC-V compiler when it is first
+      wanted (`docs/RESEARCH.md`, 4.6); more sketches that come ready.
+
+### G. The project itself
+- [x] G1 under git, `.gitignore` and `.gitattributes` right (7 December). A file keeps the
+      line ends it has (`* -text`): some are CRLF and some LF, and the sketches that are
+      built in must stay byte for byte what they are.
+- [ ] G2 the repository on GitHub (waits for his sign-in), private until he says the word.
+- [ ] G3 `LICENSE`, `CONTRIBUTING.md`, and a check on GitHub that builds and runs the tests
+      for every change, so that a change that breaks is seen before it is taken in.
+      The three files are written (`.github/workflows/tests.yml` is the check); the check
+      has not run yet, because nothing is on GitHub yet. Pushing it needs the sign-in to
+      allow "workflow". `LICENSE` is his decision now: free, never sold (above).
+- [ ] G4 `README.md` and `CONTEXT.md` brought up to 0.1.1.
+- [ ] G5 the installer as a GitHub release, the website linking to it (no Netlify credits
+      for downloads: `docs/RESEARCH.md`, 4.1). The website itself only at his word.
+- [x] G6 "Look for a newer version" in the File menu (`shell.rs`; seen): it says which
+      version this is, and opens the website at its download, where the newest is named.
+      Kislap itself still never goes on the network for it. Left for the next time the
+      website is made: a few lines of script there that read `?have=0.1.1` and say "you
+      have the newest" or "0.1.2 is out" (the website waits for his word).
+- [ ] G7 signing: the Microsoft Store, with Kislap packed as MSIX (free; the Store signs
+      it). SignPath Foundation is closed since the licence forbids selling (the 34th
+      message): it signs only what is under an OSI licence.
+- [ ] G8 the voice out of the executable, so that an update is some 20 MB and not 95.
+- [ ] G9 "free, never sold" said where people meet Kislap. The About window says it (the
+      34th message; seen). Still to do, each at its time: the website, next to the
+      download; the first page of the installer (`tools/setup/kislap.iss`, with `LICENSE`
+      as its licence page); and a file with the licences of the crates and libraries
+      built in, which their licences ask to go with every copy (`cargo about` makes one).
+
+### P. Parts (`docs/PARTS.md` is the ledger)
+- [ ] P2 the rest of S2, with the numbers of `docs/RESEARCH.md`, 4.8.
+- [ ] P3 stage S3: logic, converters, the first modules (4.7 has what each says on its
+      wire), the LCD, the keypad, the stepper, and with them his `stepperKeyLCD.c`.
+- [ ] P4 stage S4 · [ ] P5 stage S5 (KiCad's library) · [ ] P7 stage S7.
+
+### C. The other chips
+- [ ] C1 Uno, Pro Mini (the same ATmega328P on other boards), then the Mega 2560.
+- [ ] C2 PICs with a clock of their own: 16F628A, 12F675, 16F887; then RC mode from the
+      datasheet's table (`docs/RESEARCH.md`, 4.9).
+
+### S. The simulator
+- [ ] S1 a sparse solver beside the dense one, chosen by the size of the circuit.
+- [ ] S2 frequency response (a Bode plot) · [ ] S3 a spectrum on the scope (FFT).
+- [ ] S4 a sweep of a value, and Monte Carlo over the tolerances that are already there.
+- [ ] S5 a second opinion in the tests (ngspice) · [ ] S6 a coil that saturates, a battery
+      that runs down, a ceramic capacitor under voltage.
+- [ ] S7 a circuit that drives the step to its smallest says so instead of seeming to hang.
+
+### U. The editor and the instruments
+- [ ] U1 copy, paste, duplicate · [ ] U2 net labels · [ ] U3 wires that reroute.
+- [ ] U4 sheets within sheets, a circuit saved as a module · [ ] U5 a breadboard view.
+- [ ] U6 scope: cursors, a choice of trigger, X-Y · [ ] U7 a multimeter with probes.
+- [ ] U8 a logic analyser that reads I2C, SPI, UART and 1-Wire · [ ] U9 a bench supply with
+      a current limit, a second generator.
+- [ ] U10 egui and wgpu brought up to date, as a pass of its own.
+- [x] **U11, nothing shakes** (the 31st and 32nd messages, 7 December: "this one keeps
+      blinking", "fix all jittering text"). What was wrong, and what each was given:
+  - The line "Warmest part" came and went, and pushed the panel up and down with it,
+    whenever a part warmed and cooled about the mark, as an LED that blinks does. It now
+    goes by the warmest a part has been in the last four seconds
+    (`PartState::follow_warmth`), and names a part until another is clearly warmer
+    (`name_warmest`). "The sources deliver" counts the boards of the ESP32 family too: it
+    said 0 W for a circuit that one of them fed.
+  - What a part is doing was said as it was at each instant: "Lit" and "Dark: is the loop
+    closed?" by turns for an LED that blinks, sixty sentences a second for a diode on
+    alternating current. `doing::Steady` follows every part, frame by frame: while what it
+    does goes back and forth, the most that it does is said, with "That comes and goes, as
+    what drives it changes"; when it stays, what it is doing now.
+  - A card kept changing its height with the figures in it. A card, the box of what a
+    part is doing and every sentence about the running circuit now keep the height of
+    their longest for three seconds (`kept_height`, `live_note`, `live_faint`), and such a
+    sentence is written anew four times a second where it changes all the time.
+  - Every digit was as wide as it is drawn, a 1 half as wide as a 0, so that a reading
+    shook whatever was written after it. The face has a set of figures of one width; the
+    ten figures are pointed at it when the fonts are loaded (`theme::with_even_figures`).
+  - A reading lost a digit whenever it passed a round value: "6.09", "6.1", "6.11".
+    `format_si` now leaves the zeros out only of a value that is exactly what it says, as
+    a part's is; `format_reading` never does. In a sentence a reading of three whole
+    digits is given the room of the point it lacks (`evened`). The figures of a part and
+    of the scope keep room for a minus sign.
+  - Also found by the check: the time of the circuit lay under the switch of the views in
+    a window 1280 wide (the views now give up their names before the time gives up its
+    place); the figure of a slider stood past the edge of the panel; the names of lessons
+    were cut short with three dots (they go on to a second line now); the window of what
+    an Arduino says grew with every line; the first frame of a panel used the widths of
+    the panel before it; the words beside the antenna on the Smith chart ran past the edge
+    of the chart in one exercise.
+  - The check itself is `crates/kislap-app/src/looks.rs`: the application drawn without a
+    window, and every frame read. `CONTRIBUTING.md` says how it is run.
+  - What was left of it, done after the 33rd message ("go with the unfinished
+    problems"; 279 tests pass, the 22 that open a window too, and every one of the 114
+    lessons is played and read):
+    - A reading keeps its unit while it swings: 1.20 mA, then "0.85 mA" and "0.00 mA",
+      not 850 µA and 0 A, and takes the smaller unit only when it has stayed small for
+      three seconds. It keeps the room of its sign for as long after it was last below
+      nought. The room of a point goes only to readings that change: the value of a
+      part in the same sentence is left as it is (`inspector::settled`).
+    - The 3D view and the thermal view are looked at, with a graphics card made without
+      a window. The names over the parts and the marks on the scale of the thermal view
+      came and went as a part warmed and cooled about the mark, and the names beside
+      them made room and closed up: they go by the warmest the part has lately been.
+      So does the warning on the drawing, and "overworked" itself.
+    - Every circuit, page and bar is looked at on a screen set to 125 and to 150 per
+      cent as well. Found there: the pins of the PICkit ran past the edge of the panel.
+    - Every lesson is played without a window and read at the end of every step
+      (`cargo test --release -p kislap-app looks -- --ignored`, 45 seconds). Found: in a
+      lesson of many steps the count of the steps ran into the switch beside it; what
+      a configuration bit is set to, what is in front of the infrared pair and "You said
+      ..." of a practice problem ran past the edge of the panel; "open end" lay over "no
+      other copper in here" on the drawing of a straight antenna.
+  - Still as it is, and why: a count that gains a digit (turns of loop, bytes sent)
+    widens its line once at 10, 100 and 1000, which is not a shake. A reading of three
+    whole digits that changes has a slightly wider gap in front of it. Names on the
+    drawing of a circuit that lie over each other are listed and not held against the
+    circuit: they are where the parts were put.
+
+### R. The radio bench
+- [ ] R1 the board antenna on the bench · [ ] R2 a match of three parts (pi) · [ ] R3
+      measured antennas (Touchstone) · [ ] R4 the bench kept in the circuit file.
+
+### L. Lessons, voice, films
+- [ ] L1 lessons for the parts of 0.1.1 and for the ESP32 with its Wi-Fi, written and spoken.
+- [ ] L2 the films of the single lessons made again (machine time: hours).
+- [ ] L3 a voice in Tagalog (`docs/RESEARCH.md`, 4.12; he hears both first).
+- [ ] L4 more of the three books put to use (82 of 683 sections now).
+
+### X. Other computers
+- [ ] X1 the tests run on GitHub's Windows machine (G3) · [ ] X2 a build for Linux, then macOS.
+
+## Version 0.1.1: the parts (the 27th message, 2026-12-07)
+
+"The app still lacks a lot of electronics components... all the components should have
+pickable variation... all the available modules for Arduino... all of the ESP32 family,
+behaving like the real one... all the KiCad components. Make a list of all the components
+needed, so we won't lose track. Don't do anything yet in the Netlify webpage."
+
+**The list is `docs/PARTS.md`**: every family, every kind and part number, every module,
+every board, the ESP family, KiCad's library, in seven stages (S1 to S7), with what "a part
+is in" means. Work from it, stage by stage, and tick it there.
+
+Found before starting, on this computer:
+- The ten op-amps (LM358 among them) and the part numbers of diodes and transistors were
+  already in 0.1.0, in a small list in the panel that was easy to miss. So the first thing is
+  to put the choice of kinds in sight.
+- The ESP32 package of the Arduino IDE is installed with its RISC-V compiler
+  (`%LOCALAPPDATA%/Arduino15/packages/esp32/tools/esp-rv32`), and 159 Arduino libraries
+  (`Documents/Arduino/libraries`): DHT, LiquidCrystal_I2C, RF24, LoRa, MFRC522, TinyGPS++, U8g2,
+  Adafruit's, and the owner's own BotEyes.
+- KiCad 10 with 22,860 symbols in 223 libraries (`C:/Program Files/KiCad/10.0/share/kicad/symbols`).
+- The owner's own parts (a list he keeps): ESP32-S3FH4R2
+  chips, AP2112K-3.3, RT9013-33, LTC4054, DW01A, FS8205A, USBLC6-2, AO3401, BC817, SS14, 1N4148W,
+  0402 parts, ferrite beads, a 40 MHz crystal, 2450AT18B100E antennas, MPU-6050, SX1278 Ra-02,
+  WS2812B, Type-C sockets. His own projects use LoRa, the MPU-6050, GPS, a Wi-Fi portal and
+  small displays.
+
+**Nothing goes to Netlify until he says so.**
+
+**Where the work is built:** the owner runs `target/release/kislap.exe` himself, so nothing
+is built over it. Work is built into `target-next` (`cargo build --release -p kislap-app
+--target-dir target-next`; tests and the end-to-end scripts with the same `--target-dir`).
+When 0.1.1 is packed, build into `target` once he has closed the application, or point
+`tools/make_setup.ps1` at `target-next`.
+
+### The ESP32 family: stage E1 done (the 28th message, "do this now ... specially for esp32")
+
+How it is built, so that the next session can go on from here:
+
+- **`crates/kislap-esp`**: a 32-bit RISC-V processor (RV32IMAFC, `cpu.rs`), the loader of the
+  compiler's ELF files (`elf.rs`), the chip around it (`machine.rs`: clock, pins, PWM, serial,
+  timers, interrupts, the two I2C buses, SPI, threads of FreeRTOS, what it remembers), the
+  sensors a sketch talks to (`parts.rs`: the MPU-6050 with its buffer, clock and interrupt
+  pin), and the making of a program from a sketch (`make.rs`: finds the compiler the Arduino
+  IDE installs with its "esp32" boards, turns `.ino` files into C++, finds the libraries the
+  sketch names in `Documents/Arduino/libraries`, compiles and links).
+- **`assets/esp/core`**: Kislap's own Arduino core for the family, written anew (Arduino.h,
+  String, Print, Stream, HardwareSerial, Wire with Wire1, SPI, esp_timer, ESP, FreeRTOS
+  names). A sketch asks the chip for everything through `ecall`: the numbers are in
+  `kislap_host.h` and in `machine.rs`. After a file is added there, run
+  `python tools/make_esp.py` (it rewrites `crates/kislap-esp/src/core_files.rs` and compiles
+  the sketches of `assets/esp/sketches` again).
+- **A sketch that waits without `delay`** runs its loop for nothing: the machine passes over
+  turns of `loop` that do nothing (see `Idle` in `machine.rs`). A sketch that waits on three
+  sensors so runs 4 s of the chip in 0.02 s.
+- **In the application**: `esp.rs` (the boards: ESP32-S3 SuperMini, ESP32-C3 SuperMini, ESP32
+  DevKit V1, each with its pins as the board has them), `PartKind::Esp`, `esplive.rs` (the
+  board in the circuit: pins as sources at 3.3 V, the chip held a microsecond after it
+  changes a pin, pins a sketch waits on looked at after every step of the solver),
+  `esppanel.rs` (its panel: sketch, pins, serial monitor with a line to answer), the motion
+  sensor as a unit (`Model::Motion` in `units.rs`, `MotionUnit` in `unitlive.rs`).
+- **The sketches that come with Kislap are small ones written for it**
+  (`assets/esp/sketches`), each showing one thing: `esp-blink`, `esp-motion` (one MPU-6050
+  asked with nothing but `Wire`), `esp-sine` (a sine wave out of a pulsed pin) and those of
+  the network. The owner's own project sketches were in for a while and are out again (0.1.5):
+  his work is his. What they proved is kept by a test sketch written for the purpose,
+  `crates/kislap-esp/tests/sketches/motion-three` (three sensors on two buses, the buffer,
+  the interrupt pin, a stream at 100 Hz).
+- Tests: `cargo test --release -p kislap-esp --target-dir target-next` (the chip and the
+  test sketch on a small bench) and `esplive::tests` in the application (through the circuit).
+
+### Stage S1: done (see "What is in, stage by stage" at the head of `docs/PARTS.md`)
+- [x] Kinds of capacitor, resistor and coil in the data (`kinds.rs`, `doc.rs`), with what each
+      changes (`netlist.rs`): series resistance, leakage, tolerance, how it fails.
+- [x] The choice of kinds in sight (`variety.rs`, `kinds_picker`): a card at the head of the
+      panel; the tile says how many kinds; search finds a kind by its name.
+- [x] More part numbers: diodes, transistors, MOSFETs, op-amps, LED colours, crystals.
+- [x] "Parts as they are bought": tolerance for the whole circuit, off by default.
+- [x] How each kind looks in 3D.
+- [x] Tests: 112 unit tests and the 21 scripts passed, and the audit of all the lessons with
+      that build: 1100 steps, none wrong. Still to do before packing: the words of
+      `kind.title()`/`plain()` for the new kinds, lessons for the kinds (spoken at the end of
+      the stages).
+
+### Stage S2, the first part: done (see the head of `docs/PARTS.md` for what is in)
+- [x] `units.rs`: a catalogue of part numbers (119 in 14 families), what each is to the
+      solver (`build`), its facts for the panel, what it is doing in a line (`doing`).
+      `unitlive.rs`: what has a memory, looked after beside the solver after every step
+      (`Unit::watch`, which may say when it wants the solver to stop). `unitsym.rs`,
+      `view3d/units.rs`, `unitpanel.rs`: its symbol, its body, its cards of formulas.
+- [x] `kislap-sim`: `DeviceKind::Regulator` (with the limiting that lets Newton's method land
+      between "shut" and "at its limit") and `DeviceKind::Coupling`; the same limiting for
+      the phototransistor.
+- [x] `PartKind::Unit { number, set }`; `netlist.rs` `UnitLink` (the two sides of a
+      transformer, a relay and an optocoupler are islands of their own); `live.rs` runs the
+      units, keeps what each showed when the circuit is worked out again, and notes the
+      most there has been across every transistor (`spans`), by which `app.rs` ends a
+      transistor that a coil has kicked.
+- [x] `app.rs`: every leg of a unit has its voltage and current; a regulator shuts down hot
+      and starts again; a lamp, a fuse and a chip given too much end as they do.
+- [x] Sources in fifteen kinds (`variety.rs` `SUPPLIES`); `pick` in a script takes a part
+      number (`pick 7812`).
+- [x] Six examples on a shelf of their own ("Power, timing and switching").
+- [x] Tests: 130 unit tests of the application, 46 of the engine, the 22 scripts.
+- [x] The audit of all the lessons with this build: 1100 steps, none wrong.
+- [x] The list of kinds, when it is opened, was one row tall: it has a height of its own
+      now, and a kind is chosen from it by a click (seen: a 7805 made a 7808).
+- [ ] The lessons of these parts: written, spoken, and put in place of the ones they borrow
+      now (`tour.rs` `lessons_for_part`, the branches marked "parts of 0.1.1").
+- [ ] The rest of S2 (PARTS.md says which): TL431, NE556, RGB and two-colour LEDs, the
+      7-segment display, switches that change over, speaker and microphone, more relays,
+      audio transformers, TVS and varistor, the resettable fuse, connectors.
+- Found on the way: a test that hangs is a solver that takes steps of a tenth of a
+  millionth of a millionth of a second: run a test by itself with a time limit
+  (`target-next/release/deps/kislap-*.exe NAME --exact`) before running them all.
+
+### Stage S3, after that
+Logic (74HC, CD4000) as units with the symbols of their gates; the first modules (the KY
+kit, DHT11/22, DS18B20, HC-SR04, MPU6050, ADXL335, LCD 1602, keypad, L298N, SG90); the Uno.
+A module is a unit with a protocol: it runs beside the solver as the chips do
+(`time`/`listen`/`run`/`apply` in `live.rs`), so that its edges fall where they fall.
+
+## The list (the 21st and 22nd messages)
+
+### A. A lesson must show what it speaks of  [DONE, seen; every lesson checked by `--audit`]
+He watched a lesson say "the readings" while *Right now* was scrolled out of sight under
+Kisla's room. Every lesson and tutorial: what is mentioned is brought into sight and lit.
+- In: `inspector.rs` `note_part` / `parts_noted` (places `now`, `values`, `formulas`, noted
+  by every `section()` and `card()` with those titles, scrolled into sight when wanted);
+  `tour.rs` `tour_look_closely` (a step that lights `inspector` lights the part of it its
+  words are about); `app.rs`, in the right panel, hands the wanted place down and notes them.
+- To do: see it (`--tour first --slow`, `tourstep N`, `shot`): the panel scrolls, the light
+  is on the readings. Tune the height of the place. Then go through the 51 steps that light
+  `inspector` and write the place into the lesson where the guess from the words is wrong
+  (`step(say, act, "now")` works: the names are places like any other).
+- Then the same for the radio bench (`chain`, `chart`, `readings`), the practice panel
+  (`answer`) and the window of a board's program: a test that plays every lesson and fails
+  when a step's light is never in sight (extend `every_lesson_can_be_played`).
+- "Proper movement, graphics, icons": the light should travel from the last place to the
+  next (it jumps now when the panel scrolls), and a small label with an icon should name
+  what is lit ("Right now: what the part is doing").
+- Done. What was wrong was more than scrolling: a step that clicked a part kept its light on
+  the canvas, where the click was, for the whole step. Now the light follows the hands
+  only while they work and then goes to what the step names (`tour_ui`, `linger`).
+  `inspector.rs`: `PANEL_PARTS` (now, values, formulas, its-program, it-says, its-legs,
+  uploading, holds, software, how, to-check), each a heading and what is under it down to
+  the next heading; a wanted part is scrolled to the top of the panel. `tour.rs`:
+  `tour_look_closely` returns the place and its name; a step may name two parts
+  (`values+now`) or the whole panel (`panel`); all 67 steps that lit the panel name their
+  part now. `light_caption`: a tag with a sign on the rim of the light.
+- `kislap --windowed --audit FOLDER [--tour ID]` (`audit.rs`) plays every lesson in a hurry,
+  keeps a picture of every step and writes `audit.json`: what each step meant to light,
+  what was lit, and what is wrong (nothing lit, the wrong thing lit, the whole panel in
+  place of a part of it, a light too small, something to press that was not found, a
+  circuit that cannot be worked out). First whole run: 1045 steps, 111 lessons, 13 wrong,
+  all one thing (the answer box of a practice problem lit too small), put right.
+
+### B. The radio bench still confuses  [DONE, seen]
+His pictures: the left panel (`radio.rs`, `chain_panel`, about line 1769) and the chart.
+- Sort the left panel into three numbered parts with icons: **1 What to do** (the task and
+  its goals as ticks), **2 From the radio to the antenna** (the radio, each part, the
+  antenna, joined by a line, every card with its sign, its value and six words on what it
+  does), **3 Match it** (four buttons with signs and a line under each: do it for me, I
+  will do it myself, sizes that are sold, start again). Nothing else in that panel.
+- On the chart: a legend that can be folded (the dot is the antenna as the radio sees it;
+  the middle is a perfect match; the two dashed circles are the ones to land on; each arrow
+  is what one part does), and a name on each arrow in words, not only a sign.
+- The right panel (`readings_panel`, about line 2857): group as *How good is the match*
+  (SWR, return loss, power lost) and *What it is* (impedance), each with its picture.
+- Animations: the dot pulses until a part is added; an added part walks the dot along its
+  arc; reaching the middle is celebrated (Kisla: `Event::Matched`, not sent yet).
+- Done. Left panel: three numbered parts (`numbered`): 1 What to do (folds away, and then
+  says how far along it is), 2 From the radio to the antenna (cards joined by `joint`, a
+  line with a light running along it; every part says what it does to the dot, in the
+  colour of its arrow), 3 Match it (how it stands in a word; a button with its sign, its
+  name and what it does). What does not fit has a bar and "More below"; parts that have
+  just been put in are scrolled to and lit for a moment. Chart: the four arrows of
+  matching by hand are named in words; the key folds away; a match found is celebrated
+  (rings, sparks, "Matched!") and Kisla is told (`Event::Matched`). Right panel: a heading
+  over what answers the left side.
+
+### C. The page of lessons needs a scroll indicator  [DONE, seen]
+`tour.rs` `watch_page`: a scroll bar that is always there and wide enough to see, a fade and
+an arrow at the foot while there is more below, and the shelves as a row of chips at the top
+that jump to a shelf and show which one is in sight.
+- Done: `shelf_chip` (name, count, a line for how much is watched), `Course::short`,
+  the chip of the shelf in sight is the bright one, `scroll::more` at the foot.
+
+### D. The Examples menu does not scroll  [DONE, seen]
+`app.rs` about line 1218: 25 rows are taller than the screen. Put them in a scroll area no
+taller than the window, under headings (Start, Parts, Boards and chips, Radio...).
+- Done: `scroll.rs` (`plain_bar`, `more`), `examples::SHELVES` (seven shelves, a test),
+  `App::examples_list`, two cards abreast; the Practice menu scrolls the same way. A menu is
+  only 400 points high unless `ui.set_max_height` asks for more.
+
+### E. "kay lowms" in the LDR lesson  [DONE: found, put right, spoken again]
+Every `kΩ` in the lessons is sounded as "kilo ohms" (checked in `target/voice/said.txt`),
+so it is the voice running the two words together in some recordings. Read
+`target/scratch/heard.txt`; then in `tools/make_voice.py` say it as one word with its own
+sounds ("kilohms", `kˈɪloʊmz`, through `SOUNDS`) or keep the two words apart, make the
+voice again (only what changed is made), and run `tools/check_voice.py` on all of it.
+- Found: not `kΩ` at all. The lesson `sensors`, step 1, has the word "kilohms" written
+  out, and the voice read it "kye-lohms". `SPOKEN` in `tools/make_voice.py` now says
+  "kilo ohms" for it. Then every word of every lesson was sounded alone and in its
+  sentence (`target/voice/vocabulary.txt`, 2073 words) and read: also wrong were ATtiny
+  ("uh tee tiny"), PICkit ("pie see kit"), MPLAB, IPE, IDE, avrdude, HEX (spelt out),
+  TRISB, PORTB, OSC1, IR1, LED1, Schottky ("skotky"), AA ("ah"), mAh, and the A of AC and
+  AM (said as the word "a"). All are in `SPOKEN` now; a letter A is written "eigh".
+  69 steps in 23 lessons were spoken again.
+
+### F. The box of light round a term of a formula  [DONE, seen in `sensors`; all drawings to be looked through in L]
+In the LDR lesson the box does not cover its term and lies over its neighbours. Find how
+the box is placed (`figures.rs`: `formula`, and `mathfmt.rs`), make it take the measured
+place of the term, and then look at every drawing of every lesson: one sheet of pictures a
+lesson (`tourstep N`, `wait 1.6`, `shot`), all 111.
+- Found in `sensors`, steps 5 and 6 (`formula_shown`, the lines "with numbers"): the box was
+  six units high whatever the line held, and the lines seven apart, so a fraction stood
+  out of its box and into the line above. `figures.rs`: `Pen::formula_room` measures a
+  line, `stack` places lines by the room each takes, and the box is as tall as its line;
+  the same in `working`.
+
+### G. The board antenna deserves more  [DONE, seen; its voice still to be made]
+Signs for the three kinds, the trace drawing itself, the standing wave of current and
+voltage moving along it, measures with arrows; a lesson on the Antennas shelf that works one
+out by hand and then in the window and saves the footprint; its voice; places for a script
+to press; an end-to-end script.
+- Done: cards with the shape of each kind, chips for the bands with what lives there, the
+  trace that draws itself, dots of current that swing most at the feed and not at the open
+  end, the end that glows with the voltage, rings of the wave, measures with arrows, a
+  small graph of current and voltage along the copper, the sums numbered. Script:
+  `antenna open|close|kind trace|meander|f|mhz N|board N`; places `antenna`, `ant-kinds`,
+  `ant-bands`, `ant-drawing`, `ant-sums`, `ant-save`, `ant-close`. Lesson `board-antenna`
+  (20 steps, Antennas shelf); a window over the work puts the light, the bar and the
+  pointer of a lesson one layer higher. `tests/e2e/antenna.script`.
+
+### H. The lessons of a part do not come up when it is clicked  [DONE, seen]
+He saw it once and never again: find what shows them and why only once (look for a list of
+kinds already offered in `settings.rs` or `app.rs`). Wanted: every time a part is chosen or
+put down, its lessons are offered where it is seen. Kisla should offer the first one under
+what she says ("Watch: Resistors: kinds and sizes"), every time.
+- Found: a part taken from the list was introduced only while nothing was chosen, and the
+  part put down before it stayed chosen: so it was shown for the first part and never
+  again. Taking a part now lets go of what was chosen (`palette_parts`, `Action::Pick`).
+  Kisla offers the first lesson not yet watched under what she says, for twelve seconds,
+  every time another part is in hand (`Lab::offer`, `lab_offer` in the dump).
+
+### I. Every part must work when it is put down  [DONE, seen]
+A buzzer he put down did nothing. Likely the part from the list is the passive kind, which
+is silent on a battery: the one in the list should be the active kind, at a voltage a
+battery gives. Then a test for every part of the list: in the smallest circuit that should
+make it do something, it does (an LED lights, a buzzer sounds, a meter reads).
+- An active buzzer straight across a battery sounded; what did not: one the wrong way
+  round, one behind a resistor (it needed 2.2 V), a passive one on a battery. Now it
+  starts at 1.5 V (`doc::BUZZER_STARTS`), and every part says in words what it is doing
+  and, when that is nothing, why and what to change (`doing.rs`: `doing`, `Mood`), in
+  "Right now" and, when something is wrong, at the head of the panel. The test
+  `every_part_of_the_list_does_something_in_its_smallest_circuit` builds a circuit for
+  each of the 38 parts of the list that the solver runs by itself and checks it.
+
+### J. A closing, as there is an opening  [DONE, seen as stills; `leave` in a script ends the run]
+On Exit: the ring closes in on the mark, Kisla waves ("Paalam!"), the spark goes out, the
+window closes; a second and a quarter, cut short by a key. `shell.rs` `perform(Leaving::Exit)`
+sets a time; `intro.rs` draws it; the window is closed when it is over. Not in a scripted run.
+- Done: `outro.rs` (`Outro`, `App::leave`, `begin_closing`, `outro_ui`), sounds `Farewell`
+  and `PowerDown`, script commands `closing SECONDS|off` and `leave`. Alt+F4 and the
+  taskbar play it too; asked twice, the window goes at once. It follows the setting of the
+  opening ("The opening and the closing").
+
+### K. The three books as applications  [DONE, seen; the topics are in `docs/books/07-book-topics.md`]
+"Application topics, where we solve a real world engineering problem while learning all
+concepts and solving methods along the way." Every chapter and section of Boylestad (17
+chapters, 247 sections), Frenzel (22, 117) and Tomasi (26, 306) is in that file.
+- **What an application is**: a real thing to make, a brief as an engineer gets it, and
+  stages; each stage names the concept, the method of solving, the sections of the books it
+  is, the lesson to watch, the circuit or bench to try it on, and a problem to solve.
+  `apply.rs`: `Application { id, title, brief, stages }`, `Stage { title, concept, method,
+  books: &[(Book, chapter, &[section])], lesson, example, practice }`.
+- **Where**: a page like the page of lessons, opened from the top bar ("Apply"), with the
+  applications as cards, each with its books; and a second view, **the books**: the three
+  books, chapter by chapter and section by section, each section with the stage that covers
+  it or, honestly, "not yet". The topics are read from the file at build (`include_str!`).
+- **The first ten**, chosen for what Kislap can already run:
+  1. A phone charger from the wall: rectifier, filter, regulator (Boylestad 2, 15, B).
+  2. A microphone amplifier: bias a transistor, then its gain (Boylestad 3, 4, 5).
+  3. A street light that knows when it is dark (Boylestad 4.16, 16.6; the night light).
+  4. A thermostat with an op-amp: gain, comparison (Boylestad 10, 11, 13.2, 16.9).
+  5. A siren: timers and oscillators (Boylestad 13.4, 14).
+  6. A switch for a motor: the MOSFET (Boylestad 6, 7).
+  7. How far will my LoRa link reach: decibels, link budget, noise (Frenzel 2-1, 9-5,
+     14-3; Tomasi 1-2, 1-7, 14-11, 14-12).
+  8. An antenna for my ESP32 board: lines, standing waves, the Smith chart, the board
+     antenna (Frenzel 13, 14; Tomasi 12, 15, appendix A).
+  9. A radio station in a box: AM and FM (Frenzel 3 to 6; Tomasi 4 to 8).
+  10. Sensor readings by radio: bits, baud, keying, errors (Frenzel 7, 10, 11; Tomasi 9, 10).
+- Each reuses the lessons, examples and practice problems there are, and what is missing
+  for it (a rectifier example, an amplifier example, problems) is written with it. A test:
+  every section named exists in the file, every lesson and example named exists.
+- Nothing is copied from the books: only the titles of their chapters and sections.
+- Done: `apply.rs`. Ten applications, 51 stages: a 5 V supply from the wall, a microphone
+  amplifier, a light that comes on at dusk, a fan that starts at 40 °C, an alarm that
+  sounds a note, a motor switched from a pin, how far a LoRa link reaches, an antenna for
+  an ESP32 board, a radio station and the set that hears it, sensor readings by radio.
+  Every number in them was worked out by a script before it was written. The page is
+  opened by Apply in the top bar: the applications as cards; one of them with what is
+  asked, its stages, and for the open stage the idea, how it is solved, the sums, the
+  sections of the books, and what to do in Kislap (a lesson, a circuit, a problem, an
+  exercise of the radio bench); stages are ticked as done (`settings.applied`). "The
+  three books" lists every chapter and section with what puts it to use: 82 of 683 so far
+  (Boylestad 34 of 255, Frenzel 25 of 122, Tomasi 23 of 306), and says so. A stage with
+  nothing in Kislap for it says what is lacking (a bridge example, a regulator chip, a
+  555, an amplifier example, a lesson on error checks). Lesson `apply` on the first shelf.
+  Three tests: the books are read whole; every stage names sections, lessons, examples,
+  problems and exercises that exist; what is put to use is counted once.
+
+### L. A full check of everything, when the list is done  [DONE; what was read by eye and what by tool is said below]
+"After everything, run a full verification on the functionality and UI, if it works as
+intended. Check every line of code for bugs."
+- Functionality: every unit test, every end-to-end script, and new ones for what this list
+  added (the closing, the menus that scroll, the part that tells why it does nothing, the
+  board antenna, the page of applications). Every example opened and run; every practice
+  problem opened; every lesson played to its end (the test that plays them all).
+- The interface: a picture of every page, menu and window at 1366 by 768 and looked at:
+  nothing cut off, nothing over anything else, nothing that cannot be reached by scrolling.
+- The code: `cargo clippy --all-targets` read through, the tests run once without
+  `--release` (which checks arithmetic for overflow), every `unwrap`, `expect`, index and
+  `as` cast in what a user can reach looked at, and what was written in this list read
+  again line by line. Say honestly what was read by eye and what by tool.
+
+What was done, on the program that was then packed:
+- **By tool.** 174 unit tests with `--release`, and all of them again without it (which
+  checks every sum for overflow): they pass. The 21 end-to-end scripts pass. `kislap --audit`
+  played all 114 lessons, 1100 steps: nothing wrong in any (a light that was meant and is not
+  there, a part of the panel not found, something to press that never came on the screen).
+  A check written for it looked at all 707 pictures of drawings for a box of light with
+  words across its edge: none (nine pictures were named, all of them gold signal lines
+  crossed by a white one, which is how they are drawn). `cargo clippy --all-targets`: no
+  errors, 54 remarks about style, read through. Outside the tests there is no `unwrap`, no
+  `panic!`, and one `expect`, which stands under the `if` that makes it safe.
+- **By eye.** Fifteen pictures of the pages, menus and windows at 1280 by 700 and six at
+  1366 by 768 filling the screen; the 27 steps of the presentation; the frames of the film.
+  What this list added (`scroll.rs`, `doing.rs`, `outro.rs`, `audit.rs`, `apply.rs`,
+  `showcase.rs`, and what changed in `tour.rs`, `pcbant.rs`, `radio.rs`) was read again line
+  by line. The older code was not read again line by line: it is covered by the tests, the
+  scripts and the audit, and no more than that is claimed.
+- **Found and put right on the way:** a press on something that was still being scrolled
+  into sight could land beside it (it is pressed now when it has come to rest); what went
+  wrong in one circuit stayed written over the next one (it goes with its circuit now); the
+  ring between two parts of the film did not hide what it was meant to hide; the TWI
+  prescaler of the ATmega (found by clippy, earlier).
+- **Cannot be checked here:** how it sounds (levels and what a recogniser hears stand in for
+  ears), how it moves (frames stand in for motion), and other computers than this one.
+
+### M. The file to give to others  [DONE: built, installed, started, removed, and on the website]
+"Tell me where the downloadable setup file is that I can put on a website that my fellow ECE
+can use, and/or just give me the file that I can upload to the gdrive."
+- `tools/make_setup.ps1` makes `dist/Kislap-Setup.exe`: build it last, install it silently
+  into a scratch folder, start what it installed, uninstall it. Then `tools/make_site.ps1`
+  and the deploy, and check that the link on the website gives the same file (its size and
+  its SHA-256). Tell him: the path of the file, the link, that it is not signed (SmartScreen:
+  "More info", "Run anyway"), and that the same file can go on Google Drive as it is.
+
+Done: `dist/Kislap-Setup.exe`, 90.8 MB. Installed silently into a scratch folder (the
+program in it is byte for byte the one that was built), started and operated by a script,
+removed again: nothing is left, in the folder or in the list of installed programs. One
+thing to know: removed in the very second the program is closed, its file stays behind,
+because Windows still holds it; a breath later it goes. `tools/make_site.ps1` writes the
+size and the SHA-256 of the file into `site/downloads/info.js`, and the page shows them.
+
+### N. A film that shows the whole application, with Kisla as the guide  [DONE, seen as frames; its sound checked by level and by a recogniser]
+"A full video showcase presentation of the application, with Kisla as the main guide. Cool
+fluid movements, and amazing animations."
+- `film.rs` already makes films of lessons (pictures at a fixed rate, the sound mixed in,
+  ffmpeg). The showcase is a film of its own: Kisla large on the screen and speaking, the
+  camera moving over the real application (zooming in on what she speaks of, gliding from
+  one place to the next), titles that come and go, and between the scenes the ring of the
+  opening. Scenes: the opening; who Kisla is; a circuit built and running; the three views
+  (schematic, 3D, heat); the oscilloscope; a part that explains itself; the lessons; a board
+  and its program; the chips and their programmers; the radio bench and the Smith chart;
+  the board antenna; practice; the applications from the books; who made it; the closing.
+- Her voice for it is made by `tools/make_voice.py` (a lesson of its own, `showcase`).
+- Under ten minutes (he wants them under fifteen for YouTube); 1280 by 720, 30 pictures a
+  second; with a title, a description and chapters for YouTube beside it.
+
+Done, and more than was planned: `videos/Kislap - the whole application in five minutes.mp4`,
+4 minutes 29 seconds, 1920 by 1080 (the application draws it with twice the dots, `--film-scale
+2`, in a window larger than the screen, so that letters stay sharp where the camera is near).
+The lesson `showcase` (27 steps) is the film; `showcase.rs` is the presentation: Kisla large,
+her words written as she says them, the camera (`camera 1.5 part:LED1 1.8`, a slow creep once
+it is there, what it looks at kept above her words), names of parts (`title`), the ring with
+sparks (`wipe`), pauses (`beat`, `hold`), a pointer that goes when it has nothing to do, her
+leaving, the closing, and a card that says where to get it. `tools/make_showcase.py` films,
+joins, writes captions, a thumbnail and `docs/videos/SHOWCASE.md` (title, description,
+chapters, tags), and a second file with quiet music under it, made by the tool. A draft at
+1280 by 720 (`--draft`) takes three minutes and is what to look at first.
+
+### O. The website made again  [asked in the 25th message: "check how pro app websites make theirs"]
+He had seen a box with a thick gold edge down its left side: the mark of a page made in a
+hurry. `site/index.html` was written again after looking at how the pages of Linear,
+Raycast, Obsidian and Arc are built: one large line and one button; the application itself
+in a window, with the film behind a press; five numbers; one idea a section with a large
+picture of the application beside it; the smaller things in tiles; Kisla; the shelves as a
+list; the download with its version, size and SHA-256; questions; who made it. One accent
+colour, thin lines instead of shadows, nothing that moves unless it is reached, and all of
+it still when the reader has asked for no motion. The pictures are the application
+photographing itself (`tools/make_site_pictures.py`). Looked at as Chrome draws it at 1366
+and at 500 wide.
+
+### P. "Paalam" was not said right; and a picture for where the link is shared  [the 26th message]
+- The voice ran the two a's into one ("palam"), and with the sign for the catch between them
+  it said a t ("patalam"). Written as two words, `pɑ ˈɑːlɑm`, it says pa-A-lam: a recogniser
+  hears "Paalam" in it set to Tagalog and "Pa'alam" set to English, in the word alone, in its
+  sentence, and in the sound of the film itself. The step was spoken again, the program
+  built, the film made again, the installer and the website with it.
+- `site/pictures/share.jpg`, 1200 by 630: the name, the line, the application with its LED
+  lit, and Kisla in front of it. `og:image` and its width, height and words, and the same for
+  Twitter. Facebook keeps the picture it fetched first: its Sharing Debugger has a button to
+  fetch again.
+
+## The order
+
+D, C, J, I, H (small, and each is seen at once); A seen and finished; E; F; G; B; K. Then L
+(all the tests and the check of everything), N (the film), M (the installer, the website),
+`CONTEXT.md`. O and P came while M was being done, and were done with it.

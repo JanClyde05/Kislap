@@ -1,0 +1,15 @@
+[package]
+name = "kislap-mascot"
+description = "Kisla, the girl who shows the lab to its students: her sprites, and everything she does"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+# The example that writes sheets of everything she does, to look at.
+image = { version = "0.25", default-features = false, features = ["png"] }

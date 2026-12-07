@@ -1,0 +1,26 @@
+# Matching by hand on the radio bench, as the lesson does it, and the bench in space.
+wait 0.6
+bench hand on
+bench add coil
+bench size 0=2.4n
+wait 0.4
+dump circle.json
+bench add capacitor-to-ground
+bench size 0=1p
+wait 1.0
+dump matched.json
+bench real on
+bench size 1=2.3n
+wait 0.4
+dump real.json
+bench view 3d
+wait 2.6
+dump space.json
+shot space.png
+bench antenna 6
+wait 1.2
+shot yagi.png
+bench view chart
+wait 0.4
+dump chart.json
+quit

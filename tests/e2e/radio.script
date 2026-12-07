@@ -1,0 +1,35 @@
+# The radio bench: a chip antenna is matched to an ESP32-S3. Run with --radio chip.
+wait 1.5
+dump before.json
+shot bench.png
+
+# "Match it for me" puts two parts in, and the radio sees what it wants.
+click @match
+wait 1.6
+dump matched.json
+shot matched.png
+
+# Rounded to sizes that are sold, the match stays a good one.
+click @round
+wait 0.5
+dump rounded.json
+
+# The dot at the end of the inductor's path is dragged: the inductor changes size.
+drag 722 240 713 265
+wait 0.5
+dump dragged.json
+shot dragged.png
+
+# Ctrl+Z puts it back.
+key Ctrl+Z
+wait 0.4
+dump undone.json
+
+# Back to the circuit, which was there all the while; and the bench is as it was left.
+click @back
+wait 0.6
+dump back.json
+view radio
+wait 0.6
+dump again.json
+quit

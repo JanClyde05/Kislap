@@ -1,0 +1,41 @@
+# The two buttons of a board of the ESP32 family, with the mouse: on the schematic, in the
+# panel of the board and in 3D.
+wait 2.5
+dump start.json
+
+# BOOT on the schematic, held for a quarter of a second as a finger does: one press.
+gdrag -0.95 2.4 -0.95 2.4
+wait 0.6
+dump pressed.json
+shot pressed.png
+
+# The other button, there too: the sketch starts from its beginning.
+gdrag 0.95 2.4 0.95 2.4
+wait 0.8
+dump reset.json
+
+# In the panel: BOOT held while the other is tapped, and the chip waits for a program.
+click @boot-rst
+wait 0.6
+dump waiting.json
+shot waiting.png
+# A tap on the button that resets it, and its sketch runs again.
+click @rst
+wait 0.8
+dump again.json
+# BOOT in the panel is the same button.
+click @boot
+wait 0.6
+dump panel.json
+
+# In 3D the buttons are on the board, and are pressed there.
+view 3d
+wait 2.0
+click3d U1:boot
+wait 0.6
+dump bench.json
+shot bench.png
+click3d U1:rst
+wait 0.8
+dump bench_reset.json
+quit

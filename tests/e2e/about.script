@@ -1,0 +1,20 @@
+# The name in the top bar opens the window that says who made the application.
+wait 1.5
+dump before.json
+click 70 24
+wait 0.4
+shot keying.png
+wait 0.8
+dump open.json
+shot about.png
+
+# Escape closes it, and does not touch the circuit behind: the part stays selected.
+key Escape
+wait 0.4
+dump closed.json
+
+# An empty canvas names him too.
+key Ctrl+N
+wait 0.8
+shot welcome.png
+quit

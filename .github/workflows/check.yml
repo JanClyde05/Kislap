@@ -1,0 +1,26 @@
+# What is checked on GitHub each time something is pushed: Kislap compiles, every unit test
+# passes, signed in to the Arcade Club and not, and the script of the club's sheet answers
+# as it should. The tests that open a window, the lessons and the browser are run on the
+# bench with tools\check.ps1, which needs a screen and a graphics card.
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  units:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The version of Rust is the one rust-toolchain.toml names.
+      - name: Build Kislap
+        run: cargo build --release --workspace
+      - name: Run the unit tests
+        run: cargo test --release --workspace
+      - name: Look at it as somebody who is not signed in to the Arcade Club
+        run: cargo test --release -p kislap-app --bin kislap -- not_signed_in edition:: home::
+        env:
+          KISLAP_GUEST: 1
+      - name: Try the script of the club's sheet
+        run: node tools/club/check.js

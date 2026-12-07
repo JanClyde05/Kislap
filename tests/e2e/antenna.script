@@ -1,0 +1,19 @@
+# The window of the board antenna: opened as the Radio menu opens it, an antenna chosen,
+# and its footprint saved for KiCad.
+wait 1.0
+antenna open
+wait 0.6
+shot inverted_f.png
+antenna kind meander
+antenna mhz 915
+wait 0.5
+shot meander.png
+save meander.kicad_mod
+antenna kind f
+antenna mhz 2440
+wait 0.4
+save inverted_f.kicad_mod
+click @ant-close
+wait 0.4
+dump closed.json
+quit

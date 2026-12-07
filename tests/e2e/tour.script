@@ -1,0 +1,9 @@
+# A lesson to watch builds a working circuit by itself. Run with --tour first: in a run
+# without a person a lesson has no voice and does not wait.
+wait 1.0
+dump playing.json
+shot playing.png
+wait 18.0
+dump done.json
+shot done.png
+quit

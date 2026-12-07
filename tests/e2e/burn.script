@@ -1,0 +1,13 @@
+# Closing SW2 puts an LED straight across the battery: it must burn out and say why.
+wait 2.5
+dump before.json
+gclick 14 -2
+wait 0.5
+shot burning.png
+wait 1.6
+dump after.json
+shot burnt.png
+view 3d
+wait 2.0
+shot burnt3d.png
+quit

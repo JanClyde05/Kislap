@@ -1,0 +1,886 @@
+//! The solver checked against circuits whose answers are known in closed form.
+
+use crate::device::{BjtModel, Circuit, DeviceKind, DiodeModel, MosModel, OpAmpModel, RegModel, Waveform, GND, VT};
+use crate::sim::{SimOptions, Simulator};
+use std::f64::consts::TAU;
+
+fn dc_source(volts: f64) -> DeviceKind {
+    DeviceKind::VoltageSource {
+        wave: Waveform::Dc(volts),
+        series_ohms: 0.0,
+    }
+}
+
+fn options(dt_max: f64) -> SimOptions {
+    SimOptions {
+        dt_max,
+        ..SimOptions::default()
+    }
+}
+
+fn assert_close(actual: f64, expected: f64, relative: f64, what: &str) {
+    let error = (actual - expected).abs();
+    assert!(
+        error <= relative * expected.abs().max(1e-12),
+        "{what}: got {actual}, expected {expected} (off by {:.3} %)",
+        100.0 * error / expected.abs().max(1e-12)
+    );
+}
+
+#[test]
+fn voltage_divider() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let middle = circuit.node();
+    let source = circuit.add(dc_source(10.0), &[top, GND]);
+    let upper = circuit.add(DeviceKind::Resistor { ohms: 3000.0 }, &[top, middle]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[middle, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    sim.run_until(5e-3, 1000).unwrap();
+    assert_close(sim.node_voltage(middle), 2.5, 1e-9, "divider voltage");
+    assert_close(sim.pin_current(upper, 0), 2.5e-3, 1e-9, "divider current");
+    // The source delivers: current flows out of its positive pin. It also feeds the tiny
+    // leakage (GMIN) that every node has to ground, about 10 pA here.
+    assert_close(sim.pin_current(source, 0), -2.5e-3, 1e-7, "source current");
+    assert_close(sim.heat_power(upper), 2.5e-3 * 7.5, 1e-9, "resistor heat");
+}
+
+#[test]
+fn rc_charging_follows_the_exponential() {
+    // 5 V into 1 kΩ and 1 µF: time constant 1 ms.
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    circuit.add(dc_source(5.0), &[input, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[input, output]);
+    let capacitor = circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[output, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+
+    let mut worst: f64 = 0.0;
+    while sim.time() < 5e-3 {
+        sim.step().unwrap();
+        let exact = 5.0 * (1.0 - (-sim.time() / 1e-3).exp());
+        worst = worst.max((sim.node_voltage(output) - exact).abs());
+    }
+    assert!(worst < 5e-3, "worst error {worst} V");
+    let exact_current = 5.0 / 1000.0 * (-sim.time() / 1e-3).exp();
+    assert_close(sim.pin_current(capacitor, 0), exact_current, 0.02, "capacitor current");
+    // Charge that went into the capacitor equals C * V.
+    assert_close(
+        sim.pin_charge(capacitor, 0),
+        1e-6 * sim.node_voltage(output),
+        0.01,
+        "capacitor charge",
+    );
+}
+
+#[test]
+fn rl_current_rises_exponentially() {
+    // 10 V into 100 Ω and 10 mH: time constant 100 µs.
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let middle = circuit.node();
+    circuit.add(dc_source(10.0), &[input, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[input, middle]);
+    let inductor = circuit.add(
+        DeviceKind::Inductor {
+            henries: 10e-3,
+            series_ohms: 0.0,
+        },
+        &[middle, GND],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+    sim.run_until(150e-6, 100_000).unwrap();
+    let exact = 0.1 * (1.0 - (-sim.time() / 100e-6).exp());
+    assert_close(sim.pin_current(inductor, 0), exact, 2e-3, "inductor current");
+}
+
+#[test]
+fn rc_low_pass_at_its_corner_frequency() {
+    // 1 kΩ and 159.155 nF: corner at 1 kHz, where the output is 1/sqrt(2) of the input.
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Sine {
+                offset: 0.0,
+                amplitude: 1.0,
+                freq: 1000.0,
+                phase_deg: 0.0,
+            },
+            series_ohms: 0.0,
+        },
+        &[input, GND],
+    );
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[input, output]);
+    circuit.add(
+        DeviceKind::Capacitor {
+            farads: 1.0 / (TAU * 1000.0 * 1000.0),
+        },
+        &[output, GND],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(10e-3, 1_000_000).unwrap();
+    let mut peak: f64 = 0.0;
+    while sim.time() < 12e-3 {
+        sim.step().unwrap();
+        peak = peak.max(sim.node_voltage(output).abs());
+    }
+    assert_close(peak, 1.0 / 2f64.sqrt(), 5e-3, "amplitude at the corner");
+    // A linear circuit at a settled step size is factored only a handful of times.
+    let stats = sim.stats();
+    assert!(
+        stats.factorizations < 40,
+        "{} factorisations for {} steps",
+        stats.factorizations,
+        stats.steps
+    );
+}
+
+#[test]
+fn series_rlc_rings_at_its_natural_frequency() {
+    // 10 mH, 100 nF, 20 Ω: damped ringing near 5.03 kHz.
+    let (l, c, r) = (10e-3, 100e-9, 20.0);
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let a = circuit.node();
+    let output = circuit.node();
+    circuit.add(dc_source(1.0), &[input, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: r }, &[input, a]);
+    circuit.add(
+        DeviceKind::Inductor {
+            henries: l,
+            series_ohms: 0.0,
+        },
+        &[a, output],
+    );
+    circuit.add(DeviceKind::Capacitor { farads: c }, &[output, GND]);
+    let mut sim = Simulator::new(&circuit, options(2e-6)).unwrap();
+
+    let damping = r / (2.0 * l);
+    let omega = (1.0 / (l * c) - damping * damping).sqrt();
+    let mut worst: f64 = 0.0;
+    while sim.time() < 1e-3 {
+        sim.step().unwrap();
+        let t = sim.time();
+        let exact = 1.0
+            - (-damping * t).exp() * ((omega * t).cos() + damping / omega * (omega * t).sin());
+        worst = worst.max((sim.node_voltage(output) - exact).abs());
+    }
+    assert!(worst < 0.01, "worst error {worst} V");
+}
+
+#[test]
+fn square_wave_into_rc_matches_the_analytic_curve() {
+    // A 0 to 5 V square wave at 100 Hz into 1 kΩ and 1 µF, looked at in its settled state.
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Square {
+                offset: 2.5,
+                amplitude: 2.5,
+                freq: 100.0,
+                duty: 0.5,
+            },
+            series_ohms: 0.0,
+        },
+        &[input, GND],
+    );
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[input, output]);
+    circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[output, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    // Half a period is five time constants, so each half settles almost completely.
+    sim.run_until(0.0425, 1_000_000).unwrap();
+    // 2.5 ms into a high half-period that started at 40 ms from about 5 * exp(-5) volts.
+    let start = 5.0 * (-5.0f64).exp() / (1.0 + (-5.0f64).exp());
+    let elapsed = sim.time() - 0.04;
+    let exact = 5.0 + (start - 5.0) * (-elapsed / 1e-3).exp();
+    assert_close(sim.node_voltage(output), exact, 0.01, "output during the high half");
+}
+
+#[test]
+fn diode_and_resistor_operating_point() {
+    let model = DiodeModel::signal();
+    let mut circuit = Circuit::new();
+    let supply = circuit.node();
+    let anode = circuit.node();
+    circuit.add(dc_source(5.0), &[supply, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[supply, anode]);
+    let diode = circuit.add(DeviceKind::Diode(model), &[anode, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    sim.run_until(3e-3, 1000).unwrap();
+
+    // The same operating point by bisection on the load line.
+    let (mut low, mut high) = (0.0, 5.0);
+    for _ in 0..80 {
+        let middle = 0.5 * (low + high);
+        if model.eval(middle).0 < (5.0 - middle) / 1000.0 {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    assert_close(sim.node_voltage(anode), low, 1e-5, "diode voltage");
+    assert!((0.55..0.75).contains(&low), "a silicon diode drops {low} V");
+    assert_close(sim.pin_current(diode, 0), (5.0 - low) / 1000.0, 1e-5, "diode current");
+}
+
+#[test]
+fn led_with_series_resistor() {
+    let mut circuit = Circuit::new();
+    let supply = circuit.node();
+    let anode = circuit.node();
+    circuit.add(dc_source(5.0), &[supply, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 330.0 }, &[supply, anode]);
+    let led = circuit.add(DeviceKind::Diode(DiodeModel::led(1.9)), &[anode, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    sim.run_until(3e-3, 1000).unwrap();
+    let current = sim.pin_current(led, 0);
+    // (5 V - about 1.85 V) / 330 Ω.
+    assert!((0.0090..0.0100).contains(&current), "LED current {current} A");
+}
+
+#[test]
+fn half_wave_rectifier_charges_to_the_peak() {
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Sine {
+                offset: 0.0,
+                amplitude: 10.0,
+                freq: 60.0,
+                phase_deg: 0.0,
+            },
+            series_ohms: 1.0,
+        },
+        &[input, GND],
+    );
+    circuit.add(DeviceKind::Diode(DiodeModel::rectifier()), &[input, output]);
+    circuit.add(DeviceKind::Capacitor { farads: 470e-6 }, &[output, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[output, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(0.1, 1_000_000).unwrap();
+    let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
+    while sim.time() < 0.1 + 1.0 / 60.0 {
+        sim.step().unwrap();
+        low = low.min(sim.node_voltage(output));
+        high = high.max(sim.node_voltage(output));
+    }
+    assert!((8.9..9.6).contains(&high), "peak output {high} V");
+    // Ripple of about I / (f C) = 9.2 mA / (60 Hz * 470 µF) = 0.33 V, less the charging time.
+    let ripple = high - low;
+    assert!((0.2..0.36).contains(&ripple), "ripple {ripple} V");
+    assert_eq!(sim.stats().nonconverged, 0);
+}
+
+#[test]
+fn npn_switch_saturates() {
+    let mut circuit = Circuit::new();
+    let supply = circuit.node();
+    let base = circuit.node();
+    let collector = circuit.node();
+    circuit.add(dc_source(5.0), &[supply, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[supply, base]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[supply, collector]);
+    let transistor = circuit.add(
+        DeviceKind::Bjt(BjtModel::npn_small_signal()),
+        &[collector, base, GND],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(2e-3, 100_000).unwrap();
+    let vce = sim.node_voltage(collector);
+    let vbe = sim.node_voltage(base);
+    assert!((0.0..0.25).contains(&vce), "saturation voltage {vce} V");
+    assert!((0.6..0.8).contains(&vbe), "base-emitter voltage {vbe} V");
+    assert_close(sim.pin_current(transistor, 0), (5.0 - vce) / 1000.0, 1e-3, "collector current");
+    // Kirchhoff's current law for the transistor itself.
+    let sum: f64 = (0..3).map(|pin| sim.pin_current(transistor, pin)).sum();
+    assert!(sum.abs() < 1e-9, "pin currents sum to {sum} A");
+}
+
+#[test]
+fn pnp_mirrors_the_npn() {
+    let mut circuit = Circuit::new();
+    let supply = circuit.node();
+    let base = circuit.node();
+    let collector = circuit.node();
+    circuit.add(dc_source(5.0), &[supply, GND]);
+    // Emitter on the supply, base pulled down, load from collector to ground.
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[base, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[collector, GND]);
+    circuit.add(
+        DeviceKind::Bjt(BjtModel::pnp_small_signal()),
+        &[collector, base, supply],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(2e-3, 100_000).unwrap();
+    let load = sim.node_voltage(collector);
+    assert!((4.75..5.0).contains(&load), "load voltage {load} V");
+}
+
+#[test]
+fn astable_multivibrator_oscillates_at_the_textbook_period() {
+    let (vcc, rb, c) = (9.0, 47_000.0, 10e-9);
+    let mut circuit = Circuit::new();
+    let supply = circuit.node();
+    let c1 = circuit.node();
+    let b1 = circuit.node();
+    let c2 = circuit.node();
+    let b2 = circuit.node();
+    circuit.add(dc_source(vcc), &[supply, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[supply, c1]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[supply, c2]);
+    circuit.add(DeviceKind::Resistor { ohms: rb }, &[supply, b1]);
+    circuit.add(DeviceKind::Resistor { ohms: rb }, &[supply, b2]);
+    circuit.add(DeviceKind::Capacitor { farads: c }, &[c1, b2]);
+    circuit.add(DeviceKind::Capacitor { farads: c }, &[c2, b1]);
+    let model = BjtModel::npn_small_signal();
+    // No two real transistors are alike; the difference is what starts the oscillation.
+    let other = BjtModel {
+        is: model.is * 1.05,
+        ..model
+    };
+    circuit.add(DeviceKind::Bjt(model), &[c1, b1, GND]);
+    circuit.add(DeviceKind::Bjt(other), &[c2, b2, GND]);
+
+    let mut sim = Simulator::new(&circuit, options(2e-5)).unwrap();
+    let mut rises: Vec<f64> = Vec::new();
+    let mut was_high = false;
+    while sim.time() < 8e-3 {
+        sim.step().unwrap();
+        let high = sim.node_voltage(c1) > 0.5 * vcc;
+        if high && !was_high {
+            rises.push(sim.time());
+        }
+        was_high = high;
+    }
+    assert!(rises.len() >= 6, "only {} cycles in 8 ms", rises.len());
+    let period = (rises[rises.len() - 1] - rises[2]) / (rises.len() - 3) as f64;
+    // Each half: the base rises from (0.7 - Vcc) towards Vcc and switches at about 0.7 V.
+    let vbe = 0.68;
+    let half = rb * c * ((2.0 * vcc - vbe - 0.1) / (vcc - vbe)).ln();
+    assert_close(period, 2.0 * half, 0.05, "oscillation period");
+    assert_eq!(sim.stats().nonconverged, 0, "{:?}", sim.stats());
+}
+
+#[test]
+fn mosfet_switch_turns_on_and_off() {
+    let build = |gate_volts: f64| {
+        let mut circuit = Circuit::new();
+        let supply = circuit.node();
+        let gate = circuit.node();
+        let drain = circuit.node();
+        circuit.add(dc_source(12.0), &[supply, GND]);
+        circuit.add(dc_source(gate_volts), &[gate, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[supply, drain]);
+        circuit.add(
+            DeviceKind::Mosfet(MosModel::n_small_signal()),
+            &[drain, gate, GND],
+        );
+        let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+        sim.run_until(1e-3, 100_000).unwrap();
+        sim.node_voltage(drain)
+    };
+    let off = build(0.0);
+    let on = build(5.0);
+    assert!(off > 11.99, "drain when off: {off} V");
+    // On resistance 1 / (kp * (5 - 1.6)) = 1.55 Ω against a 100 Ω load.
+    assert!((0.1..0.3).contains(&on), "drain when on: {on} V");
+}
+
+fn inverting_amplifier(input_volts: f64) -> (Simulator, usize) {
+    let mut circuit = Circuit::new();
+    let plus = circuit.node();
+    let minus = circuit.node();
+    let input = circuit.node();
+    let summing = circuit.node();
+    let output = circuit.node();
+    circuit.add(dc_source(15.0), &[plus, GND]);
+    circuit.add(dc_source(-15.0), &[minus, GND]);
+    circuit.add(dc_source(input_volts), &[input, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[input, summing]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[summing, output]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[output, GND]);
+    circuit.add(
+        DeviceKind::OpAmp(OpAmpModel::lm741()),
+        &[GND, summing, output, plus, minus],
+    );
+    let sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+    (sim, output)
+}
+
+#[test]
+fn inverting_amplifier_has_gain_of_minus_ten() {
+    let (mut sim, output) = inverting_amplifier(0.1);
+    sim.run_until(2e-3, 1_000_000).unwrap();
+    assert_close(sim.node_voltage(output), -1.0, 2e-3, "amplifier output");
+    assert_eq!(sim.stats().nonconverged, 0, "{:?}", sim.stats());
+}
+
+#[test]
+fn amplifier_output_stops_short_of_the_rail() {
+    let (mut sim, output) = inverting_amplifier(2.0);
+    sim.run_until(2e-3, 1_000_000).unwrap();
+    // A 741 gets within about 1.5 V of its 15 V supply.
+    assert_close(sim.node_voltage(output), -13.5, 0.02, "saturated output");
+}
+
+#[test]
+fn amplifier_slews_at_its_rated_speed() {
+    // A follower given a 5 V step moves at 0.5 V/µs, however large the step.
+    let mut circuit = Circuit::new();
+    let plus = circuit.node();
+    let minus = circuit.node();
+    let input = circuit.node();
+    let output = circuit.node();
+    circuit.add(dc_source(15.0), &[plus, GND]);
+    circuit.add(dc_source(-15.0), &[minus, GND]);
+    circuit.add(dc_source(5.0), &[input, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[output, GND]);
+    circuit.add(
+        DeviceKind::OpAmp(OpAmpModel::lm741()),
+        &[input, output, output, plus, minus],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-7)).unwrap();
+    sim.run_until(2e-6, 1_000_000).unwrap();
+    let (t1, v1) = (sim.time(), sim.node_voltage(output));
+    sim.run_until(6e-6, 1_000_000).unwrap();
+    let (t2, v2) = (sim.time(), sim.node_voltage(output));
+    assert_close((v2 - v1) / (t2 - t1), 0.5e6, 0.05, "slew rate");
+    sim.run_until(40e-6, 1_000_000).unwrap();
+    assert_close(sim.node_voltage(output), 5.0, 2e-3, "settled follower output");
+}
+
+#[test]
+fn parameters_can_change_while_running() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let middle = circuit.node();
+    circuit.add(dc_source(10.0), &[top, GND]);
+    let switch = circuit.add(
+        DeviceKind::Switch {
+            closed: false,
+            on_ohms: 0.01,
+            off_ohms: 1e9,
+        },
+        &[top, middle],
+    );
+    let load = circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[middle, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(1e-3, 1000).unwrap();
+    assert!(sim.node_voltage(middle) < 1e-4);
+
+    sim.update_device(
+        switch,
+        DeviceKind::Switch {
+            closed: true,
+            on_ohms: 0.01,
+            off_ohms: 1e9,
+        },
+    )
+    .unwrap();
+    sim.run_until(2e-3, 1000).unwrap();
+    assert_close(sim.node_voltage(middle), 10.0, 1e-4, "voltage with the switch closed");
+
+    sim.update_device(load, DeviceKind::Resistor { ohms: 500.0 }).unwrap();
+    sim.run_until(3e-3, 1000).unwrap();
+    assert_close(sim.pin_current(load, 0), 0.02, 1e-4, "current after halving the load");
+    assert!(sim.update_device(load, DeviceKind::Capacitor { farads: 1e-6 }).is_err());
+}
+
+#[test]
+fn a_shorted_battery_delivers_its_short_circuit_current() {
+    // A 9 V battery with 1.5 Ω inside, shorted by a wire: both pins on one node.
+    let mut circuit = Circuit::new();
+    let battery = circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Dc(9.0),
+            series_ohms: 1.5,
+        },
+        &[GND, GND],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    sim.run_until(2e-3, 100).unwrap();
+    assert_close(sim.pin_current(battery, 0).abs(), 6.0, 1e-9, "short-circuit current");
+    assert_close(sim.heat_power(battery), 54.0, 1e-9, "heat inside the battery");
+}
+
+#[test]
+fn contradicting_ideal_sources_are_reported() {
+    let mut circuit = Circuit::new();
+    let node = circuit.node();
+    circuit.add(dc_source(5.0), &[node, GND]);
+    circuit.add(dc_source(3.0), &[node, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    assert!(sim.step().is_err());
+}
+
+#[test]
+fn thermal_voltage_is_room_temperature() {
+    assert!((VT - 0.025852).abs() < 1e-6);
+}
+
+#[test]
+fn a_reflective_sensor_passes_current_as_light_comes_back() {
+    use crate::device::OptoModel;
+    // 5 V; the LED through 220 Ω; the transistor from 5 V through 10 kΩ to ground.
+    let build = |transfer: f64| {
+        let mut circuit = Circuit::new();
+        let supply = circuit.node();
+        let anode = circuit.node();
+        let collector = circuit.node();
+        circuit.add(
+            DeviceKind::VoltageSource {
+                wave: Waveform::Dc(5.0),
+                series_ohms: 0.0,
+            },
+            &[supply, GND],
+        );
+        circuit.add(DeviceKind::Resistor { ohms: 220.0 }, &[supply, anode]);
+        circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[supply, collector]);
+        let sensor = circuit.add(
+            DeviceKind::Opto(OptoModel {
+                led: DiodeModel::led(1.2),
+                transfer,
+            }),
+            &[anode, GND, collector, GND],
+        );
+        let mut simulator = Simulator::new(&circuit, SimOptions::default()).unwrap();
+        simulator.run_until(1e-3, 100_000).unwrap();
+        (
+            simulator.pin_current(sensor, 0),
+            simulator.pin_current(sensor, 2),
+            simulator.node_voltage(collector),
+        )
+    };
+    // Nothing in front: the LED is lit, nothing comes back, the collector stays at the supply.
+    let (led, light, collector) = build(0.0);
+    assert!((led - 0.0173).abs() < 0.0015, "{led}");
+    assert!(light.abs() < 1e-7 && (collector - 5.0).abs() < 1e-3, "{light} {collector}");
+    // A little comes back: 0.1 mA through 10 kΩ takes a volt off.
+    let (led, light, collector) = build(0.1e-3 / led);
+    assert!((light - 0.1e-3).abs() < 2e-6 && (collector - 4.0).abs() < 0.03, "{led} {light} {collector}");
+    // A white card close by: more would flow than the resistor allows, and the transistor
+    // is switched hard on.
+    let (_, light, collector) = build(0.1);
+    assert!(collector < 0.2 && (light - 0.49e-3).abs() < 0.02e-3, "{light} {collector}");
+}
+
+#[test]
+fn a_step_is_cut_to_end_where_it_is_told_to_stop() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let source = circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Dc(1.0),
+            series_ohms: 100.0,
+        },
+        &[top, GND],
+    );
+    circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[top, GND]);
+    let mut simulator = Simulator::new(&circuit, SimOptions::default()).unwrap();
+    for stop in [0.37e-3, 1.0e-3, 1.000_001e-3] {
+        simulator.set_stop(Some(stop));
+        while simulator.time() < stop {
+            simulator.step().unwrap();
+            assert!(simulator.time() <= stop * (1.0 + 1e-12), "{} past {stop}", simulator.time());
+        }
+        assert!((simulator.time() - stop).abs() < 1e-12);
+        // What drives the circuit changes exactly there, as a pin of a microcontroller does.
+        let volts = if simulator.node_voltage(top) > 0.5 { 0.0 } else { 1.0 };
+        simulator
+            .update_device(
+                source,
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(volts),
+                    series_ohms: 100.0,
+                },
+            )
+            .unwrap();
+    }
+}
+
+/// A regulator between a source and a load: what is at its output, what it takes in, and
+/// the heat it gives off.
+fn regulated(model: RegModel, source_volts: f64, load_ohms: f64) -> (f64, f64, f64) {
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    let source = circuit.add(dc_source(source_volts), &[input, GND]);
+    let regulator = circuit.add(DeviceKind::Regulator(model), &[input, output, GND, input]);
+    circuit.add(DeviceKind::Resistor { ohms: load_ohms }, &[output, GND]);
+    circuit.add(DeviceKind::Capacitor { farads: 10e-6 }, &[output, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(20e-3, 1_000_000).unwrap();
+    assert_eq!(sim.stats().nonconverged, 0);
+    (sim.node_voltage(output), -sim.pin_current(source, 0), sim.heat_power(regulator))
+}
+
+#[test]
+fn a_regulator_holds_its_voltage_whatever_it_is_given_above_it() {
+    let model = RegModel::fixed(5.0);
+    for source in [7.5, 9.0, 12.0, 24.0] {
+        let (out, drawn, heat) = regulated(model, source, 100.0);
+        assert!((out - 5.0).abs() < 0.02, "{source} V in gives {out} V out");
+        // What the load takes, and the 5 mA it needs for itself.
+        assert_close(drawn, 0.05 + 5e-3, 0.02, "current drawn");
+        // The volts it takes away, times the current, are heat.
+        assert_close(heat, (source - out) * 0.05 + source * 5e-3, 0.03, "heat");
+    }
+    // The load changes from next to nothing to an ampere: the output moves by the ampere
+    // times its 20 milliohms.
+    let (light, ..) = regulated(model, 9.0, 5000.0);
+    let (heavy, ..) = regulated(model, 9.0, 5.0);
+    assert!(light > heavy && light - heavy < 0.04, "{light} V and {heavy} V");
+}
+
+#[test]
+fn a_regulator_without_headroom_drops_out_and_one_overloaded_limits() {
+    let model = RegModel::fixed(5.0);
+    // 6 V in: it needs two volts for itself, and four are left.
+    let (out, ..) = regulated(model, 6.0, 100.0);
+    assert!((out - 4.0).abs() < 0.08, "{out} V");
+    // Nothing in, nothing out; and less than nothing in, nothing out either.
+    let (out, drawn, _) = regulated(model, 0.0, 100.0);
+    assert!(out.abs() < 1e-3 && drawn.abs() < 1e-4, "{out} V, {drawn} A");
+    let (out, drawn, _) = regulated(model, -9.0, 100.0);
+    assert!(out.abs() < 1e-3 && drawn.abs() < 1e-4, "{out} V, {drawn} A");
+    // One ohm asks for five amperes: it gives its ampere and a half, and the voltage falls.
+    let (out, drawn, _) = regulated(model, 9.0, 1.0);
+    assert!((out - 1.5).abs() < 0.03 && (drawn - 1.505).abs() < 0.03, "{out} V, {drawn} A");
+}
+
+#[test]
+fn an_adjustable_regulator_is_set_by_two_resistors() {
+    // An LM317 with 240 Ω from its output to its adjust leg and 720 Ω from there to ground:
+    // 1.25 V x (1 + 720 / 240), and the 50 µA of the adjust leg through the 720 Ω.
+    let model = RegModel {
+        volts: 1.25,
+        quiescent: 50e-6,
+        ..RegModel::fixed(1.25)
+    };
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    let adjust = circuit.node();
+    circuit.add(dc_source(12.0), &[input, GND]);
+    circuit.add(DeviceKind::Regulator(model), &[input, output, adjust, input]);
+    circuit.add(DeviceKind::Resistor { ohms: 240.0 }, &[output, adjust]);
+    circuit.add(DeviceKind::Resistor { ohms: 720.0 }, &[adjust, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(5e-3, 100_000).unwrap();
+    assert_close(sim.node_voltage(output), 1.25 * 4.0 + 50e-6 * 720.0, 2e-3, "output of an LM317");
+    assert_close(sim.node_voltage(output) - sim.node_voltage(adjust), 1.25, 2e-3, "its reference");
+}
+
+#[test]
+fn a_negative_regulator_is_the_same_turned_round() {
+    let model = RegModel {
+        negative: true,
+        ..RegModel::fixed(5.0)
+    };
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    let source = circuit.add(dc_source(-9.0), &[input, GND]);
+    let regulator = circuit.add(DeviceKind::Regulator(model), &[input, output, GND, input]);
+    circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[output, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(5e-3, 100_000).unwrap();
+    assert!((sim.node_voltage(output) + 5.0).abs() < 0.02, "{} V", sim.node_voltage(output));
+    // The current goes the other way: out of the load, through the regulator, into the source.
+    assert_close(sim.pin_current(source, 0), 0.055, 0.02, "current into the source");
+    assert_close(sim.pin_current(regulator, 1), 0.05, 0.02, "current into its output leg");
+    assert!(sim.heat_power(regulator) > 0.19);
+}
+
+#[test]
+fn a_regulator_is_switched_by_its_enable_leg() {
+    let model = RegModel {
+        volts: 3.3,
+        dropout: 0.25,
+        limit: 0.6,
+        quiescent: 55e-6,
+        enable: 1.2,
+        ..RegModel::fixed(3.3)
+    };
+    for (enable_volts, on) in [(0.0, false), (0.4, false), (3.3, true), (5.0, true)] {
+        let mut circuit = Circuit::new();
+        let input = circuit.node();
+        let output = circuit.node();
+        let enable = circuit.node();
+        circuit.add(dc_source(5.0), &[input, GND]);
+        circuit.add(dc_source(enable_volts), &[enable, GND]);
+        circuit.add(DeviceKind::Regulator(model), &[input, output, GND, enable]);
+        circuit.add(DeviceKind::Resistor { ohms: 33.0 }, &[output, GND]);
+        let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+        sim.run_until(5e-3, 100_000).unwrap();
+        let out = sim.node_voltage(output);
+        if on {
+            assert!((out - 3.3).abs() < 0.02, "enable at {enable_volts} V: {out} V");
+        } else {
+            assert!(out.abs() < 1e-3, "enable at {enable_volts} V: {out} V");
+        }
+    }
+}
+
+#[test]
+fn a_coupling_steps_the_voltage_down_and_the_current_up() {
+    // Ten turns to one, 100 V peak at 60 Hz on the first winding, 10 Ω on the second.
+    let mut circuit = Circuit::new();
+    let first = circuit.node();
+    let second = circuit.node();
+    let source = circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Sine {
+                offset: 0.0,
+                amplitude: 100.0,
+                freq: 60.0,
+                phase_deg: 0.0,
+            },
+            series_ohms: 0.0,
+        },
+        &[first, GND],
+    );
+    let coupling = circuit.add(DeviceKind::Coupling { ratio: 10.0 }, &[first, GND, second, GND]);
+    let load = circuit.add(DeviceKind::Resistor { ohms: 10.0 }, &[second, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    let (mut peak_volts, mut peak_first, mut peak_second) = (0.0f64, 0.0f64, 0.0f64);
+    while sim.time() < 1.0 / 60.0 {
+        sim.step().unwrap();
+        peak_volts = peak_volts.max(sim.node_voltage(second));
+        peak_first = peak_first.max(-sim.pin_current(source, 0));
+        peak_second = peak_second.max(sim.pin_current(load, 0));
+        // At every moment the two windings agree, and what goes in comes out.
+        assert!((sim.node_voltage(first) - 10.0 * sim.node_voltage(second)).abs() < 1e-6);
+        assert!((sim.pin_current(coupling, 2) + 10.0 * sim.pin_current(coupling, 0)).abs() < 1e-9);
+    }
+    assert_close(peak_volts, 10.0, 2e-3, "voltage of the second winding");
+    assert_close(peak_second, 1.0, 2e-3, "current of the second winding");
+    assert_close(peak_first, 0.1, 2e-3, "current of the first winding");
+    assert_eq!(sim.heat_power(coupling), 0.0);
+}
+
+#[test]
+fn a_transformer_with_its_core_passes_no_steady_current_across() {
+    // The coupling, with what magnetises its core across the first winding and the wire of
+    // that winding before it: a battery on the first winding shows on the second for a
+    // moment only.
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let inner = circuit.node();
+    let second = circuit.node();
+    circuit.add(dc_source(9.0), &[input, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[input, inner]);
+    circuit.add(
+        DeviceKind::Inductor {
+            henries: 1.0,
+            series_ohms: 0.0,
+        },
+        &[inner, GND],
+    );
+    circuit.add(DeviceKind::Coupling { ratio: 10.0 }, &[inner, GND, second, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[second, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(0.2e-3, 100_000).unwrap();
+    assert!(sim.node_voltage(second) > 0.5, "{} V at first", sim.node_voltage(second));
+    // The core's time is 1 H over the 100 Ω: after ten of them nothing is left.
+    sim.run_until(0.1, 1_000_000).unwrap();
+    assert!(sim.node_voltage(second).abs() < 1e-3, "{} V at the end", sim.node_voltage(second));
+}
+
+#[test]
+fn a_phototransistor_given_more_light_than_its_resistor_lets_through_settles() {
+    // 11.5 mA of light current against a resistor that lets 1.2 mA through: the transistor
+    // is saturated, a few hundredths of a volt across it. The solver once leapt between
+    // "all of it" and "all of it backwards" and never landed between them.
+    let mut circuit = Circuit::new();
+    let (anode, collector, supply) = (circuit.node(), circuit.node(), circuit.node());
+    circuit.add(dc_source(5.0), &[anode, GND]);
+    circuit.add(dc_source(12.0), &[supply, GND]);
+    let led = circuit.node();
+    circuit.add(DeviceKind::Resistor { ohms: 330.0 }, &[anode, led]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[supply, collector]);
+    let opto = circuit.add(
+        DeviceKind::Opto(crate::device::OptoModel {
+            led: DiodeModel::led(1.2),
+            transfer: 1.0,
+        }),
+        &[led, GND, collector, GND],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(2e-3, 10_000).unwrap();
+    assert_eq!(sim.stats().nonconverged, 0);
+    assert!(sim.node_voltage(collector) > 0.0 && sim.node_voltage(collector) < 0.1, "{} V", sim.node_voltage(collector));
+    assert_close(sim.pin_current(opto, 2), (12.0 - sim.node_voltage(collector)) / 10_000.0, 1e-3, "collector current");
+}
+
+#[test]
+fn an_adjustable_regulator_settles_with_headroom_and_without() {
+    let model = RegModel {
+        volts: 1.25,
+        quiescent: 50e-6,
+        ..RegModel::fixed(1.25)
+    };
+    for source in [8.5, 4.6, 12.0, 3.0, 40.0] {
+        let mut circuit = Circuit::new();
+        let (input, output, adjust) = (circuit.node(), circuit.node(), circuit.node());
+        circuit.add(
+            DeviceKind::VoltageSource {
+                wave: Waveform::Dc(source),
+                series_ohms: 0.1,
+            },
+            &[input, GND],
+        );
+        circuit.add(DeviceKind::Regulator(model), &[input, output, adjust, input]);
+        circuit.add(DeviceKind::Resistor { ohms: 240.0 }, &[output, adjust]);
+        circuit.add(DeviceKind::Resistor { ohms: 720.0 }, &[adjust, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 16.7 }, &[output, GND]);
+        let mut sim = Simulator::new(&circuit, options(4e-5)).unwrap();
+        sim.run_until(5e-3, 100_000).unwrap();
+        let out = sim.node_voltage(output);
+        let wanted = (5.036f64).min(source - 2.0 - 0.1 * out / 16.7);
+        assert!((out - wanted).abs() < 0.08, "{source} V in: {out} V out for {wanted} V");
+        assert_eq!(sim.stats().nonconverged, 0, "{source} V in: steps that did not settle");
+    }
+}
+
+#[test]
+fn a_small_regulator_that_is_short_of_headroom_settles_too() {
+    // A hundred milliamperes at the most, and thirty millivolts between passing nothing
+    // and passing all of it: the narrowest place there is to land in.
+    for (limit, ohms) in [(0.1, 0.3), (0.1, 0.02), (0.02, 0.02), (5.0, 0.006)] {
+        let model = RegModel {
+            volts: 1.25,
+            quiescent: 50e-6,
+            limit,
+            ohms,
+            ..RegModel::fixed(1.25)
+        };
+        for source in [8.5, 4.6, 3.3, 2.2, 1.0] {
+            let mut circuit = Circuit::new();
+            let (input, output, adjust) = (circuit.node(), circuit.node(), circuit.node());
+            circuit.add(
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(source),
+                    series_ohms: 0.1,
+                },
+                &[input, GND],
+            );
+            circuit.add(DeviceKind::Regulator(model), &[input, output, adjust, input]);
+            circuit.add(DeviceKind::Resistor { ohms: 240.0 }, &[output, adjust]);
+            circuit.add(DeviceKind::Resistor { ohms: 720.0 }, &[adjust, GND]);
+            circuit.add(DeviceKind::Resistor { ohms: 5.0 / (0.2 * limit) }, &[output, GND]);
+            let mut sim = Simulator::new(&circuit, options(4e-5)).unwrap();
+            sim.run_until(2e-3, 100_000).unwrap();
+            assert_eq!(sim.stats().nonconverged, 0, "limit {limit} A, {ohms} Ω, {source} V in");
+            let out = sim.node_voltage(output);
+            assert!(out > -0.01 && out < 5.1 && out <= source, "limit {limit} A, {source} V in: {out} V out");
+        }
+    }
+}

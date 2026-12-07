@@ -1,0 +1,24 @@
+# The Examples menu scrolls: an example on its last shelf, far below the foot of the
+# screen, is brought into sight and opens. And a part taken from the list is introduced
+# every time, whatever was chosen before, with the lesson that goes with it.
+wait 1.0
+click @examples
+wait 0.6
+shot examples.png
+click @example:radio
+wait 1.0
+dump radio.json
+key Ctrl+N
+wait 0.4
+pick Resistor
+gclick 0 -4
+wait 0.3
+dump resistor.json
+pick Active buzzer
+wait 0.4
+dump picked.json
+gclick 6 -4
+key Escape
+wait 0.4
+dump placed.json
+quit

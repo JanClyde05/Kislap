@@ -1,0 +1,1525 @@
+//! Applications: real things to design, a stage at a time, with the chapters of the three
+//! books each stage puts to use.
+//!
+//! "Application topics, where we solve a real world engineering problem while learning all
+//! concepts and solving methods along the way." An application is a thing to make and the
+//! brief an engineer would be given for it. It is solved in stages. A stage has the idea it
+//! rests on, the way it is solved, the sums with the numbers of this application, the
+//! sections of the books where the same is taught, and what there is in Kislap to do it
+//! with: a lesson to watch, a circuit to open, a problem to solve, an exercise of the radio
+//! bench.
+//!
+//! The books are Boylestad and Nashelsky, *Electronic Devices and Circuit Theory* (11th
+//! edition); Frenzel, *Principles of Electronic Communication Systems* (4th); and Tomasi,
+//! *Electronic Communications Systems* (5th). Every chapter and section of them is listed
+//! in `docs/books/07-book-topics.md`, which is read into the application as it is built.
+//! Only the titles of their chapters and sections are taken from the books. The
+//! applications, their numbers and their words were written for Kislap.
+
+use crate::app::App;
+use crate::doc::PartKind;
+use crate::icons::{self, Icon};
+use crate::mascot;
+use crate::mathfmt;
+use crate::scroll;
+use crate::shell::Leaving;
+use crate::symbols::{self, PartStyle};
+use crate::theme;
+use egui::{Align2, Color32, Id, Order, Pos2, Rect, RichText, Sense, Stroke, Ui};
+use std::sync::OnceLock;
+
+/// The three books.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Book {
+    Boylestad,
+    Frenzel,
+    Tomasi,
+}
+
+impl Book {
+    pub const ALL: [Book; 3] = [Book::Boylestad, Book::Frenzel, Book::Tomasi];
+
+    /// The name it is called by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Book::Boylestad => "Boylestad",
+            Book::Frenzel => "Frenzel",
+            Book::Tomasi => "Tomasi",
+        }
+    }
+
+    /// Its title, and its edition.
+    pub fn title(self) -> &'static str {
+        match self {
+            Book::Boylestad => "Electronic Devices and Circuit Theory, 11th edition",
+            Book::Frenzel => "Principles of Electronic Communication Systems, 4th edition",
+            Book::Tomasi => "Electronic Communications Systems, 5th edition",
+        }
+    }
+
+    /// The colour it is marked with wherever it is named.
+    pub fn color(self) -> Color32 {
+        match self {
+            Book::Boylestad => Color32::from_rgb(96, 165, 250),
+            Book::Frenzel => Color32::from_rgb(52, 211, 153),
+            Book::Tomasi => Color32::from_rgb(244, 114, 182),
+        }
+    }
+}
+
+/// What stands for an application on its card.
+#[derive(Clone, Copy)]
+pub enum Hero {
+    Part(fn() -> PartKind),
+    Sign(Icon),
+}
+
+/// A thing to make, and the stages it is made in.
+pub struct Application {
+    pub id: &'static str,
+    pub title: &'static str,
+    /// What is asked for, as an engineer is asked.
+    pub brief: &'static str,
+    pub hero: Hero,
+    pub stages: &'static [Stage],
+}
+
+/// One stage of an application.
+pub struct Stage {
+    pub title: &'static str,
+    /// The idea it rests on.
+    pub idea: &'static str,
+    /// How it is solved.
+    pub method: &'static str,
+    /// The sums, with the numbers of this application: `{above|below}` is a fraction, `V_Z`
+    /// a letter with a small one after it.
+    pub sums: &'static [&'static str],
+    /// The sections of the books that teach it, by book and number.
+    pub books: &'static [(Book, &'static str)],
+    /// What there is in Kislap to do it with.
+    pub lesson: Option<&'static str>,
+    pub example: Option<&'static str>,
+    pub practice: Option<&'static str>,
+    pub radio: Option<&'static str>,
+    /// What Kislap has nothing for yet, said honestly.
+    pub lacks: Option<&'static str>,
+}
+
+const fn stage(
+    title: &'static str,
+    idea: &'static str,
+    method: &'static str,
+    sums: &'static [&'static str],
+    books: &'static [(Book, &'static str)],
+) -> Stage {
+    Stage {
+        title,
+        idea,
+        method,
+        sums,
+        books,
+        lesson: None,
+        example: None,
+        practice: None,
+        radio: None,
+        lacks: None,
+    }
+}
+
+impl Stage {
+    const fn watch(mut self, lesson: &'static str) -> Self {
+        self.lesson = Some(lesson);
+        self
+    }
+
+    const fn open(mut self, example: &'static str) -> Self {
+        self.example = Some(example);
+        self
+    }
+
+    const fn solve(mut self, practice: &'static str) -> Self {
+        self.practice = Some(practice);
+        self
+    }
+
+    const fn bench(mut self, exercise: &'static str) -> Self {
+        self.radio = Some(exercise);
+        self
+    }
+
+    const fn lacking(mut self, what: &'static str) -> Self {
+        self.lacks = Some(what);
+        self
+    }
+}
+
+use Book::{Boylestad as B, Frenzel as F, Tomasi as T};
+
+pub const APPLICATIONS: &[Application] = &[
+    Application {
+        id: "supply",
+        title: "A 5 V supply from the wall",
+        brief: "A sensor board needs a steady 5 V at 50 mA. You have a small transformer that gives 10 V at its peak, at the 60 Hz of the mains. Turn that AC into DC: let it through one way only, smooth it, and hold it at 5 V.",
+        hero: Hero::Part(|| PartKind::diode("1N4007")),
+        stages: &[
+            stage(
+                "One way only: the rectifier",
+                "A diode lets current through in one direction and keeps about 0.7 V for itself. Put in the way of AC, it passes the half of every wave that goes its way and stops the other half. What comes out never changes direction: it is DC already, though in bumps.",
+                "The peak of what comes out is the peak that went in, less the diode's 0.7 V. The average of a half wave is its peak over π.",
+                &["V_peak = 10 V − 0.7 V = 9.3 V", "V_average = {9.3 V|π} = 2.96 V"],
+                &[(B, "1.6"), (B, "2.6")],
+            )
+            .watch("d-uses")
+            .open("rectifier")
+            .solve("diode-series"),
+            stage(
+                "Fill the gaps: the capacitor",
+                "A capacitor after the diode is a tank. It fills at every peak and feeds the load while the diode is shut. The voltage no longer falls to nothing between the bumps: it sags a little and is topped up again. That sag is the ripple.",
+                "Between two peaks the load takes its current out of the capacitor. The ripple, from top to bottom, is that current over the frequency of the peaks times the capacitance.",
+                &[
+                    "I = {9.3 V|1 kΩ} = 9.3 mA",
+                    "V_ripple = {I|f × C} = {9.3 mA|60 Hz × 100 µF} = 1.55 V",
+                    "for 0.5 V: C = {9.3 mA|60 Hz × 0.5 V} = 310 µF, so 330 µF",
+                ],
+                &[(B, "15.2"), (B, "15.3"), (B, "B.2")],
+            )
+            .watch("c-uses")
+            .open("rectifier"),
+            stage(
+                "Both halves: the bridge",
+                "Four diodes in a bridge turn the lower half of the wave over instead of throwing it away. The peaks now come twice as often, so the capacitor has half as long to sag, and the ripple is half. The price is a second diode in the way.",
+                "Two diodes conduct at a time, so the peak is less by two diode voltages. The peaks come at twice the frequency of the mains.",
+                &["V_peak = 10 V − 2 × 0.7 V = 8.6 V", "V_ripple = {I|2 × f × C}: half as much"],
+                &[(B, "2.7")],
+            )
+            .watch("d-uses")
+            .lacking("The example has one diode. Build the bridge from four diodes of the parts list: it works."),
+            stage(
+                "Hold it at 5 V: the zener",
+                "A zener diode, put in backwards, lets nothing through until its voltage is reached, and then holds that voltage whatever the current. A resistor before it takes up the difference. The load, across the zener, sees 5.1 V while the input wanders.",
+                "The resistor must pass the current of the load and a little more for the zener, at the lowest the input gets. Then check the heat in both at the highest.",
+                &[
+                    "R = {8.1 V − 5.1 V|50 mA + 10 mA} = 50 Ω, so 47 Ω",
+                    "P_R = {(8.6 V − 5.1 V)^2|47 Ω} = 0.26 W: a half-watt resistor",
+                    "no load: P_Z = 74 mA × 5.1 V = 0.38 W: a 1 W zener",
+                ],
+                &[(B, "1.15"), (B, "2.11"), (B, "15.5")],
+            )
+            .watch("zener")
+            .solve("diode-zener"),
+            stage(
+                "Or one chip: the regulator",
+                "A regulator chip with three legs does what the zener and its resistor do, and far better: it measures its own output and corrects it. It needs the input to stay about 2 V above the output, and it turns the difference into heat.",
+                "The lowest point of the ripple must stay above the output plus what the chip needs. Its heat is the voltage it drops times the current.",
+                &["V_in ≥ 5 V + 2 V = 7 V, at the bottom of the ripple", "P = (8.6 V − 5 V) × 50 mA = 0.18 W"],
+                &[(B, "15.6")],
+            )
+            .watch("supply-kinds")
+            .lacking("There is no regulator chip in the parts list yet."),
+        ],
+    },
+    Application {
+        id: "mic-amp",
+        title: "A microphone amplifier",
+        brief: "A microphone gives a few thousandths of a volt. Make its signal ten times larger with one 2N3904 transistor on a 9 V battery, without bending its shape.",
+        hero: Hero::Part(|| PartKind::npn("2N3904")),
+        stages: &[
+            stage(
+                "Set the working point",
+                "A transistor can only follow a signal up and down if it rests in the middle: partly on, with room both ways. Where it rests with no signal is its working point. Two resistors set the base voltage, and the emitter resistor turns that into a current.",
+                "The divider sets the base. The emitter is 0.7 V below it. That voltage across the emitter resistor is the current, and the collector resistor drops the rest.",
+                &[
+                    "V_B = 9 V × {10 kΩ|47 kΩ + 10 kΩ} = 1.58 V",
+                    "I_C ≈ {1.58 V − 0.7 V|1 kΩ} = 0.88 mA",
+                    "V_C = 9 V − 0.88 mA × 4.7 kΩ = 4.9 V",
+                ],
+                &[(B, "4.2"), (B, "4.5")],
+            )
+            .watch("q-amp")
+            .solve("bjt-divider"),
+            stage(
+                "Why a divider, and not one resistor",
+                "One resistor from the supply to the base also sets a current, but that current is multiplied by the gain of the transistor, which differs from one transistor to the next by three times and more. The divider sets a voltage instead, and the gain hardly matters.",
+                "With fixed bias the collector current is the gain times the base current. Try it for a gain of 100 and of 300.",
+                &["I_C = β × {9 V − 0.7 V|R_B}", "β from 100 to 300: three times the current"],
+                &[(B, "4.3"), (B, "4.18")],
+            )
+            .watch("q-kinds")
+            .solve("bjt-fixed"),
+            stage(
+                "How much it amplifies",
+                "To a small signal the emitter looks like a small resistance, 26 mV over the current. The gain is the collector resistor over everything in the emitter's way. A capacitor across part of the emitter resistor takes that part out of the way for the signal only.",
+                "Work out the small resistance of the emitter. Then choose how much of the emitter resistor is left in the signal's way.",
+                &[
+                    "r_e = {26 mV|0.88 mA} = 29.6 Ω",
+                    "nothing bypassed: A_v = −{4.7 kΩ|29.6 Ω + 1 kΩ} = −4.6",
+                    "390 Ω left in: A_v = −{4.7 kΩ|29.6 Ω + 390 Ω} = −11",
+                ],
+                &[(B, "5.4"), (B, "5.6"), (B, "5.7")],
+            )
+            .watch("q-amp"),
+            stage(
+                "In and out: the capacitors",
+                "The microphone and whatever comes after must not disturb the working point, so each is joined through a capacitor: it lets the signal pass and stops the DC. With the resistance it works into, it sets the lowest note that gets through.",
+                "Find what the input sees: the two bias resistors and the transistor side by side. Then size the capacitor for the lowest frequency wanted.",
+                &[
+                    "Z_in = 47 kΩ ∥ 10 kΩ ∥ (200 × 420 Ω) = 7.5 kΩ",
+                    "C = {1|2π × 100 Hz × 7.5 kΩ} = 0.21 µF, so 1 µF",
+                ],
+                &[(B, "5.12"), (B, "9.7")],
+            )
+            .watch("c-uses")
+            .lacking("There is no example of this amplifier yet: build it from the parts list, with the generator as the microphone."),
+        ],
+    },
+    Application {
+        id: "street-light",
+        title: "A light that comes on at dusk",
+        brief: "Switch a lamp on by itself when it gets dark and off again in the morning, from a 9 V supply, with nothing to adjust but one resistor.",
+        hero: Hero::Part(|| PartKind::Sensor { sense: crate::doc::Sense::Light, level: 300.0 }),
+        stages: &[
+            stage(
+                "A resistor that light opens",
+                "A light-dependent resistor is a track of a material that conducts better the more light falls on it: hundreds of kilohms in the dark, under a thousand ohms in a bright room. It is the simplest light sensor there is.",
+                "Read its resistance at the light where the lamp should come on. Dusk is about 20 lux.",
+                &["300 lux, a bright room: 925 Ω", "20 lux, dusk: 6 kΩ"],
+                &[(B, "16.6")],
+            )
+            .watch("sensors")
+            .open("night"),
+            stage(
+                "From resistance to voltage",
+                "A circuit decides on a voltage, not on a resistance. Put the sensor in the lower half of a divider, and the voltage between the two follows the light: low when it is bright, rising as it gets dark.",
+                "The voltage is the supply times the lower resistance over both.",
+                &["bright: 9 V × {925 Ω|33 kΩ + 925 Ω} = 0.25 V", "dusk: rising towards 0.7 V"],
+                &[(B, "4.5")],
+            )
+            .watch("divider")
+            .solve("ohm-divider"),
+            stage(
+                "The transistor decides",
+                "A transistor is off until its base is about 0.65 V above its emitter, and then it conducts. Joined to the divider, it is the part that says dark or not dark. Used as a switch it is driven hard, with several times the base current it needs.",
+                "Give the base a fiftieth of the current of the lamp. The resistor above the sensor must supply it.",
+                &["I_B = {12 mA|50} = 0.24 mA", "R_1 = {9 V − 0.7 V|0.25 mA} = 33 kΩ"],
+                &[(B, "4.16")],
+            )
+            .watch("q-switch")
+            .solve("bjt-switch"),
+            stage(
+                "The lamp and its resistor",
+                "A white LED keeps about 3 V for itself, and the switched-on transistor 0.2 V. The resistor has what is left of the supply, and sets the current.",
+                "The resistor is the voltage left for it over the current wanted. Then take the next size that is sold.",
+                &["R = {9 V − 3.0 V − 0.2 V|15 mA} = 387 Ω, so 470 Ω", "I = {5.8 V|470 Ω} = 12 mA"],
+                &[(B, "1.16")],
+            )
+            .watch("night-light")
+            .solve("diode-led"),
+            stage(
+                "The same, decided by a program",
+                "A microcontroller can read the divider as a number and decide in software. Then the threshold is a number in a program, the light can fade in, and it can wait a minute before it believes the dark.",
+                "The converter turns 0 to 5 V into 0 to 1023. Work out the number at which to switch.",
+                &["reading = {V|5 V} × 1023", "0.7 V reads as 143"],
+                &[(F, "7-3")],
+            )
+            .watch("night-code")
+            .open("dusk"),
+        ],
+    },
+    Application {
+        id: "thermostat",
+        title: "A fan that starts at 40 °C",
+        brief: "Switch a small fan on when the air gets warmer than 40 °C, and off when it has cooled, with a 10 kΩ thermistor and an op-amp on a 5 V supply.",
+        hero: Hero::Part(|| PartKind::Sensor { sense: crate::doc::Sense::Heat, level: 25.0 }),
+        stages: &[
+            stage(
+                "Temperature into resistance",
+                "A thermistor of the usual kind loses resistance as it warms, steeply: about 4 % for every degree near room temperature. It is 10 kΩ at 25 °C.",
+                "Its resistance follows an exponential in one over the temperature, counted in kelvin, with a constant B from its datasheet.",
+                &["R = R_25 × e^x, x = B × ({1|T} − {1|298 K})", "at 40 °C: R = 10 kΩ × 0.53 = 5.3 kΩ"],
+                &[(B, "16.9")],
+            )
+            .watch("sensors")
+            .open("thermo"),
+            stage(
+                "Resistance into voltage",
+                "Under a fixed resistor of 10 kΩ, the thermistor makes a divider whose voltage falls as it warms. At 25 °C both are equal and the voltage is half the supply.",
+                "The supply times the thermistor over both.",
+                &["25 °C: 5 V × {10 kΩ|20 kΩ} = 2.5 V", "40 °C: 5 V × {5.3 kΩ|15.3 kΩ} = 1.73 V"],
+                &[(B, "4.5")],
+            )
+            .watch("thermometer")
+            .open("thermo"),
+            stage(
+                "The op-amp compares",
+                "An op-amp with no feedback is a comparator: its output goes to one rail when its plus input is the higher, and to the other when its minus input is. Give one input the sensor and the other a fixed 1.73 V, and the output says warmer or cooler than 40 °C.",
+                "Make the fixed voltage with a second divider. The sensor goes to the minus input, so that the output rises when the sensor's voltage falls.",
+                &["V_ref = 5 V × {5.3 kΩ|10 kΩ + 5.3 kΩ} = 1.73 V"],
+                &[(B, "10.4"), (B, "13.2")],
+            )
+            .watch("opamp-circuits")
+            .open("ir"),
+            stage(
+                "Not to chatter: a little feedback",
+                "Right at 40 °C the smallest noise would switch the fan on and off many times a second. A large resistor from the output back to the plus input moves the threshold a little each time the output changes, so that it has to come back by more than the noise.",
+                "The step is the swing of the output, divided between the feedback resistor and what the reference divider looks like from its middle.",
+                &[
+                    "R_ref = 10 kΩ ∥ 5.3 kΩ = 3.5 kΩ",
+                    "step = 5 V × {3.5 kΩ|1 MΩ + 3.5 kΩ} = 17 mV",
+                    "17 mV is about a third of a degree",
+                ],
+                &[(B, "13.2"), (B, "14.1")],
+            )
+            .watch("opamp")
+            .lacking("The infrared sensor example uses a comparator in this way. A thermostat of its own is still to be made."),
+            stage(
+                "Drive the fan",
+                "An op-amp gives a few milliamps and a fan takes a hundred and more, so the op-amp switches a MOSFET, and the MOSFET switches the fan. A fan is a coil: when it is switched off its current has to go somewhere, and a diode across it gives it the way.",
+                "A MOSFET for logic levels is fully on at 5 V. Its heat is the current squared times its on resistance.",
+                &["P = I^2 × R_on = (0.15 A)^2 × 0.025 Ω = 0.6 mW"],
+                &[(B, "6.8"), (B, "2.13")],
+            )
+            .watch("fet-kinds")
+            .solve("mos-switch"),
+        ],
+    },
+    Application {
+        id: "alarm",
+        title: "An alarm that sounds a note",
+        brief: "Make a buzzer sound a clear note of about 1 kHz from a 9 V battery, with two transistors and no chip. Then find how to change the note.",
+        hero: Hero::Part(|| PartKind::Buzzer { active: false, smd: false }),
+        stages: &[
+            stage(
+                "Two switches that take turns",
+                "Two transistor switches, each joined to the base of the other through a capacitor, cannot both stay on. One switches the other off for as long as its capacitor takes to charge through a resistor, and then they change places, for ever.",
+                "Each half lasts 0.69 times its resistor times its capacitor.",
+                &["t = 0.69 × R × C"],
+                &[(B, "4.16"), (B, "14.5")],
+            )
+            .watch("tone")
+            .open("blinker"),
+            stage(
+                "Set the note",
+                "A whole wave is two halves. Slow, with large capacitors, the circuit blinks two lights. A thousand times faster, with small ones, it makes a note.",
+                "The frequency is one over both halves together.",
+                &["t = 0.69 × 10 kΩ × 68 nF = 0.47 ms", "f = {1|2 × 0.47 ms} = 1.06 kHz"],
+                &[(B, "14.5")],
+            )
+            .watch("tone")
+            .open("tone"),
+            stage(
+                "Choose the buzzer, and protect it",
+                "A passive buzzer is a small speaker: it sounds at whatever it is driven with, which is what this circuit needs. Its coil is only 42 Ω, so a resistor in series keeps the current near the 30 mA it is made for.",
+                "The current is what is left of the supply over the coil and the resistor together.",
+                &["I = {9 V − 0.2 V|42 Ω + 220 Ω} = 34 mA"],
+                &[(B, "4.19")],
+            )
+            .watch("buzzer-pick")
+            .open("tone"),
+            stage(
+                "The same from one chip: the 555",
+                "A timer chip holds the two switches, and three parts round it set the note. It is what most alarms are made with.",
+                "Its frequency is 1.44 over the capacitor times one resistor plus twice the other.",
+                &["f = {1.44|(R_A + 2 R_B) × C}", "f = {1.44|(1 kΩ + 13.6 kΩ) × 100 nF} = 986 Hz"],
+                &[(B, "13.4")],
+            )
+            .watch("buzzer-kinds")
+            .lacking("There is no 555 in the parts list yet."),
+            stage(
+                "Or from a program",
+                "A microcontroller makes the note with one line: it switches a pin on and off a thousand times a second. The pin cannot drive the coil itself, so a transistor does.",
+                "The base resistor is what is left of the pin's 5 V over the base current.",
+                &["R_B = {5 V − 0.7 V|5.7 mA} = 754 Ω, so 680 Ω"],
+                &[(B, "4.16")],
+            )
+            .watch("buzzer-pick")
+            .open("bell"),
+        ],
+    },
+    Application {
+        id: "motor",
+        title: "Switch a motor from a pin",
+        brief: "A pin of a microcontroller gives 5 V and 20 mA at most. Switch a 12 V motor that takes half an ampere, and then set its speed.",
+        hero: Hero::Part(|| PartKind::nmos("IRLZ44N")),
+        stages: &[
+            stage(
+                "Why not straight from the pin",
+                "Every part has limits, and a pin's are small: 5 V, and some 20 mA. The motor wants more than twice the voltage and twenty-five times the current. Something has to stand between them that the pin can command.",
+                "Compare what is wanted with what the pin may give.",
+                &["wanted: 12 V × 0.5 A = 6 W", "a pin: 5 V × 20 mA = 0.1 W"],
+                &[(B, "3.7")],
+            )
+            .watch("pins"),
+            stage(
+                "A transistor switch, and what it costs",
+                "A bipolar transistor switches the half ampere, but it has to be given a tenth of that into its base to be fully on. That is 50 mA: more than the pin can give. Two transistors, one driving the other, would do it.",
+                "For a switch, take the collector current over ten for the base current.",
+                &["I_B = {0.5 A|10} = 50 mA: too much for a pin"],
+                &[(B, "4.16"), (B, "5.17")],
+            )
+            .watch("q-switch")
+            .solve("bjt-switch"),
+            stage(
+                "The MOSFET: a switch that asks for nothing",
+                "A MOSFET is switched by a voltage on its gate and takes no current to stay on. One made for logic levels is fully on at 5 V and is then a resistance of a few hundredths of an ohm.",
+                "Its voltage and its heat follow from that small resistance.",
+                &["V_DS = 0.5 A × 0.025 Ω = 12.5 mV", "P = (0.5 A)^2 × 0.025 Ω = 6 mW"],
+                &[(B, "6.8"), (B, "7.8")],
+            )
+            .watch("fet-kinds")
+            .solve("mos-switch"),
+            stage(
+                "Protect it: the diode across the motor",
+                "A motor is a coil, and the current in a coil cannot stop at once. Switched off, it drives its voltage up until something gives way. A diode across the motor, backwards to the supply, lets that current run out harmlessly.",
+                "The diode must stand the supply voltage backwards and the motor's current forwards.",
+                &["a 1N4007: 1000 V backwards, 1 A forwards"],
+                &[(B, "2.13")],
+            )
+            .watch("d-uses"),
+            stage(
+                "Its speed: switching fast",
+                "Switched on and off many times a second, the motor sees the average: on for half the time, it runs as if on half the voltage. That is pulse-width modulation, and one line of a program does it.",
+                "The average is the supply times the share of the time it is on.",
+                &["V_average = 12 V × {64|255} = 3 V", "analogWrite(pin, 64)"],
+                &[(F, "7-4")],
+            )
+            .watch("pwm-adc")
+            .open("knob"),
+        ],
+    },
+    Application {
+        id: "lora-reach",
+        title: "How far will my LoRa link reach?",
+        brief: "Two LoRa modules send at 915 MHz with 14 dBm into small antennas. Will one hear the other across two kilometres of open field, and with how much to spare?",
+        hero: Hero::Sign(Icon::Antenna),
+        stages: &[
+            stage(
+                "Count in decibels",
+                "The power that is sent and the power that arrives are millions of times apart. Decibels turn those ratios into numbers that are added and taken away. A power measured against one milliwatt is written dBm.",
+                "Ten times the power is 10 dB more. Twice is 3 dB more.",
+                &["14 dBm = 10 dBm + 3 dB + 1 dB", "= 10 mW × 2 × 1.26 = 25 mW"],
+                &[(F, "2-1"), (T, "1-2")],
+            )
+            .watch("db"),
+            stage(
+                "What space takes",
+                "A wave spreads as it travels, like the skin of a balloon that is blown up: the same power over an ever larger sphere. That thinning out is the loss of the path, and it grows with the distance and with the frequency.",
+                "With the frequency in megahertz and the distance in kilometres:",
+                &["loss = 32.4 + 20 log f + 20 log d", "= 32.4 + 59.2 + 6.0 = 97.6 dB"],
+                &[(T, "14-6"), (T, "14-11"), (F, "14-3")],
+            )
+            .watch("linkbudget"),
+            stage(
+                "Add it all up",
+                "A link budget is a sum: what is sent, plus what the two antennas gain, less what the path loses. What is left is what arrives at the receiver.",
+                "Everything in decibels, added in order.",
+                &["14 dBm + 2 dBi + 2 dBi − 97.6 dB = −79.6 dBm"],
+                &[(T, "24-12"), (F, "14-1")],
+            )
+            .watch("linkbudget")
+            .bench("lora"),
+            stage(
+                "How faint it may be",
+                "A receiver hears a signal only if it stands clear of the noise. Noise grows with the band the receiver listens to. LoRa spreads each bit over many chirps and so digs signals out from below the noise: 7.5 dB below it at spreading factor 7.",
+                "The noise of a band, with what the receiver adds; then how far under it LoRa can still hear.",
+                &[
+                    "noise = −174 dBm + 10 log 125 000 + 6 dB = −117 dBm",
+                    "it hears down to −117 − 7.5 = −124.5 dBm",
+                ],
+                &[(F, "9-5"), (T, "1-7")],
+            )
+            .watch("noise"),
+            stage(
+                "What is left over, and what eats it",
+                "What arrives, less the faintest that can be heard, is the margin. It is not spare: walls, trees, rain and the ground take from it, and so does the earth itself, which gets in the way of antennas that are low.",
+                "The margin is the difference. The horizon follows from the heights of the two antennas, in metres.",
+                &["margin = −79.6 dBm − (−124.5 dBm) = 45 dB", "horizon = 4.12 × (√(1.5) + √(1.5)) = 10 km"],
+                &[(T, "14-9"), (T, "14-12")],
+            )
+            .watch("propagation")
+            .bench("lora"),
+        ],
+    },
+    Application {
+        id: "board-antenna",
+        title: "An antenna for an ESP32 board",
+        brief: "A board with an ESP32-S3 needs an antenna for Wi-Fi at 2.4 GHz, drawn in its own copper so that it costs nothing, and matched to what the chip wants to see.",
+        hero: Hero::Sign(Icon::Chip),
+        stages: &[
+            stage(
+                "How long a wave is",
+                "A radio wave travels at the speed of light. How far it gets in one swing is its wavelength, and an antenna is cut to a part of that: a quarter of a wave is the shortest that works well.",
+                "The wavelength is the speed of light over the frequency.",
+                &["λ = {299 792|2440 MHz} = 122.9 mm", "{λ|4} = 30.7 mm"],
+                &[(T, "14-2"), (T, "15-2"), (F, "14-1")],
+            )
+            .watch("wave"),
+            stage(
+                "A quarter wave in copper",
+                "Along copper that lies on a board a wave runs slower than in air, so the antenna is shorter still. Laid down along the edge of the ground and joined to it at one end, it is the inverted F that most small boards have.",
+                "Shorten the quarter wave by the factor of the board, then share it between the part that stands up and the arm.",
+                &["30.7 mm × 0.78 = 24.0 mm", "arm = 24.0 mm − 5.5 mm = 18.4 mm"],
+                &[(T, "15-13"), (T, "12-14"), (F, "14-2")],
+            )
+            .watch("board-antenna"),
+            stage(
+                "What the chip sees",
+                "At its feed the antenna is not the 35 Ω the chip wants: here it is 28 − j22 Ω. Part of the power the chip sends comes straight back. How much is the reflection coefficient, and from it follows the standing-wave ratio.",
+                "The reflection is the difference of the two impedances over their sum. Its size, squared, is the share of the power that comes back.",
+                &[
+                    "Γ = {Z − Z_0|Z + Z_0} = {−7 − j22|63 − j22}",
+                    "|Γ| = {23.1|66.7} = 0.35, so 12 % comes back",
+                    "SWR = {1 + 0.35|1 − 0.35} = 2.06",
+                ],
+                &[(T, "12-10"), (T, "12-11"), (F, "13-2")],
+            )
+            .watch("gamma")
+            .bench("chip"),
+            stage(
+                "Match it with two parts",
+                "A capacitor to ground and a coil in series, both tiny, turn the antenna into exactly what the chip wants. On the Smith chart each part moves the dot along a circle, and two moves bring it to the middle.",
+                "Walk the dot to the circle that passes through the middle, then along that circle into the middle.",
+                &["0.93 pF to ground, then 2.34 nH in series", "after it: SWR 1.0, nothing comes back"],
+                &[(F, "13-4"), (F, "8-4")],
+            )
+            .watch("smith")
+            .bench("chip"),
+            stage(
+                "Parts that can be bought",
+                "Nobody sells 0.93 pF. Parts come in steps, and the match has to be made from the nearest of them. That is why a board always has three pads between the chip and the antenna: what is soldered there is found by trying.",
+                "Round each part to a size that is sold and see what the match has become.",
+                &["0.93 pF becomes 0.91 pF, 2.34 nH becomes 2.4 nH", "SWR 1.04: good enough"],
+                &[(F, "8-4")],
+            )
+            .watch("pcb-antenna")
+            .bench("drawer"),
+        ],
+    },
+    Application {
+        id: "am-station",
+        title: "A radio station, and the set that hears it",
+        brief: "Send a 1 kHz tone on a carrier of 600 kHz. Then build the simplest receiver that picks that station out from another at 1 MHz and gives the tone back.",
+        hero: Hero::Part(|| PartKind::FunctionGen {
+            shape: crate::doc::WaveShape::Am,
+            amplitude: 2.0,
+            offset: 0.0,
+            freq: 600e3,
+            duty: 0.5,
+            ohms: 50.0,
+            tone: 1000.0,
+            depth: 0.6,
+        }),
+        stages: &[
+            stage(
+                "Put the tone on the carrier",
+                "A carrier is a steady high frequency that travels well. In amplitude modulation the tone sets the height of the carrier: the tips of the fast wave trace out the slow one. How deeply is the modulation index.",
+                "The index is the size of the tone over the size of the carrier.",
+                &["m = {V_m|V_c} = 0.6: modulated 60 %"],
+                &[(F, "3-1"), (F, "3-2"), (T, "4-2")],
+            )
+            .watch("am")
+            .open("radio"),
+            stage(
+                "Seen by frequency: the sidebands",
+                "Looked at by frequency, the modulated carrier is three things: the carrier, and a copy of the tone on each side of it. The sidebands carry the message, and all of its power.",
+                "The sidebands lie one tone above and below the carrier. Their share of the power follows from the index.",
+                &["600 kHz ± 1 kHz: 599 kHz and 601 kHz", "bandwidth = 2 × 1 kHz = 2 kHz", "{m^2|2} = {0.36|2} = 18 % of the carrier's power"],
+                &[(F, "3-3"), (F, "3-4"), (T, "4-2")],
+            )
+            .watch("am"),
+            stage(
+                "Pick one station: the tuned circuit",
+                "A coil and a capacitor side by side ring at one frequency, as a bell does, and are all but a short circuit to every other. Turn the capacitor, and the frequency they ring at moves from one station to the next.",
+                "They ring where their two reactances are equal.",
+                &[
+                    "f = {1|2π √(L × C)}",
+                    "600 kHz with 220 µH: C = 320 pF",
+                    "1 MHz with 220 µH: C = 115 pF",
+                ],
+                &[(F, "2-2"), (T, "5-2")],
+            )
+            .watch("ex-radio")
+            .open("radio"),
+            stage(
+                "Get the tone back: the detector",
+                "A diode cuts off the lower half of the modulated carrier, and a small capacitor after it holds the tips. What is left follows the tips of the carrier: the tone. A germanium diode is used because it conducts from 0.2 V.",
+                "The capacitor and its load must be slow against the carrier and quick against the tone.",
+                &["carrier: 1.7 µs a wave. Tone: 1000 µs a wave", "R × C between the two: about 100 µs"],
+                &[(F, "4-3"), (T, "5-4")],
+            )
+            .watch("ex-radio")
+            .open("radio"),
+            stage(
+                "Why real sets do it differently",
+                "One tuned circuit lets the neighbours through as well. A real receiver shifts whatever station is wanted to one fixed frequency, where sharp filters and most of the gain are: the superheterodyne. It has one weakness, the image.",
+                "The oscillator runs above the station by the fixed frequency. The image lies twice that above the station.",
+                &["oscillator = 600 kHz + 455 kHz = 1055 kHz", "image = 600 kHz + 2 × 455 kHz = 1510 kHz"],
+                &[(F, "9-2"), (F, "9-4"), (T, "5-3")],
+            )
+            .watch("superhet"),
+            stage(
+                "And FM",
+                "In frequency modulation the tone moves the frequency of the carrier, and its height stays as it is. Noise, which is mostly a matter of height, can then be clipped off. The price is a far wider band.",
+                "The band it needs is twice the deviation and the highest tone together.",
+                &["B = 2 × (75 kHz + 15 kHz) = 180 kHz"],
+                &[(F, "5-1"), (F, "5-3"), (T, "7-10")],
+            )
+            .watch("fm"),
+        ],
+    },
+    Application {
+        id: "sensor-radio",
+        title: "Sensor readings by radio",
+        brief: "Send the temperature of a field to a house 500 m away once a minute, from a battery that should last more than a year.",
+        hero: Hero::Part(|| crate::examples::board("blink")),
+        stages: &[
+            stage(
+                "A number from the sensor",
+                "A radio sends numbers. The converter of a microcontroller measures a voltage as one of 1024 steps. That step is the finest change it can tell.",
+                "One step is the 5 V of its range over 1023. A reading is the voltage in such steps.",
+                &["one step = {5 V|1023} = 4.9 mV", "2.5 V reads as 512"],
+                &[(F, "7-3")],
+            )
+            .watch("pwm-adc")
+            .open("voltmeter"),
+            stage(
+                "Bits, and how fast they go",
+                "A reading of ten bits and a few more for an address and a check make a message of some tens of bits. How many bits go in a second is the bit rate. How many changes of the signal a second is the baud, and one change may carry several bits.",
+                "The bit rate is the baud times the bits carried by each change.",
+                &["bit rate = baud × bits a symbol", "LoRa, SF7: one chirp carries 7 bits"],
+                &[(T, "9-2"), (F, "11-2")],
+            )
+            .watch("digital"),
+            stage(
+                "Keying the carrier",
+                "Bits are put on a carrier by switching one thing about it: its height, its frequency or its phase. Switching the frequency stands up to noise better than switching the height, and is what most small radios do.",
+                "For frequency keying the band is twice the shift and the bit rate together.",
+                &["B = 2 × (Δf + f_bit)"],
+                &[(T, "9-3"), (T, "9-4"), (T, "9-5"), (F, "11-4")],
+            )
+            .watch("digital"),
+            stage(
+                "Spread it out: LoRa",
+                "LoRa sends each symbol as a chirp that sweeps the whole band. A higher spreading factor makes each chirp longer: slower, and heard from further away. For a reading a minute, slow is no loss.",
+                "The bit rate falls by nearly half for every step of the spreading factor.",
+                &[
+                    "bit rate = SF × {BW|2^SF} × {4|5}",
+                    "SF7: 7 × {125 kHz|128} × 0.8 = 5.5 kbit/s",
+                    "SF12: 12 × {125 kHz|4096} × 0.8 = 293 bit/s",
+                ],
+                &[(F, "11-5")],
+            )
+            .watch("lora-chirp")
+            .bench("lora"),
+            stage(
+                "Is what arrived right?",
+                "Noise can turn a bit over. A few extra bits, worked out from the message and sent with it, let the receiver see that. The simplest is one parity bit. A cyclic check of sixteen bits finds nearly every error there can be.",
+                "A parity bit makes the number of ones even. One bit turned over makes it odd, and is seen.",
+                &["1011 001 has four ones: parity bit 0"],
+                &[(F, "11-7"), (T, "22-5")],
+            )
+            .watch("digital")
+            .lacking("Kislap has no lesson on error checks yet."),
+            stage(
+                "A year on a battery",
+                "The radio draws 40 mA, but only for a tenth of a second in every minute. The rest of the time everything sleeps. What a battery lasts is decided by the average.",
+                "Average the current over a minute, then divide the capacity of the battery by it.",
+                &[
+                    "average = 40 mA × {0.1 s|60 s} + 0.01 mA = 0.077 mA",
+                    "{2000 mAh|0.077 mA} = 26 000 h: three years",
+                ],
+                &[(F, "21-8")],
+            )
+            .watch("supply-kinds"),
+        ],
+    },
+];
+
+/// A chapter of a book: its number as the book writes it, its title, and its sections by
+/// number and title.
+pub struct Chapter {
+    pub number: String,
+    pub title: String,
+    pub sections: Vec<(String, String)>,
+}
+
+/// A title as the books print it, without the marks the list of topics is written with.
+fn plain(title: &str) -> String {
+    title.replace("<sub>", "").replace("</sub>", "").replace('*', "")
+}
+
+/// The chapters and sections of the three books, read once from the list of topics.
+pub fn books() -> &'static [Vec<Chapter>; 3] {
+    static BOOKS: OnceLock<[Vec<Chapter>; 3]> = OnceLock::new();
+    BOOKS.get_or_init(|| {
+        let mut books: [Vec<Chapter>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+        let mut book = None;
+        for line in include_str!("../../../docs/books/07-book-topics.md").lines() {
+            if let Some(rest) = line.strip_prefix("## ") {
+                // "1. Boylestad and Nashelsky, ..." begins the first book.
+                book = rest
+                    .split_once(". ")
+                    .and_then(|(number, _)| number.parse::<usize>().ok())
+                    .filter(|number| (1..=3).contains(number))
+                    .map(|number| number - 1);
+            } else if let (Some(rest), Some(book)) = (line.strip_prefix("### "), book) {
+                let heading = rest.split(" · ").next().unwrap_or(rest);
+                let (number, title) = heading.split_once(": ").unwrap_or(("", heading));
+                books[book].push(Chapter {
+                    number: number.replace("Chapter ", "").replace("Appendix ", ""),
+                    title: plain(title),
+                    sections: Vec::new(),
+                });
+            } else if let (Some(rest), Some(book)) = (line.strip_prefix("- "), book) {
+                // A section: its number, a space, its title.
+                let Some((number, title)) = rest.split_once(' ') else {
+                    continue;
+                };
+                let numbered = number.contains(['.', '-']) && number.chars().next().is_some_and(char::is_alphanumeric);
+                if let (true, Some(chapter)) = (numbered, books[book].last_mut()) {
+                    chapter.sections.push((number.to_owned(), plain(title)));
+                }
+            }
+        }
+        books
+    })
+}
+
+fn shelf_of(book: Book) -> &'static [Chapter] {
+    &books()[Book::ALL.iter().position(|other| *other == book).unwrap_or(0)]
+}
+
+/// The title of a section of a book, by its number.
+pub fn section_title(book: Book, number: &str) -> Option<&'static str> {
+    shelf_of(book)
+        .iter()
+        .flat_map(|chapter| &chapter.sections)
+        .find(|(other, _)| other == number)
+        .map(|(_, title)| title.as_str())
+}
+
+/// The stages that put a section to use: the application and the stage, counted from 0.
+pub fn used_by(book: Book, number: &str) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    for (index, application) in APPLICATIONS.iter().enumerate() {
+        for (step, stage) in application.stages.iter().enumerate() {
+            if stage.books.iter().any(|(other, section)| *other == book && *section == number) {
+                found.push((index, step));
+            }
+        }
+    }
+    found
+}
+
+/// How many sections a book has, and how many of them the applications put to use.
+pub fn coverage(book: Book) -> (usize, usize) {
+    let all: Vec<&(String, String)> = shelf_of(book).iter().flat_map(|chapter| &chapter.sections).collect();
+    let used = all.iter().filter(|(number, _)| !used_by(book, number).is_empty()).count();
+    (all.len(), used)
+}
+
+/// What the page of applications shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Showing {
+    /// The applications, as cards.
+    All,
+    /// One of them, and the stage of it that is open.
+    One(usize, usize),
+    /// The three books, and which of them.
+    Books(usize),
+}
+
+impl Default for Showing {
+    fn default() -> Self {
+        Showing::All
+    }
+}
+
+/// What a stage of an application offers to do in Kislap, when it is pressed.
+enum Doing {
+    Watch(usize),
+    Open(usize),
+    Solve(usize),
+    Bench(usize),
+    Antenna,
+}
+
+/// The picture of an application: a part of its circuit, or a sign.
+fn hero(painter: &egui::Painter, area: Rect, hero: Hero, lit: bool) {
+    match hero {
+        Hero::Part(make) => {
+            let style = PartStyle { hovered: lit, ..PartStyle::default() };
+            symbols::thumbnail(painter, area, &make(), style);
+        }
+        Hero::Sign(icon) => icons::paint(
+            painter,
+            Rect::from_center_size(area.center(), egui::vec2(area.height().min(area.width()), area.height().min(area.width()))),
+            icon,
+            if lit { Color32::WHITE } else { theme::TEXT },
+        ),
+    }
+}
+
+/// A book named: a dot of its colour and its name.
+fn book_tag(ui: &mut Ui, book: Book) {
+    let words = ui.painter().layout_no_wrap(book.name().to_owned(), theme::body(10.5), theme::TEXT_DIM);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(words.size().x + 14.0, 16.0), Sense::hover());
+    ui.painter().circle_filled(Pos2::new(rect.left() + 4.0, rect.center().y), 3.2, book.color());
+    ui.painter().galley(Pos2::new(rect.left() + 12.0, (rect.center().y - 0.5 * words.size().y).round()), words, theme::TEXT_DIM);
+}
+
+/// An application as a card: its picture, its name, what is asked, how many stages it has
+/// and which books it draws on. `done` is how many of its stages have been ticked.
+fn application_card(ui: &mut Ui, application: &Application, width: f32, done: usize) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 158.0), Sense::click());
+    if !ui.is_rect_visible(rect) {
+        return response;
+    }
+    let hover = ui.ctx().animate_bool(response.id, response.hovered());
+    let press = ui.ctx().animate_bool_with_time(response.id.with("press"), response.is_pointer_button_down_on(), 0.08);
+    let rect = rect.shrink(1.5 * press);
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, 14.0, theme::mix(theme::PANEL, theme::PANEL_RAISED, hover));
+    painter.rect_stroke(rect, 14.0, Stroke::new(1.0, theme::mix(theme::BORDER, theme::TEXT_FAINT, hover)), egui::StrokeKind::Inside);
+    let tile = Rect::from_min_size(rect.min + egui::vec2(14.0, 14.0), egui::vec2(64.0, 52.0));
+    painter.rect_filled(tile, 10.0, theme::mix(theme::PANEL_RAISED, theme::PANEL_HOVER, hover));
+    hero(&painter, tile.shrink2(egui::vec2(9.0, 10.0)), application.hero, response.hovered());
+    let left = tile.right() + 12.0;
+    let title = painter.layout(application.title.to_owned(), theme::heading(15.5), Color32::WHITE, rect.right() - 12.0 - left);
+    painter.galley(Pos2::new(left, rect.top() + 14.0), title, Color32::WHITE);
+    let mut job = egui::text::LayoutJob::simple(application.brief.to_owned(), theme::body(11.5), theme::TEXT_DIM, rect.width() - 28.0);
+    job.wrap.max_rows = 3;
+    job.wrap.overflow_character = Some('…');
+    let brief = painter.layout_job(job);
+    painter.galley(Pos2::new(rect.left() + 14.0, rect.top() + 76.0), brief, theme::TEXT_DIM);
+    // Its foot: how many stages, which books, and how far it has been done.
+    let foot = rect.bottom() - 17.0;
+    let stages = application.stages.len();
+    painter.text(
+        Pos2::new(rect.left() + 14.0, foot),
+        Align2::LEFT_CENTER,
+        if done > 0 { format!("{done} of {stages} stages done") } else { format!("{stages} stages") },
+        theme::medium(11.0),
+        if done == stages { theme::GREEN } else { theme::TEXT },
+    );
+    let mut x = rect.right() - 14.0;
+    for book in Book::ALL.iter().rev() {
+        if application.stages.iter().any(|stage| stage.books.iter().any(|(other, _)| other == book)) {
+            let words = painter.layout_no_wrap(book.name().to_owned(), theme::body(10.5), theme::TEXT_DIM);
+            x -= words.size().x;
+            painter.galley(Pos2::new(x, foot - 0.5 * words.size().y), words, theme::TEXT_DIM);
+            x -= 8.0;
+            painter.circle_filled(Pos2::new(x + 2.0, foot), 3.0, book.color());
+            x -= 10.0;
+        }
+    }
+    // How far along, as a line along the foot.
+    if done > 0 {
+        let share = done as f32 / stages as f32;
+        painter.line_segment(
+            [Pos2::new(rect.left() + 14.0, rect.bottom() - 4.0), Pos2::new(rect.left() + 14.0 + (rect.width() - 28.0) * share, rect.bottom() - 4.0)],
+            Stroke::new(2.0, theme::GREEN),
+        );
+    }
+    response
+}
+
+/// Something to do in Kislap, as a line to press: its sign, what it is, and its name.
+fn doing_row(ui: &mut Ui, icon: Icon, lead: &str, name: &str) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let hover = ui.ctx().animate_bool(response.id, response.hovered());
+        let painter = ui.painter().with_clip_rect(rect);
+        painter.rect_filled(rect, 10.0, theme::mix(theme::PANEL_RAISED, theme::PANEL_HOVER, hover));
+        let disc = Pos2::new(rect.left() + 21.0, rect.center().y);
+        painter.circle_filled(disc, 12.0, theme::mix(Color32::WHITE, theme::GOLD, hover));
+        icons::paint(&painter, Rect::from_center_size(disc, egui::vec2(11.0, 11.0)), icon, theme::CANVAS);
+        painter.text(Pos2::new(rect.left() + 42.0, rect.top() + 6.0), Align2::LEFT_TOP, lead, theme::body(10.5), theme::TEXT_DIM);
+        let mut job = egui::text::LayoutJob::simple_singleline(name.to_owned(), theme::medium(12.5), Color32::WHITE);
+        job.wrap = egui::text::TextWrapping {
+            max_width: rect.right() - 12.0 - (rect.left() + 42.0),
+            max_rows: 1,
+            break_anywhere: false,
+            overflow_character: Some('…'),
+        };
+        let words = painter.layout_job(job);
+        painter.galley(Pos2::new(rect.left() + 42.0, rect.top() + 19.0), words, Color32::WHITE);
+    }
+    response
+}
+
+impl App {
+    /// The Apply button in the top bar: it opens the page of applications.
+    pub(crate) fn apply_menu(&mut self, ui: &mut Ui) {
+        let label = "Apply";
+        let width = icons::labelled_width(ui.painter(), label);
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 28.0), Sense::click());
+        let hover = ui.ctx().animate_bool(response.id, response.hovered() || self.apply_open);
+        let press = ui.ctx().animate_bool_with_time(response.id.with("press"), response.is_pointer_button_down_on(), 0.08);
+        let shown = rect.shrink(press);
+        ui.painter().rect_filled(shown, 7.0, theme::mix(theme::PANEL_RAISED, theme::PANEL_HOVER, hover));
+        icons::labelled(ui.painter(), shown, Icon::Target, label, Color32::WHITE);
+        self.spot("apply", rect);
+        if response
+            .on_hover_text("Real things to design, a stage at a time, with the chapters of the books each stage uses")
+            .clicked()
+        {
+            self.apply_open = !self.apply_open;
+            self.watch_open = false;
+        }
+    }
+
+    /// The page of applications: all of them as cards, one of them stage by stage, or the
+    /// three books with what of them is put to use.
+    pub(crate) fn apply_page(&mut self, ctx: &egui::Context) {
+        if !self.apply_open {
+            return;
+        }
+        // As the page of lessons does, it gives way to anything else pressed in the top bar.
+        let pressed = ctx.input(|input| input.pointer.any_pressed().then(|| input.pointer.interact_pos()).flatten());
+        if let (Some(at), Some(top)) = (pressed, self.spot_rect("top")) {
+            let own = self.spot_rect("apply").is_some_and(|button| button.contains(at));
+            if top.contains(at) && !own {
+                self.apply_open = false;
+                return;
+            }
+        }
+        let screen = ctx.screen_rect();
+        let clock = self.clock;
+        let mut showing = self.apply_showing;
+        let mut close = ctx.input(|input| input.key_pressed(egui::Key::Escape));
+        let mut doing: Option<Doing> = None;
+        let mut ticked: Option<String> = None;
+        let page = Rect::from_min_max(Pos2::new(screen.left(), screen.top() + 48.0), screen.max);
+        egui::Area::new(Id::new("apply page"))
+            .order(Order::Foreground)
+            .fixed_pos(page.min)
+            .show(ctx, |ui| {
+                ui.allocate_rect(page, Sense::click());
+                ui.painter().rect_filled(page, 0.0, theme::CANVAS);
+                let wide = (page.width() - 80.0).min(1120.0);
+                let inner = Rect::from_min_max(
+                    Pos2::new(page.center().x - 0.5 * wide, page.top() + 20.0),
+                    Pos2::new(page.center().x + 0.5 * wide, page.bottom() - 30.0),
+                );
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| {
+                    // The head of the page: Kisla, what the page is, and its two sides.
+                    ui.horizontal(|ui| {
+                        let (stage, _) = ui.allocate_exact_size(egui::vec2(52.0, 58.0), Sense::hover());
+                        let since = clock.rem_euclid(12.0);
+                        let act = if since < 3.0 { mascot::Act::Present } else { mascot::Act::Idle };
+                        mascot::draw(
+                            &ui.painter().with_clip_rect(stage.expand(8.0)),
+                            Pos2::new(stage.center().x, stage.bottom() + 4.0),
+                            2.0,
+                            &act.pose(since),
+                            1.0,
+                        );
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            ui.label(RichText::new("Apply it: real things to design").font(theme::heading_bold(28.0)).color(Color32::WHITE));
+                            let (all, used): (usize, usize) = Book::ALL
+                                .iter()
+                                .map(|book| coverage(*book))
+                                .fold((0, 0), |sum, (all, used)| (sum.0 + all, sum.1 + used));
+                            ui.label(
+                                RichText::new(format!(
+                                    "Each is solved a stage at a time: the idea, the sums, and where the three books teach it.  ·  {} applications, {used} of the books' {all} sections put to use",
+                                    APPLICATIONS.len()
+                                ))
+                                .font(theme::body(12.5))
+                                .color(theme::TEXT_DIM),
+                            );
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                            if icons::button(ui, Icon::Close, "Back to the bench (Esc)", false).clicked() {
+                                close = true;
+                            }
+                        });
+                    });
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        for (label, icon, on, to) in [
+                            ("The applications", Icon::Target, !matches!(showing, Showing::Books(_)), Showing::All),
+                            ("The three books", Icon::Book, matches!(showing, Showing::Books(_)), Showing::Books(0)),
+                        ] {
+                            let width = icons::labelled_width(ui.painter(), label);
+                            let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 30.0), Sense::click());
+                            let lit = ui.ctx().animate_bool(response.id, on);
+                            let hover = ui.ctx().animate_bool(response.id.with("hover"), response.hovered());
+                            ui.painter().rect_filled(rect, 15.0, theme::mix(theme::mix(theme::PANEL_RAISED, theme::PANEL_HOVER, hover), theme::TEXT, lit));
+                            icons::labelled(ui.painter(), rect, icon, label, theme::mix(theme::TEXT, theme::CANVAS, lit));
+                            // A lesson presses these by their names.
+                            let name = if matches!(to, Showing::All) { "apply-all" } else { "apply-books" };
+                            self.spot(name, rect);
+                            if response.clicked() && !on {
+                                showing = to;
+                            }
+                        }
+                        if let Showing::One(index, _) = showing {
+                            ui.add_space(10.0);
+                            ui.label(RichText::new("›").color(theme::TEXT_FAINT));
+                            ui.label(RichText::new(APPLICATIONS[index].title).font(theme::medium(12.5)).color(Color32::WHITE));
+                        }
+                    });
+                    ui.add_space(8.0);
+                    self.spot("apply-page", ui.available_rect_before_wrap());
+                    match showing {
+                        Showing::All => self.apply_all(ui, &mut showing, clock),
+                        Showing::One(index, step) => self.apply_one(ui, index, step, &mut showing, &mut doing, &mut ticked, clock),
+                        Showing::Books(book) => self.apply_books(ui, book, &mut showing, clock),
+                    }
+                });
+            });
+        self.apply_showing = showing;
+        if let Some(key) = ticked {
+            match self.settings.applied.iter().position(|other| *other == key) {
+                Some(at) => {
+                    self.settings.applied.remove(at);
+                }
+                None => {
+                    self.settings.applied.push(key);
+                    self.sound(crate::sound::Sound::Solved);
+                }
+            }
+            self.settings.save();
+        }
+        match doing {
+            Some(Doing::Watch(lesson)) => {
+                self.apply_open = false;
+                self.request(Leaving::Tour(lesson));
+            }
+            // A circuit of the Arcade Club, where nobody is signed in: the page stays, and
+            // the one where a member signs in opens over it.
+            Some(Doing::Open(example)) if !crate::edition::has_example(crate::examples::EXAMPLES[example].id) => self.load_example(example),
+            Some(Doing::Open(example)) => {
+                self.apply_open = false;
+                self.leave_radio();
+                self.request(Leaving::Example(example));
+            }
+            Some(Doing::Solve(problem)) => {
+                self.apply_open = false;
+                self.leave_radio();
+                self.request(Leaving::Practice(problem));
+            }
+            Some(Doing::Bench(exercise)) => {
+                self.apply_open = false;
+                self.open_radio(Some(exercise));
+            }
+            Some(Doing::Antenna) => {
+                self.apply_open = false;
+                self.home_open = false;
+                self.antenna = Some(crate::pcbant::Ask::default());
+            }
+            None => {
+                if close {
+                    // Esc goes back a step first: from an application to all of them.
+                    match self.apply_showing {
+                        Showing::One(..) => self.apply_showing = Showing::All,
+                        _ => self.apply_open = false,
+                    }
+                }
+            }
+        }
+    }
+
+    /// How many stages of an application have been ticked as done.
+    fn applied(&self, application: &Application) -> usize {
+        (0..application.stages.len())
+            .filter(|step| self.settings.applied.iter().any(|key| *key == format!("{}:{step}", application.id)))
+            .count()
+    }
+
+    /// All the applications, as cards.
+    fn apply_all(&mut self, ui: &mut Ui, showing: &mut Showing, clock: f64) {
+        scroll::plain_bar(ui);
+        let out = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let columns = ((ui.available_width() + 12.0) / 350.0).floor().clamp(1.0, 3.0);
+            let card = ((ui.available_width() - 12.0 * (columns - 1.0) - 14.0) / columns).floor();
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(12.0, 12.0);
+                for (index, application) in APPLICATIONS.iter().enumerate() {
+                    let done = self.applied(application);
+                    let response = application_card(ui, application, card, done);
+                    self.spot_in(ui, &format!("apply:{}", application.id), response.rect);
+                    if response.clicked() {
+                        *showing = Showing::One(index, 0);
+                        self.sound(crate::sound::Sound::Tick);
+                    }
+                }
+            });
+            ui.add_space(14.0);
+        });
+        scroll::more(ui, &out, theme::CANVAS, clock);
+    }
+
+    /// One application: what is asked and its stages on the left, the open stage on the right.
+    #[allow(clippy::too_many_arguments)]
+    fn apply_one(
+        &mut self,
+        ui: &mut Ui,
+        index: usize,
+        step: usize,
+        showing: &mut Showing,
+        doing: &mut Option<Doing>,
+        ticked: &mut Option<String>,
+        clock: f64,
+    ) {
+        let application = &APPLICATIONS[index];
+        let step = step.min(application.stages.len() - 1);
+        let stage = &application.stages[step];
+        let whole = ui.available_rect_before_wrap();
+        let left = Rect::from_min_max(whole.min, Pos2::new(whole.left() + 330.0, whole.bottom()));
+        let right = Rect::from_min_max(Pos2::new(left.right() + 26.0, whole.top()), whole.max);
+        ui.allocate_rect(whole, Sense::hover());
+        self.spot("apply-stages", left);
+        self.spot("apply-stage", right);
+
+        // On the left: what is asked, and the stages one under another.
+        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(left), |ui| {
+            scroll::plain_bar(ui);
+            egui::ScrollArea::vertical().id_salt("apply stages").auto_shrink([false, false]).show(ui, |ui| {
+                ui.set_max_width(ui.available_width() - 14.0);
+                ui.spacing_mut().item_spacing.y = 4.0;
+                egui::Frame::new().fill(theme::PANEL).corner_radius(12.0).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let (tile, _) = ui.allocate_exact_size(egui::vec2(46.0, 36.0), Sense::hover());
+                        ui.painter().rect_filled(tile, 8.0, theme::PANEL_RAISED);
+                        hero(&ui.painter().with_clip_rect(tile), tile.shrink2(egui::vec2(7.0, 7.0)), application.hero, true);
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            ui.label(RichText::new("What is asked").font(theme::body(11.0)).color(theme::GOLD));
+                            ui.label(RichText::new(application.title).font(theme::heading(15.0)).color(Color32::WHITE));
+                        });
+                    });
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(application.brief).font(theme::body(12.5)).line_height(Some(18.0)).color(theme::TEXT));
+                });
+                ui.add_space(8.0);
+                for (number, other) in application.stages.iter().enumerate() {
+                    let chosen = number == step;
+                    let done = self.settings.applied.iter().any(|key| *key == format!("{}:{number}", application.id));
+                    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 42.0), Sense::click());
+                    let hover = ui.ctx().animate_bool(response.id, response.hovered());
+                    let lit = ui.ctx().animate_bool(response.id.with("chosen"), chosen);
+                    let painter = ui.painter().with_clip_rect(rect.expand(2.0));
+                    painter.rect_filled(rect, 10.0, theme::mix(theme::with_alpha(theme::PANEL_RAISED, hover), theme::PANEL_RAISED, lit));
+                    painter.rect_stroke(rect, 10.0, Stroke::new(1.3, theme::with_alpha(theme::GOLD, lit)), egui::StrokeKind::Inside);
+                    // The line that joins one stage to the next.
+                    let disc = Pos2::new(rect.left() + 22.0, rect.center().y);
+                    if number + 1 < application.stages.len() {
+                        painter.line_segment([disc + egui::vec2(0.0, 11.0), disc + egui::vec2(0.0, 35.0)], Stroke::new(1.4, theme::BORDER));
+                    }
+                    if done {
+                        painter.circle_filled(disc, 10.0, theme::GREEN);
+                        icons::paint(&painter, Rect::from_center_size(disc, egui::vec2(10.0, 10.0)), Icon::Check, theme::CANVAS);
+                    } else {
+                        painter.circle_filled(disc, 10.0, theme::mix(theme::PANEL_HOVER, theme::GOLD, lit));
+                        painter.text(disc, Align2::CENTER_CENTER, (number + 1).to_string(), theme::mono_medium(11.0), theme::mix(theme::TEXT, theme::CANVAS, lit));
+                    }
+                    let mut job = egui::text::LayoutJob::simple_singleline(other.title.to_owned(), theme::medium(12.5), theme::mix(theme::TEXT_DIM, Color32::WHITE, lit.max(hover)));
+                    job.wrap = egui::text::TextWrapping {
+                        max_width: rect.right() - 10.0 - (rect.left() + 42.0),
+                        max_rows: 1,
+                        break_anywhere: false,
+                        overflow_character: Some('…'),
+                    };
+                    let words = painter.layout_job(job);
+                    painter.galley(Pos2::new(rect.left() + 42.0, rect.center().y - 0.5 * words.size().y), words, Color32::WHITE);
+                    if response.clicked() && !chosen {
+                        *showing = Showing::One(index, number);
+                        self.sound(crate::sound::Sound::Tick);
+                    }
+                }
+                ui.add_space(10.0);
+            });
+        });
+
+        // On the right: the stage that is open.
+        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(right), |ui| {
+            scroll::plain_bar(ui);
+            let out = egui::ScrollArea::vertical().id_salt(("apply stage", index, step)).auto_shrink([false, false]).show(ui, |ui| {
+                ui.set_max_width(ui.available_width() - 16.0);
+                ui.spacing_mut().item_spacing.y = 5.0;
+                ui.label(RichText::new(format!("Stage {} of {}", step + 1, application.stages.len())).font(theme::body(11.5)).color(theme::GOLD));
+                ui.label(RichText::new(stage.title).font(theme::heading_bold(24.0)).color(Color32::WHITE));
+                ui.add_space(4.0);
+                let heading = |ui: &mut Ui, icon: Icon, words: &str| {
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let (sign, _) = ui.allocate_exact_size(egui::vec2(14.0, 16.0), Sense::hover());
+                        icons::paint(ui.painter(), sign.shrink2(egui::vec2(0.0, 1.0)), icon, theme::TEXT_DIM);
+                        ui.label(RichText::new(words).font(theme::medium(12.5)).color(theme::TEXT_DIM));
+                    });
+                };
+                heading(ui, Icon::Hint, "The idea");
+                ui.label(RichText::new(stage.idea).font(theme::body(13.5)).line_height(Some(20.0)).color(theme::TEXT));
+                heading(ui, Icon::Formula, "How it is solved");
+                ui.label(RichText::new(stage.method).font(theme::body(13.0)).line_height(Some(19.0)).color(theme::TEXT));
+                if !stage.sums.is_empty() {
+                    egui::Frame::new().fill(theme::PANEL).corner_radius(12.0).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.spacing_mut().item_spacing.y = 9.0;
+                        // The sums come in one after the other when the stage is opened.
+                        let opened = ui.ctx().animate_bool_with_time(Id::new(("apply sums", index, step)), true, 0.25 * stage.sums.len() as f32 + 0.4);
+                        for (number, line) in stage.sums.iter().enumerate() {
+                            let there = (opened * (stage.sums.len() as f32 + 1.0) - number as f32).clamp(0.0, 1.0);
+                            let last = number + 1 == stage.sums.len();
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 12.0;
+                                let (disc, _) = ui.allocate_exact_size(egui::vec2(20.0, 22.0), Sense::hover());
+                                ui.painter().circle_filled(disc.center(), 9.5, theme::with_alpha(theme::PANEL_HOVER, there));
+                                ui.painter().text(disc.center(), Align2::CENTER_CENTER, (number + 1).to_string(), theme::mono_medium(10.5), theme::with_alpha(theme::GOLD, there));
+                                let ink = if last { theme::GOLD } else { Color32::WHITE };
+                                mathfmt::show(ui, &mathfmt::parse(line), 16.0, theme::with_alpha(ink, there));
+                            });
+                        }
+                    });
+                }
+                heading(ui, Icon::Book, "Where the books teach it");
+                for (book, number) in stage.books {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        book_tag(ui, *book);
+                        ui.label(RichText::new(*number).font(theme::mono_medium(12.0)).color(Color32::WHITE));
+                        ui.label(RichText::new(section_title(*book, number).unwrap_or("")).font(theme::body(12.5)).color(theme::TEXT));
+                    });
+                }
+                heading(ui, Icon::Play, "Do it in Kislap");
+                ui.spacing_mut().item_spacing.y = 5.0;
+                if let Some(lesson) = stage.lesson.and_then(crate::tour::lesson) {
+                    if doing_row(ui, Icon::Play, "Watch the lesson", crate::tour::TOURS[lesson].title).clicked() {
+                        *doing = Some(Doing::Watch(lesson));
+                    }
+                }
+                if let Some(example) = stage.example.and_then(|id| crate::examples::EXAMPLES.iter().position(|example| example.id == id)) {
+                    // A circuit of the Arcade Club says so to somebody who is not signed
+                    // in: its press leads to the page where a member signs in.
+                    let (sign, lead) = if crate::edition::has_example(crate::examples::EXAMPLES[example].id) {
+                        (Icon::Schematic, "Open the circuit, and try it")
+                    } else {
+                        (Icon::Lock, "Open the circuit: for members of the Arcade Club")
+                    };
+                    if doing_row(ui, sign, lead, crate::examples::EXAMPLES[example].name).clicked() {
+                        *doing = Some(Doing::Open(example));
+                    }
+                }
+                if let Some(problem) = stage.practice.and_then(|id| crate::practice::PROBLEMS.iter().position(|problem| problem.id == id)) {
+                    if doing_row(ui, Icon::Target, "Solve one like it yourself", crate::practice::PROBLEMS[problem].title).clicked() {
+                        *doing = Some(Doing::Solve(problem));
+                    }
+                }
+                if let Some(exercise) = stage.radio.and_then(|id| crate::radio::LESSONS.iter().position(|lesson| lesson.id == id)) {
+                    if doing_row(ui, Icon::Antenna, "Do it on the radio bench", crate::radio::LESSONS[exercise].title).clicked() {
+                        *doing = Some(Doing::Bench(exercise));
+                    }
+                }
+                if stage.lesson == Some("board-antenna") && doing_row(ui, Icon::Chip, "Draw it, and save it for KiCad", "Design an antenna for a board").clicked() {
+                    *doing = Some(Doing::Antenna);
+                }
+                if let Some(lacks) = stage.lacks {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        let (sign, _) = ui.allocate_exact_size(egui::vec2(14.0, 18.0), Sense::hover());
+                        icons::paint(ui.painter(), sign.shrink2(egui::vec2(0.0, 2.0)), Icon::Hint, theme::TEXT_FAINT);
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(lacks).font(theme::body(12.0)).line_height(Some(17.0)).color(theme::TEXT_DIM));
+                        });
+                    });
+                }
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    let key = format!("{}:{step}", application.id);
+                    let done = self.settings.applied.iter().any(|other| *other == key);
+                    let tick = egui::Button::new(
+                        RichText::new(if done { "Done. Tick it off again" } else { "I have done this stage" })
+                            .font(theme::medium(12.5))
+                            .color(if done { theme::TEXT } else { theme::CANVAS }),
+                    )
+                    .fill(if done { theme::PANEL_RAISED } else { theme::GREEN })
+                    .min_size(egui::vec2(0.0, 32.0));
+                    if ui.add(tick).clicked() {
+                        *ticked = Some(key);
+                    }
+                    if step + 1 < application.stages.len() {
+                        let onward = egui::Button::new(RichText::new("The next stage  ›").font(theme::medium(12.5))).min_size(egui::vec2(0.0, 32.0));
+                        if ui.add(onward).clicked() {
+                            *showing = Showing::One(index, step + 1);
+                        }
+                    } else {
+                        let back = egui::Button::new(RichText::new("All the applications").font(theme::medium(12.5))).min_size(egui::vec2(0.0, 32.0));
+                        if ui.add(back).clicked() {
+                            *showing = Showing::All;
+                        }
+                    }
+                });
+                ui.add_space(18.0);
+            });
+            scroll::more(ui, &out, theme::CANVAS, clock);
+        });
+    }
+
+    /// The three books: their chapters and sections, and which of them the applications
+    /// put to use. What is not used is listed all the same: it shows what is still to come.
+    fn apply_books(&mut self, ui: &mut Ui, book: usize, showing: &mut Showing, clock: f64) {
+        let book = book.min(2);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            for (index, entry) in Book::ALL.iter().enumerate() {
+                let (all, used) = coverage(*entry);
+                let on = index == book;
+                let (rect, response) = ui.allocate_exact_size(egui::vec2(((ui.available_width() + 8.0) / (3 - index) as f32 - 8.0).min(366.0), 58.0), Sense::click());
+                let hover = ui.ctx().animate_bool(response.id, response.hovered());
+                let lit = ui.ctx().animate_bool(response.id.with("on"), on);
+                let painter = ui.painter().with_clip_rect(rect);
+                painter.rect_filled(rect, 12.0, theme::mix(theme::PANEL, theme::PANEL_RAISED, hover.max(lit)));
+                painter.rect_stroke(rect, 12.0, Stroke::new(1.3, theme::with_alpha(entry.color(), 0.25 + 0.75 * lit)), egui::StrokeKind::Inside);
+                painter.circle_filled(rect.min + egui::vec2(16.0, 18.0), 4.5, entry.color());
+                painter.text(rect.min + egui::vec2(28.0, 9.0), Align2::LEFT_TOP, entry.name(), theme::heading(15.0), Color32::WHITE);
+                let mut job = egui::text::LayoutJob::simple_singleline(entry.title().to_owned(), theme::body(10.5), theme::TEXT_DIM);
+                job.wrap = egui::text::TextWrapping {
+                    max_width: rect.width() - 150.0,
+                    max_rows: 1,
+                    break_anywhere: false,
+                    overflow_character: Some('…'),
+                };
+                let words = painter.layout_job(job);
+                painter.galley(rect.min + egui::vec2(28.0, 31.0), words, theme::TEXT_DIM);
+                // How much of it is put to use: a bar, and the count.
+                let bar = Rect::from_min_size(Pos2::new(rect.right() - 112.0, rect.top() + 14.0), egui::vec2(98.0, 5.0));
+                painter.rect_filled(bar, 2.5, theme::PANEL_HOVER);
+                let share = if all > 0 { used as f32 / all as f32 } else { 0.0 };
+                painter.rect_filled(Rect::from_min_size(bar.min, egui::vec2(bar.width() * share, bar.height())), 2.5, entry.color());
+                painter.text(Pos2::new(bar.right(), bar.bottom() + 6.0), Align2::RIGHT_TOP, format!("{used} of {all} sections"), theme::body(10.5), theme::TEXT_DIM);
+                if response.clicked() && !on {
+                    *showing = Showing::Books(index);
+                }
+            }
+        });
+        ui.add_space(8.0);
+        let entry = Book::ALL[book];
+        scroll::plain_bar(ui);
+        let out = egui::ScrollArea::vertical().id_salt(("apply book", book)).auto_shrink([false, false]).show(ui, |ui| {
+            ui.set_max_width(ui.available_width() - 16.0);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for chapter in shelf_of(entry) {
+                ui.add_space(12.0);
+                let used = chapter.sections.iter().filter(|(number, _)| !used_by(entry, number).is_empty()).count();
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    ui.label(RichText::new(&chapter.number).font(theme::mono_medium(15.0)).color(entry.color()));
+                    ui.label(RichText::new(&chapter.title).font(theme::heading(16.0)).color(Color32::WHITE));
+                    ui.label(
+                        RichText::new(if used == 0 { "not put to use yet".to_owned() } else { format!("{used} of {} put to use", chapter.sections.len()) })
+                            .font(theme::body(11.0))
+                            .color(if used == 0 { theme::TEXT_FAINT } else { theme::GREEN }),
+                    );
+                });
+                ui.add_space(3.0);
+                for (number, title) in &chapter.sections {
+                    let users = used_by(entry, number);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        ui.add_space(6.0);
+                        let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 18.0), Sense::hover());
+                        if users.is_empty() {
+                            ui.painter().circle_stroke(dot.center(), 3.0, Stroke::new(1.0, theme::TEXT_FAINT));
+                        } else {
+                            ui.painter().circle_filled(dot.center(), 3.6, theme::GREEN);
+                        }
+                        ui.add_sized(
+                            [46.0, 18.0],
+                            egui::Label::new(RichText::new(number).font(theme::mono(11.5)).color(if users.is_empty() { theme::TEXT_FAINT } else { theme::TEXT })),
+                        );
+                        ui.label(RichText::new(title).font(theme::body(12.5)).color(if users.is_empty() { theme::TEXT_DIM } else { Color32::WHITE }));
+                        // What puts it to use: a press goes there.
+                        for (application, step) in users {
+                            let name = format!("{}  ·  stage {}", APPLICATIONS[application].title, step + 1);
+                            let chip = egui::Button::new(RichText::new(name).font(theme::body(10.5)).color(theme::TEXT)).fill(theme::PANEL_RAISED).corner_radius(9.0);
+                            if ui.add(chip).on_hover_text(APPLICATIONS[application].stages[step].title).clicked() {
+                                *showing = Showing::One(application, step);
+                            }
+                        }
+                    });
+                }
+            }
+            ui.add_space(16.0);
+        });
+        scroll::more(ui, &out, theme::CANVAS, clock);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_books_are_read_whole() {
+        // 17 chapters and two appendices with numbered sections; 22 chapters and the one
+        // that is not in the printed edition; 26 chapters.
+        let counts: Vec<usize> = Book::ALL.iter().map(|book| coverage(*book).0).collect();
+        assert_eq!(counts, [255, 122, 306]);
+        assert_eq!(section_title(Book::Boylestad, "2.6"), Some("Sinusoidal Inputs; Half-Wave Rectification"));
+        assert_eq!(section_title(Book::Frenzel, "13-4"), Some("The Smith Chart"));
+        assert_eq!(section_title(Book::Tomasi, "14-11"), Some("Free-Space Path Loss"));
+        // The marks of the list are not in the titles.
+        assert_eq!(section_title(Book::Boylestad, "5.4"), Some("The re Transistor Model"));
+    }
+
+    #[test]
+    fn every_stage_names_what_there_is() {
+        assert!(APPLICATIONS.len() >= 10);
+        for (index, application) in APPLICATIONS.iter().enumerate() {
+            assert!(APPLICATIONS[..index].iter().all(|other| other.id != application.id), "{}", application.id);
+            assert!(application.stages.len() >= 4, "{} has too few stages", application.id);
+            assert!(application.brief.len() > 80, "{}", application.id);
+            for (step, stage) in application.stages.iter().enumerate() {
+                let here = format!("{}, stage {}", application.id, step + 1);
+                assert!(!stage.books.is_empty(), "{here} names no section of a book");
+                for (book, number) in stage.books {
+                    assert!(section_title(*book, number).is_some(), "{here}: {} has no section {number}", book.name());
+                }
+                if let Some(lesson) = stage.lesson {
+                    assert!(crate::tour::lesson(lesson).is_some(), "{here}: no lesson called {lesson}");
+                }
+                if let Some(example) = stage.example {
+                    assert!(crate::examples::find(example).is_some(), "{here}: no example called {example}");
+                }
+                if let Some(problem) = stage.practice {
+                    assert!(crate::practice::PROBLEMS.iter().any(|other| other.id == problem), "{here}: no problem called {problem}");
+                }
+                if let Some(exercise) = stage.radio {
+                    assert!(crate::radio::LESSONS.iter().any(|other| other.id == exercise), "{here}: no exercise called {exercise}");
+                }
+                // Every stage has something to do, or says what is missing.
+                let something = stage.lesson.is_some() || stage.example.is_some() || stage.practice.is_some() || stage.radio.is_some();
+                assert!(something || stage.lacks.is_some(), "{here} offers nothing to do");
+                // Its sums can be read as formulas, and there are some.
+                assert!(!stage.sums.is_empty(), "{here} has no sums");
+                for line in stage.sums {
+                    assert!(!mathfmt::parse(line).is_empty(), "{here}: {line}");
+                    assert_eq!(line.matches('{').count(), line.matches('}').count(), "{here}: {line}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn what_is_put_to_use_is_counted_honestly() {
+        // A section is used when a stage names it, and is counted once however many do.
+        let (all, used) = coverage(Book::Boylestad);
+        assert!(used >= 30 && used < all, "{used} of {all}");
+        assert!(!used_by(Book::Boylestad, "4.16").is_empty());
+        assert!(used_by(Book::Tomasi, "26-1").is_empty());
+        let named: usize = APPLICATIONS
+            .iter()
+            .flat_map(|application| application.stages)
+            .map(|stage| stage.books.len())
+            .sum();
+        let counted: usize = Book::ALL.iter().map(|book| coverage(*book).1).sum();
+        assert!(counted <= named);
+    }
+}

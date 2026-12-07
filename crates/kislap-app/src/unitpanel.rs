@@ -1,0 +1,509 @@
+//! The formulas of the parts of `units.rs`, as cards of the panel on the right: each with
+//! the numbers of the part, and of the circuit where the circuit has them.
+
+use crate::app::App;
+use crate::doc::PartKind;
+// What these cards say, they say with the figures of the circuit as it runs: every
+// sentence here is one that keeps its place while those change.
+use crate::inspector::{card, formula, live_faint as faint, live_note as note};
+use crate::mathfmt::{frac, sub, sup, t};
+use crate::symbols::PartLive;
+use crate::units::{self, Model, UnitDef};
+use egui::Ui;
+use kislap_sim::format_si;
+
+impl App {
+    /// The part with two legs that joins two nets, if there is exactly that between them.
+    fn joins(&self, a: usize, b: usize) -> Option<&PartKind> {
+        self.doc.parts.iter().find_map(|part| {
+            let pins = part.pin_positions();
+            if pins.len() != 2 {
+                return None;
+            }
+            let first = *self.netlist.point_net.get(&pins[0])?;
+            let second = *self.netlist.point_net.get(&pins[1])?;
+            ((first, second) == (a, b) || (first, second) == (b, a)).then_some(&part.kind)
+        })
+    }
+
+    /// The resistors and the capacitor that time a 555 of the circuit, when it is wired as
+    /// one of its two usual circuits: (RA, RB, C). RB is nothing in the one-shot.
+    fn timing_of(&self, name: &str) -> Option<(f64, Option<f64>, f64)> {
+        let part = self.doc.parts.iter().find(|part| part.name == name)?;
+        let link = self.netlist.units.iter().find(|link| link.part == part.id)?;
+        let net = |pin: usize| link.nets.get(pin).copied();
+        let (supply, ground) = (net(units::TIMER_VCC)?, net(units::TIMER_GND)?);
+        let (drain, threshold) = (net(units::TIMER_DISCH)?, net(units::TIMER_THRES)?);
+        let ohms = |a: usize, b: usize| match self.joins(a, b) {
+            Some(PartKind::Resistor { ohms, .. }) => Some(*ohms),
+            Some(PartKind::Potentiometer { ohms, .. }) => Some(*ohms),
+            _ => None,
+        };
+        let farads = match self.joins(threshold, ground) {
+            Some(PartKind::Capacitor { farads, .. }) => *farads,
+            _ => return None,
+        };
+        let first = ohms(supply, drain)?;
+        if drain == threshold {
+            return Some((first, None, farads));
+        }
+        Some((first, Some(ohms(drain, threshold)?), farads))
+    }
+
+    pub(crate) fn unit_cards(&self, ui: &mut Ui, name: &str, def: &UnitDef, live: Option<&PartLive>) {
+        let v = |value: f64| format_si(value, "V");
+        let a = |value: f64| format_si(value, "A");
+        let volts = |pin: usize| live.map(|live| f64::from(live.volts[pin]));
+        let amps = |pin: usize| live.map(|live| f64::from(live.amps[pin]));
+        match def.model {
+            Model::Regulator { volts: rated, dropout, own, negative, adjustable, enable, .. } => {
+                let sign = if negative { -1.0 } else { 1.0 };
+                if adjustable {
+                    card(ui, "Two resistors set it", |ui| {
+                        formula(
+                            ui,
+                            vec![sub("V", "OUT"), t("= 1.25 V × (1 +"), frac(vec![sub("R", "2")], vec![sub("R", "1")]), t(")")],
+                        );
+                        note(
+                            ui,
+                            "It holds 1.25 V between OUT and ADJ. R1 goes between those two legs, usually 240 Ω, so that 5 mA always flows; R2 goes from ADJ to ground and carries the same 5 mA. For 5 V: R2 = 240 Ω × (5 / 1.25 − 1) = 720 Ω.",
+                        );
+                    });
+                } else {
+                    card(ui, "What it needs", |ui| {
+                        formula(ui, vec![sub("V", "IN"), t("≥"), sub("V", "OUT"), t("+"), sub("V", "headroom")]);
+                        note(
+                            ui,
+                            format!(
+                                "{} at OUT needs {} or more at IN. With less it does not regulate: its output is simply its input less {}.",
+                                v(sign * rated),
+                                v(sign * (rated + dropout)),
+                                v(dropout)
+                            ),
+                        );
+                    });
+                }
+                card(ui, "What it turns into heat", |ui| {
+                    formula(ui, vec![t("P = ("), sub("V", "IN"), t("−"), sub("V", "OUT"), t(") × I")]);
+                    if let (Some(input), Some(output), Some(reference), Some(into_out)) = (volts(units::REG_IN), volts(units::REG_OUT), volts(units::REG_REF), amps(units::REG_OUT)) {
+                        let (input, output, passes) = (sign * (input - reference), sign * (output - reference), -sign * into_out);
+                        if passes > 1e-6 {
+                            note(
+                                ui,
+                                format!(
+                                    "Now: ({} − {}) × {} = {}, and {} × {} for itself: {} in all.",
+                                    v(input),
+                                    v(output),
+                                    a(passes),
+                                    format_si((input - output) * passes, "W"),
+                                    v(input),
+                                    a(own),
+                                    format_si((input - output) * passes + input * own, "W")
+                                ),
+                            );
+                        }
+                    }
+                    if let Some(thermal) = def.thermal() {
+                        note(
+                            ui,
+                            format!(
+                                "Its case alone gets rid of heat at {:.0} °C for every watt: one watt is {:.0} °C. Past 150 °C it shuts itself down until it has cooled.",
+                                thermal.kelvin_per_watt,
+                                25.0 + thermal.kelvin_per_watt
+                            ),
+                        );
+                    }
+                    faint(ui, "A linear regulator burns the difference. From 12 V to 5 V it wastes more than it delivers: that is where a switching regulator is used.");
+                });
+                card(ui, "The capacitors beside it", |ui| {
+                    note(
+                        ui,
+                        "One from IN to ground and one from OUT to ground, close to its legs. For a 78xx, 0.33 µF and 0.1 µF. A low-dropout one must have the capacitor its datasheet names at its output (10 µF or more for an 1117, 1 µF ceramic for the small ones), or the real part oscillates. Kislap's does not: that is one thing the bench will show you that this cannot.",
+                    );
+                });
+                if enable {
+                    card(ui, "Its enable leg", |ui| {
+                        note(
+                            ui,
+                            "EN above 1.5 V switches it on; below 0.4 V it is off and draws next to nothing. A pin of a chip can switch a whole part of a board this way: a sensor that is powered only while it is read.",
+                        );
+                    });
+                }
+            }
+            Model::Timer { .. } => {
+                let timing = self.timing_of(name);
+                card(ui, "Running by itself (astable)", |ui| {
+                    formula(
+                        ui,
+                        vec![t("f ="), frac(vec![t("1.44")], vec![t("("), sub("R", "A"), t("+ 2"), sub("R", "B"), t(") × C")])],
+                    );
+                    note(
+                        ui,
+                        "RA from VCC to DISCH, RB from DISCH to THRES, TRIG joined to THRES, C from there to ground. C charges through both resistors up to two thirds of the supply, and empties through RB down to one third.",
+                    );
+                    if let Some((first, Some(second), farads)) = timing {
+                        let hertz = 1.44 / ((first + 2.0 * second) * farads);
+                        note(
+                            ui,
+                            format!(
+                                "Here: 1.44 / (({} + 2 × {}) × {}) = {}. High for {}, low for {}: {:.0} % of the time high.",
+                                format_si(first, "Ω"),
+                                format_si(second, "Ω"),
+                                format_si(farads, "F"),
+                                format_si(hertz, "Hz"),
+                                format_si(0.693 * (first + second) * farads, "s"),
+                                format_si(0.693 * second * farads, "s"),
+                                100.0 * (first + second) / (first + 2.0 * second)
+                            ),
+                        );
+                    }
+                });
+                card(ui, "One pulse (monostable)", |ui| {
+                    formula(ui, vec![t("t = 1.1 × R × C")]);
+                    note(
+                        ui,
+                        "R from VCC to THRES and DISCH joined, C from there to ground. A short low pulse on TRIG starts it: the output goes high for t, however short the trigger.",
+                    );
+                    if let Some((first, None, farads)) = timing {
+                        note(
+                            ui,
+                            format!("Here: 1.1 × {} × {} = {}.", format_si(first, "Ω"), format_si(farads, "F"), format_si(1.1 * first * farads, "s")),
+                        );
+                    }
+                });
+                card(ui, "Why thirds", |ui| {
+                    note(
+                        ui,
+                        "Three equal resistors inside it divide the supply into thirds. One comparator watches TRIG against the lower third, another THRES against the upper, and a latch between them remembers. Because both thresholds follow the supply, the timing does not: a 555 keeps its time on a battery that is going flat.",
+                    );
+                });
+            }
+            Model::Comparator { open, sink, .. } => {
+                card(ui, "It decides", |ui| {
+                    formula(ui, vec![sub("V", "+"), t(">"), sub("V", "−"), t("→ high"), t("     "), sub("V", "+"), t("<"), sub("V", "−"), t("→ low")]);
+                    note(
+                        ui,
+                        "It is an amplifier with nothing fed back: the smallest difference between its inputs sends its output all the way to one side. Put a fixed voltage on one input, from a divider, and what is to be watched on the other.",
+                    );
+                    if let (Some(plus), Some(minus)) = (volts(0), volts(1)) {
+                        note(ui, format!("Now: IN+ is at {}, IN− at {}.", v(plus), v(minus)));
+                    }
+                });
+                if open {
+                    card(ui, "The resistor it needs", |ui| {
+                        formula(ui, vec![sub("R", "pull"), t("≥"), frac(vec![sub("V", "supply")], vec![sub("I", "sink")])]);
+                        note(
+                            ui,
+                            format!(
+                                "Its output is a transistor to ground and nothing else: it can pull down, with up to {}, and cannot push up. A resistor from OUT to a supply makes the high level; 4.7 kΩ to 10 kΩ is usual. That supply may be another one than its own: this is how 12 V is made to talk to 5 V.",
+                                a(sink)
+                            ),
+                        );
+                    });
+                }
+                card(ui, "Keeping it from chattering", |ui| {
+                    formula(ui, vec![t("ΔV ≈"), sub("V", "swing"), t("×"), frac(vec![sub("R", "1")], vec![sub("R", "1"), t("+"), sub("R", "2")])]);
+                    note(
+                        ui,
+                        "A signal that hovers at the threshold makes the output flick back and forth. A large resistor R2 from OUT back to IN+, with R1 in the path of the signal, moves the threshold away each time the output changes: the gap is the hysteresis.",
+                    );
+                });
+            }
+            Model::Bridge { .. } => {
+                card(ui, "What comes out", |ui| {
+                    formula(ui, vec![sub("V", "peak"), t("= 1.414 ×"), sub("V", "RMS"), t("− 2 ×"), sub("V", "F")]);
+                    note(
+                        ui,
+                        "A transformer is named by what a meter reads on it, and the peaks are 1.414 times higher. Two diodes of the bridge are in the path at every moment, a volt each at a load. From 12 V: 1.414 × 12 − 2 = 15 V at the peaks.",
+                    );
+                });
+                card(ui, "Smoothing it", |ui| {
+                    formula(ui, vec![t("ΔV ≈"), frac(vec![t("I")], vec![t("2 × f × C")])]);
+                    note(
+                        ui,
+                        "A capacitor after the bridge is filled at each peak and emptied by the load between them: 120 times a second on a 60 Hz supply. 1000 µF and half an ampere: 0.5 / (2 × 60 × 0.001) = 4.2 V of ripple. A regulator after it needs the lowest point of that ripple to stay above its own need.",
+                    );
+                });
+            }
+            Model::Relay { volts: rated, ohms, .. } => {
+                card(ui, "What its coil takes", |ui| {
+                    formula(ui, vec![sub("I", "coil"), t("="), frac(vec![sub("V", "coil")], vec![sub("R", "coil")])]);
+                    note(
+                        ui,
+                        format!(
+                            "{} / {} = {}. A pin of a chip gives 20 mA at the most: the coil is switched with a transistor, the pin through 1 kΩ to its base, the coil between the supply and its collector.",
+                            v(rated),
+                            format_si(ohms, "Ω"),
+                            a(rated / ohms)
+                        ),
+                    );
+                });
+                card(ui, "The diode across the coil", |ui| {
+                    formula(ui, vec![t("V = L ×"), frac(vec![t("ΔI")], vec![t("Δt")])]);
+                    note(
+                        ui,
+                        "A coil does not let its current stop. When the transistor opens, the coil drives its own end up to hundreds of volts to keep the current going, and that ends the transistor. A diode across the coil, its bar towards the plus, gives the current a way round until it has died away. Take the diode out here and watch the collector on the scope.",
+                    );
+                });
+                card(ui, "Two circuits that never touch", |ui| {
+                    note(
+                        ui,
+                        "COM rests on NC. While the coil is fed, the armature is pulled over and COM is on NO. Nothing of the coil's side reaches the contact's side: 5 V from a board switches a lamp on the mains.",
+                    );
+                });
+            }
+            Model::Transformer { .. } => {
+                let (ratio, ..) = def.windings();
+                card(ui, "Turns make the ratio", |ui| {
+                    formula(
+                        ui,
+                        vec![frac(vec![sub("V", "S")], vec![sub("V", "P")]), t("="), frac(vec![sub("N", "S")], vec![sub("N", "P")]), t("     "), frac(vec![sub("I", "S")], vec![sub("I", "P")]), t("="), frac(vec![sub("N", "P")], vec![sub("N", "S")])],
+                    );
+                    note(
+                        ui,
+                        format!(
+                            "{ratio:.1} turns on the first winding for each on the second: the voltage comes down by that, and the current goes up by it. What goes in is what comes out, less the heat in the wire.",
+                        ),
+                    );
+                });
+                card(ui, "Only what changes passes", |ui| {
+                    note(
+                        ui,
+                        "The first winding makes a field in the iron, and only a field that changes makes a voltage in the second. A steady voltage passes for a moment, then nothing: and the first winding, which is only wire to a steady current, gets hot.",
+                    );
+                });
+                card(ui, "What a meter reads, and the peak", |ui| {
+                    formula(ui, vec![sub("V", "peak"), t("= 1.414 ×"), sub("V", "RMS")]);
+                    note(ui, "A transformer of 12 V swings to 17 V each way. A rectifier and a capacitor after it charge to that peak, less the diodes.");
+                });
+            }
+            Model::Jfet { idss, pinch, n_channel } => {
+                let sign = if n_channel { 1.0 } else { -1.0 };
+                card(ui, "The gate pinches the current", |ui| {
+                    formula(
+                        ui,
+                        vec![sub("I", "D"), t("="), sub("I", "DSS"), t("× (1 −"), frac(vec![sub("V", "GS")], vec![sub("V", "P")]), sup(")", "2")],
+                    );
+                    note(
+                        ui,
+                        format!(
+                            "With the gate on the source it passes all it can, {}. A gate voltage of {} shuts it. Half of that leaves a quarter of the current.",
+                            a(idss),
+                            v(-sign * pinch)
+                        ),
+                    );
+                    if let (Some(gate), Some(source), Some(drain)) = (volts(1), volts(2), amps(0)) {
+                        let held = sign * (gate - source);
+                        let by_formula = idss * (1.0 - (held / -pinch)).clamp(0.0, 1.0).powi(2);
+                        note(
+                            ui,
+                            format!(
+                                "Now: VGS = {}, so {} × (1 − {:.2})² = {}. It passes {}.",
+                                v(sign * held),
+                                a(idss),
+                                (held / -pinch).clamp(0.0, 1.0),
+                                a(by_formula),
+                                a(sign * drain)
+                            ),
+                        );
+                    }
+                });
+                card(ui, "Biasing itself", |ui| {
+                    formula(ui, vec![sub("R", "S"), t("="), frac(vec![t("|"), sub("V", "GS"), t("|")], vec![sub("I", "D")])]);
+                    note(
+                        ui,
+                        "A resistor in the source lifts the source above the gate, which is held at ground through a large resistor: the more current, the more the gate is held back. The current settles where the two agree. Nothing flows into the gate, so the resistor on it can be a megohm.",
+                    );
+                });
+            }
+            Model::Darlington { gain, .. } => {
+                card(ui, "Two gains multiplied", |ui| {
+                    formula(ui, vec![sub("I", "C"), t("≈"), sub("β", "1"), t("×"), sub("β", "2"), t("×"), sub("I", "B")]);
+                    note(
+                        ui,
+                        format!(
+                            "What the first transistor passes is the base current of the second. Together their gain is about {gain:.0}: a milliampere into the base lets amperes through the collector.",
+                        ),
+                    );
+                    if let (Some(collector), Some(base)) = (amps(0), amps(1)) {
+                        if base.abs() > 1e-7 && collector.abs() > 1e-6 {
+                            note(ui, format!("Now: {} in, {} through: {} times as much.", a(base.abs()), a(collector.abs()), crate::inspector::times(collector.abs() / base.abs())));
+                        }
+                    }
+                });
+                card(ui, "What it costs", |ui| {
+                    formula(ui, vec![sub("R", "B"), t("="), frac(vec![sub("V", "drive"), t("− 1.3 V")], vec![sub("I", "B")])]);
+                    note(
+                        ui,
+                        "Two junctions in a row at its base: 1.3 V before it conducts, not 0.65 V. And fully on it still has about 0.9 V across it, where a single transistor has 0.1 V and a MOSFET less: at 2 A that is 1.8 W, and it wants a heat sink. Where that heat matters, a MOSFET with a logic-level gate does the same work cold.",
+                    );
+                });
+            }
+            Model::Scr { gate, hold, .. } => {
+                card(ui, "It stays on", |ui| {
+                    note(
+                        ui,
+                        format!(
+                            "{} into the gate, with the anode above the cathode, turns it on. After that the gate has nothing more to say: it conducts until the current through it falls below {}. On DC that means until something else breaks the loop. On AC it lets go by itself at the end of every half wave.",
+                            a(gate),
+                            a(hold)
+                        ),
+                    );
+                });
+                card(ui, "The resistor at its gate", |ui| {
+                    formula(ui, vec![sub("R", "G"), t("≤"), frac(vec![sub("V", "drive"), t("− 0.8 V")], vec![sub("I", "GT")])]);
+                    note(ui, format!("From 5 V: (5 − 0.8) / {} = {} at the most. A smaller one fires it more surely.", a(gate), format_si(4.2 / gate, "Ω")));
+                });
+            }
+            Model::Triac { gate, .. } => {
+                card(ui, "A switch for alternating current", |ui| {
+                    note(
+                        ui,
+                        format!(
+                            "{} at the gate, either way round, turns it on in whichever direction the current is going. It lets go each time the current passes through nothing, 120 times a second on a 60 Hz supply, and has to be fired again in the next half wave.",
+                            a(gate)
+                        ),
+                    );
+                });
+                card(ui, "Dimming", |ui| {
+                    formula(ui, vec![t("t ≈ R × C")]);
+                    note(
+                        ui,
+                        "Fire it late in each half wave and the load gets only the rest of the wave. A resistor charges a capacitor; when the capacitor reaches the voltage of a DIAC, the DIAC dumps it into the gate. A larger resistor fires later: a dimmer lamp.",
+                    );
+                });
+            }
+            Model::Diac { volts: breaks } => {
+                card(ui, "A trigger", |ui| {
+                    note(
+                        ui,
+                        format!(
+                            "It passes nothing until {} is across it, either way; then it gives way at once and the voltage across it drops by about 8 V. That sudden step is what the gate of a TRIAC wants: a sharp pulse, at the same point of every half wave.",
+                            v(breaks)
+                        ),
+                    );
+                });
+            }
+            Model::Opto { transfer } => {
+                card(ui, "Light carries it across", |ui| {
+                    formula(ui, vec![sub("I", "C"), t("= CTR ×"), sub("I", "F")]);
+                    note(
+                        ui,
+                        format!(
+                            "The current through the LED makes light; the light lets current through the transistor: {:.0} % of the LED's, if the circuit on that side lets it flow.",
+                            100.0 * transfer
+                        ),
+                    );
+                    if let (Some(lamp), Some(passes)) = (amps(0), amps(2)) {
+                        if lamp > 1e-5 {
+                            note(ui, format!("Now: {} in, {} out.", a(lamp), a(passes)));
+                        }
+                    }
+                });
+                card(ui, "Its two resistors", |ui| {
+                    formula(ui, vec![sub("R", "LED"), t("="), frac(vec![sub("V", "drive"), t("− 1.2 V")], vec![sub("I", "F")])]);
+                    note(
+                        ui,
+                        "The LED needs its series resistor: from 5 V, 330 Ω gives about 11 mA. The transistor needs a resistor to its supply, from which the output is taken: it is pulled low while the LED is lit.",
+                    );
+                });
+                card(ui, "Why", |ui| {
+                    note(
+                        ui,
+                        "Nothing but light joins the two sides. A board at 5 V reads a signal that rides on the mains, or switches something there, and a fault on one side cannot reach the other.",
+                    );
+                });
+            }
+            Model::Lamp { volts: rated, watts } => {
+                let (hot, cold) = def.filament();
+                card(ui, "Cold, it is nearly a short", |ui| {
+                    formula(ui, vec![sub("R", "hot"), t("="), frac(vec![sup("V", "2")], vec![t("P")])]);
+                    note(
+                        ui,
+                        format!(
+                            "{}² / {} = {} while it glows. Cold, the same wire has about a twelfth of that, {}: for the first moment it takes {} and not {}. That rush is what blows lamps at the moment they are switched on.",
+                            v(rated),
+                            format_si(watts, "W"),
+                            format_si(hot, "Ω"),
+                            format_si(cold, "Ω"),
+                            a(rated / cold),
+                            a(rated / hot)
+                        ),
+                    );
+                    if let Some(live) = live {
+                        if live.unit[2] > 0.0 {
+                            note(ui, format!("Now its filament is {}.", format_si(f64::from(live.unit[2]), "Ω")));
+                        }
+                    }
+                });
+            }
+            Model::Fuse { amps: rated, slow } => {
+                card(ui, "Choosing one", |ui| {
+                    formula(ui, vec![sub("I", "fuse"), t("≈ 1.5 ×"), sub("I", "normal")]);
+                    note(
+                        ui,
+                        format!(
+                            "This one carries {} for ever and melts above it: {}. Choose the next size above one and a half times what the circuit draws when all is well. A fuse protects the wires and the supply from a fault; it is too slow to save a transistor.",
+                            a(rated),
+                            if slow {
+                                "slowly, so that the rush of a motor or a transformer does not take it"
+                            } else {
+                                "within a second at twice its current"
+                            }
+                        ),
+                    );
+                });
+            }
+            Model::Motion { .. } => {
+                let measured = live.filter(|live| live.unit[1] > 0.5).map(|live| [f64::from(live.unit[2]), f64::from(live.unit[3]), f64::from(live.unit[4])]);
+                card(ui, "Counts into g", |ui| {
+                    formula(ui, vec![t("a ="), frac(vec![t("counts")], vec![t("16 384")]), t("g")]);
+                    match measured {
+                        Some([_, _, z]) => note(
+                            ui,
+                            format!(
+                                "Each axis is a number from −32 768 to 32 767, two bytes with the high one first. At ±2 g, 16 384 counts are one g. Z reads {z:+.3} g now: {:.0} counts. A real one is a few hundredths of a g off, each in its own way, and so is this one.",
+                                z * 16384.0
+                            ),
+                        ),
+                        None => note(
+                            ui,
+                            "Each axis is a number from −32 768 to 32 767, two bytes with the high one first. At ±2 g, 16 384 counts are one g; at ±4 g, 8192.",
+                        ),
+                    }
+                });
+                card(ui, "Which way is down", |ui| {
+                    formula(ui, vec![t("tilt = atan2("), sub("a", "Y"), t(","), sub("a", "Z"), t(")")]);
+                    match measured {
+                        Some([x, y, z]) => note(
+                            ui,
+                            format!(
+                                "At rest the only acceleration is gravity, one g, straight up out of the ground as the chip feels it. How it divides over the axes says how the chip is held. Now: X {x:+.2}, Y {y:+.2}, Z {z:+.2} g, so it is turned {:.0}° about X and {:.0}° about Y. The three together are {:.2} g.",
+                                y.atan2(z).to_degrees(),
+                                (-x).atan2((y * y + z * z).sqrt()).to_degrees(),
+                                (x * x + y * y + z * z).sqrt()
+                            ),
+                        ),
+                        None => note(
+                            ui,
+                            "At rest the only acceleration is gravity, one g. How it divides over the three axes says how the chip is held: flat, all of it is on Z.",
+                        ),
+                    }
+                });
+                card(ui, "How often it measures", |ui| {
+                    formula(ui, vec![sub("f", "s"), t("="), frac(vec![t("1000 Hz")], vec![t("1 + SMPLRT_DIV")])]);
+                    note(
+                        ui,
+                        "With its filter on it measures 1000 times a second, and keeps every (1 + n)th: 4 in register 0x19 gives 200 a second. Its clock is its own and is right to a hundredth, so 200 may be 198 or 202: count its samples against the board's clock to know.",
+                    );
+                });
+                card(ui, "Talking to it", |ui| {
+                    note(
+                        ui,
+                        "It is asleep when it gets power. Write 1 to register 0x6B to wake it; read 0x75 and it answers 0x68, which says it is there; read six bytes from 0x3B for the three accelerations. Wire.beginTransmission(0x68), Wire.write(register), Wire.endTransmission(false), Wire.requestFrom(0x68, 6).",
+                    );
+                });
+            }
+        }
+    }
+}

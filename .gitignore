@@ -1,0 +1,27 @@
+/target
+# Work on the next version is built here, beside the build the owner runs.
+/target-next
+*.png.tmp
+# Speech programs and their voices: needed only to make the voice of the lessons again
+# (tools/make_voice.py says where they come from).
+/tools/voice/
+# Where such things are on the computer Kislap is made on: tools/local.py reads it.
+/tools/local.json
+# What Python keeps of a tool it has run.
+__pycache__/
+# The working notes of whoever builds Kislap with its owner: what he said, what waits for
+# him. They say more about him than about Kislap, and are kept beside the project.
+/CONTEXT.md
+# The history as it was before something was cut out of it, as git bundles.
+/backups/
+# GitHub's command-line tool, fetched from its release page: it makes the repository and
+# the releases. Not part of the project.
+/tools/gh/
+# The films of the lessons: made by tools/make_films.py, kept on YouTube.
+/videos/
+# The set-up zip and the copy of it that the website offers: made by tools/make_setup.ps1.
+/dist/
+/site/downloads/
+
+# Local Netlify folder
+.netlify

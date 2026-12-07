@@ -1,0 +1,12 @@
+# The Watch button opens the page of lessons; a click on a card plays that lesson.
+wait 1.2
+click @watch
+wait 0.8
+dump open.json
+shot watch.png
+# The first card of the first shelf: the tour of the screen.
+click 260 300
+wait 0.6
+dump playing.json
+shot playing.png
+quit

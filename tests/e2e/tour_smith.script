@@ -1,0 +1,8 @@
+# The lesson on the Smith chart matches the antenna and rounds the parts. Run with
+# --tour smith.
+wait 1.0
+shot playing.png
+wait 9.0
+dump done.json
+shot done.png
+quit

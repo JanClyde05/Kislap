@@ -1,0 +1,201 @@
+# The regular check of Kislap: one command that tries everything there is a test for, and
+# says at the end what is well and what is not.
+#
+#   tools\check.ps1              everything (about twenty minutes; it opens windows)
+#   tools\check.ps1 -Quick       what needs no window: it builds, and runs the unit tests
+#   tools\check.ps1 -Only lessons,windows     only the steps that are named
+#
+# The steps, in the order they are run:
+#
+#   units     every unit test of the six crates, and how each screen looks at every size
+#   guest     what somebody sees who is not signed in to the Arcade Club: the home page, the
+#             page where a member signs in, the locks on what is the club's
+#   lessons   every step of every lesson, played and looked at: nothing cut off, nothing
+#             over anything else
+#   windows   the application itself, worked with mouse and keyboard as a person works it
+#             (tests\e2e): it opens a window for each of its tests
+#   browser   a real browser (Edge or Chrome, without a window) opens the page of a board
+#             and speaks to it over a WebSocket (tools\browser_check.py)
+#   club      the script that goes on the club's sheet answers as it should, tried without
+#             Google (tools\club\check.js; left out where there is no Node)
+#   build     the Kislap that is handed out is compiled, and may not leave a warning
+#   ship      that Kislap says its version, and is nobody's until somebody signs in: it
+#             does not take --member
+#   words     the house rules of what is written: no long dash anywhere
+#
+# The tests that work the application from outside are built with `club-test`: a Kislap
+# that is signed in by `--member`. The one that is handed out is built without, and it is
+# built last, so that what lies in target-next\release when the check is over is the one
+# to pack. The scripts that pack refuse the other.
+#
+# Everything is built into target-next, beside the build the owner runs, which is never
+# touched. What each step printed is kept in target-next\check, one file for each.
+#
+# Run it before a commit that changes more than words, and always before a version is
+# packed. It ends with 0 when all is well, and with 1 when something is not.
+param(
+    [switch]$Quick,
+    [string[]]$Only = @(),
+    [string]$TargetDir = 'target-next'
+)
+$ErrorActionPreference = 'Continue'
+# `-Only lessons,windows` arrives as one word when the script is run with `powershell -File`.
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Set-Location $root
+$logs = Join-Path $root "$TargetDir\check"
+New-Item -ItemType Directory -Force -Path $logs | Out-Null
+$program = Join-Path $root "$TargetDir\release\kislap.exe"
+$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'club', 'build', 'words') } else { @('units', 'guest', 'lessons', 'windows', 'browser', 'club', 'build', 'ship', 'words') }
+$results = [System.Collections.Generic.List[object]]::new()
+# Whether the Kislap in target-next\release is one that was built for the tests.
+$forTests = $false
+
+function Note($step, $well, $says, $seconds) {
+    $results.Add([pscustomobject]@{ Step = $step; Well = $well; Says = $says; Seconds = [math]::Round($seconds) })
+    $mark = if ($well) { 'ok   ' } else { 'WRONG' }
+    Write-Host ("{0} {1,-8} {2}  ({3} s)" -f $mark, $step, $says, [math]::Round($seconds))
+}
+
+# Runs cargo with what it prints kept in a file, and gives back the lines of that file.
+function Cargo($name, $arguments) {
+    $log = Join-Path $logs "$name.txt"
+    cmd /c "cargo $arguments > `"$log`" 2>&1"
+    $script:code = $LASTEXITCODE
+    return Get-Content $log -ErrorAction SilentlyContinue
+}
+
+# How many tests passed, failed and were left out, from the lines cargo printed.
+function Count($lines) {
+    $passed = 0; $failed = 0; $ignored = 0
+    foreach ($line in $lines) {
+        if ($line -match '^test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored') {
+            $passed += [int]$Matches[1]; $failed += [int]$Matches[2]; $ignored += [int]$Matches[3]
+        }
+    }
+    return @($passed, $failed, $ignored)
+}
+
+# What the program says its version is.
+function Version() {
+    $said = Join-Path $logs 'version.txt'
+    Remove-Item $said -ErrorAction SilentlyContinue
+    if (Test-Path $program) { Start-Process -FilePath $program -ArgumentList '--version' -RedirectStandardOutput $said -Wait -WindowStyle Hidden }
+    return (Get-Content $said -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+
+# The Kislap that is handed out: built without what the tests need.
+function Ship() {
+    $lines = Cargo 'build' "build --release --workspace --target-dir $TargetDir"
+    $script:forTests = $false
+    return $lines
+}
+
+foreach ($step in $steps) {
+    $began = Get-Date
+    switch ($step) {
+        'units' {
+            $lines = Cargo 'units' "test --release --workspace --target-dir $TargetDir"
+            $counts = Count $lines
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -gt 0)
+            Note $step $well "$($counts[0]) passed, $($counts[1]) failed" ((Get-Date) - $began).TotalSeconds
+        }
+        'guest' {
+            # Whether somebody is signed in is one thing known to the whole program, and in
+            # the tests everybody is: these are run by themselves as somebody who is not.
+            $env:KISLAP_GUEST = '1'
+            $lines = Cargo 'guest' "test --release -p kislap-app --target-dir $TargetDir --bin kislap -- --nocapture not_signed_in edition:: home::"
+            Remove-Item Env:KISLAP_GUEST -ErrorAction SilentlyContinue
+            $counts = Count $lines
+            $looked = @($lines | Where-Object { $_ -match 'looked at as somebody who is not signed in' }).Count
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 4) -and ($looked -eq 1)
+            Note $step $well "$($counts[0]) passed, $($counts[1]) failed$(if ($looked -ne 1) { ': the pages were not looked at' })" ((Get-Date) - $began).TotalSeconds
+        }
+        'lessons' {
+            $env:KISLAP_LOOKS = 'all'
+            $lines = Cargo 'lessons' "test --release -p kislap-app --target-dir $TargetDir --bin kislap nothing_is_cut_off_in_any_lesson -- --ignored --nocapture"
+            Remove-Item Env:KISLAP_LOOKS -ErrorAction SilentlyContinue
+            $counts = Count $lines
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -eq 1)
+            Note $step $well "every lesson looked at: $(if ($well) { 'nothing wrong' } else { 'see lessons.txt' })" ((Get-Date) - $began).TotalSeconds
+        }
+        'windows' {
+            $forTests = $true
+            $lines = Cargo 'windows' "test --release -p kislap-app --features club-test --test e2e --target-dir $TargetDir -- --ignored --test-threads=1"
+            $counts = Count $lines
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -gt 0)
+            Note $step $well "$($counts[0]) passed, $($counts[1]) failed" ((Get-Date) - $began).TotalSeconds
+        }
+        'browser' {
+            # Its circuit is one of the Arcade Club: the Kislap it tries is the one for the tests.
+            $forTests = $true
+            $null = Cargo 'browser-build' "build --release -p kislap-app --features club-test --target-dir $TargetDir"
+            $log = Join-Path $logs 'browser.txt'
+            cmd /c "python tools\browser_check.py --program `"$program`" > `"$log`" 2>&1"
+            $code = $LASTEXITCODE
+            $last = (Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            # 2 is "there is no browser here": that is not a fault of Kislap.
+            Note $step ($code -eq 0 -or $code -eq 2) "$last" ((Get-Date) - $began).TotalSeconds
+        }
+        'club' {
+            $log = Join-Path $logs 'club.txt'
+            if (Get-Command node -ErrorAction SilentlyContinue) {
+                cmd /c "node tools\club\check.js > `"$log`" 2>&1"
+                $code = $LASTEXITCODE
+                $last = (Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 1)
+                Note $step ($code -eq 0) "$last" ((Get-Date) - $began).TotalSeconds
+            } else {
+                Note $step $true 'there is no Node here: the script of the sheet was not tried' ((Get-Date) - $began).TotalSeconds
+            }
+        }
+        'build' {
+            $lines = Ship
+            $code = $script:code
+            $warnings = @($lines | Where-Object { $_ -match '^warning' -and $_ -notmatch 'generated \d+ warning' }).Count
+            $says = Version
+            $well = ($code -eq 0) -and ($warnings -eq 0) -and ($says -match '^\d+\.\d+\.\d+$')
+            Note $step $well "it says `"$says`", $warnings warning(s)" ((Get-Date) - $began).TotalSeconds
+        }
+        'ship' {
+            # The Kislap that is handed out, told that it is a member's: it is not taken in.
+            if ($forTests) { $null = Ship }
+            $work = Join-Path $logs 'ship'
+            New-Item -ItemType Directory -Force -Path $work | Out-Null
+            Remove-Item (Join-Path $work 'ship.json') -ErrorAction SilentlyContinue
+            "wait 1.0`ndump ship.json`nquit`n" | Set-Content -Encoding ascii (Join-Path $work 'ship.script')
+            $run = Start-Process -FilePath $program -ArgumentList '--windowed', '--member', '--script', 'ship.script' -WorkingDirectory $work -PassThru
+            if (-not $run.WaitForExit(60000)) { $run.Kill() }
+            $state = Get-Content (Join-Path $work 'ship.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+            $says = Version
+            $well = ($null -ne $state) -and ($state.club -eq $false) -and ($state.tiles.Count -eq 45) -and ($state.examples.Count -eq 25) -and ($state.version -eq $says)
+            Note $step $well "version $($state.version), signed in: $($state.club), $($state.tiles.Count) tiles and $($state.examples.Count) circuits open" ((Get-Date) - $began).TotalSeconds
+        }
+        'words' {
+            # The long dash is not used in anything that is written here: a comma, a colon
+            # or brackets say it. Other people's libraries are as they came.
+            $dash = [string][char]0x2014
+            $files = git ls-files '*.rs' '*.md' '*.py' '*.ps1' '*.ino' '*.h' '*.cpp' '*.c' '*.toml' '*.script' '*.gs' '*.js' '*.json' '*.iss' '*.yml' |
+                Where-Object { $_ -notmatch '^assets/esp/libraries/' -and $_ -notmatch '^assets/firmware/.*/(libraries|core)/' }
+            $found = @($files | Where-Object { Test-Path $_ } | Select-String -SimpleMatch $dash -List | ForEach-Object { $_.Path })
+            $found | Set-Content (Join-Path $logs 'words.txt')
+            Note $step ($found.Count -eq 0) "$($found.Count) file(s) with a long dash" ((Get-Date) - $began).TotalSeconds
+        }
+        default { Note $step $false 'there is no such step' 0 }
+    }
+}
+
+# What is left in target-next\release is the Kislap to hand out, whatever was run.
+if ($forTests) {
+    $began = Get-Date
+    $null = Ship
+    Note 'rebuild' ($script:code -eq 0) "the Kislap to hand out is built again: it says `"$(Version)`"" ((Get-Date) - $began).TotalSeconds
+}
+
+$wrong = @($results | Where-Object { -not $_.Well })
+Write-Host ''
+if ($wrong.Count -eq 0) {
+    Write-Host "All is well: $($results.Count) step(s). What each printed is in $logs"
+    exit 0
+}
+Write-Host "$($wrong.Count) of $($results.Count) step(s) are not well: $(($wrong | ForEach-Object { $_.Step }) -join ', '). See $logs"
+exit 1

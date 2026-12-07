@@ -1,0 +1,5 @@
+# The lesson about the resistor of an LED ends with the LED burnt out. Run with --tour led.
+wait 11.0
+dump done.json
+shot done.png
+quit

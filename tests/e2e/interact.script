@@ -1,0 +1,43 @@
+# Throwing a switch, in the schematic and in 3D.
+wait 2.0
+dump on.json
+gclick 4 -4
+wait 1.0
+dump off.json
+view 3d
+wait 2.0
+click3d SW1
+wait 1.0
+dump on_again.json
+drag 560 240 660 300
+wait 0.5
+shot orbit.png
+view thermal
+wait 1.5
+shot thermal.png
+view schematic
+wait 0.45
+shot halfway.png
+wait 1.5
+
+# Dragging over empty canvas selects everything inside the rectangle.
+gdrag -3 -6 16 6
+wait 0.3
+dump marquee.json
+key Escape
+
+# A probe on the wire after the resistor replaces nothing: channel 1 is taken, so it gets 2.
+key P
+gclick 9 4
+wait 0.5
+dump probed.json
+gclick 9 4
+wait 0.5
+dump unprobed.json
+
+# The wheel over the canvas zooms.
+key Escape
+gscroll 7 0 240
+wait 0.5
+dump zoomed.json
+quit

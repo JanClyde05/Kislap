@@ -1,0 +1,9 @@
+# A wrong answer is told so, and shown what the circuit really does. Run with
+# --practice ohm-current.
+wait 1.5
+type 9 mA
+key Enter
+wait 1.8
+dump wrong.json
+shot wrong.png
+quit

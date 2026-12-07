@@ -1,0 +1,35 @@
+# Unsaved work is not thrown away without asking. Run with --ask.
+wait 1.2
+dump clean.json
+
+# Put a resistor down: the circuit now has a change that is not saved.
+pick Resistor
+gclick 7 0
+key Escape
+wait 0.3
+dump changed.json
+
+# New circuit: a question comes first. Escape answers "cancel", and nothing is lost.
+key Ctrl+N
+wait 0.5
+dump asked.json
+shot asked.png
+key Escape
+wait 0.4
+dump cancelled.json
+
+# Asked again, "Don't save" lets it go.
+key Ctrl+N
+wait 0.5
+click 681 401
+wait 0.6
+dump discarded.json
+
+# Saving gives the circuit a file and clears the mark.
+pick Resistor
+gclick 0 0
+key Escape
+save kept.kislap
+wait 0.4
+dump saved.json
+quit

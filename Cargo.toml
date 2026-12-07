@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/kislap-sim", "crates/kislap-avr", "crates/kislap-pic", "crates/kislap-esp", "crates/kislap-mascot", "crates/kislap-app"]
+
+[workspace.package]
+# There is one Kislap. What of it is open to everybody and what is for the members of the
+# Arcade Club is in `crates/kislap-app/src/edition.rs`.
+version = "0.1.5"
+# The creator of Kislap. The application shows this name: in its About window, on an empty
+# canvas and in the properties of the executable.
+authors = ["Jan Clyde Talosig"]
+# Free, and never to be sold: the file `LICENSE` has the terms.
+license = "PolyForm-Noncommercial-1.0.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+
+# One optimised profile is used for everything, so the dependencies are built once.
+[profile.release]
+opt-level = 3
+lto = false
+codegen-units = 16
+incremental = true
+debug = false
+strip = true
