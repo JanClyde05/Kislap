@@ -281,7 +281,7 @@ page where one joins is the `join` of `club.json`, which he fills in when there 
       `backups\history-before-2026-12-08.bundle`: git does not keep that folder, and
       `git clone` of that file brings all of it back. The commit carries the address GitHub
       keeps for him, not his own.
-- [x] Pushed; `.github/workflows/check.yml` runs the build and the unit tests there.
+- [x] Pushed, and the check was seen to pass there (G3 further down).
 
 ### The Microsoft Store
 
@@ -590,16 +590,15 @@ dependency.
       built in must stay byte for byte what they are.
 - [x] G2 the repository on GitHub: <https://github.com/JanClyde05/Kislap>, which he made
       himself, public (8 December; the section at the head has how it went there).
-- [ ] G3 `LICENSE`, `CONTRIBUTING.md`, and a check on GitHub that builds and runs the tests
+- [x] G3 `LICENSE`, `CONTRIBUTING.md`, and a check on GitHub that builds and runs the tests
       for every change, so that a change that breaks is seen before it is taken in.
-      The three files are there; the check is `.github/workflows/check.yml` (it was two
-      files that did the same, and is one now). **It has not been seen to pass on GitHub
-      yet.** The first time it was sent, GitHub could not read it (a command that ended in
-      colons: mended, and read by a YAML reader since). After that GitHub's own Actions
-      were out of order (githubstatus.com said "major outage" on 8 December, about 03:40
-      in Manila), and nothing ran. It runs by itself at the next push: look at the Actions
-      page of the repository, and mend what it finds, before this line is ticked. What it
-      runs passes on this computer.
+      The check is `.github/workflows/check.yml` (it was two files that did the same, and
+      is one now). **Seen to pass on GitHub on 8 December**, on GitHub's own Windows machine:
+      the build, the unit tests, the look as somebody who is not signed in, every lesson,
+      and the script of the club's sheet. Two things on the way: the first time it was
+      sent, GitHub could not read it (a command that ended in colons: mended, and read by
+      a YAML reader since); and GitHub's Actions were out of order for a quarter of an hour
+      that night (githubstatus.com), so nothing ran until they were back.
 - [x] G4 `README.md` and `CONTEXT.md` brought up to 0.1.5 (8 December).
 - [ ] G5 the installer as a GitHub release, the website linking to it (no Netlify credits
       for downloads: `docs/RESEARCH.md`, 4.1). The website itself only at his word.
@@ -723,7 +722,7 @@ dependency.
 - [ ] L4 more of the three books put to use (82 of 683 sections now).
 
 ### X. Other computers
-- [ ] X1 the tests run on GitHub's Windows machine (G3) · [ ] X2 a build for Linux, then macOS.
+- [x] X1 the tests run on GitHub's Windows machine (G3; seen on 8 December) · [ ] X2 a build for Linux, then macOS.
 
 ## Version 0.1.1: the parts (the 27th message, 2026-12-07)
 
