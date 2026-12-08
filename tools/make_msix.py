@@ -14,13 +14,13 @@ be handed out first, then:
     cargo build --release -p kislap-app --target-dir target-next
     python tools/make_msix.py --program target-next/release/kislap.exe
 
-It writes dist\Kislap-1.1.5.0.msix. Two things about its version:
+It writes dist\Kislap-1.1.6.0.msix for Kislap 0.1.6. Two things about its version:
 
 - The version of a package has four numbers, and the Store keeps the last for itself.
-- The Store takes no package whose version begins with 0. Kislap's does (0.1.5), so the
-  first number of the package is one more than Kislap's: Kislap 0.1.5 is the package
-  1.1.5.0, and Kislap 1.0.0 will be 2.0.0.0. What Kislap says of itself, in its window and
-  in the Store's listing, stays 0.1.5.
+- The Store takes no package whose version begins with 0. Kislap's does (0.1.6), so the
+  first number of the package is one more than Kislap's: Kislap 0.1.6 is the package
+  1.1.6.0, and Kislap 1.0.0 will be 2.0.0.0. What Kislap says of itself, in its window and
+  in the Store's listing, stays 0.1.6.
 
 The program is asked for its version (kislap.exe --version). One that was built for the
 tests (--features club-test) is not packed: it is signed in to the Arcade Club by an option

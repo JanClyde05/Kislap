@@ -354,6 +354,10 @@ pub struct App {
     pub(crate) asks: bool,
     /// The window is still to be told to fill the screen.
     fill_screen: bool,
+    /// How many circuits have been opened. The panel of a part keeps the place it was
+    /// read to, and a part of the next circuit that happens to carry the same number is
+    /// not that part.
+    pub(crate) circuits_opened: u64,
     /// What the panel on the right last showed, and when that changed: it fades in.
     pub(crate) panel_shows: Vec<PartId>,
     pub(crate) panel_changed: f64,
@@ -426,7 +430,11 @@ impl App {
                 format!("{} ({:?})", info.name, info.backend)
             })
             .unwrap_or_else(|| "no graphics adapter".to_owned());
-        eprintln!("graphics: {graphics}");
+        // Said once by a run with a window; the tests open the application some thousands
+        // of times, without one.
+        if !cfg!(test) {
+            eprintln!("graphics: {graphics}");
+        }
         // A run without a person leaves no trace and makes no noise: it neither reads nor
         // writes the user's settings, and stays silent unless told otherwise.
         let unattended = args.unattended || args.script.is_some() || args.screenshot.is_some() || args.film.is_some() || args.audit.is_some();
@@ -524,6 +532,7 @@ impl App {
             last_view: ViewMode::Schematic,
             asks: !unattended || args.ask,
             fill_screen: args.full_screen,
+            circuits_opened: 0,
             panel_shows: Vec::new(),
             panel_changed: f64::NEG_INFINITY,
             toasts: Vec::new(),
@@ -875,6 +884,7 @@ impl App {
         }
         self.home_open = false;
         self.doc = doc;
+        self.circuits_opened += 1;
         self.undo.clear();
         self.redo.clear();
         self.dirty = false;
@@ -2219,6 +2229,7 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                scroll::inside(ui);
                 ui.set_max_width(column);
                 let mut found = false;
                 // Every tile there is, whoever sits here. Those that are the club's carry
@@ -2747,6 +2758,12 @@ impl App {
         Some(*rect)
     }
 
+    /// Every named place that was on the screen in the last frame or this one.
+    #[cfg(test)]
+    pub(crate) fn spots_now(&self) -> Vec<(String, egui::Rect)> {
+        self.spots.iter().filter(|(_, _, seen, _)| seen + 1 >= self.frame).map(|(name, rect, ..)| (name.clone(), *rect)).collect()
+    }
+
     /// Where a named place is, if it was on the screen in the last frame or this one.
     pub(crate) fn spot_rect(&self, name: &str) -> Option<egui::Rect> {
         self.spots
@@ -2938,7 +2955,10 @@ impl App {
                     .data_mut(|data| data.insert_temp(egui::Id::new("part of the panel wanted"), wanted.unwrap_or_default()));
                 self.inspector_ui(ui);
                 for (name, place, in_sight) in crate::inspector::parts_noted(ui.ctx()) {
-                    let seen = in_sight && under.contains_rect(place.intersect(under)) && place.top() >= under.top() - 2.0;
+                    // Whether it is in sight is for the panel to say, by its one rule: a
+                    // part that is wanted and not in sight is brought there by the panel,
+                    // so nothing may be asked here that the panel does not ask.
+                    let seen = in_sight && under.contains_rect(place.intersect(under));
                     if seen && self.spot_wanted.borrow().as_deref() == Some(name) {
                         *self.spot_wanted.borrow_mut() = None;
                     }
@@ -3609,13 +3629,15 @@ impl App {
                             );
                         });
                         for pair in ids.chunks(2) {
+                            let of_pair = pair.iter().filter_map(|id| examples::EXAMPLES.iter().find(|example| example.id == *id));
+                            let high = example_cards_high(ui, of_pair, CARD);
                             ui.horizontal(|ui| {
                                 for id in pair {
                                     let Some(index) = examples::EXAMPLES.iter().position(|example| example.id == *id) else {
                                         continue;
                                     };
                                     let locked = !crate::edition::has_example(id);
-                                    let card = example_card(ui, &examples::EXAMPLES[index], CARD, locked);
+                                    let card = example_card(ui, &examples::EXAMPLES[index], CARD, high, locked);
                                     // A script or a lesson that wants one that is out of
                                     // sight has the list scrolled to it.
                                     self.spot_in(ui, &format!("example:{id}"), card.rect);
@@ -3649,10 +3671,29 @@ pub(crate) const CARD_WIDE: f32 = 288.0;
 pub(crate) const CARD_TAKEN: f32 = 80.0;
 pub(crate) const CARD_LOCK: f32 = 18.0;
 
+/// How tall the card of an example has to be, at this width, for what it says of the
+/// circuit: fifty-eight points hold two lines, and a third line gets its own. Letters are
+/// set on whole dots, so what is two lines on one screen is three on a screen set to 125
+/// per cent: every card was once fifty-eight points, and the third line was cut off there.
+pub(crate) fn example_card_high(ui: &egui::Ui, example: &examples::Example, width: f32) -> f32 {
+    let gist = ui.painter().layout(example.gist.to_owned(), theme::body(11.5), theme::TEXT_DIM, width - CARD_TAKEN);
+    let lines = gist.rows.len().max(1);
+    if lines <= 2 {
+        return 58.0;
+    }
+    (58.0 + (lines - 2) as f32 * gist.size().y / lines as f32).ceil()
+}
+
+/// The same for cards that stand side by side: all are as tall as the tallest.
+pub(crate) fn example_cards_high<'a>(ui: &egui::Ui, examples: impl IntoIterator<Item = &'a examples::Example>, width: f32) -> f32 {
+    examples.into_iter().map(|example| example_card_high(ui, example, width)).fold(58.0, f32::max)
+}
+
 /// An example to open: the symbol that stands for it, its name and what it shows. One that
 /// is `locked` is a circuit of the Arcade Club shown to somebody who is not signed in.
-pub(crate) fn example_card(ui: &mut egui::Ui, example: &examples::Example, width: f32, locked: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 58.0), Sense::click());
+/// `high` is how tall it is: see [`example_card_high`].
+pub(crate) fn example_card(ui: &mut egui::Ui, example: &examples::Example, width: f32, high: f32, locked: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, high), Sense::click());
     if ui.is_rect_visible(rect) {
         let hover = ui.ctx().animate_bool(response.id, response.hovered());
         let press = ui.ctx().animate_bool_with_time(
@@ -3703,11 +3744,13 @@ pub(crate) fn example_card(ui: &mut egui::Ui, example: &examples::Example, width
         };
         let name = painter.layout_job(name);
         painter.galley(Pos2::new(left, rect.top() + 10.0), name, Color32::WHITE);
+        // As wide as it was measured for the height of the card, whatever the card is
+        // doing under a finger.
         let gist = painter.layout(
             example.gist.to_owned(),
             theme::body(11.5),
             if locked { theme::TEXT_FAINT } else { theme::TEXT_DIM },
-            rect.right() - 10.0 - left,
+            width - CARD_TAKEN,
         );
         painter.galley(Pos2::new(left, rect.top() + 27.0), gist, theme::TEXT_DIM);
     }

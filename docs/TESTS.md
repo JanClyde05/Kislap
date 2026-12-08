@@ -1,0 +1,722 @@
+# What is tested
+
+This file is written by `python tools/tests_ledger.py`, from the tests cargo lists.
+Do not edit it by hand: add the test, run the tool, and commit both. The check fails
+when this list is not the tests as they stand, and when one of them was not run.
+
+There are **371 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+
+## What the check does with them
+
+`tools\check.ps1` runs every test there is, in steps, and at its end asks this ledger
+whether any slipped out (`python tools\tests_ledger.py --check target-next\check`):
+
+| step | what it runs | how long |
+|---|---|---|
+| units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
+| guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
+| lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
+| presses | everything there is to press, pressed, in every place: some 11 000 presses in 148 places | a quarter of an hour |
+| windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
+| browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in; no long dash | a few minutes |
+| every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
+
+## What a test of the look holds against a screen
+
+They are in `crates/kislap-app/src/looks.rs`. The application is drawn without a window,
+frame after frame, and each frame is read as a list of shapes:
+
+- words cut off at the left or the right of what they are in;
+- words cut off at the top or the foot of a card, a button or a box (what scrolls says that
+  it scrolls, and cuts a line at its own edge on purpose);
+- words drawn over other words;
+- a letter no font has, which would be drawn as an empty box;
+- a line that jumps, or keeps changing its width, with nobody touching anything;
+- words past the edge of the window;
+- a light of a lesson that is not where the lesson means it, and a step that never arrives;
+- the name a lesson gives to what it has lit lying on something that is written, or on
+  something there is to press;
+- something to press that cannot be pressed where it is drawn, because a line of text
+  behind it takes the press;
+- a press that breaks the application.
+
+A page is read to its foot. The sign that there is more below is pressed until there is no
+more; what scrolls without such a sign is turned with the wheel of the mouse until it
+stands still, and read at every stop; and the longest pages are also drawn in a window tall
+enough for all of them at once.
+
+## What the sums are held to
+
+- Every sum written on a sheet, in a formula, in the solution of a problem or in a stage of
+  an application is worked again by the machine (`sums.rs`), and has to come out as it is
+  written, to the last figure that is written.
+- Every practice problem is built and run in the simulator: its answer by hand has to be
+  what the circuit does. So is the twin of it that its worked lesson solves, with the
+  numbers of that lesson. A problem in which the circuit is changed is solved by the
+  resistor its solution names.
+- Every step of every lesson has a recording of exactly its words.
+- What the README and `docs/LESSONS.md` say there is of lessons, problems and things to
+  design is counted against what there is.
+
+## What no test checks
+
+Said plainly, so that nobody takes a green check for more than it is.
+
+- **Whether a lesson teaches well.** The tests know that every step is played, lit, spoken
+  and drawn without a fault, and that its sums are right. Whether the words are the best
+  ones is for a person to say.
+- **What the voice sounds like.** Each recording says the words of its step: that is
+  checked by what it was made from, not by listening. `tools/check_voice.py` listens to
+  the name Kislap only.
+- **The figures that are drawn by hand** (the water in the pipe, the radar, the Smith
+  chart): that they are drawn without words cut off is checked, at every stage. That the
+  picture is a good picture is not.
+- **Colours, and the picture as a whole.** The tests read shapes and words, not pixels.
+  A wrong colour or an ugly spacing is seen by a person, in the pictures
+  `kislap --audit FOLDER` takes of every step.
+- **Sound out of the speakers.** The effects are made and counted; nothing listens to them.
+- **The 3D view where there is no graphics card.** On such a computer (the one that checks
+  on GitHub is one) the views show a sentence in place of the board, and the tests of the
+  board say that they did not look.
+- **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
+  real board does the same is the claim of the simulator, tested against known programs,
+  not against a board on the bench.
+- **The compilers of others.** The Arduino compiler, mikroC and the compilers of Espressif
+  are used when they are installed. The tests do not need them, and do not try them.
+- **The list of the Arcade Club on Google.** The script that answers for it is tried
+  without Google (`tools/club/check.js`); the sheet itself is the club's to keep.
+- **The installer and the Store package.** They are built by scripts and looked at by hand.
+- **Windows other than the one it is built on.** Every size and three scales of screen are
+  drawn; another version of Windows or another graphics driver is not.
+
+## Never run by the check
+
+- `esplive::tests::a_program_named_by_hand_draws_on_the_display` (kislap-app): a helper for the bench, not a test: it runs a compiled sketch that is named by hand in `KISLAP_TRY_ELF` and shows what it draws. Without that name it has nothing to run.
+
+## Every test, by where it is
+
+### kislap-app: the application itself: every module, and the look of every screen
+
+208 tests.
+
+**about**
+
+- a name becomes a morse tape · _units_
+- the creator is named in the package · _units_
+
+**app**
+
+- a part that warms and cools by turns keeps its warmest · _units_
+- a person is shown the home page and a script the bench · _units_
+- the warmest part is named until another is clearly warmer · _units_
+
+**apply**
+
+- every stage names what there is · _units_
+- the books are read whole · _units_
+- the three books are put to use · _units_
+- what is put to use is counted honestly · _units_
+
+**bands**
+
+- bands read back to the value · _units_
+- colour codes match the chart · _units_
+- preferred values round up · _units_
+
+**brokerwin**
+
+- a payload is shown as words or as bytes · _units_
+- what a client listens to is a sentence · _units_
+- what is said under a message names who and how many · _units_
+
+**club**
+
+- a pass holds for a season and not when it was written by hand · _units_
+- only what can be on the list is asked for · _units_
+- the list is asked one question and answers yes or no · _units_
+- what the club says is read as it is written · _units_
+
+**clubpage**
+
+- a pass that was kept is worth what its age says · _units_
+- every answer of the list is said in words · _units_
+
+**doc**
+
+- a document survives saving and loading · _units_
+- a part made as a chip is saved as one and rated by its size · _units_
+- chip resistors are marked as they are in the shop · _units_
+- designators count up per prefix · _units_
+- rotation moves pins clockwise · _units_
+- sensors read what their datasheets say · _units_
+- wires know which points they touch · _units_
+
+**doing**
+
+- a buzzer that is silent says why · _units_
+- a resistor in a circuit that blinks is not said to be left out · _units_
+- a transistor says whether it is on · _units_
+- an led that is dark says why · _units_
+- every part of the list does something in its smallest circuit · _units_
+- figures are taken out of what is said · _units_
+- what a part does by turns is said once and stays · _units_
+- what a part does is said at once while it stays · _units_
+
+**edition**
+
+- a circuit with a part of the club is told from one without · _units_
+- what is open to everybody is named part by part · _units_
+
+**esp**
+
+- every board has a number for every pin and its supply pins · _units_
+
+**esplive**
+
+- a board asks the hour of the computer · _units_
+- a board of the family writes the hour on a display on two of its pins · _units_
+- a boot pin that the circuit holds low makes the chip wait too · _units_
+- a button publishes and the lamp of the other board obeys through the broker · _units_
+- a motion sensor is asked with nothing but wire and a light says when it is tilted · _units_
+- a page and a board speak over a websocket as things happen · _units_
+- a page in the browser switches the led of the board · _units_
+- a pin that is pulsed draws a sine wave behind a resistor and a capacitor · _units_
+- a program named by hand draws on the display · _never run: see above_
+- a program on this computer switches the lamp through the broker · _units_
+- a second board follows the light of the first over the wifi · _units_
+- a sensor without its supply or off its bus does not answer · _units_
+- blink blinks the board and the led on its pin in turns · _units_
+- boot held while the board is reset makes the chip wait for a program · _units_
+- the boot button is a button a sketch reads and the circuit feels · _units_
+- the buttons of the large board and of the one with a coloured light · _units_
+- the other button stops the chip and its sketch starts again when it is let go · _units_
+- three sensors on two buses are read through the circuit · _units_
+- two boards call and answer by esp now and their leds blink · _units_
+- what is on a pin of the board itself is one source with the chip · _units_
+
+**esppanel**
+
+- a count is written with its thousands apart · _units_
+
+**examples**
+
+- every example is on one shelf of the menu · _units_
+- every example is wired completely and simulates · _units_
+- the blinker blinks · _units_
+- the blinker keeps blinking · _units_
+- the inverting amplifier inverts and amplifies · _units_
+- the name of every example fits its card · _units_
+- the radio receives the station it is tuned to · _units_
+- what every example shows is said in two lines · _units_
+
+**figures**
+
+- the walk on the chart ends in the middle · _units_
+
+**firmware**
+
+- a program survives being written as text · _units_
+- every built in sketch loads into the chip · _units_
+- every sketch for the esp32 family loads and starts · _units_
+- mikroc is found by what it left behind and compiles as its window does · _units_
+- the sketches for the small chip and the programs for the pic load into theirs · _units_
+
+**home**
+
+- the circuits on the home page are circuits there are · _units_
+
+**icons**
+
+- the icon is a dash a dot and a dash · _units_
+
+**inspector**
+
+- a reading keeps its unit while it swings · _units_
+- a reading keeps the room of its sign and values are left alone · _units_
+- a reading of three whole digits is given the room of a point · _units_
+- nothing is remembered of a reading that begins at nought · _units_
+
+**kinds**
+
+- a piece is off by the same amount every time and pieces differ · _units_
+- the kinds have the numbers their catalogues give · _units_
+
+**library**
+
+- diodes drop what their datasheets say · _units_
+- mosfets have the on resistance of their datasheets · _units_
+- part numbers are unique and zeners are found by voltage · _units_
+- transistors have a sensible base emitter voltage and gain · _units_
+
+**live**
+
+- a chip is programmed through its wires when every frame is cut short · _units_
+- a mikroprog supplies the chip itself and speaks as its suite does · _units_
+- a pic is programmed in the seat and runs when it is put back · _units_
+- a pickit programs a pic where it sits once it supplies it · _units_
+- binner turns uneven steps into even samples · _units_
+- scope keeps only the newest samples · _units_
+- the pickit says so when another chip answers than the one it was told of · _units_
+
+**looks**
+
+- a figure that changes legs is no jump · _units_
+- a line that comes and goes makes the lines under it jump · _units_
+- a line that loses and gains a digit wobbles · _units_
+- a reading that changes where it stands is no jump · _units_
+- a scroll is told from a change · _units_
+- no lesson is spoilt by the one before it · _lessons_
+- nothing breaks when anything is pressed · _presses_
+- nothing is cut off for somebody who is not signed in · _units_
+- nothing is cut off in any lesson · _lessons_
+- nothing is cut off on a screen of another scale · _units_
+- nothing is cut off on any page · _units_
+- nothing jumps or is cut off in any circuit · _units_
+- numbers are taken out of a line · _units_
+- the application draws without a window · _units_
+- the bars have room for everything in them · _units_
+- the last line coming and going is a jump of the end · _units_
+- the names over the board stay where they are · _units_
+- the scope keeps calling a sine a sine · _units_
+- words past the edge are cut and words on words are over · _units_
+
+**mascot**
+
+- a part she has nothing to say about is still a part · _units_
+- the calendar is reckoned rightly · _units_
+
+**mathfmt**
+
+- a line of working is read as a formula · _units_
+
+**netlist**
+
+- a capacitor of a real kind has resistance in series and an ideal one has none · _units_
+- a ferrite bead lets dc by and stands in the way of what is fast · _units_
+- a loop becomes three nets and carries one current · _units_
+- crossing wires do not connect but a tee does · _units_
+- current splits at a junction · _units_
+- missing ground and open pins are reported · _units_
+- parts as they are bought are off within their tolerance and a spent tantalum is a short · _units_
+- parts that lie about unwired do not stop the circuit · _units_
+
+**outside**
+
+- a test is never asked where to save · _units_
+- nothing reaches outside by another way · _units_
+
+**pcbant**
+
+- a quarter wave at 2440 megahertz is what such boards have · _units_
+- the copper drawn is as long as the sums say · _units_
+- the footprint has its copper its pads and its empty room · _units_
+
+**practice**
+
+- answers are read with and without their units · _units_
+- every design problem is solved by the resistor its solution names · _units_
+- every problem is answered by its circuit as by hand · _units_
+- every worked lesson arrives at what its circuit does · _units_
+
+**radio**
+
+- a saved bench comes back and a broken one is mended · _units_
+- every lesson says what is true of it · _units_
+- matching by hand is coached as it is done on paper · _units_
+- numbers are written as people read them · _units_
+- the bench takes parts and sizes as a lesson asks for them · _units_
+- the bench undoes and redoes · _units_
+- the lessons point at the parts they name · _units_
+
+**rf**
+
+- a dragged dot finds the size that puts it there · _units_
+- a grown element ends where the whole one does · _units_
+- a link reaches as far as the formula says · _units_
+- a whole chain is matched where it should be · _units_
+- an antenna is tuned to its frequency · _units_
+- an l network matches as in the textbook · _units_
+- cable turns and loses as it should · _units_
+- every antenna can be matched to every radio · _units_
+- parts are rounded to sizes that are made · _units_
+- reflections match the textbook · _units_
+- sizes and reactances are what the formulas say · _units_
+- the ground shortens a long link · _units_
+
+**scope**
+
+- a finished sweep is held for its trigger no longer than it is worth · _units_
+- the scale steps are one two five · _units_
+- the trigger finds rising crossings only · _units_
+
+**script**
+
+- a click becomes a press and a release on later frames · _units_
+- a script is read line by line · _units_
+
+**settings**
+
+- settings are kept and the recent list stays short · _units_
+
+**shell**
+
+- a long path keeps its end · _units_
+
+**showcase**
+
+- what the presentation is asked is understood · _units_
+
+**sketch**
+
+- a picture is painted only where it is lit · _units_
+- a sketch keeps every character when it is coloured · _units_
+
+**sound**
+
+- every sound is short quiet and ends in silence · _units_
+- sounds are mixed in time and then forgotten · _units_
+- speech is read at its own rate and then forgotten · _units_
+- the notes of the opening climb and the breath is not heard · _units_
+- what is asked for before the speakers are open waits for them · _units_
+
+**sums**
+
+- a side of numbers is worked out · _units_
+- a sum that is right passes and one that is wrong is caught · _units_
+- every sum that is written is right · _units_
+
+**theme**
+
+- the figures of the interface are all of one width · _units_
+- word space is widened and nothing else · _units_
+
+**tour**
+
+- every lesson can be played · _units_
+- every part and every problem has its lesson · _units_
+- the name of what is lit keeps off what is there · _units_
+- what is written about the lessons counts what there is · _units_
+- words take as long as they are · _units_
+
+**units**
+
+- a 555 gives one pulse of the length of its formula · _units_
+- a 555 runs at the frequency of its formula · _units_
+- a coil that is switched off kicks and a diode tames it · _units_
+- a comparator says which is higher and an open collector needs its resistor · _units_
+- a darlington switches an ampere from a pin · _units_
+- a fuse is a little resistance until it goes · _units_
+- a jfet follows shockley · _units_
+- a lamp rushes when cold and settles when hot · _units_
+- a relay pulls in changes over and lets go · _units_
+- a thyristor stays on after its gate has gone if enough flows · _units_
+- a transformer a bridge and a capacitor make a supply · _units_
+- a transformer gives its voltage at its full load and more without · _units_
+- a triac fired through a diac dims a lamp · _units_
+- an optocoupler carries a signal between two circuits that do not touch · _units_
+- every regulator holds its voltage and falls out without headroom · _units_
+- every unit is something the solver takes · _units_
+- the catalogue is whole · _units_
+
+**variety**
+
+- a kind brings what belongs to it · _units_
+- a source is one of those that are sold or a bench supply · _units_
+- every kind of every part can be chosen and is then the one chosen · _units_
+
+**view3d::antenna**
+
+- every antenna is built and sends where it should · _units_
+- lengths are said as people say them · _units_
+- patterns are strongest where the books say · _units_
+
+**view3d::mesh**
+
+- see through materials are kept apart · _units_
+- solids have normals that point outward · _units_
+
+**view3d::parts**
+
+- a rotated part keeps its pads under its schematic pins · _units_
+- every example becomes a scene that sits on its board · _units_
+- names are printed clear of the parts and of each other · _units_
+
+**view3d::silk**
+
+- every letter and digit has strokes on the grid · _units_
+
+**voice**
+
+- a recording comes back as it went in · _units_
+- every recording kept with the application can be played · _units_
+- every step of every lesson is spoken in its own words · _units_
+
+### kislap-avr: the ATmega328P and the ATtiny85
+
+1 tests.
+
+**oled**
+
+- a display shows what a library sends it · _units_
+
+### kislap-avr, tests/firmware.rs: real Arduino programs run on the chip
+
+5 tests.
+
+**(the file itself)**
+
+- a button on a pulled up pin switches the light over · _units_
+- a library draws on the display over the two wire bus · _units_
+- a voltage is read written out and made into a pulse width · _units_
+- blink blinks once a second · _units_
+- the chip runs faster than a real one · _units_
+
+### kislap-avr, tests/tiny.rs: the ATtiny85 and how it is programmed
+
+6 tests.
+
+**(the file itself)**
+
+- a board with another sketch is no programmer · _units_
+- a chip that is not wired does not answer · _units_
+- a light breathes on the second timer · _units_
+- a new chip is slow until its fuses are set · _units_
+- an arduino as isp programs the chip over its wires · _units_
+- it still works when the circuit is stepped at odd moments · _units_
+
+### kislap-esp: the ESP32 family
+
+37 tests.
+
+**air**
+
+- a board joins the wifi of the place after a moment and gets an address · _units_
+- a board makes a network and another joins it · _units_
+- a board that falls silent is put out by the broker and its will is heard · _units_
+- a board that is not on a network reaches nothing · _units_
+- a broker outside is answered by the one of the air while the outside is shut · _units_
+- a chip that starts again has nothing open and its guests are told · _units_
+- a place with one name turns away another name and a wrong password · _units_
+- a program on this computer speaks to the boards through the broker · _units_
+- a server opened to the computer is reached by a real stream · _units_
+- dates are written as the calendar has them · _units_
+- every board has an address of the computer to itself · _units_
+- frames of esp now arrive with who sent them and the sender is told · _units_
+- outside is not reached until it is allowed and the board says it asked · _units_
+- packets go from board to board and to everyone · _units_
+- the gateway answers as a web server and tells the hour · _units_
+- the hour is answered as a time server answers it · _units_
+- two boards meet at the broker of the air · _units_
+- two boards on the same wifi reach each other by a stream · _units_
+- which servers are shut out follows what is allowed · _units_
+
+**broker**
+
+- a client that is silent for too long is taken for gone · _units_
+- a retained message waits for whoever subscribes and an empty one takes it away · _units_
+- a second client with the same name puts the first out · _units_
+- a session that was to be kept has its filters and what came meanwhile · _units_
+- a will is published when a client goes without a goodbye and not when it says one · _units_
+- each quality of service is answered and the lower of the two is delivered · _units_
+- filters take topics as the standard says · _units_
+- packets may come in pieces and several at once · _units_
+- what is not as the standard has it closes the line · _units_
+- what is published goes to those who asked for it and to no others · _units_
+- what is typed at the bench is published like any other · _units_
+
+**make**
+
+- a library that comes with kislap is found and one of the arduino ide goes before it · _units_
+- the functions of a sketch are announced before the first · _units_
+- the headers a file names are found · _units_
+- what is inside a raw string is no code of the sketch · _units_
+
+**parts**
+
+- it reads gravity on the axis that points up · _units_
+- it wakes samples into its buffer and pulses its pin · _units_
+- its address follows its address pin and a reset puts it to sleep · _units_
+
+### kislap-esp, tests/debug.rs: a look at one sketch, for the bench
+
+1 tests.
+
+**(the file itself)**
+
+- debug one · _units_
+
+### kislap-esp, tests/sketches.rs: the sketches that come with Kislap, run as compiled
+
+4 tests.
+
+**(the file itself)**
+
+- a sensor that is not there is said to be missing · _units_
+- a sensor that is turned says so and all three stream when asked · _units_
+- blink blinks the light of each board · _units_
+- three sensors on two buses are found and their rates measured · _units_
+
+### kislap-esp, tests/wifi.rs: Wi-Fi, servers, sockets, MQTT and ESP-NOW
+
+10 tests.
+
+**(the file itself)**
+
+- a board asks the hour and has it in its own zone · _units_
+- a board joins asks the gateway and the time server · _units_
+- a board makes a network and another finds it joins it and talks to its server · _units_
+- a board that waits for messages costs almost nothing to run · _units_
+- a button on one board switches the lamp of another through the broker · _units_
+- a page switches the light of one board and a second board follows it · _units_
+- a server that waits for browsers costs almost nothing to run · _units_
+- two boards call and answer each other by esp now and one alone says nobody answers · _units_
+- two boards speak mqtt through the broker with the library most sketches use · _units_
+- what a sketch keeps is there after a restart · _units_
+
+### kislap-mascot: Kisla: her pictures and her films
+
+15 tests.
+
+**films**
+
+- every picture of every film can be drawn · _units_
+- no two films show the same pictures · _units_
+- she blinks in a film and a film played once stops · _units_
+- there are more than a hundred and no two are named alike · _units_
+
+**mind**
+
+- every whim and every answer is a film that can be shown · _units_
+- left alone she finds things to do all over her room · _units_
+- most of her films have their turn in her room · _units_
+- she comes in says hello and then watches · _units_
+- she gives a lesson at her board and speaks while its voice does · _units_
+- what happens is answered and a burn is not cut short by a wire · _units_
+
+**room**
+
+- it is darker at night and she is in it · _units_
+- the room is painted whole at every hour and from either side · _units_
+
+**(the file itself)**
+
+- she stands on the ground · _units_
+- the sprites are as wide as they say · _units_
+- turned she is her own mirror image · _units_
+
+### kislap-pic, tests/programs.rs: real PIC programs, and their programming
+
+8 tests.
+
+**(the file itself)**
+
+- a chip that is not wired is not found and does not verify · _units_
+- a pickit speaks as mplab ipe does and asks first what the chip is · _units_
+- a program built for another crystal runs fast or slow by as much · _units_
+- a program for the large chip does not fit the small one · _units_
+- blink switches all of port b on and off each second · _units_
+- the count shows each number and then goes dark · _units_
+- the counter counts and the button stops it · _units_
+- the programmer writes a program and reads it back · _units_
+
+### kislap-sim: the circuit simulator
+
+49 tests.
+
+**device**
+
+- an am signal swings between its envelopes · _units_
+- diode matches the shockley equation with series resistance · _units_
+- led forward voltage is as asked · _units_
+- square wave corners are found · _units_
+- the slopes of a regulator are those of its currents · _units_
+- zener conducts in reverse near its voltage · _units_
+
+**linalg**
+
+- reports a singular matrix · _units_
+- solves a system that needs pivoting · _units_
+
+**signal**
+
+- a loaded sine is not a triangle · _units_
+- a sine with few samples to a period is a sine · _units_
+- measures a sine · _units_
+- measures duty · _units_
+- recognises the standard shapes · _units_
+- steady and ripple · _units_
+
+**(the file itself)**
+
+- a coupling steps the voltage down and the current up · _units_
+- a negative regulator is the same turned round · _units_
+- a phototransistor given more light than its resistor lets through settles · _units_
+- a reflective sensor passes current as light comes back · _units_
+- a regulator holds its voltage whatever it is given above it · _units_
+- a regulator is switched by its enable leg · _units_
+- a regulator without headroom drops out and one overloaded limits · _units_
+- a shorted battery delivers its short circuit current · _units_
+- a small regulator that is short of headroom settles too · _units_
+- a step is cut to end where it is told to stop · _units_
+- a transformer with its core passes no steady current across · _units_
+- amplifier output stops short of the rail · _units_
+- amplifier slews at its rated speed · _units_
+- an adjustable regulator is set by two resistors · _units_
+- an adjustable regulator settles with headroom and without · _units_
+- astable multivibrator oscillates at the textbook period · _units_
+- contradicting ideal sources are reported · _units_
+- diode and resistor operating point · _units_
+- half wave rectifier charges to the peak · _units_
+- inverting amplifier has gain of minus ten · _units_
+- led with series resistor · _units_
+- mosfet switch turns on and off · _units_
+- npn switch saturates · _units_
+- parameters can change while running · _units_
+- pnp mirrors the npn · _units_
+- rc charging follows the exponential · _units_
+- rc low pass at its corner frequency · _units_
+- rl current rises exponentially · _units_
+- series rlc rings at its natural frequency · _units_
+- square wave into rc matches the analytic curve · _units_
+- thermal voltage is room temperature · _units_
+- voltage divider · _units_
+
+**units**
+
+- a reading keeps its three digits · _units_
+- formats common values · _units_
+- parses what people type · _units_
+
+### kislap-app, tests/e2e.rs: the application worked from outside, with mouse and keyboard, in a window
+
+27 tests.
+
+**(the file itself)**
+
+- a circuit can be built with mouse and keyboard · _windows_
+- a lesson to watch builds a circuit by itself · _windows_
+- a light sensor switches an led and a chip runs hotter · _windows_
+- a member signs in once and everything opens · _windows_
+- a practice problem has a lesson that works one like it · _windows_
+- a practice problem is predicted and then checked by the circuit · _windows_
+- a press on the top bar leaves the watch page · _windows_
+- a saved circuit opens again and runs · _windows_
+- a wrong answer is told so · _windows_
+- an antenna is matched on the radio bench · _windows_
+- an led without a resistor burns out · _windows_
+- boards meet at a broker and a display shows the hour · _windows_
+- kislap opens on its home page and every way in is there · _windows_
+- leaving plays the closing and then the window goes · _windows_
+- somebody who is not signed in has what the first kislap had · _windows_
+- switches probes and views respond · _windows_
+- the about window names the creator · _windows_
+- the board antenna is worked out and saved for kicad · _windows_
+- the examples menu scrolls and a part taken is introduced every time · _windows_
+- the lessons end where their words say · _windows_
+- the page of applications opens an application and the books · _windows_
+- the parts of several devices work in the application · _windows_
+- the radio bench is matched by hand and seen in space · _windows_
+- the two buttons of a board are pressed with the mouse · _windows_
+- the watch page plays the lesson that is clicked · _windows_
+- the wheel turns a potentiometer · _windows_
+- unsaved work is asked about before it is replaced · _windows_

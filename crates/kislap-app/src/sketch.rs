@@ -370,6 +370,7 @@ impl App {
                         .auto_shrink([false, false])
                         .stick_to_bottom(true)
                         .show(ui, |ui| {
+                            crate::scroll::inside(ui);
                             ui.set_width(ui.available_width());
                             if view.serial.is_empty() {
                                 ui.label(
@@ -525,11 +526,7 @@ impl App {
 
     /// Asks for a `.hex` file and gives it to the board, if the chip can take it.
     fn load_hex(&mut self, id: PartId) {
-        let Some(path) = rfd::FileDialog::new()
-            .set_title("A program for the board")
-            .add_filter("Compiled program", &["hex"])
-            .pick_file()
-        else {
+        let Some(path) = crate::outside::pick_file(rfd::FileDialog::new().set_title("A program for the board").add_filter("Compiled program", &["hex"])) else {
             return;
         };
         let name = path.file_stem().map_or_else(|| "program".to_owned(), |stem| stem.to_string_lossy().into_owned());
@@ -800,7 +797,7 @@ impl App {
                             }
                         });
                     if press(ui, "Open", false).on_hover_text("Open a sketch: an .ino file.").clicked() {
-                        if let Some(path) = rfd::FileDialog::new().add_filter("Sketch", &["ino", "cpp", "c", "txt"]).pick_file() {
+                        if let Some(path) = crate::outside::pick_file(rfd::FileDialog::new().add_filter("Sketch", &["ino", "cpp", "c", "txt"])) {
                             match std::fs::read_to_string(&path) {
                                 Ok(text) => {
                                     ide.text = text;
@@ -830,7 +827,7 @@ impl App {
                     }
                     if press(ui, "Save", false).on_hover_text("Save the sketch as an .ino file, to open in the Arduino IDE.").clicked() {
                         let name = format!("{}.ino", ide.name.trim().replace(' ', "_"));
-                        if let Some(path) = rfd::FileDialog::new().set_file_name(name).add_filter("Sketch", &["ino"]).save_file() {
+                        if let Some(path) = crate::outside::save_file(rfd::FileDialog::new().set_file_name(name).add_filter("Sketch", &["ino"])) {
                             if let Err(error) = std::fs::write(&path, &ide.text) {
                                 ide.state = Compiling::Failed(format!("Could not save the file: {error}"));
                             }
@@ -874,6 +871,7 @@ impl App {
                             .min_scrolled_height(room - 12.0)
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
+                                crate::scroll::inside(ui);
                                 let mut layouter = |ui: &Ui, text: &str, width: f32| {
                                     ui.fonts(|fonts| fonts.layout_job(coloured(text, width)))
                                 };
@@ -964,6 +962,7 @@ impl App {
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 egui::ScrollArea::vertical().id_salt("compiler said").max_height(105.0).show(ui, |ui| {
+                                    crate::scroll::inside(ui);
                                     ui.label(RichText::new(said).font(theme::mono(11.0)).color(Color32::from_rgb(255, 170, 160)));
                                 });
                             });

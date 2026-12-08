@@ -482,6 +482,9 @@ pub fn compile_pic(source: &str, model: crate::doc::PicModel, megahertz: u32) ->
 
 /// Compiles a program for what it is meant for.
 pub fn compile_for(target: Target, source: &str) -> Result<String, String> {
+    if !crate::outside::may_reach() {
+        return Err(crate::outside::KEPT_IN.to_owned());
+    }
     match target {
         Target::Board => compile_with(source, "arduino:avr:uno"),
         Target::Tiny => compile_with(source, "attiny:avr:ATtinyX5:cpu=attiny85,clock=internal8").map_err(|said| {
@@ -500,6 +503,9 @@ pub fn compile_for(target: Target, source: &str) -> Result<String, String> {
 /// brings for it and the libraries of the Arduino IDE, against Kislap's own core. Returns
 /// the program as text.
 pub fn compile_esp(files: &[(String, String)], chip: kislap_esp::Chip) -> Result<String, String> {
+    if !crate::outside::may_reach() {
+        return Err(crate::outside::KEPT_IN.to_owned());
+    }
     let sources: Vec<kislap_esp::make::Source> = files.iter().map(|(name, text)| kislap_esp::make::Source::new(name, text)).collect();
     let elf = kislap_esp::make::compile(&sources, chip, &kislap_esp::make::library_folders())?;
     // What does not load is said now, and not when the circuit starts.

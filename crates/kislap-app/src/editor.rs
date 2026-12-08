@@ -431,12 +431,15 @@ impl App {
         // shows fit a card of that width, and a test sees to it (`examples.rs`).
         let (card, gap) = (crate::app::CARD_WIDE, 8.0);
         let columns = if rect.width() >= 2.0 * card + gap + 32.0 { 2 } else { 1 };
+        // Every card is as tall as the one of them that has the most to say: two lines on
+        // most screens, three where the letters fall wider.
+        let slot = crate::app::example_cards_high(ui, examples.iter().map(|(_, example)| *example), card);
         // As many rows of examples as there is room for under the heading.
-        let rows = (((rect.height() - 168.0) / (58.0 + gap)).floor() as usize)
+        let rows = (((rect.height() - 168.0) / (slot + gap)).floor() as usize)
             .clamp(1, examples.len().div_ceil(columns));
         let grid = egui::vec2(
             columns as f32 * card + (columns - 1) as f32 * gap,
-            rows as f32 * (58.0 + gap) - gap,
+            rows as f32 * (slot + gap) - gap,
         );
         // The heading, the way to be shown how, then the cards.
         const HEAD: f32 = 136.0;
@@ -518,9 +521,9 @@ impl App {
             Rect::from_min_size(
                 Pos2::new(
                     area.left() + column as f32 * (card + gap),
-                    area.top() + HEAD + row as f32 * (58.0 + gap),
+                    area.top() + HEAD + row as f32 * (slot + gap),
                 ),
-                egui::vec2(card, 58.0),
+                egui::vec2(card, slot),
             )
         };
         // The last row is kept for the two other things there are to do here.
@@ -531,7 +534,7 @@ impl App {
             let place = place_of(shelf / columns, shelf % columns);
             let clicked = ui
                 .allocate_new_ui(egui::UiBuilder::new().max_rect(place), |ui| {
-                    crate::app::example_card(ui, example, card, false).clicked()
+                    crate::app::example_card(ui, example, card, slot, false).clicked()
                 })
                 .inner;
             if clicked {

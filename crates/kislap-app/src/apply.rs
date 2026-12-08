@@ -193,7 +193,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &[(B, "2.7")],
             )
             .watch("d-uses")
-            .lacking("The example has one diode. Build the bridge from four diodes of the parts list: it works."),
+            .open("supply"),
             stage(
                 "Hold it at 5 V: the zener",
                 "A zener diode, put in backwards, lets nothing through until its voltage is reached, and then holds that voltage whatever the current. A resistor before it takes up the difference. The load, across the zener, sees 5.1 V while the input wanders.",
@@ -215,7 +215,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &[(B, "15.6")],
             )
             .watch("supply-kinds")
-            .lacking("There is no regulator chip in the parts list yet."),
+            .open("regulator"),
         ],
     },
     Application {
@@ -369,8 +369,9 @@ pub const APPLICATIONS: &[Application] = &[
                 ],
                 &[(B, "13.2"), (B, "14.1")],
             )
-            .watch("opamp")
-            .lacking("The infrared sensor example uses a comparator in this way. A thermostat of its own is still to be made."),
+            .watch("design-alarm")
+            .open("threshold")
+            .lacking("The circuit decides on light. For heat, put a thermistor where its light sensor is."),
             stage(
                 "Drive the fan",
                 "An op-amp gives a few milliamps and a fan takes a hundred and more, so the op-amp switches a MOSFET, and the MOSFET switches the fan. A fan is a coil: when it is switched off its current has to go somewhere, and a diode across it gives it the way.",
@@ -423,7 +424,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &[(B, "13.4")],
             )
             .watch("buzzer-kinds")
-            .lacking("There is no 555 in the parts list yet."),
+            .open("timer"),
             stage(
                 "Or from a program",
                 "A microcontroller makes the note with one line: it switches a pin on and off a thousand times a second. The pin cannot drive the coil itself, so a transistor does.",
@@ -567,8 +568,8 @@ pub const APPLICATIONS: &[Application] = &[
                 "The reflection is the difference of the two impedances over their sum. Its size, squared, is the share of the power that comes back.",
                 &[
                     "Γ = {Z − Z_0|Z + Z_0} = {−7 − j22|63 − j22}",
-                    "|Γ| = {23.1|66.7} = 0.35, so 12 % comes back",
-                    "SWR = {1 + 0.35|1 − 0.35} = 2.06",
+                    "|Γ| = {23.1|66.7} = 0.346, so 12 % comes back",
+                    "SWR = {1 + 0.346|1 − 0.346} = 2.06",
                 ],
                 &[(T, "12-10"), (T, "12-11"), (F, "13-2")],
             )
@@ -728,6 +729,430 @@ pub const APPLICATIONS: &[Application] = &[
                     "{2000 mAh|0.077 mA} = 26 000 h: three years",
                 ],
                 &[(F, "21-8")],
+            )
+            .watch("supply-kinds"),
+        ],
+    },
+    Application {
+        id: "ship-radar",
+        title: "The antenna of a ship's radar",
+        brief: "A ferry needs a radar that shows boats and rocks out to 20 km, at night and in rain, and tells two boats apart that are 2° apart. Find how far it can see, how long its antenna must be, how that antenna is made, and how it measures distance.",
+        hero: Hero::Sign(Icon::Antenna),
+        stages: &[
+            stage(
+                "How far it can see: the horizon",
+                "Radio at these frequencies travels in a straight line, and the sea curves away under it. What is below the horizon cannot be seen, however strong the radar. So the height of the scanner, and of what it looks for, set the furthest it can see.",
+                "The radio horizon, with both heights in metres. The air bends the wave a little round the curve, which is why the number is 4.12 and not 3.57.",
+                &[
+                    "d = 4.12 × (√(h_1) + √(h_2)) km",
+                    "scanner at 9 m, a boat 4 m high: 4.12 × (3 + 2) = 20.6 km",
+                    "a ship 16 m high: 4.12 × (3 + 4) = 28.8 km",
+                ],
+                &[(T, "14-9"), (T, "24-11"), (F, "14-3")],
+            )
+            .watch("propagation"),
+            stage(
+                "The wave it uses",
+                "Ship radars work in the X band, near 9.4 GHz. A short wave makes a thin beam from a small antenna, and it is still long enough to pass through rain. A longer wave, in the S band near 3 GHz, passes heavy rain better, and needs an antenna three times as large.",
+                "The wavelength is the speed of light over the frequency: 300 over the megahertz, in metres.",
+                &["λ = {300|9410} = 0.0319 m = 3.19 cm", "S band: λ = {300|3050} = 0.0984 m = 9.84 cm"],
+                &[(F, "16-1"), (T, "14-2")],
+            )
+            .watch("wave"),
+            stage(
+                "How thin the beam must be",
+                "The scanner turns, and at each moment the radar sees only what is in its beam. Two boats inside the beam at once are one dot on the screen. So the width of the beam, seen from above, is how well the radar tells directions apart. How thin a beam can be depends on how many wavelengths the antenna measures across.",
+                "The width of the beam, in degrees, is about 70 wavelengths over the length of the antenna. Turn it round for the length, then take a size that is made.",
+                &[
+                    "θ ≈ 70 × {λ|D}",
+                    "D = 70 × {3.19 cm|1.9°} = 118 cm, so 1.2 m",
+                    "θ = 70 × {3.19 cm|120 cm} = 1.86°",
+                    "at 20 km the beam is 20 km × {1.86°|57.3°} = 0.65 km wide",
+                ],
+                &[(T, "15-8"), (T, "15-4"), (F, "16-6")],
+            )
+            .watch("design-radar"),
+            stage(
+                "Tall the other way, and how strong",
+                "Up and down, the beam must be wide. A ship rolls and pitches, and a beam as thin both ways would look at the sky and at the water by turns. So the antenna is long and low: a bar. All the power squeezed into that fan is the gain of the antenna.",
+                "The same rule gives the height of the beam from the height of the bar. The gain is about 30 000 over the two widths in degrees: a rule of thumb, which allows for what an antenna loses.",
+                &["θ_v = 70 × {3.19 cm|10 cm} = 22°", "G ≈ {30 000|1.86 × 22} = 733", "10 log(733) = 28.7 dB"],
+                &[(T, "15-5"), (T, "15-8"), (F, "14-1")],
+            )
+            .watch("antenna-basics"),
+            stage(
+                "A pipe with slots",
+                "At 9 GHz a cable loses too much, so the wave is led through a hollow metal pipe: a waveguide. The antenna is such a pipe laid on its side, with slots cut in its face. A little of the wave leaves at every slot. Spaced so that all of them send in step, the slots add up to one thin beam.",
+                "Inside the pipe a wave is longer than in air. The slots are half of that longer wave apart, each leaning the other way from the one before. The pipe is 22.86 mm wide inside.",
+                &[
+                    "λ_g = {λ|√(1 − ({λ|2 a})^2)},  a = 22.86 mm",
+                    "λ_g = {31.9 mm|√(1 − ({31.9|45.72})^2)} = 44.5 mm",
+                    "{1200 mm|22.3 mm} = 54 slots",
+                ],
+                &[(F, "16-3"), (T, "15-18"), (T, "15-17"), (T, "15-15")],
+            )
+            .watch("design-radar")
+            .lacking("The radio bench has no waveguide and no slotted antenna yet: its antennas end at a Yagi. The lesson shows the Yagi's beam, some 50° wide, to set against the radar's 1.9°."),
+            stage(
+                "A pulse, and its echo",
+                "A radar does not send all the time. It sends a very short pulse, and then listens. The echo of a boat comes back after the time the wave needs to get there and back. That time is the distance. And a short pulse tells two boats apart that lie one behind the other.",
+                "Distance is the speed of light times the time, over two. The next pulse may only leave when the echo of the furthest thing wanted is back: that limits how many pulses there are in a second.",
+                &[
+                    "R = {c × t|2}",
+                    "20 km: t = {2 × 20 km|300 000 km/s} = 133 µs",
+                    "a pulse of 0.08 µs: {300 000 km/s × 0.08 µs|2} = 12 m",
+                    "1000 pulses a second: {300 000 km/s|2 × 1000 Hz} = 150 km",
+                ],
+                &[(F, "16-7"), (T, "14-3")],
+            )
+            .watch("design-radar"),
+            stage(
+                "How much comes back",
+                "The pulse spreads on its way out, and what little bounces off a boat spreads again on its way back. So what returns falls with the fourth power of the distance: twice as far, a sixteenth. That is why a radar sends kilowatts, and listens for a millionth of a millionth of a watt.",
+                "The radar equation. The gain of the antenna counts twice, on the way out and on the way back. σ is how large the boat looks to the wave: 10 m² for a small one.",
+                &[
+                    "P_r = {P_t × G^2 × λ^2 × σ|(4π)^3 × R^4}",
+                    "P_r = {4 kW × 733^2 × (0.0319 m)^2 × 10 m²|(4π)^3 × (10 km)^4} = 1.1 pW",
+                    "1.1 pW = −89.6 dBm",
+                ],
+                &[(F, "16-7"), (T, "14-6"), (T, "15-6")],
+            )
+            .watch("linkbudget")
+            .lacking("Kislap has no radar to try this on: its radio bench works out links that go one way."),
+        ],
+    },
+    Application {
+        id: "sensor-amp",
+        title: "An amplifier for a sensor's signal",
+        brief: "A sensor gives a signal of half a volt, and the stage after it needs 5 V. Make it ten times larger with one op-amp on a supply of +12 V and −12 V, for signals up to 10 kHz, without bending their shape.",
+        hero: Hero::Part(|| PartKind::OpAmp { model: crate::doc::OpAmpType::Lm741 }),
+        stages: &[
+            stage(
+                "The gain, as two resistors",
+                "An op-amp by itself amplifies a hundred thousand times: far too much, and never the same twice. Two resistors tame it. One leads the signal to its − input, one leads its output back to that input. The op-amp then does whatever it takes to keep its two inputs equal, and the gain is the ratio of the two resistors, with a minus.",
+                "The gain wanted is the output over the input. The first resistor is what the sensor sees as its load, so it must not be small. The second is the gain times the first.",
+                &["Gain = {5 V|0.5 V} = 10", "R_1 = 10 kΩ, R_2 = 10 × 10 kΩ = 100 kΩ", "V_out = −{100 kΩ|10 kΩ} × 0.5 V = −5 V"],
+                &[(B, "10.4"), (B, "10.5"), (B, "11.1")],
+            )
+            .watch("design-amp")
+            .open("opamp")
+            .solve("opamp-inverting"),
+            stage(
+                "Will the chip keep up? Its bandwidth",
+                "The more an op-amp is asked to amplify, the slower it becomes: its gain times its bandwidth is one fixed number, given in its datasheet. An LM741 has 1 MHz.",
+                "The bandwidth that is left is that number over the gain.",
+                &["bandwidth = {1 MHz|10} = 100 kHz", "needed: 10 kHz"],
+                &[(B, "10.7"), (B, "10.8")],
+            )
+            .watch("opamp-kinds"),
+            stage(
+                "Its slew rate",
+                "The output of an op-amp cannot move faster than its slew rate. A large, fast wave is steepest as it crosses zero, and if that is steeper than the chip can follow, a sine comes out as a triangle.",
+                "The fastest sine of full size is the slew rate over 2π times its peak voltage.",
+                &["an LM741: {0.5 V/µs|2π × 5 V} = 15.9 kHz", "a TL081: {13 V/µs|2π × 5 V} = 414 kHz"],
+                &[(B, "10.7")],
+            )
+            .watch("design-amp")
+            .open("opamp"),
+            stage(
+                "Room at the top",
+                "The output can never go beyond the supply, and most op-amps stop a volt or two short of it. Ask for more, and the tops of the wave are cut flat.",
+                "Set the largest output wanted against what the chip reaches on its supply.",
+                &["on ±12 V an LM741 reaches about ±10.5 V", "wanted: ±5 V", "with 2 V in: −10 × 2 V = −20 V, cut off at −10.5 V"],
+                &[(B, "10.5"), (B, "10.6")],
+            )
+            .watch("opamp")
+            .solve("opamp-design"),
+        ],
+    },
+    Application {
+        id: "flasher",
+        title: "A warning light that flashes",
+        brief: "Make a light flash about once a second on a 9 V battery, with two transistors and no chip to program, for a gate that opens by itself. Then find how long the battery lasts.",
+        hero: Hero::Part(|| PartKind::Led { color: crate::doc::LedColor::Red }),
+        stages: &[
+            stage(
+                "Two switches that take turns",
+                "Two transistors, each with a lamp in its collector, and each joined to the base of the other through a capacitor. When one switches on, its capacitor pushes the base of the other below ground and holds it off. The capacitor then fills through a resistor until that base is back at 0.7 V, and the pair flips over.",
+                "Each half lasts 0.69 times the base resistor times the capacitor. A whole turn is two halves.",
+                &["t = 0.69 × R × C", "the example: 0.69 × 47 kΩ × 10 µF = 0.32 s"],
+                &[(B, "4.16"), (B, "14.5"), (T, "3-2")],
+            )
+            .watch("tone")
+            .open("blinker"),
+            stage(
+                "The capacitor for one flash a second",
+                "The need is one whole turn a second, so each half lasts half a second. The base resistors stay: only the capacitors change.",
+                "Turn the formula round for the capacitor, take the size that is sold, and work it out again.",
+                &["C = {0.5 s|0.69 × 47 kΩ} = 15.4 µF, so 15 µF", "t = 0.69 × 47 kΩ × 15 µF = 0.49 s"],
+                &[(B, "14.5"), (B, "4.11")],
+            )
+            .watch("design-flasher")
+            .open("blinker"),
+            stage(
+                "The lamps, and enough base current",
+                "Each transistor must switch its lamp fully on. The base current it gets through 47 kΩ, times its gain, has to be more than the lamp takes.",
+                "The current of a lamp, the current of a base, and the gain that asks for.",
+                &[
+                    "I_LED = {9 V − 1.85 V − 0.2 V|470 Ω} = 14.8 mA",
+                    "I_B = {9 V − 0.7 V|47 kΩ} = 177 µA",
+                    "gain needed: {14.8 mA|177 µA} = 84",
+                ],
+                &[(B, "4.16"), (B, "3.8")],
+            )
+            .watch("q-switch")
+            .solve("bjt-led"),
+            stage(
+                "How long the battery lasts",
+                "One of the two lamps is always on, so the circuit takes the current of one lamp all the time, and a little for the two bases. A product is not finished until this sum is done.",
+                "The capacity of the battery, in milliamp hours, over the current.",
+                &["I ≈ 14.8 mA + 2 × 0.18 mA = 15.2 mA", "a 9 V block: {500 mAh|15.2 mA} = 33 h"],
+                &[(B, "4.19")],
+            )
+            .watch("supply-kinds"),
+        ],
+    },
+    Application {
+        id: "battery-gauge",
+        title: "Read a 12 V battery with a 5 V board",
+        brief: "A solar lamp runs on a 12 V battery, and its board should show how full the battery is. A pin of the board stands 5 V at most and counts in 1023 steps, and the battery reaches 14.4 V while it charges.",
+        hero: Hero::Part(|| PartKind::Voltmeter),
+        stages: &[
+            stage(
+                "A share of the battery",
+                "A pin that measures must never see more than its own supply. Two resistors in series hand it a fixed share of the battery: the lower one over both together.",
+                "Choose the share so that the most there will ever be to measure arrives as 5 V: here 15 V, so a third.",
+                &["R_2 = 10 kΩ, R_1 = 2 × 10 kΩ = 20 kΩ", "V_pin = 12.6 V × {10 kΩ|20 kΩ + 10 kΩ} = 4.2 V"],
+                &[(B, "4.5")],
+            )
+            .watch("divider")
+            .solve("divider-design"),
+            stage(
+                "What the divider costs",
+                "The divider is across the battery all the time, and takes current even when nothing is measured. Large resistors take little. But whatever is joined to the middle takes a little too, and through very large resistors that would shift the reading.",
+                "The current of the divider, what that is in a year, and what a load across the lower resistor does to it.",
+                &[
+                    "I = {12.6 V|30 kΩ} = 0.42 mA",
+                    "in a year: 0.42 mA × 8760 h = 3.7 Ah",
+                    "a 1 MΩ meter across R_2: 10 kΩ ∥ 1 MΩ = 9.9 kΩ",
+                ],
+                &[(B, "2.4")],
+            )
+            .watch("design-gauge")
+            .solve("divider-loaded"),
+            stage(
+                "From volts to a number",
+                "The converter inside the board compares the pin with its own 5 V, and gives a number from 0 to 1023. The program turns that number back into volts, and multiplies by three for what the divider took away.",
+                "The reading is the share of 5 V, times 1023.",
+                &[
+                    "full, 12.6 V: {4.2 V|5 V} × 1023 = 859",
+                    "empty, 11.8 V: {3.93 V|5 V} × 1023 = 804",
+                    "V_battery = reading × {5 V|1023} × 3",
+                ],
+                &[(F, "7-3")],
+            )
+            .watch("pwm-adc")
+            .open("voltmeter"),
+            stage(
+                "How fine, and how sure",
+                "One step of the converter is the smallest change it can see. Through the divider it is three times as large at the battery. And the resistors are only as exact as their tolerance: two of 5 % can put the share off by 6 %, two of 1 % by little more than 1 %.",
+                "One step, times three. Then how many steps lie between full and empty.",
+                &["one step = {5 V|1023} × 3 = 14.7 mV", "full to empty: {0.8 V|14.7 mV} = 54 steps"],
+                &[(F, "7-3"), (B, "13.3")],
+            )
+            .watch("r-pick")
+            .open("voltmeter"),
+        ],
+    },
+    Application {
+        id: "noise-filter",
+        title: "A filter for a noisy sensor line",
+        brief: "A sensor sends a slow voltage down a long wire, and the wire picks up the 1 kHz whine of a motor on its way. Let the slow signal through whole and cut the whine to a tenth, with one resistor and one capacitor.",
+        hero: Hero::Part(|| PartKind::Capacitor { farads: 150e-9, polarized: false, volts: 50.0, make: crate::doc::CapKind::CeramicX7r }),
+        stages: &[
+            stage(
+                "Slow through, fast held back",
+                "A capacitor takes time to fill through a resistor. A slow signal gives it that time, and the capacitor follows. A fast one does not, and the capacitor hardly moves. Take the output across the capacitor, and that is a low-pass filter.",
+                "Where slow ends and fast begins is the corner frequency.",
+                &["f_c = {1|2π × R × C}", "the example: {1|2π × 1.5 kΩ × 100 nF} = 1.06 kHz"],
+                &[(F, "2-3"), (B, "15.4")],
+            )
+            .watch("capacitor")
+            .open("rc"),
+            stage(
+                "Where to put the corner",
+                "The corner must lie between what is wanted and what is not. Ten times above the corner, a tenth is left. So for a tenth at 1 kHz the corner goes to 100 Hz, and the 10 Hz of the sensor is far enough below it to pass.",
+                "Choose the resistor. The capacitor follows from the corner, and then the size that is sold.",
+                &["C = {1|2π × 100 Hz × 10 kΩ} = 159 nF, so 150 nF", "f_c = {1|2π × 10 kΩ × 150 nF} = 106 Hz"],
+                &[(F, "2-3")],
+            )
+            .watch("design-filter")
+            .open("rc"),
+            stage(
+                "The check: what is left",
+                "At any frequency, what is left of a signal is 1 over the root of 1 plus the square of that frequency over the corner.",
+                "Work it out for the whine, and for the signal of the sensor.",
+                &[
+                    "at 1 kHz: {1|√(1 + ({1000|106})^2)} = 0.105",
+                    "at 10 Hz: {1|√(1 + ({10|106})^2)} = 0.996",
+                    "in decibels: 20 log(0.105) = −19.6 dB",
+                ],
+                &[(F, "2-3"), (F, "2-1")],
+            )
+            .watch("db")
+            .open("rc"),
+            stage(
+                "What it costs",
+                "A filter that holds back fast things answers slowly itself: after a sudden change, its output needs time to arrive. And whatever the filter feeds is side by side with its capacitor. It must take little current, or it forms a divider with the resistor and lowers the signal.",
+                "The time to settle is about five times R times C.",
+                &["R × C = 10 kΩ × 150 nF = 1.5 ms", "settled after 5 × 1.5 ms = 7.5 ms"],
+                &[(B, "15.4"), (F, "2-3")],
+            )
+            .watch("c-uses")
+            .solve("cap-divider"),
+        ],
+    },
+    Application {
+        id: "led-lamp",
+        title: "A lamp of twelve LEDs on 12 V",
+        brief: "Make a reading lamp of twelve white LEDs for a 12 V supply. Each LED wants 20 mA and keeps 3 V for itself. Decide how to connect them, find every resistor, and work out what the lamp takes and what it wastes.",
+        hero: Hero::Part(|| PartKind::Led { color: crate::doc::LedColor::White }),
+        stages: &[
+            stage(
+                "In a row, or side by side",
+                "LEDs in a row share one current, and their voltages add up. Three white LEDs take 9 V, and leave 3 V of the 12 for a resistor. Four would take all 12 V, and leave nothing to set the current with. So: rows of three.",
+                "Add the voltages of a row, and see what is left for its resistor.",
+                &["3 × 3 V = 9 V", "left for the resistor: 12 V − 9 V = 3 V", "twelve LEDs: 4 rows of 3"],
+                &[(B, "1.16"), (B, "2.3")],
+            )
+            .watch("led-uses")
+            .solve("led-two"),
+            stage(
+                "The resistor of a row",
+                "The resistor has what the LEDs leave, and sets the current of its row.",
+                "The voltage left for it, over the current wanted. Then its heat.",
+                &["R = {12 V − 9 V|20 mA} = 150 Ω", "P = 3 V × 20 mA = 60 mW"],
+                &[(B, "1.16"), (B, "2.3")],
+            )
+            .watch("led")
+            .solve("diode-led"),
+            stage(
+                "Why not one resistor for all",
+                "LEDs are never quite alike. Side by side on one resistor, the row that keeps a little less voltage takes most of the current, gets hot, keeps still less, and takes more. With a resistor of its own in each row, the rows share fairly.",
+                "Count the rows, and what they take together.",
+                &["4 rows × 20 mA = 80 mA", "4 resistors of 150 Ω: one for each row"],
+                &[(B, "2.4")],
+            )
+            .watch("led-uses"),
+            stage(
+                "What the lamp takes, and what is lost",
+                "The supply gives 12 V at the current of all the rows. What the resistors keep of that is turned into heat, and not into light.",
+                "Power is voltage times current: for all of it, for the LEDs, and for the resistors.",
+                &["P = 12 V × 80 mA = 0.96 W", "in the LEDs: 9 V × 80 mA = 0.72 W", "in the resistors: 3 V × 80 mA = 0.24 W"],
+                &[(B, "1.16")],
+            )
+            .watch("heat"),
+            stage(
+                "If the supply is not steady",
+                "In a car, 12 V is 14.4 V while the engine runs. The LEDs still keep 9 V, so the resistor has 5.4 V in place of 3, and the current nearly doubles. A resistor only sets a current while the voltage stays put. Where it does not, either size the resistor for the highest voltage, or give the row a current source.",
+                "Work out the current at the highest voltage. Then the resistor for that voltage, and what it gives at 12 V.",
+                &[
+                    "I = {14.4 V − 9 V|150 Ω} = 36 mA: too much",
+                    "for 14.4 V: R = {14.4 V − 9 V|20 mA} = 270 Ω",
+                    "then at 12 V: I = {12 V − 9 V|270 Ω} = 11 mA",
+                ],
+                &[(B, "4.14")],
+            )
+            .watch("design-how")
+            .solve("bjt-source"),
+        ],
+    },
+    Application {
+        id: "scale",
+        title: "A scale from a bridge of resistors",
+        brief: "A load cell is four resistors in a bridge. On 5 V, its two middles move apart by only 10 mV when 5 kg stand on it. Turn that into a voltage a 5 V board can read, and find how many grams one step of the board is.",
+        hero: Hero::Sign(Icon::Target),
+        stages: &[
+            stage(
+                "A bridge: two dividers, and their difference",
+                "Two dividers on one supply. With all four resistors equal, both middles are at half the supply, and between them there is nothing. Bend the cell, and two resistors grow while two shrink: one middle rises, the other falls. The difference is the signal, and everything the two halves have in common is gone from it.",
+                "Each middle by itself, as a divider. The signal is what lies between them.",
+                &["in balance: 5 V × {350 Ω|700 Ω} = 2.5 V on both sides", "full load, 2 mV for each volt: 5 × 2 mV = 10 mV"],
+                &[(B, "11.5")],
+            )
+            .watch("solve-bridge")
+            .solve("bridge"),
+            stage(
+                "Amplify the difference only",
+                "Both middles sit at 2.5 V, and the signal is 10 mV between them. An ordinary amplifier would amplify the 2.5 V as well. A difference amplifier, an op-amp with four resistors, amplifies only what differs between its two inputs.",
+                "The gain wanted is the voltage the board should get at full load, over the signal.",
+                &["V_out = (V_2 − V_1) × {R_2|R_1}", "gain wanted: {4 V|10 mV} = 400"],
+                &[(B, "10.9"), (B, "11.5")],
+            )
+            .watch("solve-opamp-difference")
+            .solve("opamp-difference"),
+            stage(
+                "Two stages",
+                "A gain of 400 in one stage asks a great deal: the bandwidth of the chip falls to a four-hundredth, and its own small errors are amplified 400 times. Two stages of 20 are easier on the chip and on the resistors.",
+                "The first stage takes the difference, 20 times. The second amplifies that 20 times again.",
+                &["first: R_2 = 20 × 10 kΩ = 200 kΩ", "10 mV × 20 = 0.2 V", "second: 0.2 V × 20 = 4 V"],
+                &[(B, "10.7"), (B, "11.1")],
+            )
+            .watch("design-amp")
+            .solve("opamp-noninverting"),
+            stage(
+                "From volts to grams",
+                "The board counts the 4 V of a full load in steps of its converter. How many grams one step is worth is how fine the scale weighs.",
+                "The voltage for a kilogram, one step of the board, and the one over the other.",
+                &[
+                    "5 kg gives 4 V: {4 V|5} = 0.8 V for a kilogram",
+                    "one step of the board: {5 V|1023} = 4.9 mV",
+                    "{4.9 mV|0.8 V} × 1000 g = 6 g for each step",
+                ],
+                &[(F, "7-3"), (B, "11.5")],
+            )
+            .watch("pwm-adc")
+            .open("voltmeter"),
+        ],
+    },
+    Application {
+        id: "backup",
+        title: "A supply that falls back on a battery",
+        brief: "A weather station runs from a 12 V adapter. When the mains fail it must go on running from a 9 V battery, with nobody throwing a switch, and the adapter must never push current into the battery.",
+        hero: Hero::Part(|| PartKind::diode("1N5819")),
+        stages: &[
+            stage(
+                "Two diodes decide",
+                "Give each supply a diode to the load. The higher supply lifts the load above the other one, whose diode then has its cathode above its anode, and is shut. When the adapter goes, the battery is the higher of the two, and takes over in that instant.",
+                "The load is at the higher supply, less one diode. Then look at the other diode: what is in front of it, and what is behind.",
+                &["adapter on: 12 V − 0.7 V = 11.3 V", "the diode of the battery: 9 V in front, 11.3 V behind", "adapter off: 9 V − 0.7 V = 8.3 V"],
+                &[(B, "2.5"), (B, "2.4")],
+            )
+            .watch("solve-diode-or")
+            .solve("diode-or"),
+            stage(
+                "What the diodes cost",
+                "Each diode keeps its voltage, and turns it into heat. At half an ampere a silicon diode wastes a third of a watt. A Schottky diode keeps less than half as much.",
+                "The heat in a diode is the voltage it keeps times the current through it.",
+                &["silicon: 0.7 V × 0.5 A = 0.35 W", "Schottky: 0.3 V × 0.5 A = 0.15 W", "from the battery: 9 V − 0.3 V = 8.7 V"],
+                &[(B, "16.2"), (B, "1.12")],
+            )
+            .watch("d-kinds"),
+            stage(
+                "Hold it steady for the board",
+                "The load now sees 11.7 V or 8.7 V, depending on which supply is on. The board wants 5 V whichever it is: a regulator after the two diodes. It needs about 2 V more than it gives, and turns the rest into heat.",
+                "Check the lowest voltage it will get, and its heat at the highest.",
+                &["the regulator needs 5 V + 2 V = 7 V, and gets 8.7 V at the least", "heat at the most: (11.7 V − 5 V) × 100 mA = 0.67 W"],
+                &[(B, "15.6")],
+            )
+            .watch("supply-kinds")
+            .open("regulator"),
+            stage(
+                "How long it runs without the mains",
+                "On the battery, the regulator passes on the current of the board and takes a little for itself. The capacity of the battery over that current is how many hours the station lasts in the dark.",
+                "The current from the battery, and the capacity over it.",
+                &["I = 100 mA + 5 mA = 105 mA", "a 9 V block: {500 mAh|105 mA} = 4.8 h", "six AA cells: {2500 mAh|105 mA} = 24 h"],
+                &[(B, "15.7")],
             )
             .watch("supply-kinds"),
         ],
@@ -1179,6 +1604,7 @@ impl App {
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(left), |ui| {
             scroll::plain_bar(ui);
             egui::ScrollArea::vertical().id_salt("apply stages").auto_shrink([false, false]).show(ui, |ui| {
+                scroll::inside(ui);
                 ui.set_max_width(ui.available_width() - 14.0);
                 ui.spacing_mut().item_spacing.y = 4.0;
                 egui::Frame::new().fill(theme::PANEL).corner_radius(12.0).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
@@ -1421,8 +1847,10 @@ impl App {
                 ui.add_space(3.0);
                 for (number, title) in &chapter.sections {
                     let users = used_by(entry, number);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
+                    // A row that goes on to a next line: a section that many stages put
+                    // to use once ran out of the page at its right edge.
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 3.0);
                         ui.add_space(6.0);
                         let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 18.0), Sense::hover());
                         if users.is_empty() {
@@ -1438,7 +1866,11 @@ impl App {
                         // What puts it to use: a press goes there.
                         for (application, step) in users {
                             let name = format!("{}  ·  stage {}", APPLICATIONS[application].title, step + 1);
-                            let chip = egui::Button::new(RichText::new(name).font(theme::body(10.5)).color(theme::TEXT)).fill(theme::PANEL_RAISED).corner_radius(9.0);
+                            // Each stays one line, and goes to the next row whole.
+                            let chip = egui::Button::new(RichText::new(name).font(theme::body(10.5)).color(theme::TEXT))
+                                .wrap_mode(egui::TextWrapMode::Extend)
+                                .fill(theme::PANEL_RAISED)
+                                .corner_radius(9.0);
                             if ui.add(chip).on_hover_text(APPLICATIONS[application].stages[step].title).clicked() {
                                 *showing = Showing::One(application, step);
                             }
@@ -1455,6 +1887,22 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// How much of the three books the applications put to use. It is said when the tests
+    /// run, for whoever writes it down, and it may grow and may not shrink: an application
+    /// that is taken out takes its sections with it, and that should be seen.
+    #[test]
+    fn the_three_books_are_put_to_use() {
+        let (mut all, mut used) = (0, 0);
+        for book in Book::ALL {
+            let (sections, of_them) = coverage(book);
+            all += sections;
+            used += of_them;
+        }
+        println!("{used} of the {all} sections of the three books are put to use");
+        assert_eq!(all, 683, "the three books have another number of sections than is written in docs/NEXT.md");
+        assert!(used >= 115, "{used} sections are put to use, and there were 115");
+    }
 
     #[test]
     fn the_books_are_read_whole() {

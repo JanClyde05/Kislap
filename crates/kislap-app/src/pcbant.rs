@@ -846,11 +846,12 @@ impl App {
         ctx.request_repaint();
         if save {
             let folder = self.settings.folder();
-            let chosen = rfd::FileDialog::new()
-                .set_directory(folder)
-                .set_file_name(format!("{}.kicad_mod", made.name()))
-                .add_filter("KiCad footprint", &["kicad_mod"])
-                .save_file();
+            let chosen = crate::outside::save_file(
+                rfd::FileDialog::new()
+                    .set_directory(folder)
+                    .set_file_name(format!("{}.kicad_mod", made.name()))
+                    .add_filter("KiCad footprint", &["kicad_mod"]),
+            );
             if let Some(path) = chosen {
                 self.save_footprint(&path);
             }

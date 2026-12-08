@@ -109,6 +109,183 @@ const WORK_OPAMP_NONINVERTING: &[&str] = &[
     "V_out = 11 × 0.5 V = 5.5 V",
 ];
 
+const WORK_SERIES_THREE: &[&str] = &[
+    "R = 470 Ω + 1 kΩ + 1.5 kΩ = 2.97 kΩ",
+    "I = {9 V|2.97 kΩ} = 3.03 mA",
+    "V_2 = 3.03 mA × 1 kΩ = 3.03 V",
+];
+
+const WORK_PARALLEL_TOTAL: &[&str] = &[
+    "I_1 = {12 V|2.2 kΩ} = 5.45 mA",
+    "I_2 = {12 V|3.3 kΩ} = 3.64 mA",
+    "I = 5.45 mA + 3.64 mA = 9.09 mA",
+];
+
+const WORK_SERIES_PARALLEL: &[&str] = &[
+    "R_2 ∥ R_3 = {1 kΩ × 1 kΩ|1 kΩ + 1 kΩ} = 500 Ω",
+    "V = 9 V × {500 Ω|470 Ω + 500 Ω}",
+    "V = 4.64 V",
+];
+
+const WORK_CURRENT_DIVIDER: &[&str] = &[
+    "R_2 ∥ R_3 = {2.2 kΩ × 3.3 kΩ|5.5 kΩ} = 1.32 kΩ",
+    "V = 12 V × {1.32 kΩ|1 kΩ + 1.32 kΩ} = 6.83 V",
+    "I_3 = {6.83 V|3.3 kΩ} = 2.07 mA",
+];
+
+const WORK_DIVIDER_LOADED: &[&str] = &[
+    "Without a load: 9 V × {10 kΩ|20 kΩ} = 4.5 V",
+    "R_2 ∥ R_3 = {10 kΩ × 22 kΩ|32 kΩ} = 6.88 kΩ",
+    "V = 9 V × {6.88 kΩ|10 kΩ + 6.88 kΩ} = 3.67 V",
+];
+
+const WORK_DIVIDER_DESIGN: &[&str] = &[
+    "R_2 = R_1 × {5 V|9 V − 5 V}",
+    "R_2 = 4.7 kΩ × {5 V|4 V} = 5.88 kΩ",
+    "Nearest that is sold: 5.6 kΩ",
+    "V = 9 V × {5.6 kΩ|4.7 kΩ + 5.6 kΩ} = 4.89 V",
+];
+
+const WORK_BATTERY_INSIDE: &[&str] = &[
+    "R = 1 Ω + 22 Ω = 23 Ω",
+    "I = {9 V|23 Ω} = 391 mA",
+    "Lost inside: 391 mA × 1 Ω = 0.39 V",
+    "V = 9 V − 0.39 V = 8.61 V",
+];
+
+const WORK_TWO_SOURCES: &[&str] = &[
+    "V = 9 V − 3 V = 6 V",
+    "R = 1 kΩ + 2 kΩ = 3 kΩ",
+    "I = {6 V|3 kΩ} = 2 mA",
+];
+
+const WORK_NODE_VOLTAGE: &[&str] = &[
+    "{9 V − V|1 kΩ} + {3 V − V|1 kΩ} = {V|1 kΩ}",
+    "9 V − V + 3 V − V = V",
+    "12 V = 3 × V",
+    "V = 4 V",
+];
+
+const WORK_BRIDGE: &[&str] = &[
+    "Left: 12 V × {3 kΩ|1 kΩ + 3 kΩ} = 9 V",
+    "Right: 12 V × {2 kΩ|2 kΩ + 2 kΩ} = 6 V",
+    "V = 9 V − 6 V = 3 V",
+];
+
+const WORK_CAP_BLOCKS: &[&str] = &[
+    "Full: I = 0",
+    "V_R = 0 A × 4.7 kΩ = 0 V",
+    "V_C = 5 V − 0 V = 5 V",
+];
+
+const WORK_CAP_DIVIDER: &[&str] = &[
+    "Full: the capacitor takes no current",
+    "V = 9 V × {4.7 kΩ|4.7 kΩ + 4.7 kΩ}",
+    "V = 4.5 V",
+];
+
+const WORK_COIL_STEADY: &[&str] = &[
+    "Steady: the coil is its wire, 5 Ω",
+    "R = 470 Ω + 5 Ω = 475 Ω",
+    "I = {9 V|475 Ω} = 18.9 mA",
+];
+
+const WORK_DIODE_OR: &[&str] = &[
+    "BT2 is higher: 12 V",
+    "Its diode conducts: 0.7 V",
+    "V = 12 V − 0.7 V = 11.3 V",
+];
+
+const WORK_DIODE_CLAMP: &[&str] = &[
+    "I_R1 = {12 V − 0.7 V|2.2 kΩ} = 5.14 mA",
+    "I_load = {0.7 V|470 Ω} = 1.49 mA",
+    "I_D = 5.14 mA − 1.49 mA = 3.65 mA",
+];
+
+const WORK_ZENER_HEAT: &[&str] = &[
+    "I = {9 V − 5.1 V|220 Ω} = 17.7 mA",
+    "P = 5.1 V × 17.7 mA = 90 mW",
+];
+
+const WORK_LED_TWO: &[&str] = &[
+    "V_LEDs = 2 × 1.85 V = 3.7 V",
+    "V_R = 12 V − 3.7 V = 8.3 V",
+    "I = {8.3 V|470 Ω} = 17.7 mA",
+];
+
+const WORK_BJT_FIXED_VCE: &[&str] = &[
+    "I_B = {9 V − 0.7 V|470 kΩ} = 17.7 µA",
+    "I_C = 200 × 17.7 µA = 3.54 mA",
+    "V_C = 9 V − 3.54 mA × 1 kΩ = 5.46 V",
+];
+
+const WORK_BJT_EMITTER_BIAS: &[&str] = &[
+    "I_B = {9 V − 0.7 V|470 kΩ + 201 × 470 Ω} = 14.7 µA",
+    "I_C = 200 × 14.7 µA = 2.94 mA",
+    "V_C = 9 V − 2.94 mA × 1 kΩ = 6.06 V: not saturated",
+];
+
+const WORK_BJT_FEEDBACK: &[&str] = &[
+    "I_B = {9 V − 0.7 V|150 kΩ + 201 × 1 kΩ} = 23.6 µA",
+    "I_R1 = 201 × 23.6 µA = 4.74 mA",
+    "V_C = 9 V − 4.74 mA × 1 kΩ = 4.26 V",
+];
+
+const WORK_BJT_FOLLOWER: &[&str] = &[
+    "V_BE = 0.7 V",
+    "V_E = 3.3 V − 0.7 V = 2.6 V",
+    "I_E = {2.6 V|470 Ω} = 5.53 mA",
+];
+
+const WORK_BJT_SOURCE: &[&str] = &[
+    "V_E = 5 V − 0.7 V = 4.3 V",
+    "I_E = {4.3 V|470 Ω} = 9.15 mA",
+    "I_LED ≈ I_E = 9.15 mA",
+];
+
+const WORK_BJT_LED: &[&str] = &[
+    "I_B = {5 V − 0.7 V|10 kΩ} = 430 µA",
+    "β × I_B = 200 × 430 µA = 86 mA: far more than needed",
+    "V_R = 12 V − 1.85 V − 0.2 V = 9.95 V",
+    "I = {9.95 V|680 Ω} = 14.6 mA",
+];
+
+const WORK_MOS_HEAT: &[&str] = &[
+    "I = {12 V|47 Ω + 0.025 Ω} = 255 mA",
+    "In the MOSFET: (255 mA)^2 × 0.025 Ω = 1.6 mW",
+    "P = (255 mA)^2 × 47 Ω = 3.06 W",
+];
+
+const WORK_MOS_OFF: &[&str] = &[
+    "V_GS = 0 V: off",
+    "V_R1 = 0 A × 100 Ω = 0 V",
+    "V_D = 9 V − 0 V = 9 V",
+];
+
+const WORK_OPAMP_FOLLOWER: &[&str] = &[
+    "V_+ = 5 V × {10 kΩ|10 kΩ + 10 kΩ} = 2.5 V",
+    "Gain = 1",
+    "V_out = V_+ = 2.5 V",
+];
+
+const WORK_OPAMP_SUMMING: &[&str] = &[
+    "V_out = −({V_1|R_1} + {V_2|R_2}) × R_3",
+    "V_out = −({1 V|10 kΩ} + {2 V|10 kΩ}) × 10 kΩ",
+    "V_out = −(1 V + 2 V) = −3 V",
+];
+
+const WORK_OPAMP_DIFFERENCE: &[&str] = &[
+    "V_out = (V_2 − V_1) × {R_2|R_1}",
+    "V_out = (3 V − 1 V) × {10 kΩ|10 kΩ}",
+    "V_out = 2 V",
+];
+
+const WORK_OPAMP_DESIGN: &[&str] = &[
+    "Gain = {−4.7 V|1 V} = −4.7",
+    "R_2 = 4.7 × R_1 = 4.7 × 1 kΩ = 4.7 kΩ",
+    "V_out = −4.7 × 1 V = −4.7 V",
+];
+
 // ---------------------------------------------------------------------------------------
 // Parts: which one, and how to use it
 // ---------------------------------------------------------------------------------------
@@ -960,6 +1137,114 @@ const F_RESONANCE: Formula = Formula {
     points: &[],
     with: &["220 µH and 320 pF: f = 600 kHz"],
 };
+// The lessons that design something: a need, the idea, the sums, the parts that are sold,
+// the check, and the circuit measured.
+const K_DESIGN_STEPS: &[Kind] = &[
+    Kind { glyph: Glyph::Text("1"), name: "The need", says: "what it must do,\nin numbers" },
+    Kind { glyph: Glyph::Text("2"), name: "The idea", says: "the circuit that can\ndo it, as blocks" },
+    Kind { glyph: Glyph::Text("3"), name: "The sums", says: "each part worked out\nby its formula" },
+    Kind { glyph: Glyph::Text("4"), name: "Real parts", says: "the nearest value\nthat is sold" },
+    Kind { glyph: Glyph::Text("5"), name: "The check", says: "the worst case, the\nheat, and a test" },
+];
+const W_DESIGN_LED: &[&str] = &[
+    "need: a green LED at 10 mA, from 12 V",
+    "R = {12 V − 2.1 V|10 mA} = 990 Ω, so 1 kΩ",
+    "I = {9.9 V|1 kΩ} = 9.9 mA, and P = 9.9 V × 9.9 mA = 98 mW",
+    "worst case, 14.4 V: I = {14.4 V − 2.1 V|1 kΩ} = 12.3 mA",
+];
+const W_RADAR_HORIZON: &[&str] = &[
+    "d = 4.12 × (√(h_1) + √(h_2)) km",
+    "h_1 = 9 m,  h_2 = 4 m",
+    "d = 4.12 × (3 + 2) = 20.6 km",
+];
+const W_RADAR_WAVE: &[&str] = &["f = 9410 MHz", "λ = {300|9410} = 0.0319 m = 3.19 cm"];
+const W_RADAR_BEAM: &[&str] = &[
+    "θ ≈ 70 × {λ|D}",
+    "D = 70 × {3.19 cm|1.9°} = 118 cm",
+    "a bar of 1.2 m:  θ = 70 × {3.19 cm|120 cm} = 1.86°",
+];
+const W_RADAR_GAIN: &[&str] = &[
+    "θ_v = 70 × {3.19 cm|10 cm} = 22°",
+    "G ≈ {30 000|θ_h × θ_v} = {30 000|1.86 × 22} = 733",
+    "10 log(733) = 28.7 dB",
+];
+const W_RADAR_RANGE: &[&str] = &[
+    "R = {c × t|2}",
+    "echo after 133 µs:  R = {300 000 km/s × 133 µs|2} = 20 km",
+    "a pulse of 0.08 µs:  {300 000 km/s × 0.08 µs|2} = 12 m",
+];
+const K_SUPPLY_BLOCKS: &[Kind] = &[
+    Kind { glyph: Glyph::DiodeBlack, name: "One way only", says: "a diode: AC becomes\nbumps of DC" },
+    Kind { glyph: Glyph::CapElectrolytic, name: "Fill the gaps", says: "a capacitor holds on\nbetween two peaks" },
+    Kind { glyph: Glyph::To220, name: "Hold it at 5 V", says: "a regulator turns what\nis too much into heat" },
+];
+const W_SUPPLY_CAP: &[&str] = &[
+    "V_peak = 10 V − 0.7 V = 9.3 V",
+    "I = 20 mA,  ripple allowed: 1 V",
+    "C = {I|f × ΔV} = {20 mA|60 Hz × 1 V} = 333 µF",
+    "use 470 µF:  ΔV = {20 mA|60 Hz × 470 µF} = 0.71 V",
+];
+const W_SUPPLY_REG: &[&str] = &[
+    "lowest: 9.3 V − 0.71 V = 8.59 V",
+    "the regulator needs 5 V + 2 V = 7 V: enough",
+    "heat: (9 V − 5 V) × 20 mA = 80 mW",
+];
+const T_FILTER_NEED: Table = Table {
+    title: "What the filter must do",
+    heads: &["signal", "how fast", "must come out"],
+    rows: &[&["the sensor", "under 10 Hz", "whole"], &["the whine of a motor", "1 kHz", "a tenth, or less"]],
+};
+const F_FILTER_CORNER: Formula = Formula {
+    name: "The corner of an RC filter",
+    pieces: &["f_c", " = ", "{1|2π × R × C}"],
+    points: &[],
+    with: &[],
+};
+const W_FILTER: &[&str] = &[
+    "corner at 100 Hz:  R = 10 kΩ",
+    "C = {1|2π × 100 Hz × 10 kΩ} = 159 nF, so 150 nF",
+    "f_c = {1|2π × 10 kΩ × 150 nF} = 106 Hz",
+    "at 1 kHz:  {1|√(1 + ({1000|106})^2)} = 0.105",
+];
+const T_AMP_NEED: Table = Table {
+    title: "What the amplifier must do",
+    heads: &["", "wanted"],
+    rows: &[&["goes in", "0.5 V, up to 10 kHz"], &["comes out", "5 V, the same shape"], &["supply", "+12 V and −12 V"]],
+};
+const W_AMP: &[&str] = &[
+    "Gain = {5 V|0.5 V} = 10",
+    "R_1 = 10 kΩ:  R_2 = 10 × 10 kΩ = 100 kΩ",
+    "bandwidth: {1 MHz|10} = 100 kHz",
+    "slew rate: {0.5 V/µs|2π × 5 V} = 15.9 kHz",
+];
+const W_FLASH: &[&str] = &[
+    "one turn a second:  each half 0.5 s",
+    "t = 0.69 × R × C",
+    "C = {0.5 s|0.69 × 47 kΩ} = 15.4 µF, so 15 µF",
+    "t = 0.69 × 47 kΩ × 15 µF = 0.49 s",
+];
+const W_FLASH_CHECK: &[&str] = &[
+    "I_LED = {9 V − 1.85 V − 0.2 V|470 Ω} = 14.8 mA",
+    "I_B = {9 V − 0.7 V|47 kΩ} = 177 µA",
+    "it needs a gain of {14.8 mA|177 µA} = 84",
+];
+const K_ALARM_BLOCKS: &[Kind] = &[
+    Kind { glyph: Glyph::Sense, name: "The sensor", says: "a thermistor in a divider:\ntemperature becomes volts" },
+    Kind { glyph: Glyph::Divide, name: "The reference", says: "a second divider: the\nvoltage that means 40 °C" },
+    Kind { glyph: Glyph::Comparator, name: "The decision", says: "a comparator: above or\nbelow, nothing between" },
+];
+const W_ALARM: &[&str] = &[
+    "x = 3950 × ({1|313.15} − {1|298.15}) = −0.635",
+    "R_TH = 10 kΩ × exp(−0.635) = 5.3 kΩ",
+    "V = 5 V × {5.3 kΩ|10 kΩ + 5.3 kΩ} = 1.73 V",
+    "reference: 5 V × {10 kΩ|20 kΩ + 10 kΩ} = 1.67 V",
+];
+const W_GAUGE: &[&str] = &[
+    "the most to measure: 15 V, as 5 V at the pin: a third",
+    "R_2 = 10 kΩ,  R_1 = 2 × 10 kΩ = 20 kΩ",
+    "full, 12.6 V:  {12.6 V|3} = 4.2 V,  reading {4.2 V|5 V} × 1023 = 859",
+    "one step = {5 V|1023} × 3 = 14.7 mV of the battery",
+];
 
 pub const TOURS: &[Tour] = &[
     Tour {
@@ -1052,13 +1337,13 @@ pub const TOURS: &[Tour] = &[
     Tour {
         id: "apply",
         title: "Apply it: real things to design",
-        gist: "Ten real problems, each solved a stage at a time, with the chapters of the three books it uses.",
+        gist: "Real things to design, each solved a stage at a time, with the chapters of the three books it uses.",
         course: Course::Start,
         cover: (Figure::Drop, 2),
         start: Start::Example("led"),
         steps: &[
             step("A lesson teaches one idea at a time. An application puts many of them to work on one real thing. Press Apply, at the top.", "click @apply", "apply-page"),
-            step("Here are ten things to design: a supply, an amplifier, a light that knows when it is dark, a radio link. Each card says what is asked, and which of the three books it draws on.", "", "apply-page"),
+            step("Here are real things to design: a supply, an amplifier, a light that knows when it is dark, a radio link. Each card says what is asked, and which of the three books it draws on.", "", "apply-page"),
             step("Open the first one: a 5 V supply from the wall.", "click @apply:supply", "apply-page"),
             step("On the left is what is asked, the way an engineer is asked it. Under it are the stages, in the order the work is done.", "", "apply-stages"),
             step("On the right is the stage that is open. First the idea. Then how it is solved, with the sums done for this very supply.", "", "apply-stage"),
@@ -1098,7 +1383,7 @@ pub const TOURS: &[Tour] = &[
             step("In 3D you see the board and its antenna, the waves that leave it, and where it sends most strongly.", "camera off 0.9; click @hand; bench view 3d; kisla hold up an antenna right; beat 1.4; drag 600 300 760 330; hold 2.4", "chart"),
             step("Need an antenna on your own board? Kislap works it out, draws it to scale, and writes a footprint that KiCad opens.", "bench view chart; antenna open; kisla solder right; beat 2.0; antenna kind meander; beat 2.0; antenna kind f; hold 2.2", "ant-drawing"),
             step("For all of it there are lessons: more than a hundred, with drawings, my voice, and the application itself doing the work.", "antenna close; wipe; example led; title Lessons, and things to design; beat 1.4; click @watch; kisla teach from the book right; beat 1.0; scroll 640 420 -700; beat 0.8; scroll 640 420 -900", ""),
-            step("And when you know the ideas, apply them. Ten real things to design, a stage at a time, with the chapters of Boylestad, Frenzel and Tomasi that each one uses.", "click @apply; kisla show Ohm's law left; beat 2.2; click @apply:supply; beat 0.8; camera 1.18 @apply-stage 1.6", "apply-page"),
+            step("And when you know the ideas, apply them. Real things to design, a stage at a time, with the chapters of Boylestad, Frenzel and Tomasi that each one uses.", "click @apply; kisla show Ohm's law left; beat 2.2; click @apply:supply; beat 0.8; camera 1.18 @apply-stage 1.6", "apply-page"),
             step("And I am with you all the while, in my lab above the panel. I watch what you build, I cheer when it works, and I know which lesson fits what you are doing.", "camera off 0.8; wipe; example blinker; kisla watch you work left; beat 0.8; camera 1.7 @lab 1.6", "lab"),
             step("Kislap was created by Jan Clyde Talosig, of JIECEP at Cagayan State University, for the students who come after him.", "camera off 0.9; click 50 24; kisla proud right; beat 0.6; camera 1.2 @about 1.6; hold 2.4", ""),
             step("It is free. Build something, break something, and find out why. See you at the bench. Paalam!", "camera off 0.8; wipe; example led; kisla wave with both arms middle; hold 1.4", ""),
@@ -1398,7 +1683,7 @@ pub const TOURS: &[Tour] = &[
             draw(Figure::Table(&T_D_PICK), 0, "To pick one, ask four things. How much current flows? Take a diode rated for one and a half times that."),
             draw(Figure::Table(&T_D_PICK), 1, "How much voltage will push against it backwards? Take twice the peak."),
             draw(Figure::Table(&T_D_PICK), 3, "Must it switch fast? And does the voltage it keeps matter? If either is yes, take a Schottky."),
-            step("In Kislap, click a diode, and choose its part number in the panel. The circuit then behaves as that real part does.", "select D1", "values"),
+            step("In Kislap, click a diode, and choose its part number in the panel. The circuit then behaves as that real part does.", "select D1", "which"),
         ],
     },
     Tour {
@@ -1471,7 +1756,7 @@ pub const TOURS: &[Tour] = &[
             draw(Figure::Table(&T_Q_SHEET), 1, "The largest voltage it stands while it is off."),
             draw(Figure::Table(&T_Q_SHEET), 2, "Its gain, written h F E: how many times the base current the collector current can be. It varies a lot from one part to the next, so never count on the exact number."),
             draw(Figure::Table(&T_Q_SHEET), 3, "And the heat it can get rid of."),
-            step("In Kislap, click a transistor, and choose its part number. The panel shows these same numbers.", "select Q1", "values"),
+            step("In Kislap, click a transistor, and choose its part number. The panel shows these same numbers.", "select Q1", "which+values"),
         ],
     },
     Tour {
@@ -1543,7 +1828,7 @@ pub const TOURS: &[Tour] = &[
             draw(Figure::Table(&T_OPAMPS), 2, "Gain times bandwidth. With 1 MHz of it, an op-amp can give a gain of 10 up to 100 kHz, or a gain of 100 up to only 10 kHz. More gain, less speed."),
             draw(Figure::Table(&T_OPAMPS), 3, "And the slew rate: how fast the output can move. Too slow, and a sine wave comes out as a triangle."),
             draw(Figure::Table(&T_OPAMPS), 4, "So: an LM358 for sensors and battery circuits. A TL081 for audio and fast signals."),
-            step("In Kislap, click the op-amp, and change its type. The scope shows the difference.", "select U1", "values"),
+            step("In Kislap, click the op-amp, and change its type. The scope shows the difference.", "select U1", "which"),
         ],
     },
     Tour {
@@ -2972,6 +3257,162 @@ pub const TOURS: &[Tour] = &[
         ],
     },
     Tour {
+        id: "design-how",
+        title: "How a circuit is designed",
+        gist: "Five steps from a need to a circuit that works, tried on the smallest product there is.",
+        course: Course::Design,
+        cover: (Figure::Kinds(K_DESIGN_STEPS), 4),
+        start: Start::Example("led"),
+        steps: &[
+            draw(Figure::Kinds(K_DESIGN_STEPS), 0, "Every circuit begins as a need, not as a drawing. Something must light, switch, measure or send. The first job is to write that need down in numbers: which voltage, how much current, how fast, how far."),
+            draw(Figure::Kinds(K_DESIGN_STEPS), 1, "Then comes the idea: which circuit can do it at all? A divider, a switch, a regulator, a filter, an amplifier. Draw it as blocks first. Most products are a handful of blocks you already know, joined together."),
+            draw(Figure::Kinds(K_DESIGN_STEPS), 2, "Now the sums. Each block has its own small formula, and the numbers of the need go into it. Ohm's law does most of the work. This is where the lessons and the practice problems pay off."),
+            draw(Figure::Kinds(K_DESIGN_STEPS), 3, "The sums give values that nobody sells: 387 Ω, 5.88 kΩ. So you take the nearest value that is sold, and work out again what that one gives. Which way to round is part of the design: to the safe side."),
+            draw(Figure::Kinds(K_DESIGN_STEPS), 4, "Last, the check. What if the supply is a little high, the part a little off, the day hot? Work out the worst case, and the heat in every part. Then build it and measure: a sum can be wrong, and a circuit cannot lie."),
+            draw(Figure::Working(W_DESIGN_LED), 1, "Try it on the smallest product there is: a light that shows a 12 V device is on. The need, in numbers: a green LED, at 10 mA, from 12 V."),
+            draw(Figure::Working(W_DESIGN_LED), 2, "The idea is one resistor in series. The sum: the resistor takes what the LED leaves, 9.9 V, at 10 mA. That is 990 Ω. The value that is sold is 1 kΩ."),
+            draw(Figure::Working(W_DESIGN_LED), 3, "Work it out again with 1 kΩ: 9.9 mA. And the heat in the resistor is 98 mW, so an ordinary quarter-watt part is enough."),
+            draw(Figure::Working(W_DESIGN_LED), 4, "Now the worst case. In a car, 12 V is 14.4 V while the engine runs. Then the LED gets 12.3 mA: still well inside what it stands. The design holds."),
+            step("Then build it, and measure. This circuit is that very idea, with other numbers. Select the resistor, change its value, and watch the current follow. Every lesson on this shelf takes one real need all the way.", "select R1", "now"),
+        ],
+    },
+    Tour {
+        id: "design-radar",
+        title: "Design the antenna of a ship's radar",
+        gist: "How far it sees, how thin its beam must be, and why the bar on the mast is 1.2 m long.",
+        course: Course::Design,
+        cover: (Figure::Radar, 3),
+        start: Start::Radio("cable"),
+        steps: &[
+            draw(Figure::Radar, 0, "A ferry crosses the strait at night, in rain. Its crew must see every boat and every rock around it, out to 20 km. That is the work of a radar, and the heart of a radar is its antenna. Let us design one."),
+            draw(Figure::Radar, 1, "First: how far can it see at all? Radio goes straight, and the sea curves away. With the scanner 9 m above the water, a boat that stands 4 m high comes into view at about 20 km."),
+            draw(Figure::Working(W_RADAR_HORIZON), 3, "The sum is the radio horizon: 4.12, times the square roots of the two heights in metres. Root 9 is 3, root 4 is 2. 4.12 times 5 is 20.6 km. A higher mast sees further: that is why the scanner sits on top."),
+            draw(Figure::Working(W_RADAR_WAVE), 2, "Now the wave. Ship radars use the X band, near 9.4 GHz, because a short wave makes a sharp beam from a small antenna. The wavelength is 300 over the megahertz: 0.0319 m. That is 3.19 cm."),
+            draw(Figure::Radar, 2, "Seen from above, the beam must be thin. As the antenna turns, it paints one thin line after another on the screen. Two boats closer together than the beam is wide melt into one dot. We want to tell boats that are 2 degrees apart."),
+            draw(Figure::Radar, 3, "How thin a beam is depends on one thing: how many wavelengths long the antenna is. The width of the beam, in degrees, is about 70 times the wavelength, over the length of the antenna."),
+            draw(Figure::Working(W_RADAR_BEAM), 3, "Turn it round for the length. 70, times 3.19 cm, over 1.9 degrees, is 118 cm. So the antenna is a bar 1.2 m long: the scanner you see turning on every ferry. It gives a beam 1.86 degrees wide."),
+            draw(Figure::Radar, 4, "Up and down, the beam must be the opposite: tall. A ship rolls, and a thin beam would point at the sky, and then at the water. So the bar is only 10 cm high, three wavelengths, and its beam is about 22 degrees tall."),
+            draw(Figure::Working(W_RADAR_GAIN), 3, "A thin beam is a strong one, because all the power goes one way. The gain is about 30 thousand, over the two beam widths multiplied. That is 733 times: 28.7 decibels. What it sends looks 733 times stronger to whatever it points at."),
+            draw(Figure::Radar, 5, "The bar is a hollow metal pipe, a waveguide, with the wave running along inside it. Slots cut in its face let a little out at each one. Half a wave apart inside the pipe, 22 mm, they all send in step: 54 slots along the bar."),
+            draw(Figure::Radar, 6, "And how does it measure distance? It sends a very short pulse, and listens. Radio travels 300 thousand kilometres in a second. The distance is that speed, times the time the echo took, over two: there and back."),
+            draw(Figure::Working(W_RADAR_RANGE), 3, "An echo that takes 133 millionths of a second comes from 20 km away. And the pulse must be short, or two boats one behind the other melt together. A pulse of 0.08 µs is 12 m long on the water."),
+            step("Kislap's radio bench has no radar scanner yet. But it draws the beam of every antenna it has. Here is a Yagi with five elements, in 3D.", "bench antenna 6; bench view 3d", "chart"),
+            step("Its beam is some 50 degrees wide, from an antenna about one wavelength long. The radar's bar is 38 wavelengths long, and that is where its 1.9 degrees come from. The longer in wavelengths, the thinner the beam.", "", "chart"),
+        ],
+    },
+    Tour {
+        id: "design-supply",
+        title: "Design a 5 V supply for a sensor board",
+        gist: "A diode, a capacitor sized for its ripple, and a regulator checked for room and heat.",
+        course: Course::Design,
+        cover: (Figure::Working(W_SUPPLY_CAP), 4),
+        start: Start::Example("rectifier"),
+        steps: &[
+            draw(Figure::Rectify, 0, "A sensor board needs a steady 5 V, at 20 mA. All there is, is a small transformer on the mains: 10 V at its peaks, swinging up and down sixty times a second. Three blocks turn that into what the board needs."),
+            draw(Figure::Kinds(K_SUPPLY_BLOCKS), 0, "The first block lets the current through one way only: a diode. It keeps 0.7 V for itself, so the peaks that come out are 9.3 V. But between two peaks there is nothing at all."),
+            draw(Figure::Rectify, 1, "This is what one diode gives: only the upper halves of the wave, sixty bumps a second, with gaps between them. No chip can live on that."),
+            draw(Figure::Kinds(K_SUPPLY_BLOCKS), 1, "The second block fills the gaps: a capacitor. It fills at each peak, and feeds the board until the next one. While it does, its voltage sags a little. That sag is called the ripple, and its size is ours to choose."),
+            draw(Figure::Working(W_SUPPLY_CAP), 3, "The ripple is the current of the load, over the frequency times the capacitance. We allow 1 V of it. 20 mA, over 60 Hz times 1 V, is 333 µF."),
+            draw(Figure::Working(W_SUPPLY_CAP), 4, "The size that is sold is 470 µF, and a larger tank is the safe side here. With it the ripple is 0.71 V."),
+            draw(Figure::Kinds(K_SUPPLY_BLOCKS), 2, "The third block is a regulator chip with three legs. It measures its own output and holds it at 5 V. It only asks that what goes in stays about 2 V above what comes out, and it turns the difference into heat."),
+            draw(Figure::Working(W_SUPPLY_REG), 3, "So check both. At the bottom of the ripple there are still 8.59 V, and the chip needs 7: enough. Its heat is the 4 V it drops, times 20 mA: 80 mW. It will not even get warm."),
+            step("Now build it, and measure. This circuit has the diode, and a load that takes 20 mA. Without the capacitor, the blue trace on the scope falls to nothing between the peaks.", "set R1=470; set C1=470u", "scope"),
+            step("Close the switch, and the capacitor is in. The blue trace now stays near the top, and sags only a little between the peaks: no more than the sum allowed. What is left is the work of the regulator.", "set SW1=1", "scope"),
+        ],
+    },
+    Tour {
+        id: "design-filter",
+        title: "Design a filter for a noisy sensor line",
+        gist: "Where to put the corner of an RC filter, which two parts make it, and the check at 1 kHz.",
+        course: Course::Design,
+        cover: (Figure::Working(W_FILTER), 4),
+        start: Start::Example("rc"),
+        steps: &[
+            draw(Figure::Table(&T_FILTER_NEED), 0, "A sensor sends a slow voltage down a long wire: it changes a few times a second at most. But the wire passes a motor, and picks up its whine at 1 kHz. The board reads nonsense. The slow signal must come through whole."),
+            draw(Figure::Table(&T_FILTER_NEED), 1, "And the whine must be cut to a tenth or less. Slow through, fast held back: that is a low-pass filter. The simplest is one resistor and one capacitor."),
+            draw(Figure::Formula(&F_FILTER_CORNER), 0, "It has one number, its corner frequency: 1, over 2 pi times R times C. Well below the corner a signal passes. Above it the signal shrinks, and ten times above, only a tenth is left."),
+            draw(Figure::Working(W_FILTER), 2, "So put the corner between the two: at 100 Hz. Choose the resistor first: 10 kΩ. Then the capacitor is 1, over 2 pi times 100 Hz times 10 kΩ. That is 159 nF. The size that is sold is 150."),
+            draw(Figure::Working(W_FILTER), 3, "With 150 nF the corner is at 106 Hz. Close enough."),
+            draw(Figure::Working(W_FILTER), 4, "Now the check. At 1 kHz, what is left is 1, over the root of 1 plus the square of 1000 over 106. That is 0.105: about a tenth. A whine of 2 V becomes 0.2 V."),
+            step("Build it, and measure. The generator plays the whine: 1 kHz, at 2 V. Yellow is what goes in.", "set R1=10k; set C1=150n", "scope"),
+            step("Blue is what comes out: about a tenth, as the sum said. The filter works on the whine.", "", "scope"),
+            step("And the slow signal of the sensor, at 10 Hz? The same sum gives 0.996: it passes almost whole. Change the generator to any frequency, and set what the scope shows against what the sum says.", "select VG1", "now"),
+        ],
+    },
+    Tour {
+        id: "design-amp",
+        title: "Design an amplifier for a small signal",
+        gist: "Two resistors for the gain, then two checks of the chip: its bandwidth and its slew rate.",
+        course: Course::Design,
+        cover: (Figure::Working(W_AMP), 4),
+        start: Start::Example("opamp"),
+        steps: &[
+            draw(Figure::Table(&T_AMP_NEED), 0, "A sensor gives a signal of only half a volt, and the stage after it needs 5 V to work with. Notes up to 10 kHz must come through, with their shape unchanged."),
+            draw(Figure::Table(&T_AMP_NEED), 1, "The need, in one number: make it ten times larger."),
+            draw(Figure::Kinds(K_OP_CIRCUITS), 2, "The block for that is an op-amp with two resistors. We take the inverting kind: the signal comes out upside down, which hardly ever matters, and the gain is simply one resistor over the other."),
+            draw(Figure::Working(W_AMP), 2, "Which two resistors? The signal sees R1 as its load, so R1 must not be small: take 10 kΩ. Then R2 is ten times that: 100 kΩ. Both are sold."),
+            draw(Figure::Table(&T_OPAMPS), 2, "Now check the chip itself. Every op-amp has a gain times bandwidth: 1 MHz for an LM741. Asked for a gain of 10, it follows signals up to a tenth of that."),
+            draw(Figure::Working(W_AMP), 3, "1 MHz over 10 is 100 kHz. We need 10 kHz: enough."),
+            draw(Figure::Table(&T_OPAMPS), 3, "The second check is the slew rate: how fast the output can move at all. An LM741 manages half a volt in a millionth of a second."),
+            draw(Figure::Working(W_AMP), 4, "A wave of 5 V is steepest as it crosses zero. The slew rate, over 2 pi times 5 V, gives 15.9 kHz: above that the wave is bent. We need 10 kHz. It holds, but not by much: a TL081 is 26 times faster."),
+            step("Build it, and measure. This is the inverting amplifier, now with our two resistors. Yellow is the half volt going in.", "set R1=10k; set R2=100k", "scope"),
+            step("Blue is what comes out: ten times as large, and upside down. Select the op-amp and change its type, or raise the frequency of the generator, and find where the chip gives up.", "select U1", "which"),
+        ],
+    },
+    Tour {
+        id: "design-flasher",
+        title: "Design a warning light that flashes",
+        gist: "Two transistors, and the capacitor that makes them change over once a second.",
+        course: Course::Design,
+        cover: (Figure::Working(W_FLASH), 4),
+        start: Start::Example("blinker"),
+        steps: &[
+            draw(Figure::Astable, 0, "A gate that opens by itself needs a warning light: one that flashes about once a second, from a 9 V battery, with no chip to program. Two transistors can do that. Each switches the other off in turn."),
+            draw(Figure::Astable, 2, "What sets the pace is a capacitor at each base, which fills through a resistor. While it fills, one light is on. Then the pair flips over, and the other light takes its turn."),
+            draw(Figure::Working(W_FLASH), 2, "The need, in numbers: one whole turn a second, so each half lasts half a second. And the formula of this circuit: a half lasts 0.69 times R times C."),
+            draw(Figure::Working(W_FLASH), 3, "Keep the 47 kΩ resistors, and turn the formula round for the capacitor. Half a second, over 0.69 times 47 kΩ, is 15.4 µF. The size that is sold is 15."),
+            draw(Figure::Working(W_FLASH), 4, "Work it out again with 15 µF: each half lasts 0.49 seconds. Close enough to half a second: nobody times a warning light."),
+            draw(Figure::Working(W_FLASH_CHECK), 3, "One more check. Each LED takes 14.8 mA, and each base gets 177 µA. So a transistor needs a gain of 84 to switch fully on. A 2N3904 has 100 and more. It holds, with little to spare."),
+            step("Build it, and measure. This circuit is the pair, with capacitors of 10 µF. The two lights take turns, a little faster than we want.", "", "canvas"),
+            step("Now our 15 µF, on both sides. Count the flashes of one light: close to one a second. The scope draws each turn of the pair.", "set C1=15u; set C2=15u", "scope"),
+        ],
+    },
+    Tour {
+        id: "design-alarm",
+        title: "Design a temperature alarm",
+        gist: "A thermistor, the voltage that means 40 °C, and a reference to compare it with.",
+        course: Course::Design,
+        cover: (Figure::Working(W_ALARM), 4),
+        start: Start::Example("thermo"),
+        steps: &[
+            draw(Figure::Kinds(K_ALARM_BLOCKS), 0, "A cabinet of electronics must not get hotter than 40 °C: above that, a fan has to start. Three blocks do it. The first turns temperature into a voltage: a thermistor, in a divider with a 10 kΩ resistor, on 5 V."),
+            draw(Figure::Kinds(K_ALARM_BLOCKS), 1, "The second block is a fixed voltage to compare with: the voltage the first block has at exactly 40 °C. Our work is to find that number."),
+            draw(Figure::Kinds(K_ALARM_BLOCKS), 2, "And the third decides: a comparator. It looks at the two voltages and says which is higher. Its output is all or nothing, which is what a fan wants."),
+            draw(Figure::Working(W_ALARM), 2, "So what is the thermistor at 40 °C? Its datasheet gives a number called B: 3950. The formula takes temperatures in kelvins, and 40 °C is 313.15. It comes to 5.3 kΩ: about half of what it is in a cool room."),
+            draw(Figure::Working(W_ALARM), 3, "In the divider that gives 5 V, times 5.3 over 15.3: 1.73 V. Below that voltage, it is hotter than 40 °C."),
+            draw(Figure::Working(W_ALARM), 4, "The reference is a second divider. 20 kΩ over 10 kΩ gives 1.67 V, and the fan then starts a little above 41 °C. Close enough, and a trimmer in its place sets it exactly."),
+            step("Build the first block, and measure. This circuit is the thermistor and its resistor, in a cool room: the meter reads half the supply.", "select TH1", "now"),
+            step("Now warm the thermistor to 40 °C. The meter falls to 1.73 V, as the sum said. A design is a number you worked out, and then saw.", "set TH1=40", "part:VM1"),
+        ],
+    },
+    Tour {
+        id: "design-gauge",
+        title: "Design a battery gauge for a 5 V board",
+        gist: "A 12 V battery read by a pin that stands 5 V: the divider, the count, and how fine it is.",
+        course: Course::Design,
+        cover: (Figure::Working(W_GAUGE), 4),
+        start: Start::Example("voltmeter"),
+        steps: &[
+            draw(Figure::Adc, 0, "A solar lamp runs on a 12 V battery, and its board should show how full the battery is. But a pin of the board stands 5 V at most, and the battery reaches 14.4 V while it charges. The pin must never see that."),
+            draw(Figure::Divider, 1, "The block for this is the voltage divider: two resistors that hand the pin a fixed share of the battery. Which share? The most we ever want to measure, 15 V, must arrive as 5 V. A third."),
+            draw(Figure::Working(W_GAUGE), 2, "For a third, the upper resistor is twice the lower one. Take 10 kΩ below, and 20 kΩ above. Large values, so that the divider itself takes little from the battery: under half a milliamp."),
+            draw(Figure::Working(W_GAUGE), 3, "Now the check, with a full battery: 12.6 V. A third of it is 4.2 V at the pin, safely under 5. The board counts that as 859, of 1023."),
+            draw(Figure::Working(W_GAUGE), 4, "And how fine does it measure? One count is 5 V over 1023, times three: 14.7 millivolts of the battery. Fine enough to tell full from empty, which are 0.8 V apart."),
+            step("Build it, and measure. This circuit is a voltmeter: a board that reads a pin, and writes the volts on its display. The knob stands in for the battery behind its divider.", "", "canvas"),
+            step("At this position the pin has 4.2 V: a full battery. In the program, one line multiplies by three, and the display would say 12.6. Open the sketch of the board to see where.", "set RV1=0.84; select A1", "its-program"),
+        ],
+    },
+    Tour {
         id: "solve-ohm-current",
         title: "One resistor",
         gist: "Ohm's law for a current: voltage divided by resistance.",
@@ -3019,6 +3460,217 @@ pub const TOURS: &[Tour] = &[
             work(WORK_OHM_POWER, 3, "Now compare it with what the part is rated for. A quarter of a watt is 250 mW, and 144 is well inside that.", "", ""),
             work(WORK_OHM_POWER, 3, "Switch it on. The panel reads 144 mW of heat: warm, but safe.", "cover off; select R1", "now"),
             work(WORK_OHM_POWER, 3, "Now yours: 330 Ω across 9 V. Work out the power, type it in the box, and press Check. Then ask yourself: is it inside a quarter of a watt?", "practice ohm-power", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-series-three",
+        title: "Three in a row",
+        gist: "Resistors in series: add them, find the one current, then each share.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_SERIES_THREE), 3),
+        start: Start::Like("series-three", "BT1=9; R1=470; R2=1000; R3=1500"),
+        steps: &[
+            work(WORK_SERIES_THREE, 0, "Here is a problem like yours. Three resistors in a row across 9 V: 470 Ω, 1 kΩ and 1.5 kΩ. What is the voltage across the middle one?", "", "canvas"),
+            work(WORK_SERIES_THREE, 1, "In series, resistances simply add. 470, plus 1000, plus 1500, is 2970 Ω. That is 2.97 kΩ.", "", ""),
+            work(WORK_SERIES_THREE, 2, "There is only one path, so the same current flows through all three. 9 V over 2.97 kΩ is 3.03 mA.", "", ""),
+            work(WORK_SERIES_THREE, 3, "Each resistor takes its share of the voltage: its own resistance, times that current. For R2, 3.03 mA times 1 kΩ is 3.03 V.", "", "part:R2"),
+            work(WORK_SERIES_THREE, 3, "Switch it on. R2 has 3.03 V across it. And the three shares add up to the 9 V of the supply, as they must.", "cover off; select R2", "now"),
+            work(WORK_SERIES_THREE, 3, "Now yours: 12 V, with 1 kΩ, 2.2 kΩ and 3.3 kΩ. Add them, find the current, and type the voltage across R2 in the box.", "practice series-three", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-parallel-total",
+        title: "Two side by side",
+        gist: "Resistors in parallel: each takes its own current, and the supply gives them all.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_PARALLEL_TOTAL), 3),
+        start: Start::Like("parallel-total", "BT1=12; R1=2200; R2=3300"),
+        steps: &[
+            work(WORK_PARALLEL_TOTAL, 0, "Here is a problem like yours. Two resistors side by side across 12 V: 2.2 kΩ and 3.3 kΩ. How much current does the supply give?", "", "canvas"),
+            work(WORK_PARALLEL_TOTAL, 1, "Side by side, each resistor is joined straight to the supply. So each has the whole 12 V across it. Through R1, that is 12 V over 2.2 kΩ: 5.45 mA.", "", "part:R1"),
+            work(WORK_PARALLEL_TOTAL, 2, "And through R2, 12 V over 3.3 kΩ: 3.64 mA. The larger resistor takes less.", "", "part:R2"),
+            work(WORK_PARALLEL_TOTAL, 3, "The supply has to give both. 5.45 plus 3.64 is 9.09 mA.", "", "part:BT1"),
+            work(WORK_PARALLEL_TOTAL, 3, "Switch it on. The supply gives 9.09 mA: more than either resistor would take alone. Two paths side by side always carry more than one.", "cover off; select BT1", "now"),
+            work(WORK_PARALLEL_TOTAL, 3, "Now yours: 9 V, with 1 kΩ and 2.2 kΩ. Find each current, add them, and type the current of the supply in the box.", "practice parallel-total", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-series-parallel",
+        title: "One, then two side by side",
+        gist: "Make one resistor of the pair. What is left is a voltage divider.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_SERIES_PARALLEL), 3),
+        start: Start::Like("series-parallel", "BT1=9; R1=470; R2=1000; R3=1000"),
+        steps: &[
+            work(WORK_SERIES_PARALLEL, 0, "Here is a problem like yours. R1, 470 Ω, feeds two resistors of 1 kΩ that are side by side, from 9 V. What is the voltage across R2?", "", "canvas"),
+            work(WORK_SERIES_PARALLEL, 1, "Two resistors side by side act as one. Their product, over their sum: 1 kΩ times 1 kΩ, over 2 kΩ, is 500 Ω. Two equal ones always make half.", "", "part:R2"),
+            work(WORK_SERIES_PARALLEL, 2, "Now the circuit is a voltage divider: 470 Ω on top, and 500 Ω below. The pair gets 500 over 970 of the supply.", "", ""),
+            work(WORK_SERIES_PARALLEL, 3, "9 V times 500 over 970 is 4.64 V. And both resistors of the pair have that same voltage.", "", "part:R3"),
+            work(WORK_SERIES_PARALLEL, 3, "Switch it on. R2 has 4.64 V across it, and so has R3.", "cover off; select R2", "now"),
+            work(WORK_SERIES_PARALLEL, 3, "Now yours: 12 V, 1 kΩ on top, then 2.2 kΩ and 3.3 kΩ side by side. Make one resistor of the pair first, and type the voltage across R2 in the box.", "practice series-parallel", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-current-divider",
+        title: "Which way the current goes",
+        gist: "The voltage across a pair, then the current in one of the two.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_CURRENT_DIVIDER), 3),
+        start: Start::Like("current-divider", "BT1=12; R1=1000; R2=2200; R3=3300"),
+        steps: &[
+            work(WORK_CURRENT_DIVIDER, 0, "Here is a problem like yours. R1, 1 kΩ, feeds 2.2 kΩ and 3.3 kΩ side by side, from 12 V. How much current flows through R3?", "", "canvas"),
+            work(WORK_CURRENT_DIVIDER, 1, "First make one resistor of the pair. 2.2 times 3.3, over 5.5, is 1.32 kΩ.", "", "part:R2"),
+            work(WORK_CURRENT_DIVIDER, 2, "Then the divider. The pair gets 1.32 over 2.32 of the 12 V. That is 6.83 V.", "", ""),
+            work(WORK_CURRENT_DIVIDER, 3, "That voltage stands across R3 by itself. 6.83 V over 3.3 kΩ is 2.07 mA.", "", "part:R3"),
+            work(WORK_CURRENT_DIVIDER, 3, "Switch it on. R3 carries 2.07 mA, and R2 carries more: 3.1 mA. The smaller resistor takes the larger share.", "cover off; select R3", "now"),
+            work(WORK_CURRENT_DIVIDER, 3, "Now yours: 9 V, 470 Ω on top, then 1 kΩ and 1.5 kΩ. Find the voltage across the pair, then the current through R3, and type it in the box.", "practice current-divider", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-divider-loaded",
+        title: "A divider with something on it",
+        gist: "Why a divider gives less as soon as something is connected to it.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_DIVIDER_LOADED), 3),
+        start: Start::Like("divider-loaded", "BT1=9; R3=22000"),
+        steps: &[
+            work(WORK_DIVIDER_LOADED, 0, "Here is a problem like yours. Two resistors of 10 kΩ divide 9 V, and a load of 22 kΩ is connected across the lower one. What is the voltage across the load?", "", "canvas"),
+            work(WORK_DIVIDER_LOADED, 1, "Without the load it would be easy: two equal resistors, so half of 9 V. That is 4.5 V.", "", "part:R2"),
+            work(WORK_DIVIDER_LOADED, 2, "But the load is side by side with R2, and the two act as one smaller resistor. 10 times 22, over 32, is 6.88 kΩ.", "", "part:R3"),
+            work(WORK_DIVIDER_LOADED, 3, "Now the divider has 10 kΩ on top, and only 6.88 kΩ below. 9 V times 6.88 over 16.88 is 3.67 V. The load has pulled the voltage down.", "", ""),
+            work(WORK_DIVIDER_LOADED, 3, "Switch it on. The load has 3.67 V, not 4.5. That is why a divider is only good for loads that take very little.", "cover off; select R3", "now"),
+            work(WORK_DIVIDER_LOADED, 3, "Now yours: 12 V, and all three resistors are 10 kΩ. Type the voltage across the load, R3, in the box.", "practice divider-loaded", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-divider-design",
+        title: "Make 3.3 V out of 5 V",
+        gist: "Choosing the lower resistor of a divider for the voltage you want.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_DIVIDER_DESIGN), 4),
+        start: Start::Like("divider-design", "BT1=9; R1=4700"),
+        steps: &[
+            work(WORK_DIVIDER_DESIGN, 0, "Here is a problem like yours. A chip wants 5 V, and there is only a 9 V battery. R1 is 4.7 kΩ. Which resistor below it gives 5 V?", "", "canvas"),
+            work(WORK_DIVIDER_DESIGN, 1, "R2 has to take 5 V, and leave 4 V for R1. The same current flows through both, so their resistances stand as their voltages do: 5 to 4.", "", ""),
+            work(WORK_DIVIDER_DESIGN, 2, "So R2 is 4.7 kΩ, times 5 over 4. That is 5.88 kΩ.", "", "part:R2"),
+            work(WORK_DIVIDER_DESIGN, 3, "Nobody sells 5.88 kΩ. The nearest that is sold is 5.6 kΩ.", "", "part:R2"),
+            work(WORK_DIVIDER_DESIGN, 4, "Check what 5.6 kΩ gives. 9 V times 5.6 over 10.3 is 4.89 V. Close enough for most chips.", "", ""),
+            work(WORK_DIVIDER_DESIGN, 4, "So set R2 to 5.6 kΩ, and read the voltage across it.", "set R2=5600; select R2", "now"),
+            work(WORK_DIVIDER_DESIGN, 4, "Now yours: 5 V, R1 is 10 kΩ, and 3.3 V is wanted. Select R2, and change its value until the voltage across it is 3.3 V.", "practice divider-design", "panel"),
+        ],
+    },
+    Tour {
+        id: "solve-battery-inside",
+        title: "A battery is not perfect",
+        gist: "The resistance inside a battery, and the voltage that never reaches the load.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BATTERY_INSIDE), 4),
+        start: Start::Like("battery-inside", "R1=22"),
+        steps: &[
+            work(WORK_BATTERY_INSIDE, 0, "Here is a problem like yours. A 9 V battery with 1 Ω inside it feeds a load of 22 Ω. What voltage does the load really get?", "", "canvas"),
+            work(WORK_BATTERY_INSIDE, 1, "The resistance inside the battery is in series with the load. The current has to pass through both: 1 plus 22 is 23 Ω.", "", "part:BT1"),
+            work(WORK_BATTERY_INSIDE, 2, "So the current is 9 V over 23 Ω: 391 mA.", "", ""),
+            work(WORK_BATTERY_INSIDE, 3, "That current drops some voltage inside the battery itself. 391 mA times 1 Ω is 0.39 V. It never reaches the load, and it warms the battery.", "", "part:BT1"),
+            work(WORK_BATTERY_INSIDE, 4, "The load gets the rest: 9 minus 0.39 is 8.61 V.", "", "part:R1"),
+            work(WORK_BATTERY_INSIDE, 4, "Switch it on. The load has 8.61 V. The more current you take from a battery, the more of its voltage stays inside.", "cover off; select R1", "now"),
+            work(WORK_BATTERY_INSIDE, 4, "Now yours: the same battery, with a load of 47 Ω. Type the voltage across R1 in the box.", "practice battery-inside", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-two-sources",
+        title: "Two supplies, one loop",
+        gist: "Kirchhoff's voltage law: once round the loop, and the pushes are added up.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_TWO_SOURCES), 3),
+        start: Start::Like("two-sources", "BT1=9; BT2=3; R1=1000; R2=2000"),
+        steps: &[
+            work(WORK_TWO_SOURCES, 0, "Here is a problem like yours. Two supplies, 9 V and 3 V, in one loop with 1 kΩ and 2 kΩ. They are joined plus to plus, so they push against each other. How much current flows?", "", "canvas"),
+            work(WORK_TWO_SOURCES, 1, "Go once round the loop, and add up the pushes. The 9 V supply pushes one way, the 3 V supply the other. What is left to drive the current is the difference: 6 V.", "", "part:BT2"),
+            work(WORK_TWO_SOURCES, 2, "The two resistors are in series, so they add: 3 kΩ.", "", "part:R2"),
+            work(WORK_TWO_SOURCES, 3, "6 V over 3 kΩ is 2 mA. And it flows the way the stronger supply pushes: backwards through the weaker one, which is how a battery is charged.", "", "part:R1"),
+            work(WORK_TWO_SOURCES, 3, "Switch it on. 2 mA flows through R1, and through everything else in the loop.", "cover off; select R1", "now"),
+            work(WORK_TWO_SOURCES, 3, "Now yours: 12 V against 5 V, with 1 kΩ and 2.2 kΩ. Type the current through R1 in the box.", "practice two-sources", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-node-voltage",
+        title: "Two supplies, one meeting point",
+        gist: "Kirchhoff's current law: what flows into a point flows out of it.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_NODE_VOLTAGE), 4),
+        start: Start::Like("node-voltage", "BT1=9; BT2=3; R1=1000; R2=1000; R3=1000"),
+        steps: &[
+            work(WORK_NODE_VOLTAGE, 0, "Here is a problem like yours. A 9 V supply and a 3 V supply each feed one meeting point through 1 kΩ, and a third 1 kΩ goes from that point to ground. What is the voltage at the meeting point?", "", "canvas"),
+            work(WORK_NODE_VOLTAGE, 1, "Call that voltage V. The rule is that what flows into a point flows out of it. From the left comes 9 minus V, over 1 kΩ. From the right, 3 minus V, over 1 kΩ. And V over 1 kΩ leaves through R3.", "", "part:R3"),
+            work(WORK_NODE_VOLTAGE, 2, "All three resistors are 1 kΩ here. Multiply everything by 1 kΩ, and it is gone: 9 minus V, plus 3 minus V, equals V.", "", ""),
+            work(WORK_NODE_VOLTAGE, 3, "Bring every V to one side. 12 V equals three times V.", "", ""),
+            work(WORK_NODE_VOLTAGE, 4, "So V is 4 V. Look at what that means: the 3 V supply is below the meeting point, so current flows into it, not out of it.", "", "part:R2"),
+            work(WORK_NODE_VOLTAGE, 4, "Switch it on. R3 has 4 V across it.", "cover off; select R3", "now"),
+            work(WORK_NODE_VOLTAGE, 4, "Now yours: 12 V through 1 kΩ, 6 V through 2 kΩ, and 3 kΩ to ground. The resistors differ, so keep them in the sum. Type the voltage across R3 in the box.", "practice node-voltage", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-bridge",
+        title: "A bridge out of balance",
+        gist: "Two dividers and a meter between them: the bridge that sensors are read with.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BRIDGE), 3),
+        start: Start::Like("bridge", "BT1=12; R2=3000; R3=2000; R4=2000"),
+        steps: &[
+            work(WORK_BRIDGE, 0, "Here is a problem like yours. Two dividers side by side on 12 V: 1 kΩ over 3 kΩ on the left, and 2 kΩ over 2 kΩ on the right. A meter joins their middles. What does it read?", "", "canvas"),
+            work(WORK_BRIDGE, 1, "Take the left divider by itself. Its middle is at 12 V times 3 over 4: 9 V.", "", "part:R2"),
+            work(WORK_BRIDGE, 2, "Now the right one. Two equal resistors, so its middle is at half: 6 V.", "", "part:R4"),
+            work(WORK_BRIDGE, 3, "The meter is between the two middles, so it reads their difference: 9 minus 6 is 3 V. It has a million ohms, so it disturbs neither divider.", "", "part:R5"),
+            work(WORK_BRIDGE, 3, "Switch it on. The meter has 3 V across it. Make both dividers the same, and it would read nothing. That is a bridge in balance, and it is how the small changes of a sensor are measured.", "cover off; select R5", "now"),
+            work(WORK_BRIDGE, 3, "Now yours: 10 V, with 1 kΩ over 2 kΩ, and 1 kΩ over 1 kΩ. Type the voltage across the meter, R5, in the box.", "practice bridge", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-cap-blocks",
+        title: "A capacitor in the way",
+        gist: "A full capacitor lets no steady current through, and takes all the voltage.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_CAP_BLOCKS), 3),
+        start: Start::Like("cap-blocks", "BT1=5; R1=4700"),
+        steps: &[
+            work(WORK_CAP_BLOCKS, 0, "Here is a problem like yours. A capacitor in series with 4.7 kΩ, across 5 V. The supply has been on for a long time. What is the voltage across the capacitor?", "", "canvas"),
+            work(WORK_CAP_BLOCKS, 1, "A capacitor is a tank. Current flows into it while it fills, and stops when it is full. After a long time it is full: no current flows any more.", "", "part:C1"),
+            work(WORK_CAP_BLOCKS, 2, "With no current, the resistor drops nothing. Zero amps times 4.7 kΩ is 0 V.", "", "part:R1"),
+            work(WORK_CAP_BLOCKS, 3, "So the capacitor has taken everything: 5 V. The size of the resistor only decides how long the filling takes, not where it ends.", "", "part:C1"),
+            work(WORK_CAP_BLOCKS, 3, "Switch it on. Almost at once the capacitor is at 5 V, and the dots stop moving: no current.", "cover off; select C1", "now"),
+            work(WORK_CAP_BLOCKS, 3, "Now yours: 9 V, and 10 kΩ. Type the voltage across C1 in the box.", "practice cap-blocks", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-cap-divider",
+        title: "A capacitor on a divider",
+        gist: "Once it is full, a capacitor is as if it were not there.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_CAP_DIVIDER), 3),
+        start: Start::Like("cap-divider", "BT1=9; R1=4700; R2=4700"),
+        steps: &[
+            work(WORK_CAP_DIVIDER, 0, "Here is a problem like yours. Two resistors of 4.7 kΩ divide 9 V, and a capacitor is across the lower one. Long after switching on, what is the voltage across the capacitor?", "", "canvas"),
+            work(WORK_CAP_DIVIDER, 1, "While it fills, the capacitor takes current, and the voltage is still rising. But once it is full it takes none. Then it is as if it were not there.", "", "part:C1"),
+            work(WORK_CAP_DIVIDER, 2, "What is left is a plain divider. The lower resistor gets 4.7 over 9.4 of the supply: half.", "", "part:R2"),
+            work(WORK_CAP_DIVIDER, 3, "Half of 9 V is 4.5 V. The capacitor is across R2, so that is its voltage too.", "", "part:C1"),
+            work(WORK_CAP_DIVIDER, 3, "Switch it on. The capacitor settles at 4.5 V. This is how a capacitor steadies a voltage: it holds it, and takes nothing.", "cover off; select C1", "now"),
+            work(WORK_CAP_DIVIDER, 3, "Now yours: 12 V, with 10 kΩ over 22 kΩ. Type the voltage across C1 in the box.", "practice cap-divider", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-coil-steady",
+        title: "A coil on DC",
+        gist: "To a steady current a coil is only its wire.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_COIL_STEADY), 3),
+        start: Start::Like("coil-steady", "BT1=9; R1=470"),
+        steps: &[
+            work(WORK_COIL_STEADY, 0, "Here is a problem like yours. A coil whose wire has 5 Ω, in series with 470 Ω, across 9 V. Long after switching on, how much current flows?", "", "canvas"),
+            work(WORK_COIL_STEADY, 1, "A coil fights every change of its current. But a steady current does not change, so there is nothing to fight. What is left of the coil is its wire: 5 Ω.", "", "part:L1"),
+            work(WORK_COIL_STEADY, 2, "That is in series with the resistor: 475 Ω in all.", "", "part:R1"),
+            work(WORK_COIL_STEADY, 3, "9 V over 475 Ω is 18.9 mA. The coil hardly matters: without it, it would be 19.1.", "", ""),
+            work(WORK_COIL_STEADY, 3, "Switch it on. The current climbs for a moment, and stays at 18.9 mA.", "cover off; select L1", "now"),
+            work(WORK_COIL_STEADY, 3, "Now yours: 12 V, and 1 kΩ. Type the current through L1 in the box.", "practice coil-steady", "answer"),
         ],
     },
     Tour {
@@ -3105,6 +3757,69 @@ pub const TOURS: &[Tour] = &[
         ],
     },
     Tour {
+        id: "solve-diode-or",
+        title: "Whichever is higher",
+        gist: "Two supplies and two diodes: the higher one feeds the load, the other is shut out.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_DIODE_OR), 3),
+        start: Start::Like("diode-or", "BT1=5; BT2=12"),
+        steps: &[
+            work(WORK_DIODE_OR, 0, "Here is a problem like yours. Two supplies, 5 V and 12 V, each feed the same load through a diode of its own. What is the voltage across the load?", "", "canvas"),
+            work(WORK_DIODE_OR, 1, "Ask which supply can lift the load higher. Here it is BT2, with 12 V.", "", "part:BT2"),
+            work(WORK_DIODE_OR, 2, "Its diode conducts, and keeps 0.7 V for itself.", "", "part:D2"),
+            work(WORK_DIODE_OR, 3, "So the load is at 12 minus 0.7: 11.3 V. Now look at the other diode. It has 5 V in front of it and 11.3 V behind. It is backwards, and lets nothing through.", "", "part:D1"),
+            work(WORK_DIODE_OR, 3, "Switch it on. The load has 11.3 V, and all of its current comes from BT2. This is how a device changes over from its battery to a charger by itself.", "cover off; select R1", "now"),
+            work(WORK_DIODE_OR, 3, "Now yours: BT1 is 9 V, and BT2 is 6 V. Type the voltage across R1 in the box.", "practice diode-or", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-diode-clamp",
+        title: "A diode across the load",
+        gist: "What comes through the resistor, less what the load takes.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_DIODE_CLAMP), 3),
+        start: Start::Like("diode-clamp", "BT1=12; R1=2200; R2=470"),
+        steps: &[
+            work(WORK_DIODE_CLAMP, 0, "Here is a problem like yours. 2.2 kΩ feeds a diode from 12 V, and a load of 470 Ω is across the diode. How much current flows through the diode?", "", "canvas"),
+            work(WORK_DIODE_CLAMP, 1, "The diode conducts, so it holds 0.7 V. R1 has 12 V on one side and 0.7 V on the other. 11.3 V over 2.2 kΩ is 5.14 mA.", "", "part:R1"),
+            work(WORK_DIODE_CLAMP, 2, "The load is across the diode, so it has the same 0.7 V. 0.7 V over 470 Ω is 1.49 mA.", "", "part:R2"),
+            work(WORK_DIODE_CLAMP, 3, "What comes through R1 divides between the two. The diode takes what the load leaves: 5.14 minus 1.49 is 3.65 mA.", "", "part:D1"),
+            work(WORK_DIODE_CLAMP, 3, "Switch it on. The diode carries about 3.8 mA: a little more than we worked out, because at so small a current it keeps a little less than 0.7 V. The load never sees more than that: this is how an input is protected.", "cover off; select D1", "now"),
+            work(WORK_DIODE_CLAMP, 3, "Now yours: 9 V, and both resistors are 1 kΩ. Type the current through D1 in the box.", "practice diode-clamp", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-zener-heat",
+        title: "A zener with nothing to feed",
+        gist: "The heat in a zener is its voltage times its current, and most with no load.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_ZENER_HEAT), 2),
+        start: Start::Like("zener-heat", "BT1=9; R1=220"),
+        steps: &[
+            work(WORK_ZENER_HEAT, 0, "Here is a problem like yours. A 5.1 V zener is fed from 9 V through 220 Ω, with nothing connected across it. How much heat does the zener make?", "", "canvas"),
+            work(WORK_ZENER_HEAT, 1, "The zener holds 5.1 V, so R1 has 3.9 V across it. 3.9 V over 220 Ω is 17.7 mA. With no load, all of it goes through the zener.", "", "part:R1"),
+            work(WORK_ZENER_HEAT, 2, "Power is voltage times current. 5.1 V times 17.7 mA is 90 mW.", "", "part:D1"),
+            work(WORK_ZENER_HEAT, 2, "Switch it on. The zener turns about 90 mW into heat. A small zener is rated for 500 mW, so this one is safe. But a regulator like this is at its hottest when nothing is connected.", "cover off; select D1", "now"),
+            work(WORK_ZENER_HEAT, 2, "Now yours: 12 V, and 470 Ω. Type the power of the zener in the box.", "practice zener-heat", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-led-two",
+        title: "Two LEDs in a row",
+        gist: "Each LED keeps its own voltage. One resistor serves them both.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_LED_TWO), 3),
+        start: Start::Like("led-two", "BT1=12; R1=470"),
+        steps: &[
+            work(WORK_LED_TWO, 0, "Here is a problem like yours. Two red LEDs and 470 Ω in series across 12 V. How much current flows?", "", "canvas"),
+            work(WORK_LED_TWO, 1, "A lit red LED keeps about 1.85 V. Two in a row keep twice that: 3.7 V.", "", "part:LED1"),
+            work(WORK_LED_TWO, 2, "The resistor has what is left: 12 minus 3.7 is 8.3 V.", "", "part:R1"),
+            work(WORK_LED_TWO, 3, "And Ohm's law gives the current: 8.3 V over 470 Ω is 17.7 mA. The same current lights both LEDs, so one resistor is enough for the two.", "", ""),
+            work(WORK_LED_TWO, 3, "Switch it on. About 17.5 mA flows, and both LEDs are lit. They keep a little more than 1.85 V at this current, so the circuit gives slightly less than the sum.", "cover off; select R1", "now"),
+            work(WORK_LED_TWO, 3, "Now yours: 9 V, and 220 Ω. Type the current through R1 in the box.", "practice led-two", "answer"),
+        ],
+    },
+    Tour {
         id: "solve-bjt-fixed",
         title: "Fixed bias",
         gist: "The base current first. The collector current is beta times that.",
@@ -3155,6 +3870,103 @@ pub const TOURS: &[Tour] = &[
         ],
     },
     Tour {
+        id: "solve-bjt-fixed-vce",
+        title: "Where the collector sits",
+        gist: "From the base current to the voltage at the collector, in three lines.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BJT_FIXED_VCE), 3),
+        start: Start::Like("bjt-fixed-vce", "BT1=9; R1=470000"),
+        steps: &[
+            work(WORK_BJT_FIXED_VCE, 0, "Here is a problem like yours. The base is fed from 9 V through 470 kΩ, and the collector hangs from 9 V on 1 kΩ. Beta is 200. What is the voltage at the collector?", "", "canvas"),
+            work(WORK_BJT_FIXED_VCE, 1, "Start at the base. R1 has 9 V on one end and 0.7 V on the other. 8.3 V over 470 kΩ is 17.7 µA.", "", "part:R1"),
+            work(WORK_BJT_FIXED_VCE, 2, "The collector current is beta times that. 200 times 17.7 µA is 3.54 mA.", "", "part:Q1"),
+            work(WORK_BJT_FIXED_VCE, 3, "That current flows through R2, and drops 3.54 V there. The collector has what is left of the 9 V: 5.46 V.", "", "part:R2"),
+            work(WORK_BJT_FIXED_VCE, 3, "Switch it on. The collector sits near 5.5 V: about half way, with room to swing up and down. That is where an amplifier wants it.", "cover off; select Q1", "now"),
+            work(WORK_BJT_FIXED_VCE, 3, "Now yours: 12 V, and 560 kΩ to the base. Type the voltage at the collector in the box.", "practice bjt-fixed-vce", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-bjt-emitter-bias",
+        title: "A resistor under the emitter",
+        gist: "Seen from the base, the emitter resistor looks two hundred times as large.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BJT_EMITTER_BIAS), 3),
+        start: Start::Like("bjt-emitter-bias", "BT1=9; R2=1000; R3=470"),
+        steps: &[
+            work(WORK_BJT_EMITTER_BIAS, 0, "Here is a problem like yours. 470 kΩ feeds the base from 9 V. There is 1 kΩ in the collector, and 470 Ω under the emitter. Beta is 200. How much current flows into the collector?", "", "canvas"),
+            work(WORK_BJT_EMITTER_BIAS, 1, "The base current flows through R1, and then, 201 times as large, through the emitter resistor. So seen from the base, R3 looks 201 times as large as it is. 8.3 V, over 470 kΩ plus 94 kΩ, is 14.7 µA.", "", "part:R3"),
+            work(WORK_BJT_EMITTER_BIAS, 2, "The collector current is beta times that: 2.94 mA.", "", "part:Q1"),
+            work(WORK_BJT_EMITTER_BIAS, 3, "One check, always. Beta times the base current only holds while the transistor is not saturated. The collector is at 9 minus 2.94: 6.06 V. That is well above the emitter, so it holds.", "", "part:R2"),
+            work(WORK_BJT_EMITTER_BIAS, 3, "Switch it on. The collector carries about 2.9 mA. The resistor under the emitter makes the current depend less on beta: that is why it is there.", "cover off; select Q1", "now"),
+            work(WORK_BJT_EMITTER_BIAS, 3, "Now yours: 12 V, 470 kΩ to the base, 2.2 kΩ in the collector, and 1 kΩ under the emitter. Type the collector current in the box.", "practice bjt-emitter-bias", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-bjt-feedback",
+        title: "Bias from the collector",
+        gist: "A base resistor fed from the collector: a bias that corrects itself.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BJT_FEEDBACK), 3),
+        start: Start::Like("bjt-feedback", "BT1=9; R1=1000; R2=150000"),
+        steps: &[
+            work(WORK_BJT_FEEDBACK, 0, "Here is a problem like yours. The collector hangs from 9 V on 1 kΩ, and the base resistor, 150 kΩ, comes from the collector instead of from the supply. Beta is 200. What is the voltage at the collector?", "", "canvas"),
+            work(WORK_BJT_FEEDBACK, 1, "Follow the base current. It passes through R1 together with the collector current, 201 times the base current in all, and then through R2. So 8.3 V stands across 150 kΩ, plus 201 times 1 kΩ. That gives 23.6 µA.", "", "part:R2"),
+            work(WORK_BJT_FEEDBACK, 2, "Through R1 flows 201 times that: 4.74 mA.", "", "part:R1"),
+            work(WORK_BJT_FEEDBACK, 3, "R1 drops 4.74 V, so the collector is at 9 minus 4.74: 4.26 V.", "", "part:Q1"),
+            work(WORK_BJT_FEEDBACK, 3, "Switch it on. The collector sits at about 4.25 V. This bias corrects itself: if the transistor conducts more, the collector falls, and the base gets less.", "cover off; select Q1", "now"),
+            work(WORK_BJT_FEEDBACK, 3, "Now yours: 12 V, 2.2 kΩ in the collector, and 220 kΩ to the base. Type the voltage at the collector in the box.", "practice bjt-feedback", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-bjt-follower",
+        title: "An emitter follower",
+        gist: "The emitter sits 0.7 V under the base, whatever the load.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BJT_FOLLOWER), 3),
+        start: Start::Like("bjt-follower", "BT2=3.3; R1=470"),
+        steps: &[
+            work(WORK_BJT_FOLLOWER, 0, "Here is a problem like yours. 3.3 V goes straight to the base. The collector is on 12 V, and 470 Ω goes from the emitter to ground. What is the voltage at the emitter?", "", "canvas"),
+            work(WORK_BJT_FOLLOWER, 1, "The transistor conducts, so from base to emitter there is 0.7 V, as across any diode that conducts.", "", "part:Q1"),
+            work(WORK_BJT_FOLLOWER, 2, "So the emitter is 0.7 V under the base: 3.3 minus 0.7 is 2.6 V. It follows the base wherever that goes, which is where the name comes from.", "", "part:Q1"),
+            work(WORK_BJT_FOLLOWER, 3, "The load decides only the current: 2.6 V over 470 Ω is 5.53 mA. Nearly all of it comes from the 12 V supply through the collector, and hardly any from the base.", "", "part:R1"),
+            work(WORK_BJT_FOLLOWER, 3, "Switch it on. The emitter sits near 2.6 V. A follower gives no more voltage, but far more current than what drives it could.", "cover off; select Q1", "now"),
+            work(WORK_BJT_FOLLOWER, 3, "Now yours: 5 V on the base, and 1 kΩ under the emitter. Type the voltage at the emitter in the box.", "practice bjt-follower", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-bjt-source",
+        title: "A current that stays the same",
+        gist: "A held base and an emitter resistor fix the current, whatever hangs in the collector.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BJT_SOURCE), 3),
+        start: Start::Like("bjt-source", "R1=470"),
+        steps: &[
+            work(WORK_BJT_SOURCE, 0, "Here is a problem like yours. 5 V holds the base. 470 Ω is under the emitter, and an LED hangs from 12 V in the collector. How much current flows through the LED?", "", "canvas"),
+            work(WORK_BJT_SOURCE, 1, "Begin at the emitter, not at the LED. The emitter is 0.7 V under the base: 4.3 V.", "", "part:Q1"),
+            work(WORK_BJT_SOURCE, 2, "That voltage stands across R1, and fixes the current through it: 4.3 V over 470 Ω is 9.15 mA.", "", "part:R1"),
+            work(WORK_BJT_SOURCE, 3, "The emitter current comes down through the collector, all but the tiny part that enters at the base. So the LED carries 9.15 mA too.", "", "part:LED1"),
+            work(WORK_BJT_SOURCE, 3, "Switch it on. The LED carries about 9 mA. Notice what was never used: the voltage of the LED, and the 12 V. The current stays the same whatever hangs in the collector.", "cover off; select LED1", "now"),
+            work(WORK_BJT_SOURCE, 3, "Now yours: the same circuit, with 220 Ω under the emitter. Type the current through the LED in the box.", "practice bjt-source", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-bjt-led",
+        title: "A lamp on a switch",
+        gist: "A transistor switched hard on, an LED, and the resistor that sets its current.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_BJT_LED), 4),
+        start: Start::Like("bjt-led", "R1=680"),
+        steps: &[
+            work(WORK_BJT_LED, 0, "Here is a problem like yours. 5 V drives the base through 10 kΩ. In the collector, a red LED and 680 Ω hang from 12 V. How much current flows through the LED?", "", "canvas"),
+            work(WORK_BJT_LED, 1, "First the base current. 4.3 V over 10 kΩ is 430 µA.", "", "part:R2"),
+            work(WORK_BJT_LED, 2, "Beta times that would be 86 mA. An LED with this resistor can never take that much, so the transistor is fully on: a closed switch, with 0.2 V across it.", "", "part:Q1"),
+            work(WORK_BJT_LED, 3, "Now go down the collector side. The LED keeps 1.85 V, the switch 0.2 V. The resistor has the rest: 9.95 V.", "", "part:LED1"),
+            work(WORK_BJT_LED, 4, "9.95 V over 680 Ω is 14.6 mA.", "", "part:R1"),
+            work(WORK_BJT_LED, 4, "Switch it on. The LED carries about 14.8 mA. Change the base resistor a little, and nothing happens: a switch that is fully on stays fully on.", "cover off; select LED1", "now"),
+            work(WORK_BJT_LED, 4, "Now yours: the same circuit, with 470 Ω for R1. Type the current through the LED in the box.", "practice bjt-led", "answer"),
+        ],
+    },
+    Tour {
         id: "solve-mos-switch",
         title: "A MOSFET as a switch",
         gist: "Switched on, a MOSFET is as good as a piece of wire.",
@@ -3168,6 +3980,38 @@ pub const TOURS: &[Tour] = &[
             work(WORK_MOS_SWITCH, 3, "And nothing flows into the gate. That is the difference from a transistor: a MOSFET is switched by voltage alone.", "", "part:Q1"),
             work(WORK_MOS_SWITCH, 3, "Switch it on. 255 mA through the load, and the MOSFET stays cold.", "cover off; select R1", "now"),
             work(WORK_MOS_SWITCH, 3, "Now yours, with a load of 100 Ω. Type the current through R1 in the box, and press Check.", "practice mos-switch", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-mos-heat",
+        title: "How hot is the load?",
+        gist: "Where the power goes when a MOSFET switches a heater: nearly all to the heater.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_MOS_HEAT), 3),
+        start: Start::Like("mos-heat", "R1=47"),
+        steps: &[
+            work(WORK_MOS_HEAT, 0, "Here is a problem like yours. A MOSFET, fully on at 0.025 Ω, switches a 47 Ω heater on 12 V. How much power does the heater turn into heat?", "", "canvas"),
+            work(WORK_MOS_HEAT, 1, "The MOSFET and the heater are in series. 12 V over 47.025 Ω is 255 mA. The MOSFET hardly counts.", "", "part:R1"),
+            work(WORK_MOS_HEAT, 2, "See what the MOSFET itself wastes: the current squared, times its resistance. 255 mA squared, times 0.025 Ω, is 1.6 mW. It stays cold.", "", "part:Q1"),
+            work(WORK_MOS_HEAT, 3, "The heater gets the same current through 47 Ω. 255 mA squared, times 47, is 3.06 W. Nearly all the power goes where it is wanted.", "", "part:R1"),
+            work(WORK_MOS_HEAT, 3, "Switch it on. The heater turns 3.06 W into heat, and the MOSFET almost nothing. That is why a MOSFET is the switch for heavy loads.", "cover off; select R1", "now"),
+            work(WORK_MOS_HEAT, 3, "Now yours: a heater of 24 Ω. Type the power of R1 in the box.", "practice mos-heat", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-mos-off",
+        title: "A MOSFET that is off",
+        gist: "No gate voltage, no current: the whole supply stands at the drain.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_MOS_OFF), 3),
+        start: Start::Like("mos-off", "BT1=9"),
+        steps: &[
+            work(WORK_MOS_OFF, 0, "Here is a problem like yours. Nothing drives the gate of this MOSFET: a 10 kΩ resistor holds it at ground. A load hangs from 9 V in its drain. What is the voltage at the drain?", "", "canvas"),
+            work(WORK_MOS_OFF, 1, "A MOSFET conducts only when its gate is some volts above its source. Here the gate is at 0 V. It is off: an open switch.", "", "part:R2"),
+            work(WORK_MOS_OFF, 2, "No current flows, so the load drops nothing. Zero amps times 100 Ω is 0 V.", "", "part:R1"),
+            work(WORK_MOS_OFF, 3, "So the drain is at the full supply: 9 V. It is the same as with a capacitor that is full, or a diode put in backwards: where no current flows, the whole voltage stands across the gap.", "", "part:Q1"),
+            work(WORK_MOS_OFF, 3, "Switch it on. The drain is at 9 V, and nothing flows. Without R2 the gate would float, and the MOSFET could switch on by itself from the charge of a finger.", "cover off; select Q1", "now"),
+            work(WORK_MOS_OFF, 3, "Now yours: the same circuit on 12 V. Type the voltage at the drain in the box.", "practice mos-off", "answer"),
         ],
     },
     Tour {
@@ -3200,6 +4044,70 @@ pub const TOURS: &[Tour] = &[
             work(WORK_OPAMP_NONINVERTING, 3, "The output is the gain times the input: 11 times 0.5 V is 5.5 V. No minus sign this time: the signal stays the right way up.", "", "part:U1"),
             work(WORK_OPAMP_NONINVERTING, 3, "Switch it on. The output sits at 5.5 V.", "cover off; select U1", "now"),
             work(WORK_OPAMP_NONINVERTING, 3, "Now yours: 0.4 V in, and 4.7 kΩ of feedback. Type the output voltage in the box, and press Check.", "practice opamp-noninverting", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-opamp-follower",
+        title: "A buffer",
+        gist: "An op-amp that copies a voltage, and gives the current the divider cannot.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_OPAMP_FOLLOWER), 3),
+        start: Start::Like("opamp-follower", "BT3=5; R1=10000"),
+        steps: &[
+            work(WORK_OPAMP_FOLLOWER, 0, "Here is a problem like yours. Two resistors of 10 kΩ divide 5 V, and their middle goes to the plus input of an op-amp. Its output is joined straight back to its minus input. What is the voltage at the output?", "", "canvas"),
+            work(WORK_OPAMP_FOLLOWER, 1, "No current flows into the input of an op-amp. So the divider is not loaded, whatever hangs on the output. Its middle is at half of 5 V: 2.5 V.", "", "part:R2"),
+            work(WORK_OPAMP_FOLLOWER, 2, "The op-amp moves its output until its two inputs are equal. Here the minus input is the output itself. So the output simply copies the plus input: a gain of 1.", "", "part:U1"),
+            work(WORK_OPAMP_FOLLOWER, 3, "The output is at 2.5 V. And it stays there with a load on it, because the current of the load comes from the supply of the op-amp, not from the divider.", "", "part:U1"),
+            work(WORK_OPAMP_FOLLOWER, 3, "Switch it on. The output sits at 2.5 V, with a 10 kΩ load on it. On the divider itself, that load would have pulled it down to 1.67 V.", "cover off; select U1", "now"),
+            work(WORK_OPAMP_FOLLOWER, 3, "Now yours: 9 V, with 22 kΩ over 10 kΩ. Type the voltage at the output in the box.", "practice opamp-follower", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-opamp-summing",
+        title: "Adding two voltages",
+        gist: "Each input sends its own current to one point: the op-amp adds them up.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_OPAMP_SUMMING), 3),
+        start: Start::Like("opamp-summing", "R2=10000; BT4=2"),
+        steps: &[
+            work(WORK_OPAMP_SUMMING, 0, "Here is a problem like yours. 1 V and 2 V each come in through 10 kΩ to the minus input of an op-amp, and the feedback resistor is 10 kΩ too. What is the voltage at the output?", "", "canvas"),
+            work(WORK_OPAMP_SUMMING, 1, "The op-amp holds its minus input at 0 V, since its plus input is grounded. So each input sends its own current into that point: its voltage, over its resistor. Both currents leave through the feedback resistor.", "", "part:U1"),
+            work(WORK_OPAMP_SUMMING, 2, "Put the numbers in. 1 V over 10 kΩ, plus 2 V over 10 kΩ, times 10 kΩ.", "", "part:R3"),
+            work(WORK_OPAMP_SUMMING, 3, "With all three resistors the same, that is simply 1 plus 2, upside down: minus 3 V. The circuit adds.", "", ""),
+            work(WORK_OPAMP_SUMMING, 3, "Switch it on. The output sits at minus 3 V. An audio mixer is this circuit, with a knob in place of every input resistor.", "cover off; select U1", "now"),
+            work(WORK_OPAMP_SUMMING, 3, "Now yours: 1 V through 10 kΩ, and 0.5 V through 4.7 kΩ. The second input counts for more, because its resistor is smaller. Type the output voltage in the box, with its sign.", "practice opamp-summing", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-opamp-difference",
+        title: "The difference of two voltages",
+        gist: "Four resistors, and only what differs between the two inputs comes out.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_OPAMP_DIFFERENCE), 3),
+        start: Start::Like("opamp-difference", "R2=10000; R4=10000; BT4=3"),
+        steps: &[
+            work(WORK_OPAMP_DIFFERENCE, 0, "Here is a problem like yours. 1 V goes to the minus input through 10 kΩ, and 3 V to the plus input through 10 kΩ. The two other resistors are 10 kΩ as well. What is the voltage at the output?", "", "canvas"),
+            work(WORK_OPAMP_DIFFERENCE, 1, "With the two pairs of resistors the same, this circuit amplifies only the difference of its two inputs: the plus one, less the minus one, times R2 over R1.", "", "part:U1"),
+            work(WORK_OPAMP_DIFFERENCE, 2, "The difference is 3 minus 1: 2 V. And R2 over R1 is 1.", "", "part:R2"),
+            work(WORK_OPAMP_DIFFERENCE, 3, "So the output is 2 V. What the two inputs have in common, the first volt of each, has vanished.", "", ""),
+            work(WORK_OPAMP_DIFFERENCE, 3, "Switch it on. The output sits at 2 V. This is how a small signal is picked out between two wires that both carry the same hum.", "cover off; select U1", "now"),
+            work(WORK_OPAMP_DIFFERENCE, 3, "Now yours: 1 V and 1.5 V, with 22 kΩ for R2 and R4. Type the output voltage in the box.", "practice opamp-difference", "answer"),
+        ],
+    },
+    Tour {
+        id: "solve-opamp-design",
+        title: "Set the gain",
+        gist: "Choosing the feedback resistor for the output you want.",
+        course: Course::Practice,
+        cover: (Figure::Sheet(WORK_OPAMP_DESIGN), 3),
+        start: Start::Like("opamp-design", "BT3=1"),
+        steps: &[
+            work(WORK_OPAMP_DESIGN, 0, "Here is a problem like yours. 1 V goes into an inverting amplifier through 1 kΩ, and the output should be minus 4.7 V. Which feedback resistor does that?", "", "canvas"),
+            work(WORK_OPAMP_DESIGN, 1, "The gain wanted is the output over the input: minus 4.7 V over 1 V is minus 4.7.", "", "part:U1"),
+            work(WORK_OPAMP_DESIGN, 2, "In an inverting amplifier the gain is the feedback resistor over the input resistor, with a minus. So R2 must be 4.7 times R1: 4.7 kΩ. That value is sold.", "", "part:R2"),
+            work(WORK_OPAMP_DESIGN, 3, "Check it: minus 4.7, times 1 V, is minus 4.7 V.", "", ""),
+            work(WORK_OPAMP_DESIGN, 3, "So set R2 to 4.7 kΩ, and read the output.", "set R2=4700; select U1", "now"),
+            work(WORK_OPAMP_DESIGN, 3, "Now yours: 0.5 V in, and minus 3.3 V wanted. The resistor you work out is not sold, so take the nearest. Select R2, and change its value.", "practice opamp-design", "panel"),
         ],
     },
 ];

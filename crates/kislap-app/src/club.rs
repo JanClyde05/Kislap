@@ -267,6 +267,10 @@ fn in_address(words: &str) -> String {
 
 /// Reads what is at an address of the web, with the encryption of the computer itself.
 fn read(address: &str) -> Result<String, String> {
+    // A run that keeps to itself asks nobody but the computer it is on.
+    if !address.starts_with("http://127.0.0.1") && !crate::outside::may_reach() {
+        return Err("this run keeps to itself".to_owned());
+    }
     let connector = native_tls::TlsConnector::new().map_err(|error| error.to_string())?;
     let agent = ureq::AgentBuilder::new()
         .tls_connector(std::sync::Arc::new(connector))

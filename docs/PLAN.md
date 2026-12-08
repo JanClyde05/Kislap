@@ -21,7 +21,7 @@ Asked for later, and where each stands:
 | Many more components, as in the libraries of KiCad, LTspice and Multisim; known ICs | A library by part number is in (63 semiconductors and 10 op-amps). The libraries of LTspice and Multisim are their makers' property and cannot be taken over; KiCad's can be read (phase 6). More kinds of part: phase 2 |
 | Antennas (the Johanson chip antenna, small and big coax, Yagi-Uda), LoRa, nRF24L01, the Smith chart | Done: the radio bench |
 | Radio circuits to learn from | An AM crystal radio is in; more in phase 2 |
-| Practice problems as in Boylestad's *Electronic Devices and Circuit Theory* | Fourteen problems of our own in the order of that course. The book's problems are its publisher's and are not copied |
+| Practice problems as in Boylestad's *Electronic Devices and Circuit Theory* | 43 problems of our own in the order of that course, each run in the simulator by a test and each with a lesson that works one like it. The book's problems are its publisher's and are not copied |
 | Sounds, an opening, an animated credit, a link to the creator's Facebook page | Done |
 | Fills the screen, its own exit, saving with a folder of the user's choice | Done |
 | Voiced videos and lessons, for those who learn by watching | Thirty-three lessons to watch are in: a drawing that moves explains the idea, then the application operates itself, and a recorded voice says what is happening. Any lesson can be made into a film for YouTube (`tools/make_films.py`, each far under fifteen minutes), with its title, description, chapters and tags in `docs/videos/YOUTUBE.md` |

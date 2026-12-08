@@ -180,24 +180,43 @@ pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
         / span_count;
     let span_ac = (span_squares - span_mean * span_mean).max(0.0).sqrt();
 
-    // Amplitude of the fundamental, and how much of the signal is not the fundamental.
+    // Amplitude of the fundamental, and how much of the signal is not the fundamental. The
+    // fundamental is the sine of the frequency measured that fits best: so much cosine, so
+    // much sine, and a level. What is left when it is taken away is everything else.
+    // Summing the samples against a sine and a cosine, as if they were whole periods, is
+    // not good enough: the samples from the first crossing to the last are a little less
+    // than whole periods, and with ten samples to a period a pure sine came out a tenth
+    // impure, and was called a triangle.
     let omega = TAU / period_samples;
-    let (mut in_phase, mut quadrature) = (0.0, 0.0);
+    let angle_of = |offset: usize| omega * (start + offset) as f64;
+    let mut sums = [[0.0f64; 3]; 3];
+    let mut against = [0.0f64; 3];
     for (offset, &value) in span.iter().enumerate() {
-        let angle = omega * (start + offset) as f64;
-        let centred = value as f64 - span_mean;
-        in_phase += centred * angle.cos();
-        quadrature += centred * angle.sin();
+        let (sine, cosine) = angle_of(offset).sin_cos();
+        let basis = [cosine, sine, 1.0];
+        for row in 0..3 {
+            for column in 0..3 {
+                sums[row][column] += basis[row] * basis[column];
+            }
+            against[row] += basis[row] * value as f64;
+        }
     }
-    let fundamental = 2.0 * (in_phase * in_phase + quadrature * quadrature).sqrt() / span_count;
-    let fundamental_rms = fundamental / std::f64::consts::SQRT_2;
-    let distortion = if fundamental_rms > 1e-12 {
-        (span_ac * span_ac - fundamental_rms * fundamental_rms)
-            .max(0.0)
-            .sqrt()
-            / fundamental_rms
-    } else {
-        f64::INFINITY
+    let distortion = match solve_three(sums, against) {
+        Some([cosine_part, sine_part, level]) => {
+            let mut left_over = 0.0;
+            for (offset, &value) in span.iter().enumerate() {
+                let (sine, cosine) = angle_of(offset).sin_cos();
+                let rest = value as f64 - (cosine_part * cosine + sine_part * sine + level);
+                left_over += rest * rest;
+            }
+            let fundamental_rms = (cosine_part * cosine_part + sine_part * sine_part).sqrt() / std::f64::consts::SQRT_2;
+            if fundamental_rms > 1e-12 {
+                (left_over / span_count).sqrt() / fundamental_rms
+            } else {
+                f64::INFINITY
+            }
+        }
+        None => f64::INFINITY,
     };
 
     // Share of the time spent near the top or the bottom, and share spent rising.
@@ -215,6 +234,14 @@ pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
     }
     let level_share = at_levels as f64 / span_count;
     let rising_share = going_up as f64 / (span_count - 1.0);
+    // How even the steps from one sample to the next are: their spread over their size. A
+    // ramp is straight, so a triangle takes the same step every time, but for the two
+    // samples at each corner. A sine does not, and neither does a sine whose tops are
+    // pressed down by what it feeds, which is as far from a pure sine as a triangle is.
+    let steps: Vec<f64> = span.windows(2).map(|pair| (pair[1] as f64 - pair[0] as f64).abs()).collect();
+    let step = steps.iter().sum::<f64>() / steps.len().max(1) as f64;
+    let spread = (steps.iter().map(|each| (each - step) * (each - step)).sum::<f64>() / steps.len().max(1) as f64).sqrt();
+    let straight = step > 0.0 && spread / step < 0.35;
 
     stats.mean = span_mean;
     stats.rms = span_squares.sqrt();
@@ -232,7 +259,9 @@ pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
         }
     } else if distortion < 0.06 {
         SignalKind::Sine
-    } else if (0.07..0.2).contains(&distortion) && (0.35..0.65).contains(&rising_share) {
+    } else if (0.07..0.2).contains(&distortion) && (0.35..0.65).contains(&rising_share) && (straight || period_samples < 16.0) {
+        // With fewer than sixteen samples to a period the corners take too large a share
+        // of the steps for them to be even: there the two measures above decide alone.
         SignalKind::Triangle
     } else if distortion > 0.5 && !(0.15..0.85).contains(&rising_share) {
         SignalKind::Sawtooth
@@ -240,6 +269,35 @@ pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
         SignalKind::Periodic
     };
     stats
+}
+
+/// Solves three equations in three unknowns, by elimination with the largest pivot first.
+/// Nothing where they do not have one answer.
+fn solve_three(mut rows: [[f64; 3]; 3], mut right: [f64; 3]) -> Option<[f64; 3]> {
+    for column in 0..3 {
+        let pivot = (column..3).max_by(|a, b| rows[*a][column].abs().total_cmp(&rows[*b][column].abs()))?;
+        if rows[pivot][column].abs() < 1e-12 {
+            return None;
+        }
+        rows.swap(column, pivot);
+        right.swap(column, pivot);
+        for row in column + 1..3 {
+            let factor = rows[row][column] / rows[column][column];
+            for at in column..3 {
+                rows[row][at] -= factor * rows[column][at];
+            }
+            right[row] -= factor * right[column];
+        }
+    }
+    let mut answer = [0.0f64; 3];
+    for row in (0..3).rev() {
+        let mut rest = right[row];
+        for at in row + 1..3 {
+            rest -= rows[row][at] * answer[at];
+        }
+        answer[row] = rest / rows[row][row];
+    }
+    Some(answer)
 }
 
 /// Says in plain words what the waveform is. `unit` is `"V"` or `"A"`.
@@ -379,6 +437,50 @@ mod tests {
                 (frequency - 1000.0).abs() < 10.0,
                 "{wave:?}: measured {frequency} Hz"
             );
+        }
+    }
+
+    /// A sine out of a generator with some resistance of its own, feeding a rectifier:
+    /// its upper halves are pressed down while the capacitor fills. That is as far from a
+    /// pure sine as a triangle is, and it has no straight ramps: it is not called one.
+    #[test]
+    fn a_loaded_sine_is_not_a_triangle() {
+        let wave = Waveform::Sine {
+            offset: 0.0,
+            amplitude: 10.0,
+            freq: 60.0,
+            phase_deg: 0.0,
+        };
+        let (samples, dt) = sample(wave, 0.12, 1200);
+        let loaded: Vec<f32> = samples.iter().map(|&value| if value > 0.0 { 0.7 * value } else { value }).collect();
+        let stats = analyze(&loaded, dt);
+        assert_eq!(stats.kind, SignalKind::Periodic, "{stats:?}");
+        // And a triangle that is sampled only ten times a period still is one.
+        let triangle = Waveform::Triangle {
+            offset: 0.0,
+            amplitude: 1.0,
+            freq: 1000.0,
+        };
+        let (samples, dt) = sample(triangle, 12.3e-3, 123);
+        assert_eq!(analyze(&samples, dt).kind, SignalKind::Triangle);
+    }
+
+    /// A sine with few samples to a period is still a sine. From the first crossing to
+    /// the last there are not quite whole periods of samples, and summed as if there
+    /// were, a pure sine came out a tenth impure and was called a triangle.
+    #[test]
+    fn a_sine_with_few_samples_to_a_period_is_a_sine() {
+        for per_period in [6.0, 8.0, 10.0, 12.5, 16.0, 20.0, 33.3] {
+            let count = (per_period * 12.3) as usize;
+            let wave = Waveform::Sine {
+                offset: 0.5,
+                amplitude: 2.0,
+                freq: 1000.0,
+                phase_deg: 25.0,
+            };
+            let (samples, dt) = sample(wave, count as f64 * 1e-3 / per_period, count);
+            let stats = analyze(&samples, dt);
+            assert_eq!(stats.kind, SignalKind::Sine, "{per_period} samples to a period: {stats:?}");
         }
     }
 

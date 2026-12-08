@@ -32,6 +32,37 @@ pub(crate) fn sideways_noted(ctx: &egui::Context) -> Vec<Rect> {
         .unwrap_or_default()
 }
 
+/// Says that what is in `view` scrolls up and down: a line at its upper or its lower edge
+/// is cut there on purpose, and is scrolled to. The check of the look reads this too, and
+/// holds against every other place that its words are cut off at the top or at the foot: a
+/// card that is too short for what is written on it is such a place.
+pub(crate) fn upright(ctx: &egui::Context, view: Rect) {
+    let frame = ctx.cumulative_pass_nr();
+    ctx.data_mut(|data| {
+        let noted = data.get_temp_mut_or_default::<(u64, Vec<Rect>)>(Id::new("what scrolls up and down"));
+        if noted.0 != frame {
+            *noted = (frame, Vec::new());
+        }
+        noted.1.push(view);
+    });
+}
+
+/// The same, said from inside what scrolls, as the first thing there: what is drawn in
+/// `ui` is cut to what shows of it.
+pub(crate) fn inside(ui: &Ui) {
+    upright(ui.ctx(), ui.clip_rect());
+}
+
+/// The places that said so in the frame that has just been drawn.
+#[cfg(test)]
+pub(crate) fn upright_noted(ctx: &egui::Context) -> Vec<Rect> {
+    let frame = ctx.cumulative_pass_nr();
+    ctx.data(|data| data.get_temp::<(u64, Vec<Rect>)>(Id::new("what scrolls up and down")))
+        .filter(|noted| noted.0 + 1 == frame)
+        .map(|noted| noted.1)
+        .unwrap_or_default()
+}
+
 /// The scroll bar of everything drawn in `ui` from here on: there all the time, in a track
 /// of its own, beside what it scrolls and never over it.
 pub(crate) fn plain_bar(ui: &mut Ui) {
@@ -73,6 +104,7 @@ fn shade(painter: &egui::Painter, rect: Rect, top: Color32, foot: Color32) {
 /// is pressed. `fill` is the colour of what the area lies on.
 pub(crate) fn more<R>(ui: &mut Ui, out: &ScrollAreaOutput<R>, fill: Color32, clock: f64) {
     let view = out.inner_rect;
+    upright(ui.ctx(), view);
     let above = out.state.offset.y;
     let below = out.content_size.y - view.height() - above;
     let goal_id = out.id.with("where it is going");
@@ -116,7 +148,13 @@ pub(crate) fn more<R>(ui: &mut Ui, out: &ScrollAreaOutput<R>, fill: Color32, clo
         Pos2::new(view.center().x, view.bottom() - 17.0),
         egui::vec2(wide, 24.0),
     );
-    let response = ui.interact(pill.expand(3.0), Id::new(("more below", out.id)), Sense::click());
+    // Where it is pressed is a little less tall than the sign itself, and never taller.
+    // A line of text can be selected with the mouse, so it takes presses too; and of two
+    // things under the pointer egui gives the press to the one behind when that one is
+    // thin and less than half as thick as the one in front (a handle at the edge of a
+    // window is found that way). A line of text is fifteen points: under a sign of thirty
+    // it took every press on the upper half of the sign, and the sign did nothing there.
+    let response = ui.interact(pill.shrink2(egui::vec2(0.0, 2.0)), Id::new(("more below", out.id)), Sense::click());
     let hover = ui.ctx().animate_bool(response.id, response.hovered());
     let painter = ui.painter();
     painter.rect_filled(pill, 12.0, theme::mix(theme::PANEL_HOVER, theme::TEXT_FAINT, 0.35 * hover));

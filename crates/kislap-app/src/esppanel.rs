@@ -442,6 +442,7 @@ impl App {
                     }
                 });
                 crate::scroll::sideways(ui.ctx(), monitor.inner_rect);
+                crate::scroll::upright(ui.ctx(), monitor.inner_rect);
             });
             // The line that is sent to the sketch, as from the serial monitor.
             let mut send = false;

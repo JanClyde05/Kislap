@@ -81,7 +81,7 @@ impl App {
         if folder.is_dir() {
             dialog = dialog.set_directory(&folder);
         }
-        if let Some(path) = dialog.pick_file() {
+        if let Some(path) = crate::outside::pick_file(dialog) {
             self.open_path(path);
         }
     }
@@ -130,7 +130,7 @@ impl App {
                 if folder.is_dir() {
                     dialog = dialog.set_directory(&folder);
                 }
-                dialog.save_file()
+                crate::outside::save_file(dialog)
             }
         };
         let Some(path) = path else {
@@ -164,7 +164,7 @@ impl App {
         if current.is_dir() {
             dialog = dialog.set_directory(&current);
         }
-        if let Some(folder) = dialog.pick_folder() {
+        if let Some(folder) = crate::outside::pick_folder(dialog) {
             self.toast(
                 &format!("Your circuits are now kept in {}", folder.display()),
                 theme::GREEN,

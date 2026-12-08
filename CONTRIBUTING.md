@@ -20,7 +20,8 @@ cost nothing, such as the Microsoft Store.
 
 ## What is welcome
 
-- A fix for something that is wrong, with a test that fails without it.
+- A fix for something that is wrong, with a test that fails without it, and a few lines
+  in `docs/LEARNED.md`: what was wrong, how it was found, and the rule taken from it.
 - A part, a module, a board, a lesson, an example: `docs/PARTS.md` is the list of what is
   wanted and `docs/NEXT.md` the order it is worked in. A part is in when it has a symbol, a
   body in 3D, a model, its panel and a test (`docs/PARTS.md`, section 0).
@@ -44,11 +45,13 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 
 That is the regular check, all of it in one command: every unit test passes, every page is
 looked at as somebody sees it who is not signed in to the Arcade Club, every step of every
-lesson is looked at, the application is worked with the mouse, a real browser opens the page
-of a board, the script of the club's sheet answers as it should, the Kislap that is handed
-out compiles without a warning, and nothing that is written has a long dash in it. It takes
-about a quarter of an hour and opens windows. `-Quick` leaves out what needs a window;
-`-Only lessons,windows` runs the steps that are named. By hand it is:
+lesson is looked at, alone and with all the lessons in a row, everything there is to press
+is pressed, the application is worked with the mouse, a real browser opens the page of a
+board, the script of the club's sheet answers as it should, the Kislap that is handed out
+compiles without a warning, nothing that is written has a long dash in it, and at the end
+every test that cargo lists is looked for in what was printed: one that was not run fails
+the check. It takes about 35 minutes and opens windows. `-Quick` leaves out what
+needs a window; `-Only lessons,windows` runs the steps that are named. By hand it is:
 
 ```
 cargo build --release -p kislap-app
@@ -79,7 +82,12 @@ its parts selected, at every practice problem, every lesson of the radio bench a
 page, at the bars in windows of four widths, at all of these on a screen set to 125 and to
 150 per cent, and at the 3D view and the thermal view where the computer has a graphics
 card. A change to a panel that makes a line come and go, or lets a number push what follows
-it about, fails them. The second line plays every lesson and reads each of its steps.
+it about, fails them. The second line plays every lesson and reads each of its steps, plays
+them all once more in a row, and presses everything there is to press. `docs/TESTS.md`
+lists every test and says what no test checks; it is written by
+`python tools/tests_ledger.py`, which is run after a test is added. A lesson, a practice
+problem or an application that is new is held to what `docs/LESSONS.md` says, and that
+file tells how one is added.
 
 ```
 cargo test --release -p kislap-app looks

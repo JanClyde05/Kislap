@@ -90,7 +90,7 @@ impl App {
             }
         }
         if choices.load {
-            if let Some(path) = rfd::FileDialog::new().set_title("A HEX file for the chip").add_filter("HEX", &["hex"]).pick_file() {
+            if let Some(path) = crate::outside::pick_file(rfd::FileDialog::new().set_title("A HEX file for the chip").add_filter("HEX", &["hex"])) {
                 match std::fs::read_to_string(&path).map_err(|error| error.to_string()).and_then(|hex| {
                     kislap_pic::Image::parse(&hex, model.kind())?;
                     Ok(hex)
@@ -249,7 +249,7 @@ impl App {
         }
         if let Some(read) = view.as_ref().and_then(|view| view.read.as_ref()) {
             if press(ui, "Export what was read as a HEX file", false).clicked() {
-                if let Some(path) = rfd::FileDialog::new().set_file_name("read.hex").add_filter("HEX", &["hex"]).save_file() {
+                if let Some(path) = crate::outside::save_file(rfd::FileDialog::new().set_file_name("read.hex").add_filter("HEX", &["hex"])) {
                     if let Err(error) = std::fs::write(&path, read.as_str()) {
                         self.toast(&format!("Could not save the file: {error}."), theme::RED);
                     }

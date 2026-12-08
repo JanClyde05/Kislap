@@ -1,9 +1,11 @@
 # What is checked on GitHub each time something is pushed: Kislap compiles, every unit test
 # passes, signed in to the Arcade Club and not, every lesson is played without a window and
-# read step by step, and the script of the club's sheet answers as it should. The sketches of
-# the ESP32 run as they were compiled: no compiler of Espressif is needed here. The tests
-# that open a window and the one with a browser are run on the bench with tools\check.ps1,
-# which needs a screen and a graphics card.
+# read step by step, by itself and with all of them in a row, and the script of the club's
+# sheet answers as it should. The sketches of the ESP32 run as they were compiled: no
+# compiler of Espressif is needed here. The tests that open a window, the one with a
+# browser and the one that presses everything there is to press are run on the bench with
+# tools\check.ps1, which needs a screen and a graphics card, and which counts at its end
+# that no test was left out (docs/TESTS.md).
 name: check
 
 on:
@@ -34,6 +36,12 @@ jobs:
       # of them.
       - name: Look at the lessons
         run: cargo test --release -p kislap-app --bin kislap nothing_is_cut_off_in_any_lesson -- --ignored
+        env:
+          KISLAP_LOOKS: all
+      # And all of them once more, one after another in one application, as somebody
+      # watches them: what one lesson leaves behind may not spoil the next.
+      - name: Look at the lessons in a row
+        run: cargo test --release -p kislap-app --bin kislap no_lesson_is_spoilt_by_the_one_before_it -- --ignored
         env:
           KISLAP_LOOKS: all
       - name: Try the script of the club's sheet

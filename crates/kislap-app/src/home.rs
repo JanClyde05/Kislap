@@ -313,13 +313,15 @@ impl App {
         let card = ((wide - 2.0 * GAP) / 3.0).floor();
         let ids = if member { FOR_MEMBERS } else { FOR_EVERYBODY };
         for row in ids.chunks(3) {
+            let of_row = row.iter().filter_map(|id| crate::examples::EXAMPLES.iter().find(|example| example.id == *id));
+            let high = crate::app::example_cards_high(ui, of_row, card);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = GAP;
                 for id in row {
                     let Some(index) = crate::examples::EXAMPLES.iter().position(|example| example.id == *id) else {
                         continue;
                     };
-                    let shown = example_card(ui, &crate::examples::EXAMPLES[index], card, false);
+                    let shown = example_card(ui, &crate::examples::EXAMPLES[index], card, high, false);
                     self.spot(&format!("home-example:{id}"), shown.rect);
                     if shown.clicked() {
                         *doing = Some(Doing::Example(index));

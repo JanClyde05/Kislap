@@ -1,0 +1,291 @@
+# What was learned: mistakes, and what went well
+
+Kept so that the same mistake is not made twice, and so that what worked is done again on
+purpose. Every entry of the first part says what went wrong, how it was found, what was
+changed, and the rule that is taken from it. The newest are at the top. Add to this file
+in the same commit as the fix: a mistake that is only mended is made again.
+
+## Mistakes
+
+### 0.1.6, 8 December 2026: the tests that were missing
+
+The owner asked for "a whole test on every functionality, every UI, every lesson, every
+animation", and that "no check slips out". There were 331 tests and they all passed. The
+work of this version was to find out what they did not look at. Each entry below is a
+fault that was in Kislap while every test was green.
+
+**1. The hint of every practice problem was cut off after its first forty letters.**
+Since practice problems exist. A label that stands beside something else in a row is one
+line, however long it is: egui wraps a label only in a column. The hint stands beside a
+small lamp, so it ran out of the panel. No test showed a problem with its hint open, and
+no test pressed "Give me a hint".
+*Found by* adding every state of a problem (hint showing, answered rightly, answered
+wrongly) to the pages that are looked at. *Mended* by telling that label to wrap.
+*Rule:* a state is a screen. A page is not looked at until every state it can be in has
+been: with its hint, after an answer, with a list open.
+
+![The hint, as it was](pictures/learned/hint-cut-off.png)
+
+**2. The menu of practice problems drew its list over the line above it.** "0 of 14
+solved" and "Start here: Ohm's law" stood on top of each other. The height of the menu was
+set after its first line had been put in, and egui then begins again at the top. The File
+menu and the menu of examples were among the pages looked at; the Practice menu and the
+Radio menu were not: nobody had given their names a place a test could press.
+*Found by* the test that presses everything, on its first run, in its first place.
+*Mended* by setting the height first. Both menus are pages now.
+*Rule:* what a list of things to check leaves out is not checked, and nothing says so.
+Build the list from what there is (every menu the bar has), not by hand.
+
+**3. "More below" could not be pressed where a line of text lay under it.** The sign is
+painted over what scrolls. A line of text can be selected with the mouse, so it takes
+presses too, and of two things under the pointer egui gives the press to the one behind
+when that one is thin and less than half as thick as the one in front (so that the handle
+at the edge of a window can be found). A line of text is 15 points, the sign was 30. On
+the page of lessons the sign lies over cards and worked; in the window of the broker it
+lay over text, and its upper half did nothing.
+*Found by* the look tests pressing the sign to read a page to its foot, instead of only
+checking that the sign is drawn. In the window of the broker the press did nothing, 400
+times. *Mended* by making the place that takes the press 20 points tall.
+*Rule:* a thing to press is tested by pressing it. That it is drawn says nothing.
+
+**4. A page was only looked at as it opens.** On the page of lessons the title "What
+capacitors are used for, and how to choose one" ran out of its card, four screens down.
+What is scrolled out of sight is not drawn, and what is not drawn cannot be read. The
+fault was seen by chance, when a lesson scrolled the page to that card while another test
+was reading.
+*Mended:* titles take a second line and the cards of a row are as tall as the tallest.
+Every page is now read to its foot (the sign that there is more is pressed until there is
+no more), and drawn once in a window tall enough for all of it.
+*Rule:* "nothing is cut off on any page" must mean all of every page.
+
+**5. Words cut off at the foot of a card were not looked for.** Only left and right. The
+card of a circuit is 58 points tall, which holds two lines. On a screen set to 125 per
+cent the letters fall a little wider, "Transformer, bridge, capacitor, regulator: 220 V AC
+becomes 12 V DC." takes three lines, and the third was cut off. 125 per cent is what most
+laptops are set to.
+*Mended:* a card is as tall as what it says. Words cut at the top or the foot are a fault
+now, except where what scrolls says that it scrolls.
+*Rule:* a check that looks one way finds faults one way. Ask of every check what it
+would not see.
+
+**6. A lesson was spoilt by the one before it.** "Transistors: NPN, PNP" lit the whole
+panel in its last step, but only when "Capacitors: kinds" had been played before it. Two
+causes that needed each other. The panel of a part remembered how far it was scrolled by
+the number of the part, so the first part of the next circuit opened where the first part
+of the last one was left. And there were two rules for "is this heading in sight", one in
+the panel and one in the bench, two points apart: a heading that lay between them was
+neither scrolled into sight nor counted as seen.
+*Found by* playing all the lessons in a row in one application, as somebody watches them.
+The test that plays each by itself, side by side, had passed all along.
+*Mended:* one rule, in one place; and the place a panel was read to belongs to the circuit.
+*Rule:* one thing decided in two places is two things. And things that follow each
+other are tested following each other.
+
+**7. What a lesson got wrong was written down, and passed.** The test of the lessons
+gathered what was wrong with a step (the light not where it was meant, something to press
+never found) as a note, "worth a look", and went on. Nobody looks at 1100 notes.
+*Mended:* what is wrong with a step is a fault, and the test fails.
+*Rule:* a check that only notes is not a check. If it is worth saying, it is worth failing.
+
+**8. A sum that did not come out.** In the application of the board antenna:
+"|Γ| = 0.35" and under it "SWR = (1 + 0.35) / (1 − 0.35) = 2.06". It is 2.08. The 2.06 had
+been worked with 0.346 and written with 0.35.
+*Found by* the new test that works every written sum again. *Mended:* the line shows
+0.346.
+*Rule:* show the figures you worked with. And a number that a person typed is checked
+by a machine, every one: there were 196 sums then, and are 444 now.
+
+**9. My own worked example was wrong, and the simulator said so.** For the lesson on a
+resistor under the emitter I chose 330 kΩ, 2.2 kΩ and 470 Ω on 9 V, and the sheet said
+3.92 mA. The circuit gives 3.30 mA: with those values the transistor is saturated, and
+"the collector current is beta times the base current" no longer holds. The method on the
+sheet had assumed something it never checked.
+*Found by* the test that runs every worked lesson in the simulator. *Mended:* other
+values, and the lesson now ends its working with the check that was missing: "is the
+collector still above the emitter?"
+*Rule:* the simulator is the answer key for the teacher too. And a method has an
+assumption: teach the check with the method.
+
+**10. Three sentences said that something was missing which had been added.** "There is
+no regulator chip in the parts list yet", "There is no 555", "the example has one diode".
+All three were written for 0.1.0 and stayed when 0.1.5 brought those parts.
+*Mended:* each now opens the circuit that has the part.
+*Rule:* a sentence about what is missing is a debt with no date. When something is
+added, search for the words that said it was not there.
+
+**11. Numbers that are spoken go stale.** "Here are ten things to design" is a recording.
+With eighteen it was wrong, and so was "a hundred and fourteen lessons" in the README.
+*Mended:* the spoken lines say no number; the README is counted again.
+*Rule:* do not put a count where a machine cannot keep it.
+
+**12. The checker had a fault of its own, and its count gave it away.** The first run of
+the sums test worked 105 sums of 329 lines. That was too few: a side that ended in a
+number was not read at all, because the reader asked for the letter after the end of the
+line and took "there is none" for "this is no sum". Then a wrong sum, "323 K = 60 °C",
+passed, because a rule meant for decibels was applied to every change of unit.
+*Found by* the count the test prints, and by the test of the test: sums with a slip of
+a finger in them, which have to be caught.
+*Rule:* a checker says how much it checked, and a count that is too low is a finding.
+And every checker is tried on things that are wrong on purpose.
+
+**13. The name of what a lesson has lit covered what it named.** A lesson puts a small
+gold tag on the rim of its light: "The views", "The parts", "The oscilloscope". Where the
+light was at the top of the window the tag was put inside it instead, and there it lay on
+the very thing it named. "Press 3D, at the top" was said to three buttons that could not be
+seen under "The views". The bar at the top lost the name Kislap and its first two menus.
+The list of parts lost "Select", Kisla's panel a line of what she says, the oscilloscope
+its highest figure, the radio bench in 3D its heading. In every lesson, since the first
+Kislap that was handed out.
+*Found by* looking at the pictures of the new lesson about the radar, by eye. No test
+could have found it: the tests that read the screen took the tag for furniture of the
+lesson and looked under it, not at it.
+*Mended:* the tag looks at what has been drawn in the frame and at what there is to press,
+and takes the first place on the rim, above it, beside it or under it where it lies on
+nothing. A test holds every step of every lesson to that.
+*Rule:* what a helper draws over the application is part of the application. It is read
+like the rest. And one fault found by eye is the sign of a missing test: write the test,
+then see what else it finds.
+
+![The name over what it names, before](pictures/learned/tag-over-views-before.png)
+![And after](pictures/learned/tag-over-views-after.png)
+
+**14. The tag said "The Smith chart" over the board in 3D**, and "The canvas: the circuit"
+over the thermal view. The middle of each bench is one place that shows several things, and
+it was named by the place.
+*Mended:* it is named by what it shows now.
+*Rule:* a name belongs to what is seen, not to where it is.
+
+**15. "Leave practice" ran out of the panel.** After a wrong answer there are three
+buttons in a row, and the panel has room for two and a half. Since practice problems
+exist. The page "a problem that was answered wrongly" was among the pages that are looked
+at (entry 1 added it), and it passed: the row is below the edge of the window, the panel
+scrolls by a bar and not by the sign "More below", and only the sign was pressed to read
+further.
+*Found by* the test that presses everything, which opens its places in a window so tall
+that nothing is out of sight.
+*Mended:* the row goes on in a second one. And a page is now read to the foot of
+everything in it that scrolls: what has no sign to press is turned with the wheel of the
+mouse until it stands still.
+*Rule:* "read to its foot" was true of what scrolls in one way, and was taken to be true of
+all of it. When a hole is closed, ask what else has the same hole. This is entry 4 again,
+one level down, and it was found only because two tests looked at the same thing in two
+different ways.
+
+**16. A sentence about a diode stood under every solved problem.** "The circuit differs a
+little from the hand method: a real diode does not drop exactly 0.7 V", under Ohm's law
+with one resistor as well. It was written when all the problems had a diode in them.
+*Found by* reading the code beside the fault of entry 15. *Mended:* the sentence is chosen
+by the parts the circuit has.
+*Rule:* entry 10 again. What is said about a part belongs to the circuits that have it.
+
+**17. The oscilloscope called a sine a triangle.** Twice over. A generator that feeds a
+rectifier has its upper halves pressed down while the capacitor fills; that is as far from
+a pure sine as a triangle is, and the scope judged by that distance alone. And a sine with
+few samples to a period came out a tenth impure by the way the sum was done (the samples
+between the first crossing and the last are not quite whole periods), which made it a
+triangle too.
+*Found by* a picture of the new lesson that designs a supply, taken in the moment after
+the switch was closed.
+*Mended:* the fundamental is taken by the sine that fits best, and a triangle has to have
+straight ramps as well.
+*Rule:* a measure that tells two things apart has to be tried on a third. And the
+pictures of a new lesson are looked at, every one: this fault and entry 13 were both in
+plain sight there.
+
+**18. The first run of the test that presses everything found 219 faults, and 4 were
+real.** It measured where each thing was once and came back to it minutes later, when a
+card had arrived and everything had moved. It read the screen 0.35 seconds after a press
+that begins a lesson, in the middle of a line being written. Neither is a fault of Kislap.
+*Mended:* a thing is looked for where it is now, and asked about again if it moved while
+the pointer was on its way; a press that begins a lesson is counted, and the lesson is
+left to the tests that play lessons.
+*Rule:* a new check is itself checked: run alone on the place it complains of, a fault
+has to show again. One that does not is the check's own. A check that cries wolf is
+switched off by the next person, and then it finds nothing.
+
+### 0.1.5, 6 to 8 December 2026
+
+Shorter, from the notes of those days.
+
+- **The check on GitHub could not be read at all.** A command in the workflow ended in
+  the names of tests, which end in colons, and a line of YAML may not. *Rule:* a command
+  with a colon in it goes on a line of its own, under `run: |`.
+- **The light of three lessons was left on "Values"** after the place where the part
+  number is chosen had moved to a heading of its own, "Which one". Nothing tied the words
+  of a lesson to where its light was. *Rule:* when a part of the screen moves, search the
+  lessons for its name.
+- **A date was a day off**, taken by the clock of Greenwich in a tool that names files by
+  the day. *Rule:* a day is a day in the place where the person is.
+- **A name used twice in a tool** (`place` for a function and for a variable in the same
+  function) made the tool fail far from the cause. *Rule:* one name, one thing.
+- **`powershell -File script.ps1 -Only a,b`** hands the script one word, "a,b", not two.
+  The check ran nothing and said all was well. *Rule:* a script that is given a list
+  splits it itself, and says what it ran.
+- **GitHub's own service was down for an hour**, and the failed check looked like a fault
+  of Kislap. *Rule:* read why a check failed before mending anything.
+- **The history was squashed** before the repository was made public, because the old
+  commits held the owner's private sketches. It is kept in a bundle that is never pushed.
+  *Rule:* what is public is public for ever: look at all of it first.
+
+## What went well, and is to be done again
+
+**Reading a frame as a list of shapes.** The application is drawn without a window and
+the list of what would be painted is read: every piece of text, where it stands, what it
+is cut to. It needs no graphics card, runs wherever tests run, and each kind of fault is
+one small function. This version added to it without changing its plan: words cut at the
+foot, a page read to its end, pressing. Every fault in the first part of this file was
+found by it.
+
+**The simulator as the answer key.** A practice problem is a circuit and a hand method,
+and the test runs the circuit. All 29 new problems were wired right the first time,
+because the test names the leg that hangs loose and prints, for every problem, the answer
+by hand beside what the circuit gives. Twenty-nine circuits were checked in one run of
+four hundredths of a second.
+
+**Working the sums by machine before they are written.** Every number of the new lessons
+was worked out in a script first and typed from its result. The test that works them again
+then found no wrong sum among the 248 new ones.
+
+**A test that says everything that is wrong, not the first thing.** Two tests stopped at
+the first failure. Changed to gather all of them, one run showed every circuit that was
+off, and the work was one round instead of ten.
+
+**Counting from the other end.** Cargo is asked which tests there are; each has to be
+found, by name, in what the check printed, with "ok" after it (`tools/tests_ledger.py`).
+A test that is left out of a command is named. The ledger, `docs/TESTS.md`, is written by
+the same tool, with a section "What no test checks", so that a green check is not taken
+for more than it is.
+
+**One door for everything that reaches outside.** The windows of Windows in which a file
+is chosen, the compilers, the network: each goes through `outside.rs`. That is what made
+it safe to press every button with nobody at the screen. A test reads the source and
+fails if anything goes round the door.
+
+**Two tests that look at the same thing in different ways.** The pages are read by one
+test in the window somebody has, and pressed by another in a window so tall that nothing
+scrolls. Each found what the other could not see: entry 15 lay exactly between them. Where
+a thing matters, it is worth looking at twice, differently.
+
+**A count in what is written, kept by a test.** The README said "a hundred and fourteen
+lessons" for two versions too long. It now says "151 lessons", and a test reads the README
+and `docs/LESSONS.md` and compares every count with what there is, shelf by shelf.
+
+**A way to look, left in the tests.** `KISLAP_LOOKS_SHOW` set to the name of a view
+writes that view out line by line; `KISLAP_LOOKS_PAGE` and `KISLAP_LOOKS` narrow a run to
+one page or one lesson; `KISLAP_LOOKS_WORDS` says where some words are written in every
+frame that is read. Each was written to find one fault and kept: the next fault is
+found in a minute instead of an hour.
+
+**The voice is made only for what changed.** A recording is kept with the words it was
+made from. 252 new steps were spoken in two hours while the other work went on, and a
+test holds every step to a recording of exactly its words.
+
+**Building beside the owner's Kislap.** Everything is built into `target-next`. The
+Kislap the owner runs was never touched, and the one that is packed is built last, without
+what the tests need.
+
+## What is still done by eye
+
+See "What no test checks" in `docs/TESTS.md`. In short: whether a lesson teaches well,
+what the voice sounds like, colours and spacing, the 3D view on a computer without a
+graphics card, and real hardware.

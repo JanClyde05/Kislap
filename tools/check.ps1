@@ -1,7 +1,7 @@
 # The regular check of Kislap: one command that tries everything there is a test for, and
 # says at the end what is well and what is not.
 #
-#   tools\check.ps1              everything (about twenty minutes; it opens windows)
+#   tools\check.ps1              everything (about 35 minutes; it opens windows)
 #   tools\check.ps1 -Quick       what needs no window: it builds, and runs the unit tests
 #   tools\check.ps1 -Only lessons,windows     only the steps that are named
 #
@@ -11,7 +11,11 @@
 #   guest     what somebody sees who is not signed in to the Arcade Club: the home page, the
 #             page where a member signs in, the locks on what is the club's
 #   lessons   every step of every lesson, played and looked at: nothing cut off, nothing
-#             over anything else
+#             over anything else, every light where it is meant. Then all of them once
+#             more, one after another in one application, as somebody watches them: what
+#             one lesson leaves behind may not spoil the next
+#   presses   everything there is to press, pressed, in every place: nothing breaks, and
+#             what a press brings up is looked at as every page is
 #   windows   the application itself, worked with mouse and keyboard as a person works it
 #             (tests\e2e): it opens a window for each of its tests
 #   browser   a real browser (Edge or Chrome, without a window) opens the page of a board
@@ -22,6 +26,9 @@
 #   ship      that Kislap says its version, and is nobody's until somebody signs in: it
 #             does not take --member
 #   words     the house rules of what is written: no long dash anywhere
+#   every     no test slipped out: each one cargo lists was seen to pass in a step above,
+#             and docs\TESTS.md is the list as it stands (tools\tests_ledger.py). It is
+#             run when everything is, and when it is asked for by name
 #
 # The tests that work the application from outside are built with `club-test`: a Kislap
 # that is signed in by `--member`. The one that is handed out is built without, and it is
@@ -46,7 +53,9 @@ Set-Location $root
 $logs = Join-Path $root "$TargetDir\check"
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $program = Join-Path $root "$TargetDir\release\kislap.exe"
-$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'club', 'build', 'words') } else { @('units', 'guest', 'lessons', 'windows', 'browser', 'club', 'build', 'ship', 'words') }
+$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'club', 'build', 'words') } else { @('units', 'guest', 'lessons', 'presses', 'windows', 'browser', 'club', 'build', 'ship', 'words', 'every') }
+# What an earlier run printed is not what this one found: a full run begins with no logs.
+if ($Only.Count -eq 0 -and -not $Quick) { Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue }
 $results = [System.Collections.Generic.List[object]]::new()
 # Whether the Kislap in target-next\release is one that was built for the tests.
 $forTests = $false
@@ -114,10 +123,24 @@ foreach ($step in $steps) {
         'lessons' {
             $env:KISLAP_LOOKS = 'all'
             $lines = Cargo 'lessons' "test --release -p kislap-app --target-dir $TargetDir --bin kislap nothing_is_cut_off_in_any_lesson -- --ignored --nocapture"
+            $counts = Count $lines
+            $alone = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -eq 1)
+            # And once more in a row, in one application.
+            $lines = Cargo 'lessons-row' "test --release -p kislap-app --target-dir $TargetDir --bin kislap no_lesson_is_spoilt_by_the_one_before_it -- --ignored --nocapture"
+            Remove-Item Env:KISLAP_LOOKS -ErrorAction SilentlyContinue
+            $counts = Count $lines
+            $row = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -eq 1)
+            $says = if ($alone -and $row) { 'nothing wrong' } elseif ($alone) { 'see lessons-row.txt' } else { 'see lessons.txt' }
+            Note $step ($alone -and $row) "every lesson looked at, by itself and in a row: $says" ((Get-Date) - $began).TotalSeconds
+        }
+        'presses' {
+            $env:KISLAP_LOOKS = 'all'
+            $lines = Cargo 'presses' "test --release -p kislap-app --target-dir $TargetDir --bin kislap nothing_breaks_when_anything_is_pressed -- --ignored --nocapture"
             Remove-Item Env:KISLAP_LOOKS -ErrorAction SilentlyContinue
             $counts = Count $lines
             $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -eq 1)
-            Note $step $well "every lesson looked at: $(if ($well) { 'nothing wrong' } else { 'see lessons.txt' })" ((Get-Date) - $began).TotalSeconds
+            $said = @($lines | Where-Object { $_ -match 'places, everything in them pressed' } | Select-Object -Last 1)
+            Note $step $well "$(if ($well) { $said } else { 'see presses.txt' })" ((Get-Date) - $began).TotalSeconds
         }
         'windows' {
             $forTests = $true
@@ -180,8 +203,24 @@ foreach ($step in $steps) {
             $found | Set-Content (Join-Path $logs 'words.txt')
             Note $step ($found.Count -eq 0) "$($found.Count) file(s) with a long dash" ((Get-Date) - $began).TotalSeconds
         }
+        'every' {
+            # It is done last of all, below: after the Kislap to hand out is built again.
+        }
         default { Note $step $false 'there is no such step' 0 }
     }
+}
+
+# No test slipped out: each one there is was seen to pass in a step above. Cargo is asked
+# which tests there are, those that work the application from outside too: that builds the
+# Kislap for the tests, so the one to hand out is built again after it.
+if ($steps -contains 'every') {
+    $began = Get-Date
+    $forTests = $true
+    $log = Join-Path $logs 'every.log'
+    cmd /c "python tools\tests_ledger.py --check `"$logs`" --target-dir $TargetDir > `"$log`" 2>&1"
+    $code = $LASTEXITCODE
+    $last = (Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 1)
+    Note 'every' ($code -eq 0) "$(if ($code -eq 0) { $last } else { 'see every.log' })" ((Get-Date) - $began).TotalSeconds
 }
 
 # What is left in target-next\release is the Kislap to hand out, whatever was run.

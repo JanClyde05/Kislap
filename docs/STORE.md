@@ -1,8 +1,8 @@
 # Kislap in the Microsoft Store
 
 What the Store has of Kislap, how the package is made, and everything Partner Center asks for
-in a submission, ready to paste. Written on 8 December 2026 for version 0.1.5, the first
-that goes in.
+in a submission, ready to paste. Written on 8 December 2026 for version 0.1.5 and brought up to 0.1.6
+the same day: the first that goes in is whichever is sent.
 
 ## What there is
 
@@ -26,13 +26,13 @@ cargo build --release -p kislap-app --target-dir target-next
 python tools\make_msix.py --program target-next\release\kislap.exe
 ```
 
-That writes `dist\Kislap-1.1.5.0.msix` (104 MB: the voice of the lessons is most of
+That writes `dist\Kislap-1.1.6.0.msix` (134 MB: the voice of the lessons is most of
 it). `tools\check.ps1` leaves the right program in `target-next\release` when it is over;
 run it first.
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.5 is the package 1.1.5.0. Kislap says 0.1.5 of itself, in its window and in
+  Kislap 0.1.6 is the package 1.1.6.0. Kislap says 0.1.6 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -99,7 +99,7 @@ it is not a browser. That gives the rating for everybody.
 
 ### Packages
 
-Upload `dist\Kislap-1.1.5.0.msix`. Device family: Windows 10/11 Desktop, which is what the
+Upload `dist\Kislap-1.1.6.0.msix`. Device family: Windows 10/11 Desktop, which is what the
 package names. Partner Center reads the package and compares its identity with the product's;
 if it objects, the three values of the table above are not what the product has.
 
@@ -127,8 +127,8 @@ Kislap is a free circuit lab for students of electronics. You draw a circuit, an
 - One press shows the same circuit as real parts on a bench in 3D, and another as a thermal camera would see it.
 - An oscilloscope, a voltmeter and an ammeter measure what you built.
 - An Arduino Nano, an ATtiny85 and two PIC microcontrollers run real programs, and a PICkit 3 programs a PIC as on the bench.
-- 114 lessons to watch: Kisla, the guide, draws the idea, then builds it in front of you while a voice says what she is doing.
-- Practice problems: solve them by hand, and the circuit checks your answer.
+- 151 lessons to watch: Kisla, the guide, draws the idea, then builds it in front of you while a voice says what she is doing.
+- 43 practice problems: solve them by hand, and the circuit checks your answer.
 - A radio bench: antennas, matching and the Smith chart, by button or by hand.
 - "Apply it": real things to design, a stage at a time.
 
@@ -142,7 +142,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.5, the first in the Microsoft Store. Kislap now opens on a home page. For members of the Arcade Club: the ESP32 family with Wi-Fi, web pages, WebSockets and MQTT, and 119 more parts. Text that jumped or was cut off is mended throughout.
+Version 0.1.6, the first in the Microsoft Store. Kislap opens on a home page. New: a shelf of design lessons, from a need to a working circuit, that begins with the antenna of a ship's radar; 43 practice problems, each with a lesson that works one like it; 18 things to design. For members of the Arcade Club: the ESP32 family with Wi-Fi, web pages, WebSockets and MQTT, and 119 more parts. Text that was cut off or covered is mended throughout.
 ```
 
 **Product features** (one a line)
@@ -154,7 +154,7 @@ Parts that heat up and fail as real ones do
 The same circuit in 3D, and as a thermal picture
 An oscilloscope with four channels
 Arduino Nano, ATtiny85 and PIC microcontrollers running real programs
-114 lessons, spoken and drawn
+151 lessons, spoken and drawn
 Practice problems the circuit checks
 A radio bench with the Smith chart
 Free, with nothing to buy

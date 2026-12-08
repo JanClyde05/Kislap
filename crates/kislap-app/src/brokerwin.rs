@@ -231,6 +231,7 @@ impl App {
                         offered.sort();
                         offered.dedup();
                         egui::ScrollArea::vertical().id_salt("broker topics").max_height(ui.available_height()).auto_shrink([false, false]).show(ui, |ui| {
+                            crate::scroll::inside(ui);
                             ui.spacing_mut().item_spacing.y = 4.0;
                             if offered.is_empty() {
                                 ui.label(RichText::new("None yet.").font(theme::body(11.0)).color(theme::TEXT_FAINT));

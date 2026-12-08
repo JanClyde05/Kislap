@@ -76,6 +76,7 @@ pub(crate) fn job_box(ui: &mut Ui, job: &JobView, salt: &str) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::ScrollArea::vertical().id_salt(salt).max_height(190.0).stick_to_bottom(true).show(ui, |ui| {
+                crate::scroll::inside(ui);
                 ui.set_width(ui.available_width());
                 let color = if job.done == Some(false) { Color32::from_rgb(255, 170, 160) } else { theme::GREEN };
                 ui.label(RichText::new(job.log.trim_end()).font(theme::mono(10.5)).color(color));
@@ -438,6 +439,7 @@ impl App {
                             .auto_shrink([false, false])
                             .stick_to_bottom(true)
                             .show(ui, |ui| {
+                                crate::scroll::inside(ui);
                                 ui.set_width(ui.available_width());
                                 ui.label(RichText::new(view.serial.trim_end()).font(theme::mono(11.5)).color(theme::GREEN));
                             });
@@ -642,7 +644,7 @@ impl App {
         }
         if let Some(read) = view.as_ref().and_then(|view| view.read.as_ref()) {
             if press(ui, "Save what was read as a HEX file", false).clicked() {
-                if let Some(path) = rfd::FileDialog::new().set_file_name("read.hex").add_filter("HEX", &["hex"]).save_file() {
+                if let Some(path) = crate::outside::save_file(rfd::FileDialog::new().set_file_name("read.hex").add_filter("HEX", &["hex"])) {
                     if let Err(error) = std::fs::write(&path, read.as_str()) {
                         self.toast(&format!("Could not save the file: {error}."), theme::RED);
                     }
@@ -709,7 +711,7 @@ impl App {
             }
         }
         if load {
-            if let Some(path) = rfd::FileDialog::new().set_title("A HEX file for the chip").add_filter("HEX", &["hex"]).pick_file() {
+            if let Some(path) = crate::outside::pick_file(rfd::FileDialog::new().set_title("A HEX file for the chip").add_filter("HEX", &["hex"])) {
                 match std::fs::read_to_string(&path).map_err(|error| error.to_string()).and_then(|hex| {
                     kislap_pic::Image::parse(&hex, model.kind())?;
                     Ok(hex)

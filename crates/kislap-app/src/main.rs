@@ -58,6 +58,7 @@ mod looks;
 mod mascot;
 mod mathfmt;
 mod netlist;
+mod outside;
 mod outro;
 mod pcbant;
 mod pickit;
@@ -72,6 +73,8 @@ mod shell;
 mod showcase;
 mod sketch;
 mod sound;
+#[cfg(test)]
+mod sums;
 mod symbols;
 mod theme;
 mod tour;

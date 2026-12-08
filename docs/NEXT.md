@@ -7,13 +7,13 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 8 December 2026** Kislap is 0.1.5: one program for everybody, which opens on a home
+**On 8 December 2026** Kislap is 0.1.6: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>) and packed for the Microsoft Store
-(`docs/STORE.md`). The section after this one says what was asked and what was done. The
-program he runs (`target/release/kislap.exe`), the installer and the website are still
-0.1.0. `CONTEXT.md` is the working notes: it is kept beside the project and is not on
-GitHub.
+(`docs/STORE.md`). The two sections after this one say what was asked and what was done:
+first 0.1.6 (a whole test, more lessons, and what was learnt), then 0.1.5. The program he
+runs (`target/release/kislap.exe`), the installer and the website are still 0.1.0.
+`CONTEXT.md` is the working notes: it is kept beside the project and is not on GitHub.
 
 Everything on the list of 6 December is done (2026-12-07). The program in `target/release/kislap.exe`, the
 installer in `dist/Kislap-Setup.exe` and the website (https://kislap-circuit-lab.netlify.app,
@@ -30,6 +30,119 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.6: a whole test, more lessons, and what was learnt (the third message of 8 December 2026)
+
+What he asked, in his words: "please make a whole test on every functionality, every UI.
+every lessons, every animations, etc. Also we need more lessions, tutorials, etc. at least
+500 maybe? including applications, application lessons where we have this certain problem
+like designing an antenna for a ship's radar, using concepts and solving, we will build
+that radar/antenna. same thing with: we have a certain problem where we need to design this
+certain circuit for this certain situation/product, so we apply the concepts and solving to
+create the circuit. Make sure no check/verification gets slip out. all must run a check.
+Proceed the Next, addressing the not yet done and some problems or limitations. make sure
+to document everything. specially the mistakes so we can learn from them, and the
+successes, so we can improve them".
+
+Four files hold the answer, and this section only points into them:
+
+- `docs/TESTS.md`: every test there is, by name, the step of the check that runs it, what
+  a test of the look holds against a screen, and **what no test checks**. It is written by
+  `tools/tests_ledger.py`, and the check fails when a test was not run.
+- `docs/LEARNED.md`: the eighteen faults of this version, each with how it was found, what
+  was changed and the rule taken from it; and what went well and is to be done again.
+- `docs/LESSONS.md`: what there is, what each kind of lesson is held to, how one is added,
+  and the list, by chapter of the three books, of what would make it five hundred.
+- `tools/check.ps1`: the check itself, eleven steps, about 35 minutes.
+
+### Done, each tried by a test
+
+- [x] **Every page, to its last line** (`looks.rs`). A page is drawn without a window and
+      read as a list of shapes, in the window a run opens, in the smallest there is, at 125
+      and 150 per cent, and once in a window tall enough for all of it. It is read to its
+      foot: "More below" is pressed until there is no more, and what scrolls without that
+      sign is turned with the wheel. New pages: both menus that were missing, every stage
+      of every application, the three books, every practice problem with its hint and
+      answered rightly and wrongly, the opening and the closing moment by moment, the
+      question about unsaved work, the toasts, the home page with five recent files.
+      New kinds of fault: words cut off at the top or the foot; a list of parts that is
+      longer than the window it is looked at in, and so was not read to its end.
+- [x] **Every lesson, alone and in a row.** All 151 are played and read step by step, side
+      by side (a minute), and then once more one after another in one application with the
+      3D views drawn (seven minutes): what one lesson leaves behind may not spoil the
+      next. What is wrong with a step is a fault now, not a note. The name a lesson gives
+      to what it has lit may lie on nothing that is written and on nothing to press.
+- [x] **Everything pressed** (`nothing_breaks_when_anything_is_pressed`). 148 places: the
+      bench with three circuits, the panel of one part of every kind there is, every page,
+      window and menu. Some 11 400 presses; after each that changes the screen, what it
+      brought up is read like a page. It may not break the application, and nothing may be
+      impossible to press where it is drawn. A quarter of an hour.
+- [x] **Nothing reaches outside while tests run** (`outside.rs`). The windows of Windows
+      in which a file is chosen, the compilers, the network: one door, shut in a test. A
+      test reads the source and fails if anything goes round it.
+- [x] **Every sum** (`sums.rs`). 444 written sums (sheets, formulas, the solutions of the
+      problems, the stages of the applications) are worked again by the machine and have to
+      come out as written.
+- [x] **Every practice problem against the simulator**, and its worked lesson with the
+      numbers of that lesson; a problem in which the circuit is changed is solved by the
+      resistor its solution names.
+- [x] **No test slips out** (`tools/tests_ledger.py`, step `every`). Cargo is asked which
+      tests there are, in all six crates, those marked `#[ignore]` too: 371 tests. Each
+      has to be found by name in what the check printed, with `ok` after it. One is never
+      run, and is written down with its reason.
+- [x] **What is written counts what there is.** A test reads the README and
+      `docs/LESSONS.md` and holds every count in them to the source.
+- [x] **More to learn from.** 151 lessons (114 before) on 12 shelves; 43 practice problems
+      (14 before), each run in the simulator and each with a lesson that works one like it;
+      18 things to design in 87 stages (10 in 51 before). The new shelf, **Design it: from
+      a need to a circuit**, is what he described: a need, the idea as blocks, every sum,
+      the parts that are sold, the check, and at the end the circuit built and measured.
+      It begins with **the antenna of a ship's radar** (how far it can see over the curve
+      of the sea, why X band, the width of the beam from the length of the bar, the gain,
+      the slots of the waveguide, range from the echo) and goes on with a 5 V supply, a
+      filter, an amplifier, a flasher, a temperature alarm and a battery gauge. The radar
+      is also an application of seven stages on the Apply page. All 252 new steps are
+      spoken. The applications now put 115 of the 683 sections of the three books to use
+      (82 before).
+- [x] **Faults found on the way** (all eighteen are in `docs/LEARNED.md`): the hint of
+      every practice problem was cut off after forty letters; the menu of practice problems
+      drew over its own first line; "More below" could not be pressed where text lay under
+      it; titles on the page of lessons ran out of their cards; a third line was cut off at
+      125 per cent; a lesson was spoilt by the one before it; a sum that did not come out;
+      a worked example of mine that the simulator showed to be saturated; three sentences
+      that said a part was missing which had been added; the name of what a lesson lights
+      covered what it named, in every lesson; "Leave practice" ran out of the panel after a
+      wrong answer; a sentence about a diode under problems without one; the oscilloscope
+      called a loaded sine a triangle.
+
+### What is not done, said plainly
+
+- **Five hundred lessons.** There are 151. The 374 that would make it 525 are listed in
+  `docs/LESSONS.md` by chapter of Boylestad, Frenzel and Tomasi, with what each kind
+  costs to make: a worked problem is about an hour, most of it the words, and half a
+  minute of voice for every step.
+- **The radar is a lesson and an application, not a part.** The radio bench has no
+  scanner, no waveguide and no X band: the lesson shows the beam of a Yagi in 3D and says
+  so. A slotted array on the bench is work for the stage of the radios (R).
+- **What the practice problems ask** is one figure: a voltage, a current or a power. A
+  gain, a time constant or a peak are asked by none; the design lessons do those at the
+  board.
+- **The lessons of the Arcade Club's parts** (the ESP32 family, the 555, regulators,
+  relays) are still to be written: every lesson there is begins with a circuit that is
+  open to everybody.
+- **The voice is 138 MB now** (11 459 seconds), and the program that holds it
+  165 MB. G8 (the voice as Vorbis, a fifth of the size) is the next thing to do
+  for the size, and was not done in this pass.
+- **What no test checks** is listed in `docs/TESTS.md`: whether a lesson teaches well,
+  what the voice sounds like, colours, the 3D view where there is no graphics card, real
+  hardware.
+- None of the stages M, W, B, A, E4 below was touched.
+
+### What waits for him
+
+1. The same as before (the section below): open the club's list, send Kislap in, say
+   whether `CONTEXT.md` goes on GitHub, say when the website may change.
+2. The package to send is now `dist\Kislap-1.1.6.0.msix`.
 
 ## One Kislap, a home page, and the Store (the second message of 8 December 2026)
 
@@ -610,8 +723,9 @@ dependency.
 - [ ] G7 signing: the Microsoft Store, with Kislap packed as MSIX (free; the Store signs
       it). SignPath Foundation is closed since the licence forbids selling (the 34th
       message): it signs only what is under an OSI licence. The package is made
-      (`dist\Kislap-1.1.5.0.msix`, 8 December); he sends it in (`docs/STORE.md`).
-- [ ] G8 the voice out of the executable, so that an update is some 20 MB and not 95.
+      (`dist\Kislap-1.1.6.0.msix`, 8 December); he sends it in (`docs/STORE.md`).
+- [ ] G8 the voice out of the executable, so that an update is some 20 MB and not 95. With
+      0.1.6 the voice is 138 MB: this matters more with every lesson that is added.
 - [ ] G9 "free, never sold" said where people meet Kislap. The About window says it (the
       34th message; seen), and so do the foot of the home page and the listing of the Store
       (8 December). **The licences of what Kislap is built on go with the package of the
@@ -716,10 +830,13 @@ dependency.
       measured antennas (Touchstone) · [ ] R4 the bench kept in the circuit file.
 
 ### L. Lessons, voice, films
+- [x] L0 (0.1.6) a shelf of design lessons, 29 more practice problems each with a worked
+      lesson, eight more applications; all checked as `docs/LESSONS.md` says. The way to
+      five hundred is listed there.
 - [ ] L1 lessons for the parts of 0.1.1 and for the ESP32 with its Wi-Fi, written and spoken.
 - [ ] L2 the films of the single lessons made again (machine time: hours).
 - [ ] L3 a voice in Tagalog (`docs/RESEARCH.md`, 4.12; he hears both first).
-- [ ] L4 more of the three books put to use (82 of 683 sections now).
+- [ ] L4 more of the three books put to use (115 of 683 sections now; 82 before 0.1.6).
 
 ### X. Other computers
 - [x] X1 the tests run on GitHub's Windows machine (G3; seen on 8 December) · [ ] X2 a build for Linux, then macOS.

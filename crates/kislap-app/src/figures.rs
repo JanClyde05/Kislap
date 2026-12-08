@@ -109,6 +109,8 @@ pub enum Figure {
     Buzz,
     /// Two transistors that switch each other off in turn: a tone from nothing.
     Astable,
+    /// A ship's radar: how far it sees, its thin beam, the bar that makes it, its pulse.
+    Radar,
 }
 
 /// A formula for the board, in pieces that can be pointed at.
@@ -516,6 +518,7 @@ fn draw_at(painter: &Painter, rect: Rect, figure: Figure, stage: u8, since: f32,
         Figure::Toolchain => toolchain(&pen),
         Figure::Buzz => buzz(&pen),
         Figure::Astable => astable(&pen),
+        Figure::Radar => radar(&pen),
     }
 }
 
@@ -570,6 +573,7 @@ pub fn stages(figure: Figure) -> u8 {
         Figure::Toolchain => 4,
         Figure::Buzz => 5,
         Figure::Astable => 5,
+        Figure::Radar => 7,
     }
 }
 
@@ -1154,6 +1158,183 @@ fn reach(pen: &Pen) {
         INK,
         pen.shown(3),
     );
+}
+
+/// A ship's radar, for the lesson that designs its antenna. The sea and how far a radar
+/// sees over its curve; the beam seen from above, thin, going round; the bar that makes
+/// it, and why that bar is as long as it is; the same beam from the side, tall; the slots
+/// in the bar; and the pulse that goes out and comes back.
+fn radar(pen: &Pen) {
+    match pen.stage {
+        0 | 1 => radar_sea(pen),
+        2 | 3 => radar_beam(pen),
+        4 | 5 => radar_bar(pen),
+        _ => radar_pulse(pen),
+    }
+}
+
+const SEA: Color32 = Color32::from_rgb(64, 124, 170);
+
+/// A ferry with its scanner on a mast, drawn with its waterline at `water`.
+fn ferry(pen: &Pen, x: f32, water: f32) -> (f32, f32) {
+    pen.painter.add(Shape::convex_polygon(
+        vec![pen.at(x - 7.5, water - 2.6), pen.at(x + 8.5, water - 2.6), pen.at(x + 6.5, water), pen.at(x - 6.0, water)],
+        Color32::from_rgb(120, 120, 130),
+        Stroke::NONE,
+    ));
+    pen.block(x - 4.5, water - 5.4, 7.0, 2.8, 0.3, DIM);
+    pen.line(&[(x, water - 5.4), (x, water - 9.0)], 0.4, INK);
+    pen.block(x - 2.2, water - 9.7, 4.4, 0.8, 0.3, theme::GOLD);
+    (x, water - 9.3)
+}
+
+fn radar_sea(pen: &Pen) {
+    // The sea curves away from the ferry: on a drawing this small, a great deal.
+    let sea = |x: f32| 33.0 + 0.0055 * (x - 50.0) * (x - 50.0);
+    let surface: Vec<(f32, f32)> = (0..=46).map(|step| 4.0 + 2.0 * step as f32).map(|x| (x, sea(x))).collect();
+    pen.line(&surface, 0.5, SEA);
+    let scanner = ferry(pen, 16.0, sea(16.0));
+    // A boat, far off: its hull, and a short mast.
+    let (boat, water) = (84.0, sea(84.0));
+    pen.painter.add(Shape::convex_polygon(
+        vec![pen.at(boat - 3.2, water - 1.3), pen.at(boat + 3.2, water - 1.3), pen.at(boat + 2.2, water), pen.at(boat - 2.2, water)],
+        Color32::from_rgb(120, 120, 130),
+        Stroke::NONE,
+    ));
+    pen.line(&[(boat, water - 1.3), (boat, water - 3.6)], 0.3, INK);
+    let top = (boat, water - 3.6);
+    pen.bold(50.0, 6.0, Align2::CENTER_CENTER, "A radar for a ferry", 2.6, Color32::WHITE, pen.shown(0));
+    pen.text(50.0, 11.0, Align2::CENTER_CENTER, "to see every boat and every rock: at night, in rain, 20 km out", 1.6, DIM, pen.shown(0) * (1.0 - pen.shown(1)));
+    // Its waves go out from the scanner, in rings.
+    for arc in 0..3 {
+        let phase = (pen.clock * 0.3 + arc as f32 / 3.0).fract();
+        let radius = 3.0 + 26.0 * phase;
+        let points: Vec<Pos2> = (0..=10)
+            .map(|step| (-16.0 + 34.0 * step as f32 / 10.0).to_radians())
+            .map(|angle: f32| pen.at(scanner.0 + radius * angle.cos(), scanner.1 + radius * angle.sin()))
+            .collect();
+        pen.painter.add(Shape::line(points, Stroke::new(0.22 * pen.unit, theme::with_alpha(theme::GOLD, 0.6 * (1.0 - phase)))));
+    }
+    // How far it sees: the straight line from the scanner that just clears the sea.
+    let seen = pen.shown(1);
+    if seen > 0.0 {
+        pen.dashes(scanner, top, 0.25, theme::with_alpha(theme::GOLD, seen));
+        pen.text(50.0, 11.0, Align2::CENTER_CENTER, "radio goes straight, and the sea curves away", 1.6, DIM, seen);
+        pen.text(scanner.0 + 3.6, scanner.1 + 4.4, Align2::LEFT_CENTER, "9 m up", 1.5, INK, seen);
+        pen.text(top.0 - 2.4, top.1 - 2.2, Align2::RIGHT_CENTER, "4 m high", 1.5, INK, seen);
+        pen.bold(50.0, 45.5, Align2::CENTER_CENTER, "they see each other up to 4.12 × (√9 + √4) = 20.6 km", 1.7, theme::GOLD, seen);
+    }
+}
+
+fn radar_beam(pen: &Pen) {
+    // The screen of the radar is the sea from above, with the ferry in its middle.
+    let (cx, cy) = (27.0, 25.0);
+    for radius in [7.0, 13.5, 20.0] {
+        pen.ring(cx, cy, radius, 0.12, FAINT);
+    }
+    pen.disc(cx, cy, 0.9, INK);
+    // The beam goes round once in six seconds here. Drawn as wide as it is, 1.9°, it
+    // would be a hair: it is drawn three times as wide.
+    let turn = pen.clock * TAU / 6.0;
+    let half = 2.9f32.to_radians();
+    let tip = |angle: f32, far: f32| pen.at(cx + far * angle.cos(), cy + far * angle.sin());
+    pen.painter.add(Shape::convex_polygon(
+        vec![pen.at(cx, cy), tip(turn - half, 20.0), tip(turn + half, 20.0)],
+        theme::with_alpha(theme::GOLD, 0.55),
+        Stroke::NONE,
+    ));
+    // Two boats close together, and a rock: each lit as the beam passes over it.
+    for (bearing, far) in [(-28.0f32, 16.5f32), (-21.0, 16.5), (118.0, 11.0)] {
+        let angle = bearing.to_radians();
+        let off = (turn - angle).rem_euclid(TAU);
+        let lit = (1.0 - off / 4.0).clamp(0.25, 1.0);
+        pen.disc(cx + far * angle.cos(), cy + far * angle.sin(), 0.75, theme::with_alpha(theme::GREEN, lit));
+    }
+    pen.bold(54.0, 8.0, Align2::LEFT_CENTER, "Thin, seen from above", 2.3, Color32::WHITE, pen.shown(2));
+    pen.text(54.0, 13.0, Align2::LEFT_CENTER, "1.9° wide: two boats 2° apart", 1.6, INK, pen.shown(2));
+    pen.text(54.0, 16.0, Align2::LEFT_CENTER, "stay two dots on the screen", 1.6, INK, pen.shown(2));
+    // The bar that makes the beam, and what its length does.
+    let bar = pen.shown(3);
+    if bar > 0.0 {
+        pen.block(54.0, 27.0, 38.0 * bar, 2.0, 0.5, theme::with_alpha(theme::GOLD, bar));
+        pen.arrow((73.0, 32.0), (54.3, 32.0), 0.25, theme::with_alpha(INK, bar));
+        pen.arrow((73.0, 32.0), (91.7, 32.0), 0.25, theme::with_alpha(INK, bar));
+        pen.text(73.0, 34.6, Align2::CENTER_CENTER, "D = 1.2 m: 38 wavelengths", 1.6, INK, bar);
+        pen.bold(73.0, 40.5, Align2::CENTER_CENTER, "θ ≈ 70 × λ ÷ D", 2.2, theme::GOLD, bar);
+        pen.text(73.0, 44.6, Align2::CENTER_CENTER, "70 × 3.19 cm ÷ 120 cm = 1.86°", 1.6, INK, bar);
+    }
+}
+
+fn radar_bar(pen: &Pen) {
+    // From the side: the bar end on, at the top of its mast, and the sea below.
+    let water = 41.0;
+    pen.line(&[(6.0, water), (62.0, water)], 0.5, SEA);
+    pen.line(&[(14.0, water), (14.0, 25.5)], 0.4, INK);
+    pen.block(12.9, 23.4, 2.2, 2.2, 0.3, theme::GOLD);
+    // The beam is tall: 22°. The ferry rolls, and the beam rolls with it.
+    let roll = 7.0 * (pen.clock * 0.9).sin();
+    let from = (15.2, 24.5);
+    let edge = |degrees: f32| {
+        let angle = degrees.to_radians();
+        (from.0 + 44.0 * angle.cos(), from.1 + 44.0 * angle.sin())
+    };
+    pen.painter.add(Shape::convex_polygon(
+        vec![pen.at(from.0, from.1), pen.at(edge(roll - 11.0).0, edge(roll - 11.0).1), pen.at(edge(roll + 11.0).0, edge(roll + 11.0).1)],
+        theme::with_alpha(theme::GOLD, 0.22 * pen.shown(4)),
+        Stroke::NONE,
+    ));
+    pen.dashes(from, edge(0.0), 0.2, theme::with_alpha(FAINT, pen.shown(4)));
+    pen.bold(8.0, 7.0, Align2::LEFT_CENTER, "Tall, seen from the side", 2.3, Color32::WHITE, pen.shown(4));
+    pen.text(8.0, 12.0, Align2::LEFT_CENTER, "22° up and down: the ferry rolls,", 1.6, INK, pen.shown(4));
+    pen.text(8.0, 15.0, Align2::LEFT_CENTER, "and the beam still reaches the sea", 1.6, INK, pen.shown(4));
+    pen.text(40.0, 46.0, Align2::CENTER_CENTER, "the bar is 1.2 m long and only 10 cm high", 1.6, DIM, pen.shown(4) * (1.0 - pen.shown(5)));
+    // The bar itself, from the front: a pipe with slots in it, each letting a little out.
+    let slots = pen.shown(5);
+    if slots > 0.0 {
+        pen.block(66.0, 20.0, 30.0, 3.4, 0.5, theme::with_alpha(Color32::from_rgb(150, 150, 160), slots));
+        for slot in 0..27 {
+            let x = 67.1 + 1.07 * slot as f32;
+            let lean = if slot % 2 == 0 { 0.35 } else { -0.35 };
+            pen.line(&[(x - lean, 20.8), (x + lean, 22.6)], 0.28, theme::with_alpha(theme::CANVAS, slots));
+            // What leaves each slot, in step with its neighbours.
+            let phase = (pen.clock * 0.8).fract();
+            pen.disc(x, 19.0 - 5.0 * phase, 0.22, theme::with_alpha(theme::GOLD, slots * (1.0 - phase)));
+        }
+        pen.bold(81.0, 28.5, Align2::CENTER_CENTER, "a pipe with 54 slots", 1.9, theme::GOLD, slots);
+        pen.text(81.0, 32.4, Align2::CENTER_CENTER, "22 mm apart: half a wave", 1.5, INK, slots);
+        pen.text(81.0, 35.2, Align2::CENTER_CENTER, "inside the pipe, so that", 1.5, INK, slots);
+        pen.text(81.0, 38.0, Align2::CENTER_CENTER, "all of them send in step", 1.5, INK, slots);
+    }
+}
+
+fn radar_pulse(pen: &Pen) {
+    // A pulse goes out to the boat and its echo comes back: there and back in four seconds
+    // here, in 133 millionths of a second on the sea.
+    let (near, far, level) = (14.0, 86.0, 15.0);
+    pen.block(near - 3.0, level - 1.0, 4.4, 0.8, 0.3, theme::GOLD);
+    pen.line(&[(near - 0.8, level - 0.2), (near - 0.8, level + 4.0)], 0.4, INK);
+    pen.painter.add(Shape::convex_polygon(
+        vec![pen.at(far - 2.6, level + 2.4), pen.at(far + 2.6, level + 2.4), pen.at(far + 1.8, level + 4.0), pen.at(far - 1.8, level + 4.0)],
+        Color32::from_rgb(120, 120, 130),
+        Stroke::NONE,
+    ));
+    pen.line(&[(6.0, level + 4.0), (94.0, level + 4.0)], 0.4, SEA);
+    let phase = (pen.clock / 4.0).fract();
+    let (x, back) = if phase < 0.5 { (near + 2.0 + (far - near - 5.0) * 2.0 * phase, false) } else { (far - 3.0 - (far - near - 5.0) * 2.0 * (phase - 0.5), true) };
+    let colour = if back { theme::GREEN } else { theme::GOLD };
+    pen.line(&[(x - 1.4, level), (x + 1.4, level)], if back { 0.35 } else { 0.7 }, colour);
+    pen.bold(50.0, 6.0, Align2::CENTER_CENTER, "A pulse out, and its echo back", 2.3, Color32::WHITE, pen.shown(6));
+    // What the receiver hears, against time: the pulse it sent, and the echo, later and weak.
+    let axis = 36.0;
+    pen.line(&[(12.0, axis), (90.0, axis)], 0.25, FAINT);
+    pen.block(13.0, axis - 7.0, 1.0, 7.0, 0.0, theme::GOLD);
+    pen.text(13.5, axis + 2.2, Align2::CENTER_CENTER, "sent", 1.4, DIM, pen.shown(6));
+    pen.block(62.0, axis - 2.2, 1.0, 2.2, 0.0, theme::GREEN);
+    pen.text(62.5, axis + 2.2, Align2::CENTER_CENTER, "echo", 1.4, DIM, pen.shown(6));
+    pen.arrow((38.0, axis - 4.6), (14.6, axis - 4.6), 0.2, INK);
+    pen.arrow((38.0, axis - 4.6), (61.6, axis - 4.6), 0.2, INK);
+    pen.text(38.0, axis - 6.8, Align2::CENTER_CENTER, "t = 133 µs", 1.5, INK, pen.shown(6));
+    pen.bold(50.0, 45.0, Align2::CENTER_CENTER, "range = c × t ÷ 2 = 20 km", 2.0, theme::GOLD, pen.shown(6));
 }
 
 /// The window of an application, empty: the frame the maps are drawn in.

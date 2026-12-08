@@ -28,8 +28,8 @@ fn section(ui: &mut Ui, title: &str) {
 
 /// The names a lesson calls the parts of the panel by. Each is a heading and what stands
 /// under it, down to the next heading.
-pub(crate) const PANEL_PARTS: [&str; 11] = [
-    "now", "values", "formulas", "its-program", "it-says", "its-legs", "uploading", "holds", "software", "how", "to-check",
+pub(crate) const PANEL_PARTS: [&str; 12] = [
+    "now", "values", "which", "formulas", "its-program", "it-says", "its-legs", "uploading", "holds", "software", "how", "to-check",
 ];
 
 /// The name of a part of the panel, from its heading.
@@ -37,6 +37,7 @@ fn part_name(title: &str) -> Option<&'static str> {
     Some(match title {
         "Right now" => "now",
         "Values" => "values",
+        "Which one" => "which",
         "Formulas" => "formulas",
         "Its program" => "its-program",
         "What it says" => "it-says",
@@ -83,11 +84,17 @@ fn note_part(ui: &Ui, title: &str, heading: egui::Pos2) {
     let Some(name) = part_name(title) else {
         return;
     };
+    // What scrolls is drawn a little past what can be seen, so that nothing is cut at the
+    // very edge: what can be seen begins that much inside.
+    let margin = ui.visuals().clip_rect_margin;
     let clip = ui.clip_rect();
     let corner = heading - egui::vec2(6.0, 4.0);
     let wide = ui.available_width() + 8.0;
-    // In sight: its heading is, with room under it for the first of what it holds.
-    let in_sight = corner.y >= clip.top() - 1.0 && corner.y + 70.0 <= clip.bottom();
+    // In sight: its heading is, with room under it for the first of what it holds. This is
+    // the one rule there is. A second one, a little stricter, once stood where the bench
+    // reads these notes: a heading that lay between the two was neither brought into sight
+    // nor counted as seen, and the light of a lesson stayed on the whole panel.
+    let in_sight = corner.y >= clip.top() + margin - 2.0 && corner.y + 70.0 <= clip.bottom() - margin;
     let wanted: Option<String> = ui.ctx().data(|data| data.get_temp(egui::Id::new("part of the panel wanted")));
     if wanted.as_deref() == Some(name) && !in_sight {
         ui.scroll_to_rect(
@@ -562,6 +569,7 @@ fn kinds_picker(ui: &mut Ui, open: &mut bool, title: &str, kinds: &[crate::varie
             .min_scrolled_height(264.0)
             .auto_shrink([false, true])
             .show(ui, |ui| {
+                crate::scroll::inside(ui);
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for (place, kind) in kinds.iter().enumerate() {
                     let wide = ui.available_width() - 6.0;
@@ -1085,11 +1093,13 @@ impl App {
         }
         let shown = theme::ease_out(((self.clock - self.panel_changed) / 0.16) as f32);
         // Each part keeps its own place in its panel: a panel that was read to its end does
-        // not leave the next one opened at its end too.
+        // not leave the next one opened at its end too. Nor does the part of one circuit
+        // leave its place to the part with the same number in the circuit opened after it.
         egui::ScrollArea::vertical()
-            .id_salt(("panel", self.editor.sel_parts.first().copied()))
+            .id_salt(("panel", self.circuits_opened, self.editor.sel_parts.first().copied()))
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                crate::scroll::inside(ui);
                 // The ten points on the right are the gutter of the scroll bar.
                 ui.set_max_width(ui.available_width() - 10.0);
                 if shown < 1.0 {
@@ -1099,7 +1109,7 @@ impl App {
                 // What a panel remembers from one frame to the next (how wide the columns
                 // of a table are, how tall a card has been) it remembers for the part it
                 // is the panel of, and not for whichever part is looked at after it.
-                let of = self.editor.sel_parts.first().copied();
+                let of = (self.circuits_opened, self.editor.sel_parts.first().copied());
                 ui.push_id(("the panel of", of), |ui| self.panel_contents(ui));
             });
     }
@@ -1489,245 +1499,270 @@ impl App {
             }
             self.kinds_open = open;
         }
+        // Whether there is anything to set under "Values". A part that is only chosen by its
+        // kind (a transistor, an op-amp) has nothing there: its heading then stands over what
+        // its datasheet says, with no empty row between them.
+        let has_rows = match &kind {
+            PartKind::Battery { .. }
+            | PartKind::FunctionGen { .. }
+            | PartKind::Resistor { .. }
+            | PartKind::Capacitor { .. }
+            | PartKind::Inductor { .. }
+            | PartKind::VarCap { .. }
+            | PartKind::Sensor { .. }
+            | PartKind::Crystal { .. }
+            | PartKind::Buzzer { .. }
+            | PartKind::IrPair { .. }
+            | PartKind::Zener { .. }
+            | PartKind::Switch { .. }
+            | PartKind::Potentiometer { .. } => true,
+            PartKind::Unit { number, .. } => {
+                let def = crate::units::def(number);
+                !def.facts().is_empty() || matches!(def.model, crate::units::Model::Motion { .. })
+            }
+            _ => false,
+        };
         if has_values {
             section(ui, "Values");
-            egui::Grid::new("values")
-                .num_columns(2)
-                .spacing([10.0, 5.0])
-                .show(ui, |ui| match &mut kind {
-                    PartKind::Battery { volts, ohms } => {
-                        si_field(ui, &mut edit, "Voltage", volts, "V", 0.0..=1000.0);
-                        si_field(ui, &mut edit, "Inside resistance", ohms, "Ω", 0.0..=1000.0);
-                    }
-                    PartKind::FunctionGen {
-                        shape,
-                        amplitude,
-                        offset,
-                        freq,
-                        duty,
-                        ohms,
-                        tone,
-                        depth,
-                    } => {
-                        let shapes: Vec<(WaveShape, &str)> =
-                            WaveShape::ALL.iter().map(|s| (*s, s.name())).collect();
-                        choice(ui, &mut edit, "Shape", shape, &shapes);
-                        if *shape == WaveShape::Am {
-                            si_field(ui, &mut edit, "Carrier", freq, "Hz", 1000.0..=100e6);
-                            si_field(ui, &mut edit, "Tone it carries", tone, "Hz", 1.0..=20e3);
-                            percent_slider(ui, &mut edit, "Depth", depth, 0.0..=100.0);
-                        } else {
-                            si_field(ui, &mut edit, "Frequency", freq, "Hz", 0.01..=10e6);
+            if has_rows {
+                egui::Grid::new("values")
+                    .num_columns(2)
+                    .spacing([10.0, 5.0])
+                    .show(ui, |ui| match &mut kind {
+                        PartKind::Battery { volts, ohms } => {
+                            si_field(ui, &mut edit, "Voltage", volts, "V", 0.0..=1000.0);
+                            si_field(ui, &mut edit, "Inside resistance", ohms, "Ω", 0.0..=1000.0);
                         }
-                        si_field(ui, &mut edit, "Amplitude (peak)", amplitude, "V", 0.0..=1000.0);
-                        if *shape != WaveShape::Am {
-                            si_field(ui, &mut edit, "Offset", offset, "V", -1000.0..=1000.0);
+                        PartKind::FunctionGen {
+                            shape,
+                            amplitude,
+                            offset,
+                            freq,
+                            duty,
+                            ohms,
+                            tone,
+                            depth,
+                        } => {
+                            let shapes: Vec<(WaveShape, &str)> =
+                                WaveShape::ALL.iter().map(|s| (*s, s.name())).collect();
+                            choice(ui, &mut edit, "Shape", shape, &shapes);
+                            if *shape == WaveShape::Am {
+                                si_field(ui, &mut edit, "Carrier", freq, "Hz", 1000.0..=100e6);
+                                si_field(ui, &mut edit, "Tone it carries", tone, "Hz", 1.0..=20e3);
+                                percent_slider(ui, &mut edit, "Depth", depth, 0.0..=100.0);
+                            } else {
+                                si_field(ui, &mut edit, "Frequency", freq, "Hz", 0.01..=10e6);
+                            }
+                            si_field(ui, &mut edit, "Amplitude (peak)", amplitude, "V", 0.0..=1000.0);
+                            if *shape != WaveShape::Am {
+                                si_field(ui, &mut edit, "Offset", offset, "V", -1000.0..=1000.0);
+                            }
+                            if *shape == WaveShape::Square {
+                                percent_slider(ui, &mut edit, "Duty", duty, 1.0..=99.0);
+                            }
+                            si_field(ui, &mut edit, "Output resistance", ohms, "Ω", 0.0..=10_000.0);
                         }
-                        if *shape == WaveShape::Square {
-                            percent_slider(ui, &mut edit, "Duty", duty, 1.0..=99.0);
+                        PartKind::Resistor { ohms, .. } if part.chip.is_some() => {
+                            // A chip resistor's size is its power rating.
+                            si_field(ui, &mut edit, "Resistance", ohms, "Ω", 0.01..=1e9);
+                            ui.label(RichText::new("Power rating").color(theme::TEXT_DIM));
+                            ui.label(part.chip.map_or("", crate::doc::Chip::rating));
+                            ui.end_row();
                         }
-                        si_field(ui, &mut edit, "Output resistance", ohms, "Ω", 0.0..=10_000.0);
-                    }
-                    PartKind::Resistor { ohms, .. } if part.chip.is_some() => {
-                        // A chip resistor's size is its power rating.
-                        si_field(ui, &mut edit, "Resistance", ohms, "Ω", 0.01..=1e9);
-                        ui.label(RichText::new("Power rating").color(theme::TEXT_DIM));
-                        ui.label(part.chip.map_or("", crate::doc::Chip::rating));
-                        ui.end_row();
-                    }
-                    PartKind::Resistor { ohms, watts, make } => {
-                        si_field(ui, &mut edit, "Resistance", ohms, "Ω", 0.001..=1e9);
-                        let powers: Vec<(f64, String)> = make.watts().iter().map(|watts| (*watts, power_name(*watts))).collect();
-                        let powers: Vec<(f64, &str)> = powers.iter().map(|(watts, name)| (*watts, name.as_str())).collect();
-                        choice(ui, &mut edit, "Power rating", watts, &powers);
-                        fact_row(ui, "Within", &format!("±{:.0} % of that", 100.0 * make.tolerance()));
-                        fact_row(ui, "As it warms", &format!("{:+.0} millionths a kelvin", make.ppm_per_kelvin()));
-                    }
-                    PartKind::Capacitor {
-                        farads,
-                        polarized,
-                        volts,
-                        make,
-                    } => {
-                        let (least, most) = make.range();
-                        si_field(ui, &mut edit, "Capacitance", farads, "F", 1e-13..=100.0);
-                        if *make == crate::doc::CapKind::Plain {
+                        PartKind::Resistor { ohms, watts, make } => {
+                            si_field(ui, &mut edit, "Resistance", ohms, "Ω", 0.001..=1e9);
+                            let powers: Vec<(f64, String)> = make.watts().iter().map(|watts| (*watts, power_name(*watts))).collect();
+                            let powers: Vec<(f64, &str)> = powers.iter().map(|(watts, name)| (*watts, name.as_str())).collect();
+                            choice(ui, &mut edit, "Power rating", watts, &powers);
+                            fact_row(ui, "Within", &format!("±{:.0} % of that", 100.0 * make.tolerance()));
+                            fact_row(ui, "As it warms", &format!("{:+.0} millionths a kelvin", make.ppm_per_kelvin()));
+                        }
+                        PartKind::Capacitor {
+                            farads,
+                            polarized,
+                            volts,
+                            make,
+                        } => {
+                            let (least, most) = make.range();
+                            si_field(ui, &mut edit, "Capacitance", farads, "F", 1e-13..=100.0);
+                            if *make == crate::doc::CapKind::Plain {
+                                choice(
+                                    ui,
+                                    &mut edit,
+                                    "Has a plus",
+                                    polarized,
+                                    &[(false, "No: either way round"), (true, "Yes: polarised")],
+                                );
+                                si_field(ui, &mut edit, "Voltage rating", volts, "V", 1.0..=1000.0);
+                            } else {
+                                let rated: Vec<(f64, String)> = make.volts().iter().map(|volts| (*volts, format_si(*volts, "V"))).collect();
+                                let rated: Vec<(f64, &str)> = rated.iter().map(|(volts, name)| (*volts, name.as_str())).collect();
+                                choice(ui, &mut edit, "Voltage rating", volts, &rated);
+                                fact_row(ui, "Within", &format!("±{:.0} % of that", 100.0 * make.tolerance()));
+                                fact_row(ui, "In series with it", &format_si(make.series_ohms(*farads), "Ω"));
+                                if let Some(leak) = make.leak_ohms(*farads) {
+                                    fact_row(ui, "Leaks as would", &format_si(leak, "Ω"));
+                                }
+                                if *farads < 0.999 * least || *farads > 1.001 * most {
+                                    fact_row(
+                                        ui,
+                                        "Not sold",
+                                        &format!("this kind is made from {} to {}", format_si(least, "F"), format_si(most, "F")),
+                                    );
+                                }
+                            }
+                        }
+                        PartKind::Inductor { henries, ohms, make } if *make == crate::doc::CoilKind::Bead => {
+                            // A bead is told by what it is to a signal of 100 MHz.
+                            let mut at_100 = crate::variety::BEADS
+                                .iter()
+                                .copied()
+                                .min_by(|a, b| (a - crate::doc::CoilKind::bead_ohms(*henries)).abs().total_cmp(&(b - crate::doc::CoilKind::bead_ohms(*henries)).abs()))
+                                .unwrap_or(80.0);
+                            let before = at_100;
+                            let sold: Vec<(f64, String)> = crate::variety::BEADS.iter().map(|ohms| (*ohms, format!("{} at 100 MHz", format_si(*ohms, "Ω")))).collect();
+                            let sold: Vec<(f64, &str)> = sold.iter().map(|(ohms, name)| (*ohms, name.as_str())).collect();
+                            choice(ui, &mut edit, "It is", &mut at_100, &sold);
+                            if at_100 != before {
+                                *henries = crate::doc::CoilKind::bead_henries(at_100);
+                            }
+                            si_field(ui, &mut edit, "At DC", ohms, "Ω", 0.0..=10.0);
+                        }
+                        PartKind::Inductor { henries, ohms, make } => {
+                            si_field(ui, &mut edit, "Inductance", henries, "H", 1e-10..=100.0);
+                            si_field(ui, &mut edit, "Winding resistance", ohms, "Ω", 0.0..=10_000.0);
+                            if let Some(amps) = make.saturates_at(*henries) {
+                                fact_row(ui, "Saturates above", &format_si(amps, "A"));
+                            }
+                        }
+                        PartKind::Diode { .. } => {}
+                        PartKind::VarCap { farads, turn } => {
+                            si_field(ui, &mut edit, "Largest value", farads, "F", 1e-12..=1e-6);
+                            percent_slider(ui, &mut edit, "Turned to", turn, 0.0..=100.0);
+                        }
+                        PartKind::Sensor { sense, level } => {
+                            let (low, high) = sense.range();
+                            let (label, slider) = match sense {
+                                crate::doc::Sense::Light => (
+                                    "Light on it",
+                                    egui::Slider::new(level, low..=high)
+                                        .logarithmic(true)
+                                        .suffix(" lux")
+                                        .max_decimals(1),
+                                ),
+                                crate::doc::Sense::Heat => (
+                                    "Its temperature",
+                                    egui::Slider::new(level, low..=high).suffix(" °C").fixed_decimals(0),
+                                ),
+                            };
+                            ui.label(RichText::new(label).color(theme::TEXT_DIM));
+                            ui.spacing_mut().slider_width = 84.0;
+                            let response = ui.add(slider);
+                            if response.drag_started() {
+                                edit.begin = true;
+                            }
+                            if response.changed() {
+                                edit.changed = true;
+                            }
+                            ui.end_row();
+                            ui.label(RichText::new("Resistance now").color(theme::TEXT_DIM));
+                            ui.label(format_si(sense.ohms(*level), "Ω"));
+                            ui.end_row();
+                        }
+                        PartKind::Crystal { hertz } => {
                             choice(
                                 ui,
                                 &mut edit,
-                                "Has a plus",
-                                polarized,
-                                &[(false, "No: either way round"), (true, "Yes: polarised")],
+                                "Frequency",
+                                hertz,
+                                &[
+                                    (32_768.0, "32.768 kHz"),
+                                    (4e6, "4 MHz"),
+                                    (8e6, "8 MHz"),
+                                    (12e6, "12 MHz"),
+                                    (11.0592e6, "11.0592 MHz"),
+                                    (16e6, "16 MHz"),
+                                    (20e6, "20 MHz"),
+                                    (24e6, "24 MHz"),
+                                    (25e6, "25 MHz"),
+                                    (26e6, "26 MHz"),
+                                    (27e6, "27 MHz"),
+                                    (40e6, "40 MHz"),
+                                    (48e6, "48 MHz"),
+                                ],
                             );
-                            si_field(ui, &mut edit, "Voltage rating", volts, "V", 1.0..=1000.0);
-                        } else {
-                            let rated: Vec<(f64, String)> = make.volts().iter().map(|volts| (*volts, format_si(*volts, "V"))).collect();
-                            let rated: Vec<(f64, &str)> = rated.iter().map(|(volts, name)| (*volts, name.as_str())).collect();
-                            choice(ui, &mut edit, "Voltage rating", volts, &rated);
-                            fact_row(ui, "Within", &format!("±{:.0} % of that", 100.0 * make.tolerance()));
-                            fact_row(ui, "In series with it", &format_si(make.series_ohms(*farads), "Ω"));
-                            if let Some(leak) = make.leak_ohms(*farads) {
-                                fact_row(ui, "Leaks as would", &format_si(leak, "Ω"));
-                            }
-                            if *farads < 0.999 * least || *farads > 1.001 * most {
-                                fact_row(
-                                    ui,
-                                    "Not sold",
-                                    &format!("this kind is made from {} to {}", format_si(least, "F"), format_si(most, "F")),
-                                );
-                            }
                         }
-                    }
-                    PartKind::Inductor { henries, ohms, make } if *make == crate::doc::CoilKind::Bead => {
-                        // A bead is told by what it is to a signal of 100 MHz.
-                        let mut at_100 = crate::variety::BEADS
-                            .iter()
-                            .copied()
-                            .min_by(|a, b| (a - crate::doc::CoilKind::bead_ohms(*henries)).abs().total_cmp(&(b - crate::doc::CoilKind::bead_ohms(*henries)).abs()))
-                            .unwrap_or(80.0);
-                        let before = at_100;
-                        let sold: Vec<(f64, String)> = crate::variety::BEADS.iter().map(|ohms| (*ohms, format!("{} at 100 MHz", format_si(*ohms, "Ω")))).collect();
-                        let sold: Vec<(f64, &str)> = sold.iter().map(|(ohms, name)| (*ohms, name.as_str())).collect();
-                        choice(ui, &mut edit, "It is", &mut at_100, &sold);
-                        if at_100 != before {
-                            *henries = crate::doc::CoilKind::bead_henries(at_100);
+                        PartKind::Buzzer { active, smd } => {
+                            choice(ui, &mut edit, "Kind", active, &[(true, "Active: its own tone"), (false, "Passive: a speaker")]);
+                            choice(ui, &mut edit, "Made as", smd, &[(false, "With legs, 12 mm"), (true, "Surface-mount, 8.5 mm")]);
                         }
-                        si_field(ui, &mut edit, "At DC", ohms, "Ω", 0.0..=10.0);
-                    }
-                    PartKind::Inductor { henries, ohms, make } => {
-                        si_field(ui, &mut edit, "Inductance", henries, "H", 1e-10..=100.0);
-                        si_field(ui, &mut edit, "Winding resistance", ohms, "Ω", 0.0..=10_000.0);
-                        if let Some(amps) = make.saturates_at(*henries) {
-                            fact_row(ui, "Saturates above", &format_si(amps, "A"));
+                        PartKind::IrPair { near } => {
+                            percent_slider(ui, &mut edit, "A thing in front", near, 0.0..=100.0);
+                            ui.label(RichText::new("Which is").color(theme::TEXT_DIM));
+                            // The longest of these is wider than what is left of the row: it
+                            // goes on to a second line inside the panel.
+                            ui.add(
+                                egui::Label::new(match *near * 100.0 {
+                                    p if p < 1.0 => "nothing there",
+                                    p if p < 35.0 => "something far off, or dark",
+                                    p if p < 75.0 => "a hand a few centimetres away",
+                                    _ => "a white card, close",
+                                })
+                                .wrap(),
+                            );
+                            ui.end_row();
                         }
-                    }
-                    PartKind::Diode { .. } => {}
-                    PartKind::VarCap { farads, turn } => {
-                        si_field(ui, &mut edit, "Largest value", farads, "F", 1e-12..=1e-6);
-                        percent_slider(ui, &mut edit, "Turned to", turn, 0.0..=100.0);
-                    }
-                    PartKind::Sensor { sense, level } => {
-                        let (low, high) = sense.range();
-                        let (label, slider) = match sense {
-                            crate::doc::Sense::Light => (
-                                "Light on it",
-                                egui::Slider::new(level, low..=high)
-                                    .logarithmic(true)
-                                    .suffix(" lux")
-                                    .max_decimals(1),
-                            ),
-                            crate::doc::Sense::Heat => (
-                                "Its temperature",
-                                egui::Slider::new(level, low..=high).suffix(" °C").fixed_decimals(0),
-                            ),
-                        };
-                        ui.label(RichText::new(label).color(theme::TEXT_DIM));
-                        ui.spacing_mut().slider_width = 84.0;
-                        let response = ui.add(slider);
-                        if response.drag_started() {
-                            edit.begin = true;
+                        PartKind::Zener { volts } => {
+                            si_field(ui, &mut edit, "Zener voltage", volts, "V", 1.0..=200.0);
                         }
-                        if response.changed() {
-                            edit.changed = true;
-                        }
-                        ui.end_row();
-                        ui.label(RichText::new("Resistance now").color(theme::TEXT_DIM));
-                        ui.label(format_si(sense.ohms(*level), "Ω"));
-                        ui.end_row();
-                    }
-                    PartKind::Crystal { hertz } => {
-                        choice(
-                            ui,
-                            &mut edit,
-                            "Frequency",
-                            hertz,
-                            &[
-                                (32_768.0, "32.768 kHz"),
-                                (4e6, "4 MHz"),
-                                (8e6, "8 MHz"),
-                                (12e6, "12 MHz"),
-                                (11.0592e6, "11.0592 MHz"),
-                                (16e6, "16 MHz"),
-                                (20e6, "20 MHz"),
-                                (24e6, "24 MHz"),
-                                (25e6, "25 MHz"),
-                                (26e6, "26 MHz"),
-                                (27e6, "27 MHz"),
-                                (40e6, "40 MHz"),
-                                (48e6, "48 MHz"),
-                            ],
-                        );
-                    }
-                    PartKind::Buzzer { active, smd } => {
-                        choice(ui, &mut edit, "Kind", active, &[(true, "Active: its own tone"), (false, "Passive: a speaker")]);
-                        choice(ui, &mut edit, "Made as", smd, &[(false, "With legs, 12 mm"), (true, "Surface-mount, 8.5 mm")]);
-                    }
-                    PartKind::IrPair { near } => {
-                        percent_slider(ui, &mut edit, "A thing in front", near, 0.0..=100.0);
-                        ui.label(RichText::new("Which is").color(theme::TEXT_DIM));
-                        // The longest of these is wider than what is left of the row: it
-                        // goes on to a second line inside the panel.
-                        ui.add(
-                            egui::Label::new(match *near * 100.0 {
-                                p if p < 1.0 => "nothing there",
-                                p if p < 35.0 => "something far off, or dark",
-                                p if p < 75.0 => "a hand a few centimetres away",
-                                _ => "a white card, close",
-                            })
-                            .wrap(),
-                        );
-                        ui.end_row();
-                    }
-                    PartKind::Zener { volts } => {
-                        si_field(ui, &mut edit, "Zener voltage", volts, "V", 1.0..=200.0);
-                    }
-                    PartKind::Unit { number, set } => {
-                        // A sensor is held and moved by hand: the sliders are the hand.
-                        if let crate::units::Model::Motion { .. } = crate::units::def(number).model {
-                            set.resize(4, 0.0);
-                            if set[3] <= 0.0 {
-                                set[3] = 10.0;
-                            }
-                            ui.spacing_mut().slider_width = 84.0;
-                            let rows: [(&str, &str, std::ops::RangeInclusive<f64>, &str, usize); 4] = [
-                                ("Turned about X", "Tipped towards you or away: gravity moves from Z onto Y.", -180.0..=180.0, " °", 0),
-                                ("Turned about Y", "Tipped to the left or the right: gravity moves from Z onto X.", -90.0..=90.0, " °", 0),
-                                ("Shaken by", "How hard it is shaken up and down, along its Z axis.", 0.0..=2.0, " g", 2),
-                                ("Shaken at", "How many times a second it is shaken.", 0.5..=500.0, " Hz", 1),
-                            ];
-                            for (index, (label, means, range, unit, decimals)) in rows.into_iter().enumerate() {
-                                ui.label(RichText::new(label).color(theme::TEXT_DIM)).on_hover_text(means);
-                                let slider = egui::Slider::new(&mut set[index], range).suffix(unit).fixed_decimals(decimals).logarithmic(index == 3);
-                                let response = ui.add(slider).on_hover_text(means);
-                                if response.drag_started() {
-                                    edit.begin = true;
+                        PartKind::Unit { number, set } => {
+                            // A sensor is held and moved by hand: the sliders are the hand.
+                            if let crate::units::Model::Motion { .. } = crate::units::def(number).model {
+                                set.resize(4, 0.0);
+                                if set[3] <= 0.0 {
+                                    set[3] = 10.0;
                                 }
-                                if response.changed() {
-                                    edit.changed = true;
+                                ui.spacing_mut().slider_width = 84.0;
+                                let rows: [(&str, &str, std::ops::RangeInclusive<f64>, &str, usize); 4] = [
+                                    ("Turned about X", "Tipped towards you or away: gravity moves from Z onto Y.", -180.0..=180.0, " °", 0),
+                                    ("Turned about Y", "Tipped to the left or the right: gravity moves from Z onto X.", -90.0..=90.0, " °", 0),
+                                    ("Shaken by", "How hard it is shaken up and down, along its Z axis.", 0.0..=2.0, " g", 2),
+                                    ("Shaken at", "How many times a second it is shaken.", 0.5..=500.0, " Hz", 1),
+                                ];
+                                for (index, (label, means, range, unit, decimals)) in rows.into_iter().enumerate() {
+                                    ui.label(RichText::new(label).color(theme::TEXT_DIM)).on_hover_text(means);
+                                    let slider = egui::Slider::new(&mut set[index], range).suffix(unit).fixed_decimals(decimals).logarithmic(index == 3);
+                                    let response = ui.add(slider).on_hover_text(means);
+                                    if response.drag_started() {
+                                        edit.begin = true;
+                                    }
+                                    if response.changed() {
+                                        edit.changed = true;
+                                    }
+                                    ui.end_row();
                                 }
+                            }
+                            // What its datasheet says. Each line says more when it is pointed at.
+                            for (name, value, means) in crate::units::def(number).facts() {
+                                ui.label(RichText::new(name).color(theme::TEXT_DIM)).on_hover_text(means);
+                                ui.label(RichText::new(value).font(theme::body(12.5)).color(theme::TEXT)).on_hover_text(means);
                                 ui.end_row();
                             }
                         }
-                        // What its datasheet says. Each line says more when it is pointed at.
-                        for (name, value, means) in crate::units::def(number).facts() {
-                            ui.label(RichText::new(name).color(theme::TEXT_DIM)).on_hover_text(means);
-                            ui.label(RichText::new(value).font(theme::body(12.5)).color(theme::TEXT)).on_hover_text(means);
-                            ui.end_row();
+                        PartKind::Switch { closed } => choice(
+                            ui,
+                            &mut edit,
+                            "Position",
+                            closed,
+                            &[(false, "Open"), (true, "Closed")],
+                        ),
+                        PartKind::Potentiometer { ohms, wiper } => {
+                            si_field(ui, &mut edit, "Resistance", ohms, "Ω", 1.0..=1e8);
+                            percent_slider(ui, &mut edit, "Position", wiper, 0.0..=100.0);
                         }
-                    }
-                    PartKind::Switch { closed } => choice(
-                        ui,
-                        &mut edit,
-                        "Position",
-                        closed,
-                        &[(false, "Open"), (true, "Closed")],
-                    ),
-                    PartKind::Potentiometer { ohms, wiper } => {
-                        si_field(ui, &mut edit, "Resistance", ohms, "Ω", 1.0..=1e8);
-                        percent_slider(ui, &mut edit, "Position", wiper, 0.0..=100.0);
-                    }
-                    _ => {}
-                });
+                        _ => {}
+                    });
+            }
         }
         // With leads through the board, or soldered flat on it.
         let mut remade = None;

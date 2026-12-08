@@ -6,7 +6,7 @@ parts that are asked for too much get hot and fail the way real ones do. One cli
 schematic into the same circuit as real parts on a board, and another into what a thermal
 camera would see. A second bench is for radio: antennas, matching and the Smith chart, by
 button or by hand, and the same set-up in 3D with the antenna's pattern and its waves. And
-for those who would rather be shown than read, there are a hundred and fourteen lessons to watch:
+for those who would rather be shown than read, there are 151 lessons to watch:
 Kislap draws the idea on a board, then operates itself, while a voice says what it is doing.
 
 *Kislap* is Tagalog for a spark or a glint, said kis-LAP. It is a working title: say so if you
@@ -14,7 +14,18 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-08: version 0.1.5.** There is one Kislap, and everybody may have it. It
+**State on 2026-12-08: version 0.1.6.** A version about being sure, and about more to learn
+from. Every lesson, page, window and menu is drawn and read by a test to its last line;
+everything that can be pressed is pressed; every sum that is written anywhere is worked
+again by the machine; every practice problem is run in the simulator. `docs/TESTS.md` lists
+every test and says what no test checks, and `docs/LEARNED.md` has the faults this found,
+which had been there while every test was green, with the rule taken from each. There are
+now 151 lessons on 12 shelves (the new shelf, *Design it: from a need to a circuit*, begins
+with the antenna of a ship's radar), 43 practice problems, each with a lesson that works
+one like it out, and 18 real things to design in 87 stages. `docs/LESSONS.md` says how each
+kind is checked, how one is added, and what is planned next.
+
+**Version 0.1.5, also of 8 December 2026.** There is one Kislap, and everybody may have it. It
 opens on a **home page**: what it is, who made it, and every way in. What the first Kislap
 that was handed out (0.1.0) had is open to all, with its faults mended. What was made since
 opens for a member of the **Arcade Club of JIECEP - CSU** who signs in once: 119 more parts
@@ -125,8 +136,8 @@ lessons have changed since, and `tools/make_films.py` films all of them again (h
 
 ## Run it
 
-The program is one file with nothing to install: `target\release\kislap.exe` (124 MB, of
-which 104 MB are the voice of the lessons). Copy it
+The program is one file with nothing to install: `target\release\kislap.exe` (165 MB, of
+which 138 MB are the voice of the lessons). Copy it
 to any Windows 10 or 11 PC and start it. It needs a graphics driver with Direct3D 12, Vulkan
 or OpenGL ES 3, which every laptop of the last ten years has. Windows will warn about it the
 first time, because the file is not signed: `docs/PLAN.md`, phase 9, says what can be done
@@ -190,8 +201,9 @@ filter, rectifier, inverting amplifier, RLC ringing, an AM crystal radio with tw
 tune between, heat and failure, a night light (a light sensor module) and a thermometer (a
 thermistor in a divider). Each says what to try, and each lists the lessons that go with it.
 
-**Practice:** fourteen problems in the order of a devices-and-circuits course (Ohm's law,
-diodes, transistor biasing, MOSFETs, op-amps). You work the answer out by hand and type it
+**Practice:** 43 practice problems in the order of a devices-and-circuits course (Ohm's law,
+several resistors, capacitors and coils, diodes, transistor biasing, MOSFETs, op-amps). You
+work the answer out by hand and type it
 in; the circuit stays dark until you do, then runs and shows whether you were right, with a
 hint and the worked solution. Design problems ask for a part to be chosen instead. The
 problems are our own: none is copied from a textbook. Every problem has two lessons beside
@@ -232,21 +244,27 @@ Every word the bench uses has a lesson one click away: *Lessons for this* on eac
 exercise, *About this antenna*, and small buttons beside the readings (What comes back,
 SWR, Return loss, Decibels, Link budget, How waves travel).
 
-**Lessons to watch:** a hundred and fourteen, on eleven shelves of the Watch page, each one to two and
-a half minutes long.
+**Lessons to watch:** 151 lessons on 12 shelves of the Watch page, each one to three minutes
+long.
 
-- *Start here* (4): a tour of the screen, your first circuit, reading a live circuit,
-  signals and the oscilloscope.
+- *Start here* (6): a tour of the screen, your first circuit, reading a live circuit,
+  signals and the oscilloscope, the page of things to design, and all of Kislap in five
+  minutes.
 - *The basics, with pictures* (8): voltage, current and resistance; why an LED needs a
   resistor; the voltage divider; the capacitor; the diode; the transistor and the MOSFET; the
   op-amp; the inductor.
-- *Parts: which one, and how to use it* (20): for resistors, capacitors, inductors, diodes,
+- *Parts: which one, and how to use it* (28): for resistors, capacitors, inductors, diodes,
   zeners, LEDs, transistors, MOSFETs and op-amps: their kinds, how to read them, how to
   choose one, and the circuits they are used in, with the sums done. Then heat,
-  surface-mount parts, and the two sensors.
-- *Build a module, step by step* (2): a night light (light sensor, transistor, LED) and a
-  thermometer (thermistor and one resistor), each from "what is it for" through every sum to
+  surface-mount parts, sensors, buzzers, supplies, switches, potentiometers, crystals,
+  displays and sensor modules.
+- *Build a module, step by step* (5): a night light, a thermometer, infrared and an
+  obstacle sensor, and a tone generator, each from "what is it for" through every sum to
   the circuit running.
+- *Boards and chips: programs that run* (17): what a microcontroller is, a first sketch,
+  pins, a knob and a dimmer, a display on two wires, a voltmeter and a counter built with
+  one, writing a sketch of your own, and how a program gets into an ATtiny85 and into a PIC,
+  as on a bench.
 - *The oscilloscope and the meters* (3): the scope control by control, measuring with it
   (peak, RMS, frequency, phase), and the voltmeter and ammeter.
 - *Radio, from nothing* (7): what a radio wave is; why an antenna must match; the Smith
@@ -255,12 +273,17 @@ a half minutes long.
 - *Radio by hand: SWR, impedance, matching* (9): decibels and dBm, impedance, the reflection
   coefficient, SWR, return loss, an L-network by formula, the same on the Smith chart by
   hand, matching it yourself on the bench, and transmission lines.
-- *Antennas, one by one* (6): how an antenna works, the dipole, the whip, the Yagi-Uda and
-  antennas on a circuit board, each designed by hand; and the bench in 3D.
+- *Antennas, one by one* (7): how an antenna works, the dipole, the whip, the Yagi-Uda,
+  antennas on a circuit board and one designed for a board, each by hand; and the bench in
+  3D.
 - *Communications: how a message gets through* (10): the spectrum, how waves travel, the link
   budget, AM, FM, digital modulation, LoRa's chirps, noise and sensitivity, the superhet
   receiver, and the AM radio example part by part.
-- *Practice problems, worked through* (14): one for every practice problem.
+- *Design it: from a need to a circuit* (8): how a circuit is designed, in five steps; then
+  seven things designed from what is needed to the circuit running: the antenna of a ship's
+  radar, a 5 V supply, a filter for a noisy line, an amplifier for a small signal, a warning
+  light that flashes, a temperature alarm and a battery gauge.
+- *Practice problems, worked through* (43): one for every practice problem.
 
 The order and the ideas of the radio shelves are those of a course in electronic
 communications (Tomasi; Frenzel), and those of the parts shelves of a course in devices
@@ -357,7 +380,7 @@ tools/check_voice.py listens to them with a speech recogniser and says what it h
 tools/local.py       where the speech programs are on the computer Kislap is made on
 tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
 tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
-tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.5.0.msix
+tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.6.0.msix
 tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
 tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
 tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
@@ -410,23 +433,32 @@ with the words it should say.
 ## Tests
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about a quarter of an hour
+powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 35 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  329 tests, four minutes
+cargo test --release --workspace                                  341 tests, six minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
                                                                   27 tests, each opens a window
+python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
 python tools\browser_check.py                                     a real browser on the page of a board
 node tools\club\check.js                                          the script of the club's sheet, without Google
 ```
 
 `tools\check.ps1` is the regular check: it runs every unit test, looks at every page as
-somebody who is not signed in to the Arcade Club, looks at every step of every lesson, works
-the application with the mouse, opens the page of a board in a real browser, tries the script
+somebody who is not signed in to the Arcade Club, looks at every step of every lesson (each
+by itself, then all of them in a row), presses everything there is to press, works the
+application with the mouse, opens the page of a board in a real browser, tries the script
 of the club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
-this one is nobody's until somebody signs in, and reads everything that is written for a long
-dash. Run it before a change is kept, and always before a version is packed.
-`.github/workflows/check.yml` runs the build and the unit tests on GitHub at every push.
+this one is nobody's until somebody signs in, reads everything that is written for a long
+dash, and at the end asks cargo which tests there are and looks for each of them in what
+was printed: a test that was not run fails the check. Run it before a change is kept, and
+always before a version is packed. `.github/workflows/check.yml` runs the build, the unit
+tests and the lessons on GitHub at every push.
+
+`docs/TESTS.md` lists every test, says which step runs it and what a test of the look holds
+against a screen, and has a section **What no test checks**. `docs/LEARNED.md` is the other
+half: the faults that were in Kislap while every test passed, how each was found, and the
+rule taken from it.
 
 In the tests everybody is a member of the club, so that they try everything there is. The
 tests that work the application from outside are built with the feature `club-test`: a Kislap
@@ -462,7 +494,7 @@ kislap --script tests\e2e\interact.script --example led
 
 ```
 cargo build --release -p kislap-app                               the Kislap that is handed out
-python tools\make_msix.py                                         dist\Kislap-1.1.5.0.msix, for the Microsoft Store
+python tools\make_msix.py                                         dist\Kislap-1.1.6.0.msix, for the Microsoft Store
 powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\Kislap-Setup.exe
 powershell -ExecutionPolicy Bypass -File tools\make_site.ps1      fills site\ for Netlify
 ```
@@ -473,7 +505,7 @@ Both scripts that pack ask the program for its version (`kislap --version`) and 
 **The Microsoft Store** signs what it is sent, so nothing is bought and Windows does not
 warn whoever installs it. `tools\make_msix.py` makes the MSIX with the name and the publisher
 that Partner Center shows for Kislap. The Store takes no version that begins with 0, so the
-package of Kislap 0.1.5 is 1.1.5.0. `docs/STORE.md` is the whole of it: what to fill in, the
+package of Kislap 0.1.6 is 1.1.6.0. `docs/STORE.md` is the whole of it: what to fill in, the
 words of the listing, the screenshots (`tools\make_store_pictures.py` takes them), and what
 to write to those who certify it.
 

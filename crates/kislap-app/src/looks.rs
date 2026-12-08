@@ -84,11 +84,17 @@ pub(crate) struct Seen {
     pub words: Vec<Words>,
     /// The places that scroll sideways, where a long line is cut off on purpose.
     pub sideways: Vec<Rect>,
+    /// The places that scroll up and down, where a line is cut off at the upper or the
+    /// lower edge on purpose.
+    pub upright: Vec<Rect>,
     /// The lowest that anything drawn reaches in each part of the window: a card, a
     /// button, a line of text.
     pub ends: Vec<(Place, f32)>,
     /// The grounds that were laid over the work, in the order they were painted in.
     pub covers: Vec<Rect>,
+    /// The words that a small patch was laid over, and hid: a patch that names something
+    /// may not lie on what is written.
+    pub buried: Vec<Words>,
 }
 
 /// The application without a window.
@@ -192,6 +198,7 @@ impl Stage {
             screen,
             covers: Vec::new(),
             words: Vec::new(),
+            buried: Vec::new(),
             ends: Vec::new(),
         };
         for clipped in &out.shapes {
@@ -202,7 +209,9 @@ impl Stage {
             words: reader.words,
             ends: reader.ends,
             covers: reader.covers,
+            buried: reader.buried,
             sideways: crate::scroll::sideways_noted(&self.ctx),
+            upright: crate::scroll::upright_noted(&self.ctx),
         }
     }
 
@@ -261,6 +270,8 @@ struct Reader<'a> {
     /// page, of a window, of a menu.
     covers: Vec<Rect>,
     words: Vec<Words>,
+    /// The words a small patch was laid over.
+    buried: Vec<Words>,
     ends: Vec<(Place, f32)>,
 }
 
@@ -305,6 +316,11 @@ impl Reader<'_> {
                 // more.
                 let large = seen.width() >= 40.0 && seen.height() >= 14.0;
                 if large && rect.fill.a() >= 215 && place_of(clip, &self.parts, self.screen) == Place::Over {
+                    // A patch no taller than a line of text is no page and no window:
+                    // what it hides is kept, to be held against it.
+                    if seen.height() <= 30.0 {
+                        self.buried.extend(self.words.iter().filter(|words| seen.expand(1.0).contains_rect(words.seen())).cloned());
+                    }
                     self.words.retain(|words| !seen.expand(1.0).contains_rect(words.seen()));
                     self.covers.push(seen);
                 }
@@ -313,6 +329,16 @@ impl Reader<'_> {
             Shape::Text(text) => {
                 let galley = &text.galley;
                 if galley.job.text.trim().is_empty() || text.opacity_factor <= 0.0 {
+                    return;
+                }
+                // Words that are written with no ink are not there to be read: what fades
+                // in is drawn from its first moment, where it will be or on its way there,
+                // in a colour that cannot be seen yet.
+                let ink = match text.override_text_color {
+                    Some(colour) => colour.a(),
+                    None => galley.job.sections.iter().map(|section| section.format.color.a()).max().unwrap_or(255),
+                };
+                if f32::from(ink) * text.opacity_factor < 8.0 {
                     return;
                 }
                 let mut missing = Vec::new();
@@ -627,6 +653,32 @@ pub(crate) fn cut(seen: &Seen) -> Vec<&Words> {
         .collect()
 }
 
+/// The words of a frame that are cut off at the top or at the foot of what they are in,
+/// with which of the two it is. What scrolls up and down cuts a line at its own edge, and
+/// says that it scrolls (`scroll::upright`): that is as it should be. Anything else that
+/// cuts words there is a card, a button or a box that is too short for them.
+pub(crate) fn cut_short(seen: &Seen) -> Vec<(&Words, &'static str)> {
+    // What scrolls is drawn a little past its edge (three points), and what is in it is
+    // cut to that: an edge is the edge of something that scrolls when it is this near.
+    const NEAR: f32 = 4.5;
+    // Sideways it only has to be the same place: what does not scroll sideways is cut,
+    // to the left and the right, to whatever it lies in, which may be wider than it.
+    let scrolls = |clip: Rect, edge: f32, of: fn(&Rect) -> f32| {
+        seen.upright
+            .iter()
+            .any(|view| (of(view) - edge).abs() <= NEAR && view.left() < clip.right() && view.right() > clip.left())
+    };
+    let mut found = Vec::new();
+    for words in seen.words.iter().filter(|words| !matches!(words.place, Place::Canvas | Place::Scope) && words.in_sight()) {
+        if words.ink.bottom() > words.clip.bottom() + 1.5 && !scrolls(words.clip, words.clip.bottom(), |view| view.bottom()) {
+            found.push((words, "at the foot"));
+        } else if words.ink.top() < words.clip.top() - 1.5 && !scrolls(words.clip, words.clip.top(), |view| view.top()) {
+            found.push((words, "at the top"));
+        }
+    }
+    found
+}
+
 /// Words that are drawn over other words on purpose: see `scroll::more`.
 const MEANT_TO_LIE_OVER: [&str; 1] = ["More below"];
 
@@ -692,6 +744,17 @@ const SMALLEST: Vec2 = Vec2::new(1240.0, 660.0);
 /// out of sight, so that all of a panel is looked at and not only its head.
 #[cfg(test)]
 const TALL: Vec2 = Vec2::new(1280.0, 3600.0);
+
+/// A window as tall as the longest page: the page of lessons with every card of it in
+/// sight. What is not drawn cannot be read, and a page that is only looked at as it
+/// opens is looked at down to the edge of the window and no further: the page of lessons
+/// was, and a title that ran out of its card on the fourth screen was not seen until a
+/// lesson scrolled there.
+#[cfg(test)]
+fn long() -> Vec2 {
+    // A card of the page of lessons is a third of a row, and a row is some 260 points.
+    Vec2::new(1280.0, 4000.0 + 100.0 * crate::tour::TOURS.len() as f32)
+}
 
 /// The first letters of a text, for a line of a report.
 #[cfg(test)]
@@ -825,6 +888,17 @@ impl Found {
                 words.clip.right()
             ));
         }
+        for (words, edge) in cut_short(last) {
+            self.faults.push(format!(
+                "{at}: cut off {edge} in {:?}: \"{}\" runs from {:.0} down to {:.0}, and is seen from {:.0} to {:.0}",
+                words.place,
+                short(&words.text),
+                words.ink.top(),
+                words.ink.bottom(),
+                words.clip.top(),
+                words.clip.bottom()
+            ));
+        }
         for (first, second) in over(last) {
             let line = format!(
                 "in {:?} \"{}\" is drawn over \"{}\"",
@@ -921,6 +995,14 @@ fn look_at_circuit(id: &str, seconds: f64) -> Found {
             .and_then(|lines| lines.get(THE_END).map(|end| end.top()));
         if end.is_some_and(|end| end > TALL.y - 40.0) {
             found.faults.push(format!("{view}: the panel is longer than the window it is looked at in"));
+        }
+        // And so is the list of parts on the left, which grows with every part added.
+        let parts_end = frames
+            .last()
+            .map(|seen| lines(seen, Place::Palette))
+            .and_then(|lines| lines.get(THE_END).map(|end| end.top()));
+        if parts_end.is_some_and(|end| end > TALL.y - 40.0) {
+            found.faults.push(format!("{view}: the list of parts is longer than the window it is looked at in"));
         }
     }
     found
@@ -1049,10 +1131,24 @@ fn look_at_boards(views: &[(&str, crate::app::ViewMode)], seconds: f64) -> Optio
 /// every step, when everything of the step is there: its words, its drawing, the light.
 #[cfg(test)]
 fn look_at_lesson(index: usize) -> Found {
-    let tour = &crate::tour::TOURS[index];
     let mut stage = Stage::new(Args::default(), WINDOW);
     stage.watch(0.2);
+    look_at_lesson_on(&mut stage, index)
+}
+
+/// The same on a stage that is already set: the lesson begins where whatever was played
+/// before it has left the application, as it does for somebody who watches one lesson
+/// after another.
+#[cfg(test)]
+fn look_at_lesson_on(stage: &mut Stage, index: usize) -> Found {
+    let tour = &crate::tour::TOURS[index];
     stage.app.looked_at = true;
+    // Each begins as a run that takes pictures begins it (`audit.rs`): the pages and the
+    // windows of the one before are put away, and nothing else is.
+    stage.app.watch_open = false;
+    stage.app.apply_open = false;
+    stage.app.antenna = None;
+    stage.app.leave_radio();
     stage.app.start_tour(index);
     let began = Instant::now();
     let mut found = Found::default();
@@ -1064,6 +1160,20 @@ fn look_at_lesson(index: usize) -> Found {
             Some(_) if stage.app.tour.as_ref().is_some_and(|player| player.ended.is_some()) => break,
             Some((_, step, true, facts)) => {
                 let at = format!("the lesson {}, step {}", tour.id, step + 1);
+                // The light goes to its place, and the panel scrolls to what is meant, over
+                // a few frames. A run that takes pictures waits half a second for that
+                // (`audit.rs`); this one waits as long while something is still wrong, and
+                // holds against the step only what is wrong when it has stood still.
+                let (mut seen, mut facts) = (seen, facts);
+                let settling = Instant::now();
+                while (facts["wrong"].as_array().is_some_and(|wrong| !wrong.is_empty()) || !under_the_tag(stage, &seen).is_empty()) && settling.elapsed() < Duration::from_millis(700) {
+                    std::thread::sleep(Duration::from_millis(8));
+                    seen = stage.draw();
+                    match stage.app.tour_waits_for_picture() {
+                        Some((_, same, true, again)) if same == step => facts = again,
+                        _ => break,
+                    }
+                }
                 if std::env::var("KISLAP_LOOKS_SHOW").is_ok_and(|view| view == at) {
                     eprintln!("---- {at}: from the left, from the top, to the right, to the foot");
                     for words in seen.words.iter().filter(|words| words.place == Place::Over) {
@@ -1072,8 +1182,14 @@ fn look_at_lesson(index: usize) -> Found {
                     }
                 }
                 found.look(&at, std::slice::from_ref(&seen));
+                // The name of what is lit covers nothing that is written or to be pressed.
+                for fault in under_the_tag(stage, &seen) {
+                    found.faults.push(format!("{at}: {fault}"));
+                }
+                // What a step meant to light and did not, what it had to press and never
+                // found, a circuit that cannot be worked out: each is a fault of the lesson.
                 for wrong in facts["wrong"].as_array().into_iter().flatten().filter_map(|wrong| wrong.as_str()) {
-                    found.note(format!("{at}: {wrong}"), &at);
+                    found.faults.push(format!("{at}: {wrong}"));
                 }
                 steps += 1;
                 stage.app.tour_pictured();
@@ -1116,6 +1232,25 @@ enum Page {
     Examples,
     /// The File menu, open.
     File,
+    /// The menu of practice problems and the menu of the radio bench, open.
+    PracticeMenu,
+    RadioMenu,
+    /// One stage of one application, open.
+    Stage(usize, usize),
+    /// The three books of the applications, with one of them showing.
+    Books(usize),
+    /// A practice problem with its hint showing.
+    Hinted(usize),
+    /// A practice problem that was answered: rightly, or not.
+    Answered(usize, bool),
+    /// The opening, held at so many tenths of a second into it.
+    Opening(u32),
+    /// The closing, held at so many tenths of a second into it.
+    Closing(u32),
+    /// The question that is asked before work that was not saved is left.
+    Unsaved,
+    /// Things said at the foot of the window: the longest that are said there.
+    Toasts,
 }
 
 #[cfg(test)]
@@ -1128,7 +1263,18 @@ impl Page {
             pages.push(Page::Radio(lesson, true));
         }
         pages.extend([Page::Watch, Page::Apply, Page::About, Page::Sketch("blink"), Page::Sketch("esp-blink"), Page::Antenna, Page::Broker]);
-        pages.extend([Page::Home, Page::Club, Page::Examples, Page::File]);
+        pages.extend([Page::Home, Page::Club, Page::Examples, Page::File, Page::PracticeMenu, Page::RadioMenu]);
+        for (index, application) in crate::apply::APPLICATIONS.iter().enumerate() {
+            pages.extend((0..application.stages.len()).map(|stage| Page::Stage(index, stage)));
+        }
+        pages.extend((0..crate::apply::Book::ALL.len()).map(Page::Books));
+        for index in 0..crate::practice::PROBLEMS.len() {
+            pages.extend([Page::Hinted(index), Page::Answered(index, true), Page::Answered(index, false)]);
+        }
+        // The opening from its first moment to its last, and the closing.
+        pages.extend([2, 8, 15, 22, 30, 36, 42, 48, 54, 60, 66, 72, 78].map(Page::Opening));
+        pages.extend([2, 5, 8, 11, 14].map(Page::Closing));
+        pages.extend([Page::Unsaved, Page::Toasts]);
         pages
     }
 
@@ -1156,6 +1302,20 @@ impl Page {
             Page::Club => "the page of the Arcade Club".to_owned(),
             Page::Examples => "the menu of examples".to_owned(),
             Page::File => "the File menu".to_owned(),
+            Page::PracticeMenu => "the menu of practice problems".to_owned(),
+            Page::RadioMenu => "the menu of the radio bench".to_owned(),
+            Page::Stage(index, stage) => format!("the application {}, stage {}", crate::apply::APPLICATIONS[*index].id, stage + 1),
+            Page::Books(book) => format!("the books of the applications, {}", crate::apply::Book::ALL[*book].name()),
+            Page::Hinted(index) => format!("the practice problem {} with its hint", crate::practice::PROBLEMS[*index].id),
+            Page::Answered(index, right) => format!(
+                "the practice problem {} answered {}",
+                crate::practice::PROBLEMS[*index].id,
+                if *right { "rightly" } else { "wrongly" }
+            ),
+            Page::Opening(tenths) => format!("the opening at {:.1} s", *tenths as f32 / 10.0),
+            Page::Closing(tenths) => format!("the closing at {:.1} s", *tenths as f32 / 10.0),
+            Page::Unsaved => "the question about work that was not saved".to_owned(),
+            Page::Toasts => "what is said at the foot of the window".to_owned(),
         }
     }
 
@@ -1170,14 +1330,60 @@ impl Page {
         let mut stage = Stage::new(
             Args {
                 example: Some(example.to_owned()),
+                // The opening is played where it is what is looked at, and the question
+                // about unsaved work is asked where that is.
+                intro: matches!(self, Page::Opening(_)),
+                ask: matches!(self, Page::Unsaved),
                 ..Args::default()
             },
             size,
         )
         .scaled(scale);
+        if let Page::Opening(tenths) = self {
+            stage.app.intro.held = Some(f64::from(*tenths) / 10.0);
+        }
         stage.watch(0.2);
         let app = &mut stage.app;
         match self {
+            Page::Opening(_) => {}
+            Page::Closing(tenths) => app.outro.held = Some(f64::from(*tenths) / 10.0),
+            Page::Stage(index, step) => {
+                app.apply_open = true;
+                app.apply_showing = crate::apply::Showing::One(*index, *step);
+            }
+            Page::Books(book) => {
+                app.apply_open = true;
+                app.apply_showing = crate::apply::Showing::Books(*book);
+            }
+            Page::Hinted(index) => {
+                app.load_practice(*index);
+                if let Some(session) = &mut app.practice {
+                    session.hint = true;
+                }
+            }
+            Page::Answered(index, right) => {
+                app.load_practice(*index);
+                // The longest a reading gets: three figures, a point and a unit with a prefix.
+                let truth = 0.012_345;
+                if let Some(session) = &mut app.practice {
+                    session.answer = if *right { "12.3 m" } else { "123.4 m" }.to_owned();
+                    session.hint = !*right;
+                    session.stage = crate::practice::Stage::Done {
+                        guess: if *right { truth } else { 10.0 * truth },
+                        truth,
+                        right: *right,
+                    };
+                }
+                app.dark = false;
+            }
+            Page::Unsaved => {
+                app.dirty = true;
+                app.request(crate::shell::Leaving::Example(0));
+            }
+            Page::Toasts => {
+                app.toast("Saved to C:\\Users\\Somebody With A Long Name\\Documents\\Kislap\\a circuit with a long name, second try.kislap", crate::theme::GREEN);
+                app.toast("Could not open C:\\Users\\Somebody With A Long Name\\Documents\\Kislap\\old circuit.kislap: this file is not a circuit of Kislap", crate::theme::RED);
+            }
             Page::Practice(index) => app.load_practice(*index),
             Page::Radio(index, detail) => {
                 app.bench.detail = *detail;
@@ -1198,12 +1404,20 @@ impl Page {
             }
             Page::Antenna => app.antenna = Some(crate::pcbant::Ask::default()),
             Page::Broker => app.open_broker(),
-            Page::Home => app.open_home(),
+            Page::Home => {
+                app.settings.recent = (1..=5).map(|number| std::path::PathBuf::from(format!("C:/circuits/my circuit number {number}.kislap"))).collect();
+                app.open_home();
+            }
             Page::Club => app.open_club(Some("The part \"555 timer\" is for the members of the club.".to_owned())),
             // A menu opens when its name in the bar is pressed. The File menu is at its
             // tallest with five circuits that were opened lately.
-            Page::Examples | Page::File => {
-                let name = if matches!(self, Page::Examples) { "examples" } else { "file" };
+            Page::Examples | Page::File | Page::PracticeMenu | Page::RadioMenu => {
+                let name = match self {
+                    Page::Examples => "examples",
+                    Page::File => "file",
+                    Page::PracticeMenu => "practice-menu",
+                    _ => "radio-menu",
+                };
                 app.settings.recent = (1..=5).map(|number| std::path::PathBuf::from(format!("C:/circuits/my circuit number {number}.kislap"))).collect();
                 let at = app.spot_rect(name).expect("the menu has its name in the bar").center();
                 stage.press(at);
@@ -1223,9 +1437,126 @@ fn look_at_page(page: &Page, size: Vec2, scale: f32) -> Found {
     let frames = stage.watch(if matches!(page, Page::Broker) { 4.5 } else { 0.9 });
     let at = format!("{}, {} by {} at {scale}", page.name(), size.x, size.y);
     let mut found = Found::default();
-    let Some(last) = frames.last() else {
+    let Some(mut last) = frames.last().cloned() else {
         return found;
     };
+    read_page(&mut found, &at, &last, page, size);
+    // What a page holds below what shows of it is read too. The sign that there is more
+    // below is pressed, as somebody who reads the page presses it, until there is no more:
+    // what is not drawn cannot be read, and a page that is looked at only as it opens is
+    // looked at down to the edge of the window and no further.
+    const SCREENS: usize = 400;
+    let mut screens = 1;
+    while let Some(sign) = last.words.iter().find(|words| words.text == "More below" && words.in_sight()).map(|words| words.seen().center()) {
+        if screens == SCREENS {
+            found.faults.push(format!("{at}: after {SCREENS} screens there is still more below"));
+            break;
+        }
+        screens += 1;
+        // With `KISLAP_LOOKS_SHOW` set to the name of the view, every press is said.
+        if std::env::var("KISLAP_LOOKS_SHOW").is_ok_and(|view| view == at) {
+            let signs = last.words.iter().filter(|words| words.text == "More below").count();
+            eprintln!("---- {at}: screen {screens}, {signs} sign(s), pressed at {:.0}, {:.0}; what scrolls: {:?}", sign.x, sign.y, last.upright);
+            for words in last.words.iter().filter(|words| (words.clip.center().x - sign.x).abs() < 0.5 * words.clip.width() && words.place == Place::Over) {
+                eprintln!("     {:6.1} {:6.1} to {:6.1} {:6.1}, cut to {:?}: {}", words.ink.left(), words.ink.top(), words.ink.right(), words.ink.bottom(), words.clip, short(&words.text));
+            }
+        }
+        stage.press(sign);
+        let Some(next) = stage.watch(0.45).last().cloned() else {
+            break;
+        };
+        last = next;
+        read_page(&mut found, &format!("{at}, screen {screens}"), &last, page, size);
+    }
+    // What scrolls without such a sign is turned with the wheel of the mouse, most of a
+    // screen at a time, until it stands still, and read at every stop. The panel on the
+    // right is such a place: of a problem that was answered, what is under the answer
+    // was below the edge of the window and was never read, and a row of three buttons
+    // there ran out of the panel. The list of parts on the left is the same on every
+    // page, and is read to its foot with every circuit ([`look_at_circuit`]).
+    let parts = stage.app.spot_rect("palette");
+    let views: Vec<Rect> = last
+        .upright
+        .iter()
+        .copied()
+        .filter(|view| view.height() > 60.0 && !parts.is_some_and(|parts| parts.expand(2.0).contains_rect(*view)))
+        .collect();
+    let mut turns = 0;
+    for view in views {
+        for _ in 0..SCREENS {
+            let before = tops_in(&last, view);
+            stage.wheel(view.center(), 0.8 * view.height());
+            stage.watch(0.25);
+            let next = stage.point_away();
+            let scrolled = went_up(&before, &tops_in(&next, view));
+            last = next;
+            if !scrolled {
+                break;
+            }
+            turns += 1;
+            read_page(&mut found, &format!("{at}, after {turns} turn(s) of the wheel"), &last, page, size);
+        }
+    }
+    found.note(format!("{screens} screen(s) of it read, and {turns} more by the wheel"), &at);
+    found
+}
+
+/// Where each line stands that is written in what scrolls in `view`: the line without
+/// its numbers, and its top.
+#[cfg(test)]
+fn tops_in(seen: &Seen, view: Rect) -> Vec<(String, f32)> {
+    seen.words
+        .iter()
+        .filter(|words| view.expand(2.0).contains_rect(words.clip) && words.in_sight())
+        .map(|words| (plain(&words.text), words.laid.top()))
+        .collect()
+}
+
+/// Whether what is written went up between two looks: whether what it is written in was
+/// scrolled down. The lines that are in both are asked, and most of them have to agree: a
+/// reading that changes, or a line that is added, is not a scroll.
+#[cfg(test)]
+fn went_up(before: &[(String, f32)], after: &[(String, f32)]) -> bool {
+    let mut up = 0;
+    let mut same = 0;
+    for (text, top) in before {
+        // The nearest line with the same words: a page may say the same thing twice.
+        let Some(now) = after.iter().filter(|(other, _)| other == text).map(|(_, now)| *now).min_by(|a, b| (a - top).abs().total_cmp(&(b - top).abs())) else {
+            continue;
+        };
+        if now < top - 4.0 {
+            up += 1;
+        } else if (now - top).abs() <= 4.0 {
+            same += 1;
+        }
+    }
+    // Everything went out of sight at once: a screenful of other lines came.
+    let all_new = !before.is_empty() && !after.is_empty() && before.iter().all(|(text, _)| !after.iter().any(|(other, _)| other == text));
+    up > same || all_new
+}
+
+/// What is wrong with one frame of a page.
+#[cfg(test)]
+fn read_page(found: &mut Found, at: &str, last: &Seen, page: &Page, size: Vec2) {
+    // With `KISLAP_LOOKS_WORDS` set to some words, where those are written is said for
+    // every frame that is read: to see why something is held against a page.
+    if let Ok(wanted) = std::env::var("KISLAP_LOOKS_WORDS") {
+        for words in last.words.iter().filter(|words| words.text.contains(&wanted)) {
+            eprintln!(
+                "---- {at}: \"{}\" in {:?}: ink from {:.1}, {:.1} to {:.1}, {:.1}; cut to {:.1}, {:.1} to {:.1}, {:.1}",
+                short(&words.text),
+                words.place,
+                words.ink.left(),
+                words.ink.top(),
+                words.ink.right(),
+                words.ink.bottom(),
+                words.clip.left(),
+                words.clip.top(),
+                words.clip.right(),
+                words.clip.bottom()
+            );
+        }
+    }
     for words in cut(last) {
         found.faults.push(format!(
             "{at}: cut off in {:?}: \"{}\" runs from {:.0} to {:.0}, and is seen from {:.0} to {:.0}",
@@ -1235,6 +1566,17 @@ fn look_at_page(page: &Page, size: Vec2, scale: f32) -> Found {
             words.ink.right(),
             words.clip.left(),
             words.clip.right()
+        ));
+    }
+    for (words, edge) in cut_short(last) {
+        found.faults.push(format!(
+            "{at}: cut off {edge} in {:?}: \"{}\" runs from {:.0} down to {:.0}, and is seen from {:.0} to {:.0}",
+            words.place,
+            short(&words.text),
+            words.ink.top(),
+            words.ink.bottom(),
+            words.clip.top(),
+            words.clip.bottom()
         ));
     }
     // The chart of the radio bench is a drawing that is all in sight, not a sheet that is
@@ -1269,10 +1611,9 @@ fn look_at_page(page: &Page, size: Vec2, scale: f32) -> Found {
             found.faults.push(format!("{at}: \"{}\" is drawn past the edge of the window", short(&words.text)));
         }
         if words.elided && words.in_sight() && words.place != Place::Canvas {
-            found.note(format!("cut short with an ellipsis in {:?}: \"{}\"", words.place, short(&words.text)), &at);
+            found.note(format!("cut short with an ellipsis in {:?}: \"{}\"", words.place, short(&words.text)), at);
         }
     }
-    found
 }
 
 /// Runs `look` on each of `things`, several at a time, and gathers what was found.
@@ -1298,6 +1639,452 @@ fn look_at_each<T: Sync>(things: &[T], look: impl Fn(&T) -> Found + Sync) -> Fou
     all.into_inner().unwrap()
 }
 
+/// Something in the window that takes a press.
+#[cfg(test)]
+#[derive(Clone, Debug)]
+struct Pressable {
+    id: egui::Id,
+    /// Where it takes a press: as much of that as is in the window.
+    at: Rect,
+    /// The layer it is in: the bench, a page, a window, a menu.
+    layer: egui::LayerId,
+}
+
+#[cfg(test)]
+impl Stage {
+    /// Everything of the frame just drawn that takes a press and that the Tab key goes
+    /// to: buttons, cards, fields, the names of menus, from the top of the window down. A
+    /// line of text takes presses too, since it can be selected with the mouse, and is
+    /// not one of them.
+    fn pressables(&self) -> Vec<Pressable> {
+        let screen = Rect::from_min_size(Pos2::ZERO, self.size);
+        let mut found = self.ctx.viewport(|viewport| {
+            let mut found = Vec::new();
+            for (layer, widgets) in viewport.prev_pass.widgets.layers() {
+                for widget in widgets {
+                    let at = widget.interact_rect.intersect(screen);
+                    if widget.enabled && widget.sense.senses_click() && widget.sense.is_focusable() && at.width() >= 4.0 && at.height() >= 4.0 {
+                        found.push(Pressable { id: widget.id, at, layer: *layer });
+                    }
+                }
+            }
+            found
+        });
+        found.sort_by(|a, b| (a.at.top(), a.at.left(), a.id.value()).partial_cmp(&(b.at.top(), b.at.left(), b.id.value())).unwrap());
+        found
+    }
+
+    /// Whether something to press is on top where it is: not under a page, a window or a
+    /// menu that has been laid over it.
+    fn on_top(&self, target: &Pressable) -> bool {
+        self.ctx.layer_id_at(target.at.center()).is_none_or(|top| top == target.layer)
+    }
+
+    /// Everything at a point that the mouse can do something to, from the back to the
+    /// front, for a report: what it takes, where it is, and whether the pointer is on it
+    /// as egui has it.
+    fn under(&self, at: Pos2) -> Vec<String> {
+        let hovered = self.hovered();
+        self.ctx.viewport(|viewport| {
+            let mut found = Vec::new();
+            for (layer, widgets) in viewport.prev_pass.widgets.layers() {
+                for (order, widget) in widgets.iter().enumerate() {
+                    if !widget.interact_rect.contains(at) || !(widget.sense.senses_click() || widget.sense.senses_drag()) {
+                        continue;
+                    }
+                    let rect = widget.interact_rect;
+                    found.push(format!(
+                        "{} {order}: {}{}{}{} from {:.0}, {:.0} to {:.0}, {:.0}{}",
+                        layer.short_debug_format(),
+                        if widget.sense.senses_click() { "press " } else { "" },
+                        if widget.sense.senses_drag() { "drag " } else { "" },
+                        if widget.sense.is_focusable() { "keys " } else { "" },
+                        if widget.enabled { "" } else { "(off) " },
+                        rect.left(),
+                        rect.top(),
+                        rect.right(),
+                        rect.bottom(),
+                        if hovered.contains(&widget.id) { ", pointed at" } else { "" }
+                    ));
+                }
+            }
+            found
+        })
+    }
+
+    /// Moves the pointer to a point, without pressing, and draws a frame.
+    fn point_at(&mut self, at: Pos2) -> Seen {
+        self.events = vec![egui::Event::PointerMoved(at)];
+        self.draw()
+    }
+
+    /// Turns the wheel of the mouse with the pointer at a point: what scrolls there goes
+    /// down by so many points, over the next few frames.
+    fn wheel(&mut self, at: Pos2, down: f32) {
+        self.events = vec![
+            egui::Event::PointerMoved(at),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -down),
+                modifiers: egui::Modifiers::default(),
+            },
+        ];
+        self.draw();
+    }
+
+    /// Takes the pointer out of the window.
+    fn point_away(&mut self) -> Seen {
+        self.events = vec![egui::Event::PointerGone];
+        self.draw()
+    }
+
+    /// What the pointer is on, as egui has it: the things that would take a press or a
+    /// drag where it is now.
+    fn hovered(&self) -> Vec<egui::Id> {
+        self.ctx.interaction_snapshot(|snapshot| snapshot.hovered.iter().copied().collect())
+    }
+
+    /// A line of text that lies behind something to press and takes its press at one
+    /// point of it (so much of its width and of its height from its upper left corner):
+    /// that point, and where the line is. Of two things under the pointer egui gives the
+    /// press to the one behind when that is thin, and less than half as thick as the one
+    /// in front (it finds the handle at the edge of a window that way). A line of text
+    /// can be selected with the mouse, so it takes presses, and it is thin.
+    ///
+    /// What is on the screen moves while this is asked: a card arrives when a board has
+    /// asked for the internet, a line is added when a part warms up. So the thing is
+    /// looked for where it is now, and asked about again if it moved while the pointer
+    /// was on its way.
+    fn taken_by_a_line_behind(&mut self, target: &Pressable, share: (f32, f32)) -> Option<(Pos2, Rect)> {
+        let now = |stage: &Stage| stage.pressables().into_iter().find(|other| other.id == target.id);
+        for _ in 0..3 {
+            let here = now(self)?;
+            let at = here.at.min + egui::vec2(share.0 * here.at.width(), share.1 * here.at.height());
+            self.point_at(at);
+            let hovered = self.hovered();
+            let stood = now(self).is_some_and(|after| (after.at.min - here.at.min).length() < 0.5 && (after.at.max - here.at.max).length() < 0.5);
+            if !stood {
+                continue;
+            }
+            if hovered.contains(&target.id) {
+                return None;
+            }
+            if std::env::var("KISLAP_LOOKS_SHOW").is_ok() {
+                eprintln!("---- at {:.0}, {:.0} the pointer is not on what is there to press; under it, from the back:", at.x, at.y);
+                for line in self.under(at) {
+                    eprintln!("     {line}");
+                }
+            }
+            return self.ctx.viewport(|viewport| {
+                let widgets = &viewport.prev_pass.widgets;
+                let (layer, order) = widgets.order(target.id)?;
+                hovered.iter().find_map(|id| {
+                    let (other_layer, other_order) = widgets.order(*id)?;
+                    let other = widgets.get(*id)?;
+                    (other_layer == layer && other_order < order && other.sense.senses_click() && !other.sense.is_focusable()).then_some((at, other.interact_rect))
+                })
+            });
+        }
+        None
+    }
+
+    /// What something to press is called, for a report: the name a script knows it by, or
+    /// what is written on it, or where it is.
+    fn called(&self, seen: &Seen, target: &Pressable) -> String {
+        let spot = self
+            .app
+            .spots_now()
+            .into_iter()
+            .filter(|(_, rect)| rect.expand(3.0).contains_rect(target.at) && rect.area() <= 4.0 * target.at.area().max(1.0))
+            .min_by(|a, b| a.1.area().total_cmp(&b.1.area()))
+            .map(|(name, _)| name);
+        let written: Vec<String> = seen
+            .words
+            .iter()
+            .filter(|words| words.in_sight() && target.at.contains(words.seen().center()))
+            .map(|words| short(&plain(&words.text)))
+            .take(2)
+            .collect();
+        match (spot, written.is_empty()) {
+            (Some(spot), true) => format!("`{spot}`"),
+            (Some(spot), false) => format!("`{spot}` (\"{}\")", written.join(" / ")),
+            (None, false) => format!("\"{}\"", written.join(" / ")),
+            (None, true) => {
+                // Neither a name nor words of its own: what is written nearest to it.
+                let middle = target.at.center();
+                let near = seen
+                    .words
+                    .iter()
+                    .filter(|words| words.in_sight() && words.seen().distance_to_pos(middle) <= 90.0)
+                    .min_by(|a, b| a.seen().distance_to_pos(middle).total_cmp(&b.seen().distance_to_pos(middle)));
+                match near {
+                    Some(words) => format!("what is at {:.0}, {:.0}, by \"{}\"", middle.x, middle.y, short(&plain(&words.text))),
+                    None => format!("what is at {:.0}, {:.0}", middle.x, middle.y),
+                }
+            }
+        }
+    }
+}
+
+/// What the tag that names what a lesson has its light on lies on: words, or something
+/// to press. It is there to say what is lit, and may hide none of it; nor may it lie on
+/// what is written beside the light, half covered.
+#[cfg(test)]
+fn under_the_tag(stage: &Stage, seen: &Seen) -> Vec<String> {
+    let Some((tag, says)) = stage.app.tour_tag() else {
+        return Vec::new();
+    };
+    let on = |other: Rect| {
+        let both = tag.intersect(other);
+        both.width() > 1.5 && both.height() > 1.5
+    };
+    let mut found = Vec::new();
+    for words in seen.words.iter().chain(&seen.buried) {
+        if words.text != says && words.in_sight() && on(words.seen()) {
+            found.push(format!("the name of what is lit, \"{says}\", lies on \"{}\"", short(&words.text)));
+        }
+    }
+    // A button, a tile, a box to write in: not the tall things that take a press anywhere
+    // on them, as the canvas does. A sliver of its edge under the tag is no harm.
+    for target in stage.pressables() {
+        if target.at.height() <= 80.0 && target.at.width() > 12.0 && target.at.height() > 12.0 && on(target.at.shrink(5.0)) && stage.on_top(&target) {
+            found.push(format!("the name of what is lit, \"{says}\", lies on {}, which is there to press", stage.called(seen, &target)));
+        }
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// A place the application can be in, to press everything there.
+#[cfg(test)]
+#[derive(Clone, Debug)]
+enum Scene {
+    /// A circuit on the bench with nothing selected: the bars, the parts, the scope.
+    Bench(&'static str),
+    /// A part of a circuit, selected: what its panel on the right has to press.
+    Part(&'static str, String),
+    /// A page, a window or a menu.
+    Page(Page),
+}
+
+#[cfg(test)]
+impl Scene {
+    /// Every place there is: the bench, the panel of one part of every kind there is in
+    /// the circuits that come with Kislap, and every page.
+    fn all() -> Vec<Scene> {
+        let mut scenes = vec![Scene::Bench("led"), Scene::Bench("blinker"), Scene::Bench("esp-blink")];
+        let mut kinds: Vec<String> = Vec::new();
+        for example in crate::examples::EXAMPLES {
+            let doc = (example.build)();
+            for part in &doc.parts {
+                // A unit is a kind by its number; everything else by what it is.
+                let kind = match &part.kind {
+                    crate::doc::PartKind::Unit { number, .. } => format!("unit {number}"),
+                    other => other.title().to_owned(),
+                };
+                if !kinds.contains(&kind) {
+                    kinds.push(kind);
+                    scenes.push(Scene::Part(example.id, part.name.clone()));
+                }
+            }
+        }
+        // Every page; of the pages there are a great many of, those that differ in what
+        // they have to press: the first stage of every application and every stage of the
+        // first, one problem with its hint and one that was answered each way, and the
+        // opening at one moment of it.
+        let worth = |page: &Page| match page {
+            Page::Stage(index, stage) => *stage == 0 || *index == 0,
+            Page::Hinted(index) | Page::Answered(index, _) => *index == 0,
+            Page::Opening(tenths) => *tenths == 30,
+            Page::Closing(_) | Page::Toasts => false,
+            _ => true,
+        };
+        scenes.extend(Page::all().into_iter().filter(worth).map(Scene::Page));
+        scenes
+    }
+
+    fn name(&self) -> String {
+        match self {
+            Scene::Bench(id) => format!("the bench with {id}"),
+            Scene::Part(id, part) => format!("the panel of {part} in {id}"),
+            Scene::Page(page) => page.name(),
+        }
+    }
+
+    /// The window it is opened in: tall enough for everything on it to be in sight, since
+    /// what is scrolled out of sight is not drawn and cannot be pressed.
+    fn size(&self) -> Vec2 {
+        match self {
+            Scene::Page(Page::Watch) => long(),
+            Scene::Page(Page::Examples | Page::File | Page::PracticeMenu | Page::RadioMenu) => Vec2::new(1280.0, 1100.0),
+            _ => TALL,
+        }
+    }
+
+    fn open(&self) -> Stage {
+        let example = |id: &str| {
+            Stage::new(
+                Args {
+                    example: Some(id.to_owned()),
+                    ..Args::default()
+                },
+                self.size(),
+            )
+        };
+        let mut stage = match self {
+            Scene::Bench(id) => example(id),
+            Scene::Part(id, name) => {
+                let mut stage = example(id);
+                stage.watch(0.1);
+                let part = stage.app.doc.parts.iter().find(|part| &part.name == name).map(|part| part.id).expect("the part is in its circuit");
+                stage.app.editor.sel_parts = vec![part];
+                stage
+            }
+            Scene::Page(page) => page.open(self.size(), 1.0),
+        };
+        // What moves in when it opens has arrived.
+        stage.watch(if matches!(self, Scene::Page(Page::Broker)) { 4.0 } else { 0.5 });
+        stage
+    }
+
+    /// The part of the window whose things are pressed: for the panel of a part, the panel.
+    fn within(&self, stage: &Stage) -> Option<Rect> {
+        match self {
+            Scene::Part(..) => stage.app.spot_rect("inspector"),
+            _ => None,
+        }
+    }
+}
+
+/// What a place looks like, to tell whether a press changed anything: what there is to
+/// press, and what is written, without its numbers and without what Kisla says in her
+/// room, which changes by itself.
+#[cfg(test)]
+fn face(stage: &Stage, seen: &Seen) -> (Vec<u64>, Vec<String>) {
+    let mut ids: Vec<u64> = stage.pressables().iter().map(|target| target.id.value()).collect();
+    ids.sort_unstable();
+    // A figure alone is a reading: the time of the circuit goes on whatever is pressed,
+    // and is "# ms" in one look and "# s" in the next.
+    let mut words: Vec<String> = seen
+        .words
+        .iter()
+        .filter(|words| !matches!(words.place, Place::Lab | Place::Canvas | Place::Scope))
+        .map(|words| plain(&words.text))
+        .filter(|line| !only_a_figure(line))
+        .collect();
+    words.sort();
+    (ids, words)
+}
+
+/// What the last panic said, when a press broke the application.
+#[cfg(test)]
+static BROKE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Everything there is to press in one place, pressed: one thing after another, each in
+/// the place as it opens. Three things are held against it. A press that breaks the
+/// application. Something that cannot be pressed where it is drawn, because a line of
+/// text behind it takes the press. And what a press brings up, looked at as every page
+/// is: nothing cut off, nothing over anything else.
+#[cfg(test)]
+fn press_everything(scene: &Scene) -> Found {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    let name = scene.name();
+    let size = scene.size();
+    let mut found = Found::default();
+    let mut stage = scene.open();
+    let mut seen = stage.point_away();
+    let region = scene.within(&stage);
+    let targets: Vec<Pressable> = stage.pressables().into_iter().filter(|target| region.is_none_or(|region| region.contains(target.at.center()))).collect();
+    let labels: Vec<String> = targets.iter().map(|target| stage.called(&seen, target)).collect();
+    // First, with nothing pressed: can each be reached where it is drawn?
+    for (target, label) in targets.iter().zip(&labels) {
+        let small = target.at.width().min(target.at.height()) < 12.0;
+        let points: &[(f32, f32)] = if small { &[(0.5, 0.5)] } else { &[(0.5, 0.5), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] };
+        for share in points {
+            if let Some((at, line)) = stage.taken_by_a_line_behind(target, *share) {
+                found.faults.push(format!(
+                    "{name}: {label} cannot be pressed at {:.0}, {:.0}: the line of text behind it, from {:.0}, {:.0} to {:.0}, {:.0}, takes the press",
+                    at.x,
+                    at.y,
+                    line.left(),
+                    line.top(),
+                    line.right(),
+                    line.bottom()
+                ));
+                break;
+            }
+        }
+    }
+    seen = stage.point_away();
+    let untouched = face(&stage, &seen);
+    let mut pressed = 0;
+    let mut changed = 0;
+    let mut began = 0;
+    for (target, label) in targets.iter().zip(&labels) {
+        // Where it is now: it may have moved a little since the place was opened.
+        let Some(here) = stage.pressables().into_iter().find(|other| other.id == target.id) else {
+            found.note(format!("{name}: {label} was gone when its turn came"), &name);
+            continue;
+        };
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            stage.press(here.at.center());
+            stage.draw();
+            stage.point_away()
+        }));
+        pressed += 1;
+        let after = match outcome {
+            Ok(after) => after,
+            Err(_) => {
+                let said = BROKE.lock().unwrap().take().unwrap_or_else(|| "it did not say why".to_owned());
+                found.faults.push(format!("{name}: a press on {label} breaks the application: {said}"));
+                stage = scene.open();
+                stage.point_away();
+                continue;
+            }
+        };
+        let now = face(&stage, &after);
+        if now == untouched {
+            continue;
+        }
+        // With `KISLAP_LOOKS_SHOW` set to the name of the place, what a press changed is said.
+        if std::env::var("KISLAP_LOOKS_SHOW").is_ok_and(|view| view == name) {
+            let came: Vec<&String> = now.1.iter().filter(|words| !untouched.1.contains(words)).take(6).collect();
+            let went: Vec<&String> = untouched.1.iter().filter(|words| !now.1.contains(words)).take(6).collect();
+            eprintln!("---- {name}: after {label}: {} things to press where there were {}; came {came:?}; went {went:?}", now.0.len(), untouched.0.len());
+        }
+        changed += 1;
+        // A press that begins a lesson: the lesson is not looked at here, in the middle of
+        // what it is writing. Every lesson is played to its end and read step by step by
+        // the looks of the lessons; here it is enough that it began and broke nothing.
+        if stage.app.tour.is_some() || stage.app.tour_wanted.is_some() {
+            began += 1;
+            stage = scene.open();
+            stage.point_away();
+            continue;
+        }
+        // Something came of it: it is given a moment to arrive, and looked at.
+        let looked = catch_unwind(AssertUnwindSafe(|| stage.watch(0.35).last().cloned()));
+        match looked {
+            Ok(Some(last)) => {
+                let mut here = Found::default();
+                read_page(&mut here, &format!("{name}, after a press on {label}"), &last, &Page::About, size);
+                found.add(here);
+            }
+            Ok(None) => {}
+            Err(_) => {
+                let said = BROKE.lock().unwrap().take().unwrap_or_else(|| "it did not say why".to_owned());
+                found.faults.push(format!("{name}: a press on {label} breaks the application a moment later: {said}"));
+            }
+        }
+        // The next is pressed in the place as it opens, not in what this press made of it.
+        stage = scene.open();
+        stage.point_away();
+    }
+    found.note(format!("{pressed} things pressed, {changed} of them changed what is on the screen, {began} of those began a lesson"), &name);
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1308,8 +2095,10 @@ mod tests {
         Seen {
             at,
             sideways: Vec::new(),
+            upright: Vec::new(),
             ends: Vec::new(),
             covers: Vec::new(),
+            buried: Vec::new(),
             words: lines
                 .iter()
                 .map(|(text, top)| {
@@ -1367,6 +2156,81 @@ mod tests {
         let found = jumps(&frames, Place::Panel);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].text, THE_END);
+    }
+
+    /// What the oscilloscope says of a signal is what the signal is, also in the moment
+    /// after something else in the circuit was changed. The generator of the rectifier
+    /// gives a sine before the switch is closed and after it; closing the switch may not
+    /// make the scope call it a triangle for a moment, as it did: what it measures then
+    /// holds a little of the circuit as it was and a little of it as it is.
+    #[test]
+    fn the_scope_keeps_calling_a_sine_a_sine() {
+        let mut stage = Stage::new(
+            Args {
+                example: Some("rectifier".to_owned()),
+                ..Args::default()
+            },
+            WINDOW,
+        );
+        // What it says a signal is: one of the sentences that name a kind of signal.
+        // While it waits for enough of the signal it names none, and that is no fault.
+        let kinds = ["A sine wave", "A square wave", "A pulse train", "A triangle wave", "A sawtooth", "A repeating signal", "Steady DC", "DC with ripple", "A signal too fast", "A radio signal"];
+        let said = |seen: &Seen| {
+            seen.words
+                .iter()
+                .filter(|words| words.place == Place::Scope)
+                .map(|words| words.text.clone())
+                .find(|text| kinds.iter().any(|kind| text.starts_with(kind)))
+        };
+        // It has found the sine before anything is done: on a slow computer that takes a
+        // while, and is waited for.
+        let waiting = Instant::now();
+        let mut first = String::new();
+        while waiting.elapsed() < Duration::from_secs(12) {
+            first = stage.watch(0.25).last().and_then(said).unwrap_or_default();
+            if first.starts_with("A sine wave") && waiting.elapsed() > Duration::from_secs(2) {
+                break;
+            }
+        }
+        assert!(first.starts_with("A sine wave"), "before the switch is closed the scope says: {first:?}");
+        // Three changes one after another, as the lesson that designs a supply makes them:
+        // two values, and the switch.
+        let set = |name: &str, value: &str| crate::script::Command::Set(name.to_owned(), value.to_owned());
+        stage.app.script.push([set("R1", "470"), set("C1", "470u"), set("SW1", "1")]);
+        let began = Instant::now();
+        let mut heard: Vec<(f64, String)> = Vec::new();
+        while began.elapsed() < Duration::from_secs(4) {
+            let seen = stage.draw();
+            if let Some(text) = said(&seen) {
+                let kind = kinds.iter().find(|kind| text.starts_with(*kind)).map(|kind| (*kind).to_owned()).unwrap_or_default();
+                if heard.last().is_none_or(|(_, last)| *last != kind) {
+                    heard.push((began.elapsed().as_secs_f64(), kind));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        let wrong: Vec<String> = heard.iter().filter(|(_, kind)| !kind.starts_with("A sine wave")).map(|(at, kind)| format!("{at:.2} s: {kind}")).collect();
+        assert!(wrong.is_empty(), "after the switch was closed the scope said, of the same sine: {wrong:?}; all it said: {heard:?}");
+    }
+
+    /// What scrolls is told from what only changes: lines that all went up were scrolled,
+    /// a reading that changed or a line that was added was not.
+    #[test]
+    fn a_scroll_is_told_from_a_change() {
+        let line = |text: &str, top: f32| (text.to_owned(), top);
+        let before = vec![line("The parts", 100.0), line("It is warm.", 120.0), line("About # °C", 140.0)];
+        // Everything went up by a screen: scrolled.
+        let scrolled = vec![line("It is warm.", 20.0), line("About # °C", 40.0), line("Rated to # °C", 60.0)];
+        assert!(went_up(&before, &scrolled));
+        // Nothing moved, a line was added under the others: not scrolled.
+        let grown = vec![line("The parts", 100.0), line("It is warm.", 120.0), line("About # °C", 140.0), line("Rated to # °C", 160.0)];
+        assert!(!went_up(&before, &grown));
+        // Nothing left of what was there: a whole screen further down.
+        let further = vec![line("Its legs", 100.0), line("Anode", 120.0)];
+        assert!(went_up(&before, &further));
+        // Nothing there before and nothing after: nothing to turn.
+        assert!(!went_up(&[], &[]));
+        assert!(!went_up(&before, &before));
     }
 
     #[test]
@@ -1477,8 +2341,10 @@ mod tests {
                 let bars = Seen {
                     at: last.at,
                     sideways: Vec::new(),
+                    upright: Vec::new(),
                     ends: Vec::new(),
                     covers: Vec::new(),
+                    buried: Vec::new(),
                     words: last.words.iter().filter(|words| words.place == Place::Bars).cloned().collect(),
                 };
                 assert!(!bars.words.is_empty(), "{what}: nothing is written in the bars");
@@ -1592,6 +2458,75 @@ mod tests {
         }
     }
 
+    /// Everything there is to press, pressed: on the bench, in the panel of every kind of
+    /// part, on every page, in every window and menu. See [`press_everything`] for what is
+    /// held against it. It keeps the whole run to itself (nothing outside the application
+    /// is started or asked while it runs), so it is asked for by name, as
+    /// `tools/check.ps1` does. With `KISLAP_LOOKS=WORDS` it is the places with those
+    /// words in their names only.
+    #[test]
+    #[ignore = "presses everything there is to press: some minutes, and the run is its own"]
+    fn nothing_breaks_when_anything_is_pressed() {
+        crate::outside::keep_hands_off();
+        // What a panic says is kept, to be said with the press that caused it.
+        let before = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            *BROKE.lock().unwrap() = Some(info.to_string().replace('\n', " "));
+            before(info);
+        }));
+        let only = std::env::var("KISLAP_LOOKS").ok().filter(|only| only != "all");
+        let scenes: Vec<Scene> = Scene::all().into_iter().filter(|scene| only.as_deref().is_none_or(|only| scene.name().contains(only))).collect();
+        let began = Instant::now();
+        let found = look_at_each(&scenes, press_everything);
+        eprintln!(
+            "{} places, everything in them pressed, in {:.0} s; {} times something outside the application was asked for, and refused",
+            scenes.len(),
+            began.elapsed().as_secs_f64(),
+            crate::outside::refused()
+        );
+        for note in found.notes() {
+            eprintln!("worth a look: {note}");
+        }
+        let faults = found.faults();
+        assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
+    }
+
+    /// The lessons once more, one after another in the same application, as somebody
+    /// watches them who presses "the next lesson" each time, and as a run that takes
+    /// pictures plays them (`kislap --audit`): what one lesson leaves behind (a panel that
+    /// is scrolled, a part in hand, a window) may not spoil the next. With
+    /// `KISLAP_LOOKS=FIRST,SECOND` it is those lessons, in that order.
+    #[test]
+    #[ignore = "plays every lesson in a row: some minutes"]
+    fn no_lesson_is_spoilt_by_the_one_before_it() {
+        let only = std::env::var("KISLAP_LOOKS").ok().filter(|only| only != "all");
+        let lessons: Vec<usize> = match &only {
+            Some(names) => names.split(',').filter_map(|name| crate::tour::lesson(name.trim())).collect(),
+            None => (0..crate::tour::TOURS.len()).collect(),
+        };
+        let began = Instant::now();
+        // One application for all of them, so it can have the graphics card to itself:
+        // here the 3D view and the thermal view of a lesson are drawn and read, where the
+        // lessons that are played side by side show a sentence in their place.
+        let mut stage = Stage::new(Args::default(), WINDOW);
+        let with_card = graphics().is_some();
+        if with_card {
+            stage.app.render_state = graphics();
+        }
+        eprintln!("the 3D views of the lessons are {}", if with_card { "drawn" } else { "not drawn: there is no graphics card here" });
+        stage.watch(0.2);
+        let mut faults = Vec::new();
+        for index in &lessons {
+            let found = look_at_lesson_on(&mut stage, *index);
+            faults.extend(found.faults());
+            // The lesson is over: it is put away, as the cross on its bar does.
+            stage.app.stop_tour(false);
+            stage.draw();
+        }
+        eprintln!("{} lessons played in a row in {:.0} s", lessons.len(), began.elapsed().as_secs_f64());
+        assert!(faults.is_empty(), "{} faults of the look:\n{}", faults.len(), faults.join("\n"));
+    }
+
     /// Every lesson, played and read step by step. There are more than a hundred of them
     /// and it takes some minutes, so it is asked for by name:
     /// `cargo test --release -p kislap-app looks -- --ignored`. With `KISLAP_LOOKS=NAME`
@@ -1642,10 +2577,35 @@ mod tests {
     fn nothing_is_cut_off_on_any_page() {
         // The window a scripted run opens, the smallest there is, and what a screen of
         // 1920 by 1080 dots holds when Windows is set to 125 and to 150 per cent.
+        // With `KISLAP_LOOKS_PAGE` it is the pages with that in their names only.
+        let only = std::env::var("KISLAP_LOOKS_PAGE").ok();
         let mut views = Vec::new();
         for page in Page::all() {
-            for (size, scale) in [(WINDOW, 1.0), (SMALLEST, 1.0), (Vec2::new(1536.0, 864.0), 1.25), (Vec2::new(1280.0, 720.0), 1.5)] {
-                views.push((page.clone(), size, scale));
+            if only.as_deref().is_some_and(|only| !page.name().contains(only)) {
+                continue;
+            }
+            // There are a great many of some pages (a stage of an application, a problem
+            // that was answered): those are looked at in the window a run opens, in the
+            // smallest, and on a screen set to 150 per cent.
+            let many = matches!(page, Page::Stage(..) | Page::Hinted(_) | Page::Answered(..) | Page::Opening(_) | Page::Closing(_));
+            let sizes: &[(Vec2, f32)] = if matches!(page, Page::Hinted(_) | Page::Answered(..)) {
+                // And once in a window so tall that all of the panel shows at once.
+                &[(WINDOW, 1.0), (SMALLEST, 1.0), (Vec2::new(1280.0, 720.0), 1.5), (TALL, 1.0)]
+            } else if many {
+                &[(WINDOW, 1.0), (SMALLEST, 1.0), (Vec2::new(1280.0, 720.0), 1.5)]
+            } else {
+                &[(WINDOW, 1.0), (SMALLEST, 1.0), (Vec2::new(1536.0, 864.0), 1.25), (Vec2::new(1280.0, 720.0), 1.5)]
+            };
+            for (size, scale) in sizes {
+                views.push((page.clone(), *size, *scale));
+            }
+            if many {
+                continue;
+            }
+            // And in a window as tall as the longest page, so that all of every page is
+            // drawn and read, and not only what shows of it as it opens.
+            for (wide, scale) in [(1280.0, 1.0), (1536.0, 1.25), (1280.0, 1.5)] {
+                views.push((page.clone(), Vec2::new(wide, long().y), scale));
             }
         }
         let found = look_at_each(&views, |(page, size, scale)| look_at_page(page, *size, *scale));
@@ -1671,7 +2631,7 @@ mod tests {
         }
         let mut views = Vec::new();
         for page in Page::of_a_guest() {
-            for (size, scale) in [(WINDOW, 1.0), (SMALLEST, 1.0), (Vec2::new(1536.0, 864.0), 1.25), (Vec2::new(1280.0, 720.0), 1.5)] {
+            for (size, scale) in [(WINDOW, 1.0), (SMALLEST, 1.0), (Vec2::new(1536.0, 864.0), 1.25), (Vec2::new(1280.0, 720.0), 1.5), (long(), 1.0)] {
                 views.push((page.clone(), size, scale));
             }
         }

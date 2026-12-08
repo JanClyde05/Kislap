@@ -75,7 +75,7 @@ What is in it:
 - Practice problems that are worked out by hand first, then checked by the circuit
 - A radio bench with a Smith chart: match an antenna with one press, or by your own hand
 - A PCB antenna worked out, drawn to scale, and saved as a footprint for KiCad
-- More than a hundred lessons, with drawings and a voice, and ten real things to design, with the chapters of Boylestad, Frenzel and Tomasi that each one uses
+- More than a hundred lessons, with drawings and a voice, and real things to design, with the chapters of Boylestad, Frenzel and Tomasi that each one uses
 
 Download it for Windows, free: {site}
 

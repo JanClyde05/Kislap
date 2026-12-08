@@ -3098,6 +3098,7 @@ fn readings_panel(ui: &mut Ui, bench: &mut Bench, clock: f64) {
         .id_salt("bench readings")
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            crate::scroll::inside(ui);
             ui.set_max_width(ui.available_width() - 10.0);
             ui.spacing_mut().item_spacing.y = 4.0;
             // What the left side set up is answered here, under its own heading.
@@ -3623,7 +3624,7 @@ impl App {
     /// The Radio menu in the top bar: the bench, and the lessons to start on it.
     pub(crate) fn radio_menu(&mut self, ui: &mut Ui) {
         let mut open = None;
-        ui.menu_button(RichText::new("Radio").font(theme::medium(12.5)), |ui| {
+        let name = ui.menu_button(RichText::new("Radio").font(theme::medium(12.5)), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.set_min_width(318.0);
             ui.add_space(4.0);
@@ -3673,6 +3674,7 @@ impl App {
         })
         .response
         .on_hover_text("The radio bench: antennas, matching, the Smith chart and how far a link reaches");
+        self.spot("radio-menu", name.rect);
         if let Some(lesson) = open {
             self.open_radio(lesson);
         }

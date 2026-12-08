@@ -82,7 +82,7 @@
  {
   "lesson": "apply",
   "step": 1,
-  "say": "Here are ten things to design: a supply, an amplifier, a light that knows when it is dark, a radio link. Each card says what is asked, and which of the three books it draws on."
+  "say": "Here are real things to design: a supply, an amplifier, a light that knows when it is dark, a radio link. Each card says what is asked, and which of the three books it draws on."
  },
  {
   "lesson": "apply",
@@ -763,6 +763,386 @@
   "lesson": "db",
   "step": 6,
   "say": "On the bench, switch to Everything, and each gain and each loss is listed in decibels, with the total under them."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 0,
+  "say": "A cabinet of electronics must not get hotter than 40 °C: above that, a fan has to start. Three blocks do it. The first turns temperature into a voltage: a thermistor, in a divider with a 10 kΩ resistor, on 5 V."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 1,
+  "say": "The second block is a fixed voltage to compare with: the voltage the first block has at exactly 40 °C. Our work is to find that number."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 2,
+  "say": "And the third decides: a comparator. It looks at the two voltages and says which is higher. Its output is all or nothing, which is what a fan wants."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 3,
+  "say": "So what is the thermistor at 40 °C? Its datasheet gives a number called B: 3950. The formula takes temperatures in kelvins, and 40 °C is 313.15. It comes to 5.3 kΩ: about half of what it is in a cool room."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 4,
+  "say": "In the divider that gives 5 V, times 5.3 over 15.3: 1.73 V. Below that voltage, it is hotter than 40 °C."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 5,
+  "say": "The reference is a second divider. 20 kΩ over 10 kΩ gives 1.67 V, and the fan then starts a little above 41 °C. Close enough, and a trimmer in its place sets it exactly."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 6,
+  "say": "Build the first block, and measure. This circuit is the thermistor and its resistor, in a cool room: the meter reads half the supply."
+ },
+ {
+  "lesson": "design-alarm",
+  "step": 7,
+  "say": "Now warm the thermistor to 40 °C. The meter falls to 1.73 V, as the sum said. A design is a number you worked out, and then saw."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 0,
+  "say": "A sensor gives a signal of only half a volt, and the stage after it needs 5 V to work with. Notes up to 10 kHz must come through, with their shape unchanged."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 1,
+  "say": "The need, in one number: make it ten times larger."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 2,
+  "say": "The block for that is an op-amp with two resistors. We take the inverting kind: the signal comes out upside down, which hardly ever matters, and the gain is simply one resistor over the other."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 3,
+  "say": "Which two resistors? The signal sees R1 as its load, so R1 must not be small: take 10 kΩ. Then R2 is ten times that: 100 kΩ. Both are sold."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 4,
+  "say": "Now check the chip itself. Every op-amp has a gain times bandwidth: 1 MHz for an LM741. Asked for a gain of 10, it follows signals up to a tenth of that."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 5,
+  "say": "1 MHz over 10 is 100 kHz. We need 10 kHz: enough."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 6,
+  "say": "The second check is the slew rate: how fast the output can move at all. An LM741 manages half a volt in a millionth of a second."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 7,
+  "say": "A wave of 5 V is steepest as it crosses zero. The slew rate, over 2 pi times 5 V, gives 15.9 kHz: above that the wave is bent. We need 10 kHz. It holds, but not by much: a TL081 is 26 times faster."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 8,
+  "say": "Build it, and measure. This is the inverting amplifier, now with our two resistors. Yellow is the half volt going in."
+ },
+ {
+  "lesson": "design-amp",
+  "step": 9,
+  "say": "Blue is what comes out: ten times as large, and upside down. Select the op-amp and change its type, or raise the frequency of the generator, and find where the chip gives up."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 0,
+  "say": "A sensor sends a slow voltage down a long wire: it changes a few times a second at most. But the wire passes a motor, and picks up its whine at 1 kHz. The board reads nonsense. The slow signal must come through whole."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 1,
+  "say": "And the whine must be cut to a tenth or less. Slow through, fast held back: that is a low-pass filter. The simplest is one resistor and one capacitor."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 2,
+  "say": "It has one number, its corner frequency: 1, over 2 pi times R times C. Well below the corner a signal passes. Above it the signal shrinks, and ten times above, only a tenth is left."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 3,
+  "say": "So put the corner between the two: at 100 Hz. Choose the resistor first: 10 kΩ. Then the capacitor is 1, over 2 pi times 100 Hz times 10 kΩ. That is 159 nF. The size that is sold is 150."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 4,
+  "say": "With 150 nF the corner is at 106 Hz. Close enough."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 5,
+  "say": "Now the check. At 1 kHz, what is left is 1, over the root of 1 plus the square of 1000 over 106. That is 0.105: about a tenth. A whine of 2 V becomes 0.2 V."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 6,
+  "say": "Build it, and measure. The generator plays the whine: 1 kHz, at 2 V. Yellow is what goes in."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 7,
+  "say": "Blue is what comes out: about a tenth, as the sum said. The filter works on the whine."
+ },
+ {
+  "lesson": "design-filter",
+  "step": 8,
+  "say": "And the slow signal of the sensor, at 10 Hz? The same sum gives 0.996: it passes almost whole. Change the generator to any frequency, and set what the scope shows against what the sum says."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 0,
+  "say": "A gate that opens by itself needs a warning light: one that flashes about once a second, from a 9 V battery, with no chip to program. Two transistors can do that. Each switches the other off in turn."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 1,
+  "say": "What sets the pace is a capacitor at each base, which fills through a resistor. While it fills, one light is on. Then the pair flips over, and the other light takes its turn."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 2,
+  "say": "The need, in numbers: one whole turn a second, so each half lasts half a second. And the formula of this circuit: a half lasts 0.69 times R times C."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 3,
+  "say": "Keep the 47 kΩ resistors, and turn the formula round for the capacitor. Half a second, over 0.69 times 47 kΩ, is 15.4 µF. The size that is sold is 15."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 4,
+  "say": "Work it out again with 15 µF: each half lasts 0.49 seconds. Close enough to half a second: nobody times a warning light."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 5,
+  "say": "One more check. Each LED takes 14.8 mA, and each base gets 177 µA. So a transistor needs a gain of 84 to switch fully on. A 2N3904 has 100 and more. It holds, with little to spare."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 6,
+  "say": "Build it, and measure. This circuit is the pair, with capacitors of 10 µF. The two lights take turns, a little faster than we want."
+ },
+ {
+  "lesson": "design-flasher",
+  "step": 7,
+  "say": "Now our 15 µF, on both sides. Count the flashes of one light: close to one a second. The scope draws each turn of the pair."
+ },
+ {
+  "lesson": "design-gauge",
+  "step": 0,
+  "say": "A solar lamp runs on a 12 V battery, and its board should show how full the battery is. But a pin of the board stands 5 V at most, and the battery reaches 14.4 V while it charges. The pin must never see that."
+ },
+ {
+  "lesson": "design-gauge",
+  "step": 1,
+  "say": "The block for this is the voltage divider: two resistors that hand the pin a fixed share of the battery. Which share? The most we ever want to measure, 15 V, must arrive as 5 V. A third."
+ },
+ {
+  "lesson": "design-gauge",
+  "step": 2,
+  "say": "For a third, the upper resistor is twice the lower one. Take 10 kΩ below, and 20 kΩ above. Large values, so that the divider itself takes little from the battery: under half a milliamp."
+ },
+ {
+  "lesson": "design-gauge",
+  "step": 3,
+  "say": "Now the check, with a full battery: 12.6 V. A third of it is 4.2 V at the pin, safely under 5. The board counts that as 859, of 1023."
+ },
+ {
+  "lesson": "design-gauge",
+  "step": 4,
+  "say": "And how fine does it measure? One count is 5 V over 1023, times three: 14.7 millivolts of the battery. Fine enough to tell full from empty, which are 0.8 V apart."
+ },
+ {
+  "lesson": "design-gauge",
+  "step": 5,
+  "say": "Build it, and measure. This circuit is a voltmeter: a board that reads a pin, and writes the volts on its display. The knob stands in for the battery behind its divider."
+ },
+ {
+  "lesson": "design-gauge",
+  "step": 6,
+  "say": "At this position the pin has 4.2 V: a full battery. In the program, one line multiplies by three, and the display would say 12.6. Open the sketch of the board to see where."
+ },
+ {
+  "lesson": "design-how",
+  "step": 0,
+  "say": "Every circuit begins as a need, not as a drawing. Something must light, switch, measure or send. The first job is to write that need down in numbers: which voltage, how much current, how fast, how far."
+ },
+ {
+  "lesson": "design-how",
+  "step": 1,
+  "say": "Then comes the idea: which circuit can do it at all? A divider, a switch, a regulator, a filter, an amplifier. Draw it as blocks first. Most products are a handful of blocks you already know, joined together."
+ },
+ {
+  "lesson": "design-how",
+  "step": 2,
+  "say": "Now the sums. Each block has its own small formula, and the numbers of the need go into it. Ohm's law does most of the work. This is where the lessons and the practice problems pay off."
+ },
+ {
+  "lesson": "design-how",
+  "step": 3,
+  "say": "The sums give values that nobody sells: 387 Ω, 5.88 kΩ. So you take the nearest value that is sold, and work out again what that one gives. Which way to round is part of the design: to the safe side."
+ },
+ {
+  "lesson": "design-how",
+  "step": 4,
+  "say": "Last, the check. What if the supply is a little high, the part a little off, the day hot? Work out the worst case, and the heat in every part. Then build it and measure: a sum can be wrong, and a circuit cannot lie."
+ },
+ {
+  "lesson": "design-how",
+  "step": 5,
+  "say": "Try it on the smallest product there is: a light that shows a 12 V device is on. The need, in numbers: a green LED, at 10 mA, from 12 V."
+ },
+ {
+  "lesson": "design-how",
+  "step": 6,
+  "say": "The idea is one resistor in series. The sum: the resistor takes what the LED leaves, 9.9 V, at 10 mA. That is 990 Ω. The value that is sold is 1 kΩ."
+ },
+ {
+  "lesson": "design-how",
+  "step": 7,
+  "say": "Work it out again with 1 kΩ: 9.9 mA. And the heat in the resistor is 98 mW, so an ordinary quarter-watt part is enough."
+ },
+ {
+  "lesson": "design-how",
+  "step": 8,
+  "say": "Now the worst case. In a car, 12 V is 14.4 V while the engine runs. Then the LED gets 12.3 mA: still well inside what it stands. The design holds."
+ },
+ {
+  "lesson": "design-how",
+  "step": 9,
+  "say": "Then build it, and measure. This circuit is that very idea, with other numbers. Select the resistor, change its value, and watch the current follow. Every lesson on this shelf takes one real need all the way."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 0,
+  "say": "A ferry crosses the strait at night, in rain. Its crew must see every boat and every rock around it, out to 20 km. That is the work of a radar, and the heart of a radar is its antenna. Let us design one."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 1,
+  "say": "First: how far can it see at all? Radio goes straight, and the sea curves away. With the scanner 9 m above the water, a boat that stands 4 m high comes into view at about 20 km."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 2,
+  "say": "The sum is the radio horizon: 4.12, times the square roots of the two heights in metres. Root 9 is 3, root 4 is 2. 4.12 times 5 is 20.6 km. A higher mast sees further: that is why the scanner sits on top."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 3,
+  "say": "Now the wave. Ship radars use the X band, near 9.4 GHz, because a short wave makes a sharp beam from a small antenna. The wavelength is 300 over the megahertz: 0.0319 m. That is 3.19 cm."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 4,
+  "say": "Seen from above, the beam must be thin. As the antenna turns, it paints one thin line after another on the screen. Two boats closer together than the beam is wide melt into one dot. We want to tell boats that are 2 degrees apart."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 5,
+  "say": "How thin a beam is depends on one thing: how many wavelengths long the antenna is. The width of the beam, in degrees, is about 70 times the wavelength, over the length of the antenna."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 6,
+  "say": "Turn it round for the length. 70, times 3.19 cm, over 1.9 degrees, is 118 cm. So the antenna is a bar 1.2 m long: the scanner you see turning on every ferry. It gives a beam 1.86 degrees wide."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 7,
+  "say": "Up and down, the beam must be the opposite: tall. A ship rolls, and a thin beam would point at the sky, and then at the water. So the bar is only 10 cm high, three wavelengths, and its beam is about 22 degrees tall."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 8,
+  "say": "A thin beam is a strong one, because all the power goes one way. The gain is about 30 thousand, over the two beam widths multiplied. That is 733 times: 28.7 decibels. What it sends looks 733 times stronger to whatever it points at."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 9,
+  "say": "The bar is a hollow metal pipe, a waveguide, with the wave running along inside it. Slots cut in its face let a little out at each one. Half a wave apart inside the pipe, 22 mm, they all send in step: 54 slots along the bar."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 10,
+  "say": "And how does it measure distance? It sends a very short pulse, and listens. Radio travels 300 thousand kilometres in a second. The distance is that speed, times the time the echo took, over two: there and back."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 11,
+  "say": "An echo that takes 133 millionths of a second comes from 20 km away. And the pulse must be short, or two boats one behind the other melt together. A pulse of 0.08 µs is 12 m long on the water."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 12,
+  "say": "Kislap's radio bench has no radar scanner yet. But it draws the beam of every antenna it has. Here is a Yagi with five elements, in 3D."
+ },
+ {
+  "lesson": "design-radar",
+  "step": 13,
+  "say": "Its beam is some 50 degrees wide, from an antenna about one wavelength long. The radar's bar is 38 wavelengths long, and that is where its 1.9 degrees come from. The longer in wavelengths, the thinner the beam."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 0,
+  "say": "A sensor board needs a steady 5 V, at 20 mA. All there is, is a small transformer on the mains: 10 V at its peaks, swinging up and down sixty times a second. Three blocks turn that into what the board needs."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 1,
+  "say": "The first block lets the current through one way only: a diode. It keeps 0.7 V for itself, so the peaks that come out are 9.3 V. But between two peaks there is nothing at all."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 2,
+  "say": "This is what one diode gives: only the upper halves of the wave, sixty bumps a second, with gaps between them. No chip can live on that."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 3,
+  "say": "The second block fills the gaps: a capacitor. It fills at each peak, and feeds the board until the next one. While it does, its voltage sags a little. That sag is called the ripple, and its size is ours to choose."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 4,
+  "say": "The ripple is the current of the load, over the frequency times the capacitance. We allow 1 V of it. 20 mA, over 60 Hz times 1 V, is 333 µF."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 5,
+  "say": "The size that is sold is 470 µF, and a larger tank is the safe side here. With it the ripple is 0.71 V."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 6,
+  "say": "The third block is a regulator chip with three legs. It measures its own output and holds it at 5 V. It only asks that what goes in stays about 2 V above what comes out, and it turns the difference into heat."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 7,
+  "say": "So check both. At the bottom of the ripple there are still 8.59 V, and the chip needs 7: enough. Its heat is the 4 V it drops, times 20 mA: 80 mW. It will not even get warm."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 8,
+  "say": "Now build it, and measure. This circuit has the diode, and a load that takes 20 mA. Without the capacitor, the blue trace on the scope falls to nothing between the peaks."
+ },
+ {
+  "lesson": "design-supply",
+  "step": 9,
+  "say": "Close the switch, and the capacitor is in. The blue trace now stays near the top, and sags only a little between the peaks: no more than the sum allowed. What is left is the work of the regulator."
  },
  {
   "lesson": "digital",
@@ -4022,7 +4402,7 @@
  {
   "lesson": "showcase",
   "step": 23,
-  "say": "And when you know the ideas, apply them. Ten real things to design, a stage at a time, with the chapters of Boylestad, Frenzel and Tomasi that each one uses."
+  "say": "And when you know the ideas, apply them. Real things to design, a stage at a time, with the chapters of Boylestad, Frenzel and Tomasi that each one uses."
  },
  {
   "lesson": "showcase",
@@ -4285,6 +4665,41 @@
   "say": "Coils move the dot up. Capacitors move it down. With those four moves, you can walk from any point to the middle."
  },
  {
+  "lesson": "solve-battery-inside",
+  "step": 0,
+  "say": "Here is a problem like yours. A 9 V battery with 1 Ω inside it feeds a load of 22 Ω. What voltage does the load really get?"
+ },
+ {
+  "lesson": "solve-battery-inside",
+  "step": 1,
+  "say": "The resistance inside the battery is in series with the load. The current has to pass through both: 1 plus 22 is 23 Ω."
+ },
+ {
+  "lesson": "solve-battery-inside",
+  "step": 2,
+  "say": "So the current is 9 V over 23 Ω: 391 mA."
+ },
+ {
+  "lesson": "solve-battery-inside",
+  "step": 3,
+  "say": "That current drops some voltage inside the battery itself. 391 mA times 1 Ω is 0.39 V. It never reaches the load, and it warms the battery."
+ },
+ {
+  "lesson": "solve-battery-inside",
+  "step": 4,
+  "say": "The load gets the rest: 9 minus 0.39 is 8.61 V."
+ },
+ {
+  "lesson": "solve-battery-inside",
+  "step": 5,
+  "say": "Switch it on. The load has 8.61 V. The more current you take from a battery, the more of its voltage stays inside."
+ },
+ {
+  "lesson": "solve-battery-inside",
+  "step": 6,
+  "say": "Now yours: the same battery, with a load of 47 Ω. Type the voltage across R1 in the box."
+ },
+ {
   "lesson": "solve-bjt-divider",
   "step": 0,
   "say": "Here is a problem like yours. R1 and R2 set the base voltage of the transistor. R3 is in the collector, and R4 in the emitter. What is the voltage at the collector?"
@@ -4320,6 +4735,66 @@
   "say": "Now yours, with 47 kΩ for R1. The steps are the same: base, emitter, current, collector. Type the collector voltage in the box."
  },
  {
+  "lesson": "solve-bjt-emitter-bias",
+  "step": 0,
+  "say": "Here is a problem like yours. 470 kΩ feeds the base from 9 V. There is 1 kΩ in the collector, and 470 Ω under the emitter. Beta is 200. How much current flows into the collector?"
+ },
+ {
+  "lesson": "solve-bjt-emitter-bias",
+  "step": 1,
+  "say": "The base current flows through R1, and then, 201 times as large, through the emitter resistor. So seen from the base, R3 looks 201 times as large as it is. 8.3 V, over 470 kΩ plus 94 kΩ, is 14.7 µA."
+ },
+ {
+  "lesson": "solve-bjt-emitter-bias",
+  "step": 2,
+  "say": "The collector current is beta times that: 2.94 mA."
+ },
+ {
+  "lesson": "solve-bjt-emitter-bias",
+  "step": 3,
+  "say": "One check, always. Beta times the base current only holds while the transistor is not saturated. The collector is at 9 minus 2.94: 6.06 V. That is well above the emitter, so it holds."
+ },
+ {
+  "lesson": "solve-bjt-emitter-bias",
+  "step": 4,
+  "say": "Switch it on. The collector carries about 2.9 mA. The resistor under the emitter makes the current depend less on beta: that is why it is there."
+ },
+ {
+  "lesson": "solve-bjt-emitter-bias",
+  "step": 5,
+  "say": "Now yours: 12 V, 470 kΩ to the base, 2.2 kΩ in the collector, and 1 kΩ under the emitter. Type the collector current in the box."
+ },
+ {
+  "lesson": "solve-bjt-feedback",
+  "step": 0,
+  "say": "Here is a problem like yours. The collector hangs from 9 V on 1 kΩ, and the base resistor, 150 kΩ, comes from the collector instead of from the supply. Beta is 200. What is the voltage at the collector?"
+ },
+ {
+  "lesson": "solve-bjt-feedback",
+  "step": 1,
+  "say": "Follow the base current. It passes through R1 together with the collector current, 201 times the base current in all, and then through R2. So 8.3 V stands across 150 kΩ, plus 201 times 1 kΩ. That gives 23.6 µA."
+ },
+ {
+  "lesson": "solve-bjt-feedback",
+  "step": 2,
+  "say": "Through R1 flows 201 times that: 4.74 mA."
+ },
+ {
+  "lesson": "solve-bjt-feedback",
+  "step": 3,
+  "say": "R1 drops 4.74 V, so the collector is at 9 minus 4.74: 4.26 V."
+ },
+ {
+  "lesson": "solve-bjt-feedback",
+  "step": 4,
+  "say": "Switch it on. The collector sits at about 4.25 V. This bias corrects itself: if the transistor conducts more, the collector falls, and the base gets less."
+ },
+ {
+  "lesson": "solve-bjt-feedback",
+  "step": 5,
+  "say": "Now yours: 12 V, 2.2 kΩ in the collector, and 220 kΩ to the base. Type the voltage at the collector in the box."
+ },
+ {
   "lesson": "solve-bjt-fixed",
   "step": 0,
   "say": "Here is a problem like yours. The base of this transistor is fed from 9 V through 330 kΩ. Its gain, beta, is 200. How much current flows into the collector?"
@@ -4348,6 +4823,131 @@
   "lesson": "solve-bjt-fixed",
   "step": 5,
   "say": "Now yours: 12 V, and 470 kΩ. Find the base current first, then multiply by beta. Type the collector current in the box."
+ },
+ {
+  "lesson": "solve-bjt-fixed-vce",
+  "step": 0,
+  "say": "Here is a problem like yours. The base is fed from 9 V through 470 kΩ, and the collector hangs from 9 V on 1 kΩ. Beta is 200. What is the voltage at the collector?"
+ },
+ {
+  "lesson": "solve-bjt-fixed-vce",
+  "step": 1,
+  "say": "Start at the base. R1 has 9 V on one end and 0.7 V on the other. 8.3 V over 470 kΩ is 17.7 µA."
+ },
+ {
+  "lesson": "solve-bjt-fixed-vce",
+  "step": 2,
+  "say": "The collector current is beta times that. 200 times 17.7 µA is 3.54 mA."
+ },
+ {
+  "lesson": "solve-bjt-fixed-vce",
+  "step": 3,
+  "say": "That current flows through R2, and drops 3.54 V there. The collector has what is left of the 9 V: 5.46 V."
+ },
+ {
+  "lesson": "solve-bjt-fixed-vce",
+  "step": 4,
+  "say": "Switch it on. The collector sits near 5.5 V: about half way, with room to swing up and down. That is where an amplifier wants it."
+ },
+ {
+  "lesson": "solve-bjt-fixed-vce",
+  "step": 5,
+  "say": "Now yours: 12 V, and 560 kΩ to the base. Type the voltage at the collector in the box."
+ },
+ {
+  "lesson": "solve-bjt-follower",
+  "step": 0,
+  "say": "Here is a problem like yours. 3.3 V goes straight to the base. The collector is on 12 V, and 470 Ω goes from the emitter to ground. What is the voltage at the emitter?"
+ },
+ {
+  "lesson": "solve-bjt-follower",
+  "step": 1,
+  "say": "The transistor conducts, so from base to emitter there is 0.7 V, as across any diode that conducts."
+ },
+ {
+  "lesson": "solve-bjt-follower",
+  "step": 2,
+  "say": "So the emitter is 0.7 V under the base: 3.3 minus 0.7 is 2.6 V. It follows the base wherever that goes, which is where the name comes from."
+ },
+ {
+  "lesson": "solve-bjt-follower",
+  "step": 3,
+  "say": "The load decides only the current: 2.6 V over 470 Ω is 5.53 mA. Nearly all of it comes from the 12 V supply through the collector, and hardly any from the base."
+ },
+ {
+  "lesson": "solve-bjt-follower",
+  "step": 4,
+  "say": "Switch it on. The emitter sits near 2.6 V. A follower gives no more voltage, but far more current than what drives it could."
+ },
+ {
+  "lesson": "solve-bjt-follower",
+  "step": 5,
+  "say": "Now yours: 5 V on the base, and 1 kΩ under the emitter. Type the voltage at the emitter in the box."
+ },
+ {
+  "lesson": "solve-bjt-led",
+  "step": 0,
+  "say": "Here is a problem like yours. 5 V drives the base through 10 kΩ. In the collector, a red LED and 680 Ω hang from 12 V. How much current flows through the LED?"
+ },
+ {
+  "lesson": "solve-bjt-led",
+  "step": 1,
+  "say": "First the base current. 4.3 V over 10 kΩ is 430 µA."
+ },
+ {
+  "lesson": "solve-bjt-led",
+  "step": 2,
+  "say": "Beta times that would be 86 mA. An LED with this resistor can never take that much, so the transistor is fully on: a closed switch, with 0.2 V across it."
+ },
+ {
+  "lesson": "solve-bjt-led",
+  "step": 3,
+  "say": "Now go down the collector side. The LED keeps 1.85 V, the switch 0.2 V. The resistor has the rest: 9.95 V."
+ },
+ {
+  "lesson": "solve-bjt-led",
+  "step": 4,
+  "say": "9.95 V over 680 Ω is 14.6 mA."
+ },
+ {
+  "lesson": "solve-bjt-led",
+  "step": 5,
+  "say": "Switch it on. The LED carries about 14.8 mA. Change the base resistor a little, and nothing happens: a switch that is fully on stays fully on."
+ },
+ {
+  "lesson": "solve-bjt-led",
+  "step": 6,
+  "say": "Now yours: the same circuit, with 470 Ω for R1. Type the current through the LED in the box."
+ },
+ {
+  "lesson": "solve-bjt-source",
+  "step": 0,
+  "say": "Here is a problem like yours. 5 V holds the base. 470 Ω is under the emitter, and an LED hangs from 12 V in the collector. How much current flows through the LED?"
+ },
+ {
+  "lesson": "solve-bjt-source",
+  "step": 1,
+  "say": "Begin at the emitter, not at the LED. The emitter is 0.7 V under the base: 4.3 V."
+ },
+ {
+  "lesson": "solve-bjt-source",
+  "step": 2,
+  "say": "That voltage stands across R1, and fixes the current through it: 4.3 V over 470 Ω is 9.15 mA."
+ },
+ {
+  "lesson": "solve-bjt-source",
+  "step": 3,
+  "say": "The emitter current comes down through the collector, all but the tiny part that enters at the base. So the LED carries 9.15 mA too."
+ },
+ {
+  "lesson": "solve-bjt-source",
+  "step": 4,
+  "say": "Switch it on. The LED carries about 9 mA. Notice what was never used: the voltage of the LED, and the 12 V. The current stays the same whatever hangs in the collector."
+ },
+ {
+  "lesson": "solve-bjt-source",
+  "step": 5,
+  "say": "Now yours: the same circuit, with 220 Ω under the emitter. Type the current through the LED in the box."
  },
  {
   "lesson": "solve-bjt-switch",
@@ -4385,6 +4985,186 @@
   "say": "Now yours, with 1 kΩ for R1. Check first whether the transistor is saturated. Then type the collector current in the box."
  },
  {
+  "lesson": "solve-bridge",
+  "step": 0,
+  "say": "Here is a problem like yours. Two dividers side by side on 12 V: 1 kΩ over 3 kΩ on the left, and 2 kΩ over 2 kΩ on the right. A meter joins their middles. What does it read?"
+ },
+ {
+  "lesson": "solve-bridge",
+  "step": 1,
+  "say": "Take the left divider by itself. Its middle is at 12 V times 3 over 4: 9 V."
+ },
+ {
+  "lesson": "solve-bridge",
+  "step": 2,
+  "say": "Now the right one. Two equal resistors, so its middle is at half: 6 V."
+ },
+ {
+  "lesson": "solve-bridge",
+  "step": 3,
+  "say": "The meter is between the two middles, so it reads their difference: 9 minus 6 is 3 V. It has a million ohms, so it disturbs neither divider."
+ },
+ {
+  "lesson": "solve-bridge",
+  "step": 4,
+  "say": "Switch it on. The meter has 3 V across it. Make both dividers the same, and it would read nothing. That is a bridge in balance, and it is how the small changes of a sensor are measured."
+ },
+ {
+  "lesson": "solve-bridge",
+  "step": 5,
+  "say": "Now yours: 10 V, with 1 kΩ over 2 kΩ, and 1 kΩ over 1 kΩ. Type the voltage across the meter, R5, in the box."
+ },
+ {
+  "lesson": "solve-cap-blocks",
+  "step": 0,
+  "say": "Here is a problem like yours. A capacitor in series with 4.7 kΩ, across 5 V. The supply has been on for a long time. What is the voltage across the capacitor?"
+ },
+ {
+  "lesson": "solve-cap-blocks",
+  "step": 1,
+  "say": "A capacitor is a tank. Current flows into it while it fills, and stops when it is full. After a long time it is full: no current flows any more."
+ },
+ {
+  "lesson": "solve-cap-blocks",
+  "step": 2,
+  "say": "With no current, the resistor drops nothing. Zero amps times 4.7 kΩ is 0 V."
+ },
+ {
+  "lesson": "solve-cap-blocks",
+  "step": 3,
+  "say": "So the capacitor has taken everything: 5 V. The size of the resistor only decides how long the filling takes, not where it ends."
+ },
+ {
+  "lesson": "solve-cap-blocks",
+  "step": 4,
+  "say": "Switch it on. Almost at once the capacitor is at 5 V, and the dots stop moving: no current."
+ },
+ {
+  "lesson": "solve-cap-blocks",
+  "step": 5,
+  "say": "Now yours: 9 V, and 10 kΩ. Type the voltage across C1 in the box."
+ },
+ {
+  "lesson": "solve-cap-divider",
+  "step": 0,
+  "say": "Here is a problem like yours. Two resistors of 4.7 kΩ divide 9 V, and a capacitor is across the lower one. Long after switching on, what is the voltage across the capacitor?"
+ },
+ {
+  "lesson": "solve-cap-divider",
+  "step": 1,
+  "say": "While it fills, the capacitor takes current, and the voltage is still rising. But once it is full it takes none. Then it is as if it were not there."
+ },
+ {
+  "lesson": "solve-cap-divider",
+  "step": 2,
+  "say": "What is left is a plain divider. The lower resistor gets 4.7 over 9.4 of the supply: half."
+ },
+ {
+  "lesson": "solve-cap-divider",
+  "step": 3,
+  "say": "Half of 9 V is 4.5 V. The capacitor is across R2, so that is its voltage too."
+ },
+ {
+  "lesson": "solve-cap-divider",
+  "step": 4,
+  "say": "Switch it on. The capacitor settles at 4.5 V. This is how a capacitor steadies a voltage: it holds it, and takes nothing."
+ },
+ {
+  "lesson": "solve-cap-divider",
+  "step": 5,
+  "say": "Now yours: 12 V, with 10 kΩ over 22 kΩ. Type the voltage across C1 in the box."
+ },
+ {
+  "lesson": "solve-coil-steady",
+  "step": 0,
+  "say": "Here is a problem like yours. A coil whose wire has 5 Ω, in series with 470 Ω, across 9 V. Long after switching on, how much current flows?"
+ },
+ {
+  "lesson": "solve-coil-steady",
+  "step": 1,
+  "say": "A coil fights every change of its current. But a steady current does not change, so there is nothing to fight. What is left of the coil is its wire: 5 Ω."
+ },
+ {
+  "lesson": "solve-coil-steady",
+  "step": 2,
+  "say": "That is in series with the resistor: 475 Ω in all."
+ },
+ {
+  "lesson": "solve-coil-steady",
+  "step": 3,
+  "say": "9 V over 475 Ω is 18.9 mA. The coil hardly matters: without it, it would be 19.1."
+ },
+ {
+  "lesson": "solve-coil-steady",
+  "step": 4,
+  "say": "Switch it on. The current climbs for a moment, and stays at 18.9 mA."
+ },
+ {
+  "lesson": "solve-coil-steady",
+  "step": 5,
+  "say": "Now yours: 12 V, and 1 kΩ. Type the current through L1 in the box."
+ },
+ {
+  "lesson": "solve-current-divider",
+  "step": 0,
+  "say": "Here is a problem like yours. R1, 1 kΩ, feeds 2.2 kΩ and 3.3 kΩ side by side, from 12 V. How much current flows through R3?"
+ },
+ {
+  "lesson": "solve-current-divider",
+  "step": 1,
+  "say": "First make one resistor of the pair. 2.2 times 3.3, over 5.5, is 1.32 kΩ."
+ },
+ {
+  "lesson": "solve-current-divider",
+  "step": 2,
+  "say": "Then the divider. The pair gets 1.32 over 2.32 of the 12 V. That is 6.83 V."
+ },
+ {
+  "lesson": "solve-current-divider",
+  "step": 3,
+  "say": "That voltage stands across R3 by itself. 6.83 V over 3.3 kΩ is 2.07 mA."
+ },
+ {
+  "lesson": "solve-current-divider",
+  "step": 4,
+  "say": "Switch it on. R3 carries 2.07 mA, and R2 carries more: 3.1 mA. The smaller resistor takes the larger share."
+ },
+ {
+  "lesson": "solve-current-divider",
+  "step": 5,
+  "say": "Now yours: 9 V, 470 Ω on top, then 1 kΩ and 1.5 kΩ. Find the voltage across the pair, then the current through R3, and type it in the box."
+ },
+ {
+  "lesson": "solve-diode-clamp",
+  "step": 0,
+  "say": "Here is a problem like yours. 2.2 kΩ feeds a diode from 12 V, and a load of 470 Ω is across the diode. How much current flows through the diode?"
+ },
+ {
+  "lesson": "solve-diode-clamp",
+  "step": 1,
+  "say": "The diode conducts, so it holds 0.7 V. R1 has 12 V on one side and 0.7 V on the other. 11.3 V over 2.2 kΩ is 5.14 mA."
+ },
+ {
+  "lesson": "solve-diode-clamp",
+  "step": 2,
+  "say": "The load is across the diode, so it has the same 0.7 V. 0.7 V over 470 Ω is 1.49 mA."
+ },
+ {
+  "lesson": "solve-diode-clamp",
+  "step": 3,
+  "say": "What comes through R1 divides between the two. The diode takes what the load leaves: 5.14 minus 1.49 is 3.65 mA."
+ },
+ {
+  "lesson": "solve-diode-clamp",
+  "step": 4,
+  "say": "Switch it on. The diode carries about 3.8 mA: a little more than we worked out, because at so small a current it keeps a little less than 0.7 V. The load never sees more than that: this is how an input is protected."
+ },
+ {
+  "lesson": "solve-diode-clamp",
+  "step": 5,
+  "say": "Now yours: 9 V, and both resistors are 1 kΩ. Type the current through D1 in the box."
+ },
+ {
   "lesson": "solve-diode-led",
   "step": 0,
   "say": "Here is a problem like yours. This LED should carry 15 mA from a 12 V supply. Which resistor does that?"
@@ -4418,6 +5198,36 @@
   "lesson": "solve-diode-led",
   "step": 6,
   "say": "Now yours: a 5 V supply, and 10 mA. Select R1, and change its value until the LED current is 10 mA."
+ },
+ {
+  "lesson": "solve-diode-or",
+  "step": 0,
+  "say": "Here is a problem like yours. Two supplies, 5 V and 12 V, each feed the same load through a diode of its own. What is the voltage across the load?"
+ },
+ {
+  "lesson": "solve-diode-or",
+  "step": 1,
+  "say": "Ask which supply can lift the load higher. Here it is BT2, with 12 V."
+ },
+ {
+  "lesson": "solve-diode-or",
+  "step": 2,
+  "say": "Its diode conducts, and keeps 0.7 V for itself."
+ },
+ {
+  "lesson": "solve-diode-or",
+  "step": 3,
+  "say": "So the load is at 12 minus 0.7: 11.3 V. Now look at the other diode. It has 5 V in front of it and 11.3 V behind. It is backwards, and lets nothing through."
+ },
+ {
+  "lesson": "solve-diode-or",
+  "step": 4,
+  "say": "Switch it on. The load has 11.3 V, and all of its current comes from BT2. This is how a device changes over from its battery to a charger by itself."
+ },
+ {
+  "lesson": "solve-diode-or",
+  "step": 5,
+  "say": "Now yours: BT1 is 9 V, and BT2 is 6 V. Type the voltage across R1 in the box."
  },
  {
   "lesson": "solve-diode-reverse",
@@ -4550,6 +5360,161 @@
   "say": "Now yours: 12 V, and 470 Ω. Find the current in R1, take off what the load uses, and type the zener's current in the box."
  },
  {
+  "lesson": "solve-divider-design",
+  "step": 0,
+  "say": "Here is a problem like yours. A chip wants 5 V, and there is only a 9 V battery. R1 is 4.7 kΩ. Which resistor below it gives 5 V?"
+ },
+ {
+  "lesson": "solve-divider-design",
+  "step": 1,
+  "say": "R2 has to take 5 V, and leave 4 V for R1. The same current flows through both, so their resistances stand as their voltages do: 5 to 4."
+ },
+ {
+  "lesson": "solve-divider-design",
+  "step": 2,
+  "say": "So R2 is 4.7 kΩ, times 5 over 4. That is 5.88 kΩ."
+ },
+ {
+  "lesson": "solve-divider-design",
+  "step": 3,
+  "say": "Nobody sells 5.88 kΩ. The nearest that is sold is 5.6 kΩ."
+ },
+ {
+  "lesson": "solve-divider-design",
+  "step": 4,
+  "say": "Check what 5.6 kΩ gives. 9 V times 5.6 over 10.3 is 4.89 V. Close enough for most chips."
+ },
+ {
+  "lesson": "solve-divider-design",
+  "step": 5,
+  "say": "So set R2 to 5.6 kΩ, and read the voltage across it."
+ },
+ {
+  "lesson": "solve-divider-design",
+  "step": 6,
+  "say": "Now yours: 5 V, R1 is 10 kΩ, and 3.3 V is wanted. Select R2, and change its value until the voltage across it is 3.3 V."
+ },
+ {
+  "lesson": "solve-divider-loaded",
+  "step": 0,
+  "say": "Here is a problem like yours. Two resistors of 10 kΩ divide 9 V, and a load of 22 kΩ is connected across the lower one. What is the voltage across the load?"
+ },
+ {
+  "lesson": "solve-divider-loaded",
+  "step": 1,
+  "say": "Without the load it would be easy: two equal resistors, so half of 9 V. That is 4.5 V."
+ },
+ {
+  "lesson": "solve-divider-loaded",
+  "step": 2,
+  "say": "But the load is side by side with R2, and the two act as one smaller resistor. 10 times 22, over 32, is 6.88 kΩ."
+ },
+ {
+  "lesson": "solve-divider-loaded",
+  "step": 3,
+  "say": "Now the divider has 10 kΩ on top, and only 6.88 kΩ below. 9 V times 6.88 over 16.88 is 3.67 V. The load has pulled the voltage down."
+ },
+ {
+  "lesson": "solve-divider-loaded",
+  "step": 4,
+  "say": "Switch it on. The load has 3.67 V, not 4.5. That is why a divider is only good for loads that take very little."
+ },
+ {
+  "lesson": "solve-divider-loaded",
+  "step": 5,
+  "say": "Now yours: 12 V, and all three resistors are 10 kΩ. Type the voltage across the load, R3, in the box."
+ },
+ {
+  "lesson": "solve-led-two",
+  "step": 0,
+  "say": "Here is a problem like yours. Two red LEDs and 470 Ω in series across 12 V. How much current flows?"
+ },
+ {
+  "lesson": "solve-led-two",
+  "step": 1,
+  "say": "A lit red LED keeps about 1.85 V. Two in a row keep twice that: 3.7 V."
+ },
+ {
+  "lesson": "solve-led-two",
+  "step": 2,
+  "say": "The resistor has what is left: 12 minus 3.7 is 8.3 V."
+ },
+ {
+  "lesson": "solve-led-two",
+  "step": 3,
+  "say": "And Ohm's law gives the current: 8.3 V over 470 Ω is 17.7 mA. The same current lights both LEDs, so one resistor is enough for the two."
+ },
+ {
+  "lesson": "solve-led-two",
+  "step": 4,
+  "say": "Switch it on. About 17.5 mA flows, and both LEDs are lit. They keep a little more than 1.85 V at this current, so the circuit gives slightly less than the sum."
+ },
+ {
+  "lesson": "solve-led-two",
+  "step": 5,
+  "say": "Now yours: 9 V, and 220 Ω. Type the current through R1 in the box."
+ },
+ {
+  "lesson": "solve-mos-heat",
+  "step": 0,
+  "say": "Here is a problem like yours. A MOSFET, fully on at 0.025 Ω, switches a 47 Ω heater on 12 V. How much power does the heater turn into heat?"
+ },
+ {
+  "lesson": "solve-mos-heat",
+  "step": 1,
+  "say": "The MOSFET and the heater are in series. 12 V over 47.025 Ω is 255 mA. The MOSFET hardly counts."
+ },
+ {
+  "lesson": "solve-mos-heat",
+  "step": 2,
+  "say": "See what the MOSFET itself wastes: the current squared, times its resistance. 255 mA squared, times 0.025 Ω, is 1.6 mW. It stays cold."
+ },
+ {
+  "lesson": "solve-mos-heat",
+  "step": 3,
+  "say": "The heater gets the same current through 47 Ω. 255 mA squared, times 47, is 3.06 W. Nearly all the power goes where it is wanted."
+ },
+ {
+  "lesson": "solve-mos-heat",
+  "step": 4,
+  "say": "Switch it on. The heater turns 3.06 W into heat, and the MOSFET almost nothing. That is why a MOSFET is the switch for heavy loads."
+ },
+ {
+  "lesson": "solve-mos-heat",
+  "step": 5,
+  "say": "Now yours: a heater of 24 Ω. Type the power of R1 in the box."
+ },
+ {
+  "lesson": "solve-mos-off",
+  "step": 0,
+  "say": "Here is a problem like yours. Nothing drives the gate of this MOSFET: a 10 kΩ resistor holds it at ground. A load hangs from 9 V in its drain. What is the voltage at the drain?"
+ },
+ {
+  "lesson": "solve-mos-off",
+  "step": 1,
+  "say": "A MOSFET conducts only when its gate is some volts above its source. Here the gate is at 0 V. It is off: an open switch."
+ },
+ {
+  "lesson": "solve-mos-off",
+  "step": 2,
+  "say": "No current flows, so the load drops nothing. Zero amps times 100 Ω is 0 V."
+ },
+ {
+  "lesson": "solve-mos-off",
+  "step": 3,
+  "say": "So the drain is at the full supply: 9 V. It is the same as with a capacitor that is full, or a diode put in backwards: where no current flows, the whole voltage stands across the gap."
+ },
+ {
+  "lesson": "solve-mos-off",
+  "step": 4,
+  "say": "Switch it on. The drain is at 9 V, and nothing flows. Without R2 the gate would float, and the MOSFET could switch on by itself from the charge of a finger."
+ },
+ {
+  "lesson": "solve-mos-off",
+  "step": 5,
+  "say": "Now yours: the same circuit on 12 V. Type the voltage at the drain in the box."
+ },
+ {
   "lesson": "solve-mos-switch",
   "step": 0,
   "say": "Here is a problem like yours. 5 V on the gate switches a MOSFET on. Its load is 47 Ω, on a 12 V supply. Fully on, the MOSFET itself is only 0.025 Ω. How much current flows through the load?"
@@ -4578,6 +5543,41 @@
   "lesson": "solve-mos-switch",
   "step": 5,
   "say": "Now yours, with a load of 100 Ω. Type the current through R1 in the box, and press Check."
+ },
+ {
+  "lesson": "solve-node-voltage",
+  "step": 0,
+  "say": "Here is a problem like yours. A 9 V supply and a 3 V supply each feed one meeting point through 1 kΩ, and a third 1 kΩ goes from that point to ground. What is the voltage at the meeting point?"
+ },
+ {
+  "lesson": "solve-node-voltage",
+  "step": 1,
+  "say": "Call that voltage V. The rule is that what flows into a point flows out of it. From the left comes 9 minus V, over 1 kΩ. From the right, 3 minus V, over 1 kΩ. And V over 1 kΩ leaves through R3."
+ },
+ {
+  "lesson": "solve-node-voltage",
+  "step": 2,
+  "say": "All three resistors are 1 kΩ here. Multiply everything by 1 kΩ, and it is gone: 9 minus V, plus 3 minus V, equals V."
+ },
+ {
+  "lesson": "solve-node-voltage",
+  "step": 3,
+  "say": "Bring every V to one side. 12 V equals three times V."
+ },
+ {
+  "lesson": "solve-node-voltage",
+  "step": 4,
+  "say": "So V is 4 V. Look at what that means: the 3 V supply is below the meeting point, so current flows into it, not out of it."
+ },
+ {
+  "lesson": "solve-node-voltage",
+  "step": 5,
+  "say": "Switch it on. R3 has 4 V across it."
+ },
+ {
+  "lesson": "solve-node-voltage",
+  "step": 6,
+  "say": "Now yours: 12 V through 1 kΩ, 6 V through 2 kΩ, and 3 kΩ to ground. The resistors differ, so keep them in the sum. Type the voltage across R3 in the box."
  },
  {
   "lesson": "solve-ohm-current",
@@ -4680,6 +5680,96 @@
   "say": "Now yours: 330 Ω across 9 V. Work out the power, type it in the box, and press Check. Then ask yourself: is it inside a quarter of a watt?"
  },
  {
+  "lesson": "solve-opamp-design",
+  "step": 0,
+  "say": "Here is a problem like yours. 1 V goes into an inverting amplifier through 1 kΩ, and the output should be minus 4.7 V. Which feedback resistor does that?"
+ },
+ {
+  "lesson": "solve-opamp-design",
+  "step": 1,
+  "say": "The gain wanted is the output over the input: minus 4.7 V over 1 V is minus 4.7."
+ },
+ {
+  "lesson": "solve-opamp-design",
+  "step": 2,
+  "say": "In an inverting amplifier the gain is the feedback resistor over the input resistor, with a minus. So R2 must be 4.7 times R1: 4.7 kΩ. That value is sold."
+ },
+ {
+  "lesson": "solve-opamp-design",
+  "step": 3,
+  "say": "Check it: minus 4.7, times 1 V, is minus 4.7 V."
+ },
+ {
+  "lesson": "solve-opamp-design",
+  "step": 4,
+  "say": "So set R2 to 4.7 kΩ, and read the output."
+ },
+ {
+  "lesson": "solve-opamp-design",
+  "step": 5,
+  "say": "Now yours: 0.5 V in, and minus 3.3 V wanted. The resistor you work out is not sold, so take the nearest. Select R2, and change its value."
+ },
+ {
+  "lesson": "solve-opamp-difference",
+  "step": 0,
+  "say": "Here is a problem like yours. 1 V goes to the minus input through 10 kΩ, and 3 V to the plus input through 10 kΩ. The two other resistors are 10 kΩ as well. What is the voltage at the output?"
+ },
+ {
+  "lesson": "solve-opamp-difference",
+  "step": 1,
+  "say": "With the two pairs of resistors the same, this circuit amplifies only the difference of its two inputs: the plus one, less the minus one, times R2 over R1."
+ },
+ {
+  "lesson": "solve-opamp-difference",
+  "step": 2,
+  "say": "The difference is 3 minus 1: 2 V. And R2 over R1 is 1."
+ },
+ {
+  "lesson": "solve-opamp-difference",
+  "step": 3,
+  "say": "So the output is 2 V. What the two inputs have in common, the first volt of each, has vanished."
+ },
+ {
+  "lesson": "solve-opamp-difference",
+  "step": 4,
+  "say": "Switch it on. The output sits at 2 V. This is how a small signal is picked out between two wires that both carry the same hum."
+ },
+ {
+  "lesson": "solve-opamp-difference",
+  "step": 5,
+  "say": "Now yours: 1 V and 1.5 V, with 22 kΩ for R2 and R4. Type the output voltage in the box."
+ },
+ {
+  "lesson": "solve-opamp-follower",
+  "step": 0,
+  "say": "Here is a problem like yours. Two resistors of 10 kΩ divide 5 V, and their middle goes to the plus input of an op-amp. Its output is joined straight back to its minus input. What is the voltage at the output?"
+ },
+ {
+  "lesson": "solve-opamp-follower",
+  "step": 1,
+  "say": "No current flows into the input of an op-amp. So the divider is not loaded, whatever hangs on the output. Its middle is at half of 5 V: 2.5 V."
+ },
+ {
+  "lesson": "solve-opamp-follower",
+  "step": 2,
+  "say": "The op-amp moves its output until its two inputs are equal. Here the minus input is the output itself. So the output simply copies the plus input: a gain of 1."
+ },
+ {
+  "lesson": "solve-opamp-follower",
+  "step": 3,
+  "say": "The output is at 2.5 V. And it stays there with a load on it, because the current of the load comes from the supply of the op-amp, not from the divider."
+ },
+ {
+  "lesson": "solve-opamp-follower",
+  "step": 4,
+  "say": "Switch it on. The output sits at 2.5 V, with a 10 kΩ load on it. On the divider itself, that load would have pulled it down to 1.67 V."
+ },
+ {
+  "lesson": "solve-opamp-follower",
+  "step": 5,
+  "say": "Now yours: 9 V, with 22 kΩ over 10 kΩ. Type the voltage at the output in the box."
+ },
+ {
   "lesson": "solve-opamp-inverting",
   "step": 0,
   "say": "Here is a problem like yours. 1 V goes into an inverting amplifier through R1, which is 1 kΩ. The feedback resistor R2 is 4.7 kΩ. What is the voltage at the output?"
@@ -4738,6 +5828,181 @@
   "lesson": "solve-opamp-noninverting",
   "step": 5,
   "say": "Now yours: 0.4 V in, and 4.7 kΩ of feedback. Type the output voltage in the box, and press Check."
+ },
+ {
+  "lesson": "solve-opamp-summing",
+  "step": 0,
+  "say": "Here is a problem like yours. 1 V and 2 V each come in through 10 kΩ to the minus input of an op-amp, and the feedback resistor is 10 kΩ too. What is the voltage at the output?"
+ },
+ {
+  "lesson": "solve-opamp-summing",
+  "step": 1,
+  "say": "The op-amp holds its minus input at 0 V, since its plus input is grounded. So each input sends its own current into that point: its voltage, over its resistor. Both currents leave through the feedback resistor."
+ },
+ {
+  "lesson": "solve-opamp-summing",
+  "step": 2,
+  "say": "Put the numbers in. 1 V over 10 kΩ, plus 2 V over 10 kΩ, times 10 kΩ."
+ },
+ {
+  "lesson": "solve-opamp-summing",
+  "step": 3,
+  "say": "With all three resistors the same, that is simply 1 plus 2, upside down: minus 3 V. The circuit adds."
+ },
+ {
+  "lesson": "solve-opamp-summing",
+  "step": 4,
+  "say": "Switch it on. The output sits at minus 3 V. An audio mixer is this circuit, with a knob in place of every input resistor."
+ },
+ {
+  "lesson": "solve-opamp-summing",
+  "step": 5,
+  "say": "Now yours: 1 V through 10 kΩ, and 0.5 V through 4.7 kΩ. The second input counts for more, because its resistor is smaller. Type the output voltage in the box, with its sign."
+ },
+ {
+  "lesson": "solve-parallel-total",
+  "step": 0,
+  "say": "Here is a problem like yours. Two resistors side by side across 12 V: 2.2 kΩ and 3.3 kΩ. How much current does the supply give?"
+ },
+ {
+  "lesson": "solve-parallel-total",
+  "step": 1,
+  "say": "Side by side, each resistor is joined straight to the supply. So each has the whole 12 V across it. Through R1, that is 12 V over 2.2 kΩ: 5.45 mA."
+ },
+ {
+  "lesson": "solve-parallel-total",
+  "step": 2,
+  "say": "And through R2, 12 V over 3.3 kΩ: 3.64 mA. The larger resistor takes less."
+ },
+ {
+  "lesson": "solve-parallel-total",
+  "step": 3,
+  "say": "The supply has to give both. 5.45 plus 3.64 is 9.09 mA."
+ },
+ {
+  "lesson": "solve-parallel-total",
+  "step": 4,
+  "say": "Switch it on. The supply gives 9.09 mA: more than either resistor would take alone. Two paths side by side always carry more than one."
+ },
+ {
+  "lesson": "solve-parallel-total",
+  "step": 5,
+  "say": "Now yours: 9 V, with 1 kΩ and 2.2 kΩ. Find each current, add them, and type the current of the supply in the box."
+ },
+ {
+  "lesson": "solve-series-parallel",
+  "step": 0,
+  "say": "Here is a problem like yours. R1, 470 Ω, feeds two resistors of 1 kΩ that are side by side, from 9 V. What is the voltage across R2?"
+ },
+ {
+  "lesson": "solve-series-parallel",
+  "step": 1,
+  "say": "Two resistors side by side act as one. Their product, over their sum: 1 kΩ times 1 kΩ, over 2 kΩ, is 500 Ω. Two equal ones always make half."
+ },
+ {
+  "lesson": "solve-series-parallel",
+  "step": 2,
+  "say": "Now the circuit is a voltage divider: 470 Ω on top, and 500 Ω below. The pair gets 500 over 970 of the supply."
+ },
+ {
+  "lesson": "solve-series-parallel",
+  "step": 3,
+  "say": "9 V times 500 over 970 is 4.64 V. And both resistors of the pair have that same voltage."
+ },
+ {
+  "lesson": "solve-series-parallel",
+  "step": 4,
+  "say": "Switch it on. R2 has 4.64 V across it, and so has R3."
+ },
+ {
+  "lesson": "solve-series-parallel",
+  "step": 5,
+  "say": "Now yours: 12 V, 1 kΩ on top, then 2.2 kΩ and 3.3 kΩ side by side. Make one resistor of the pair first, and type the voltage across R2 in the box."
+ },
+ {
+  "lesson": "solve-series-three",
+  "step": 0,
+  "say": "Here is a problem like yours. Three resistors in a row across 9 V: 470 Ω, 1 kΩ and 1.5 kΩ. What is the voltage across the middle one?"
+ },
+ {
+  "lesson": "solve-series-three",
+  "step": 1,
+  "say": "In series, resistances simply add. 470, plus 1000, plus 1500, is 2970 Ω. That is 2.97 kΩ."
+ },
+ {
+  "lesson": "solve-series-three",
+  "step": 2,
+  "say": "There is only one path, so the same current flows through all three. 9 V over 2.97 kΩ is 3.03 mA."
+ },
+ {
+  "lesson": "solve-series-three",
+  "step": 3,
+  "say": "Each resistor takes its share of the voltage: its own resistance, times that current. For R2, 3.03 mA times 1 kΩ is 3.03 V."
+ },
+ {
+  "lesson": "solve-series-three",
+  "step": 4,
+  "say": "Switch it on. R2 has 3.03 V across it. And the three shares add up to the 9 V of the supply, as they must."
+ },
+ {
+  "lesson": "solve-series-three",
+  "step": 5,
+  "say": "Now yours: 12 V, with 1 kΩ, 2.2 kΩ and 3.3 kΩ. Add them, find the current, and type the voltage across R2 in the box."
+ },
+ {
+  "lesson": "solve-two-sources",
+  "step": 0,
+  "say": "Here is a problem like yours. Two supplies, 9 V and 3 V, in one loop with 1 kΩ and 2 kΩ. They are joined plus to plus, so they push against each other. How much current flows?"
+ },
+ {
+  "lesson": "solve-two-sources",
+  "step": 1,
+  "say": "Go once round the loop, and add up the pushes. The 9 V supply pushes one way, the 3 V supply the other. What is left to drive the current is the difference: 6 V."
+ },
+ {
+  "lesson": "solve-two-sources",
+  "step": 2,
+  "say": "The two resistors are in series, so they add: 3 kΩ."
+ },
+ {
+  "lesson": "solve-two-sources",
+  "step": 3,
+  "say": "6 V over 3 kΩ is 2 mA. And it flows the way the stronger supply pushes: backwards through the weaker one, which is how a battery is charged."
+ },
+ {
+  "lesson": "solve-two-sources",
+  "step": 4,
+  "say": "Switch it on. 2 mA flows through R1, and through everything else in the loop."
+ },
+ {
+  "lesson": "solve-two-sources",
+  "step": 5,
+  "say": "Now yours: 12 V against 5 V, with 1 kΩ and 2.2 kΩ. Type the current through R1 in the box."
+ },
+ {
+  "lesson": "solve-zener-heat",
+  "step": 0,
+  "say": "Here is a problem like yours. A 5.1 V zener is fed from 9 V through 220 Ω, with nothing connected across it. How much heat does the zener make?"
+ },
+ {
+  "lesson": "solve-zener-heat",
+  "step": 1,
+  "say": "The zener holds 5.1 V, so R1 has 3.9 V across it. 3.9 V over 220 Ω is 17.7 mA. With no load, all of it goes through the zener."
+ },
+ {
+  "lesson": "solve-zener-heat",
+  "step": 2,
+  "say": "Power is voltage times current. 5.1 V times 17.7 mA is 90 mW."
+ },
+ {
+  "lesson": "solve-zener-heat",
+  "step": 3,
+  "say": "Switch it on. The zener turns about 90 mW into heat. A small zener is rated for 500 mW, so this one is safe. But a regulator like this is at its hottest when nothing is connected."
+ },
+ {
+  "lesson": "solve-zener-heat",
+  "step": 4,
+  "say": "Now yours: 12 V, and 470 Ω. Type the power of the zener in the box."
  },
  {
   "lesson": "spectrum",

@@ -22,7 +22,7 @@ use crate::shell::Leaving;
 use crate::sound::Sound;
 use crate::theme;
 use crate::voice;
-use egui::{Align2, Color32, Frame, Id, LayerId, Margin, Order, Pos2, Rect, RichText, Sense, Stroke, Ui};
+use egui::{Color32, Frame, Id, LayerId, Margin, Order, Pos2, Rect, RichText, Sense, Stroke, Ui};
 use std::collections::VecDeque;
 
 /// One step of a lesson.
@@ -102,11 +102,12 @@ pub enum Course {
     Hand,
     Antennas,
     Comms,
+    Design,
     Practice,
 }
 
 impl Course {
-    pub const ALL: [Course; 11] = [
+    pub const ALL: [Course; 12] = [
         Course::Start,
         Course::Basics,
         Course::Parts,
@@ -117,6 +118,7 @@ impl Course {
         Course::Hand,
         Course::Antennas,
         Course::Comms,
+        Course::Design,
         Course::Practice,
     ];
 
@@ -132,6 +134,7 @@ impl Course {
             Course::Hand => "Radio by hand: SWR, impedance, matching",
             Course::Antennas => "Antennas, one by one",
             Course::Comms => "Communications: how a message gets through",
+            Course::Design => "Design it: from a need to a circuit",
             Course::Practice => "Practice problems, worked through",
         }
     }
@@ -149,6 +152,7 @@ impl Course {
             Course::Hand => "By hand",
             Course::Antennas => "Antennas",
             Course::Comms => "Communications",
+            Course::Design => "Design",
             Course::Practice => "Practice",
         }
     }
@@ -167,6 +171,7 @@ impl Course {
             Course::Hand => "Every number of the radio bench, worked out by hand first, and then found in Kislap.",
             Course::Antennas => "What each antenna is, how to design it by hand, and what it is good for.",
             Course::Comms => "The spectrum, how waves travel, link budgets, modulation, noise and receivers.",
+            Course::Design => "Each takes one real need all the way: what is asked, the idea, every sum, the parts that are sold, the check, and the circuit measured.",
             Course::Practice => {
                 "One for every practice problem: the same circuit with other numbers, solved a line at a time. Then it is your turn."
             }
@@ -385,6 +390,10 @@ pub fn lesson_for_topic(topic: &str) -> Option<usize> {
     let lower = topic.to_lowercase();
     let id = if lower.contains("ohm") {
         "ohm"
+    } else if lower.contains("several resistors") {
+        "r-combine"
+    } else if lower.contains("capacitor") {
+        "capacitor"
     } else if lower.contains("diode") {
         "diode"
     } else if lower.contains("transistor") || lower.contains("mosfet") {
@@ -470,6 +479,21 @@ pub struct Player {
     /// Since when the hands have had nothing to do: in the presentation the pointer goes
     /// away after a moment of that.
     idle_since: f64,
+    /// The tag that names what is lit, while there is one.
+    tag: Option<Tag>,
+}
+
+/// The tag that names what a lesson has its light on, and where it has been put.
+struct Tag {
+    says: String,
+    /// What it was put by: where the light of the step belongs.
+    by: Rect,
+    /// Where it sits, from the upper left corner of that.
+    from: egui::Vec2,
+    /// When it was put there: it is not moved again at once.
+    since: f64,
+    /// Where it was drawn in the last frame.
+    at: Rect,
 }
 
 /// How wide the sheet of a worked problem is, and how much of the canvas it stands over.
@@ -590,6 +614,7 @@ impl App {
             lost: Vec::new(),
             hold: None,
             idle_since: 0.0,
+            tag: None,
         });
         self.enter_step();
     }
@@ -1185,6 +1210,9 @@ impl App {
             Some("its-program")
         } else if about(&["formula"]) && !about(&["right now", "is doing"]) {
             Some("formulas")
+        } else if about(&["part number", "its type", "which one", "its kind"]) && self.spot_rect("which").is_some() {
+            // The kind of a part is chosen in the card under "Which one".
+            Some("which")
         } else if sets || about(&["change", "choose", "make it", "made as", "its value", "rating", "colour", "part number", "its type", "slider", "move "]) {
             Some("values")
         } else if about(&["reads", "numbers", "right now", "voltage", "current", " ma", "heat", "watt", "is doing"]) {
@@ -1301,6 +1329,35 @@ impl App {
             (_, None) => None,
         };
         let lit = ctx.animate_bool_with_time(Id::new("lesson lit"), player.light.is_some(), 0.25);
+        // The bar with the words has two places, at the foot of the window and at its top,
+        // and goes to the top when it would cover more of what is lit at the foot, or the
+        // hands are at work down there.
+        let width = (screen.width() - 56.0).min(840.0);
+        let bar_high = if player.bar.height() > 20.0 { player.bar.height() } else { 112.0 };
+        let bar_at = |top: f32| {
+            Rect::from_min_size(
+                Pos2::new(screen.center().x - 0.5 * width, screen.top() + top),
+                egui::vec2(width, bar_high),
+            )
+        };
+        let (below, above) = (bar_at(screen.height() - 142.0), bar_at(62.0));
+        let bar_goes_up = |lit: Option<Rect>| {
+            // How much of what is lit the bar would cover in each of its two places.
+            let covered = |bar: Rect| {
+                lit.map_or(0.0, |light| {
+                    let both = light.intersect(bar);
+                    if both.is_positive() {
+                        both.area()
+                    } else {
+                        0.0
+                    }
+                })
+            };
+            covered(below) > covered(above) + 1.0 || doing.is_some_and(|doing| below.expand(26.0).contains(doing))
+        };
+        // Where the bar will be once the light is where it belongs. It may still be on
+        // its way there, across the very place the name of what is lit is to have.
+        let bar_rests = if bar_goes_up(target) { above } else { below };
         // A window that stands over the work, as the one of the board antenna does, stands
         // over the light as well: then the light, the bar and the pointer go one higher.
         let over_window = self.antenna.is_some() || self.apply_open;
@@ -1375,66 +1432,75 @@ impl App {
                 egui::StrokeKind::Outside,
             );
             // What is lit is named: a tag on the rim of the light, with the sign of the
-            // thing and a few words. It comes a moment after the light has arrived.
+            // thing and a few words. It comes a moment after the light has arrived, and
+            // sits where it lies on nothing that is written and on nothing to press: a
+            // name that covers what it names tells nobody anything.
             let arrived = target.is_some_and(|target| (target.center() - light.center()).length() < 24.0);
             let named = ctx.animate_bool_with_time(Id::new("lesson light named"), arrived && board.is_none(), 0.2);
-            if let (Some((icon, words)), true) = (lit_name.as_deref().and_then(light_caption), named > 0.0) {
-                let galley = painter.layout_no_wrap(words, theme::medium(11.0), theme::CANVAS);
-                let size = egui::vec2(galley.size().x + 32.0, 20.0);
-                // On the rim at the top left; inside, where the rim is at the top of the screen.
-                let top = if light.top() - 10.0 < screen.top() + 52.0 { light.top() + 6.0 } else { light.top() - 10.0 };
-                let left = (light.left() + 10.0).min(screen.right() - size.x - 8.0);
-                let tag = Rect::from_min_size(Pos2::new(left, top + 4.0 * (1.0 - named)), size);
-                let there = named * lit;
-                painter.rect_filled(tag, 10.0, theme::with_alpha(theme::GOLD, there));
-                icons::paint(
-                    &painter,
-                    Rect::from_center_size(Pos2::new(tag.left() + 14.0, tag.center().y), egui::vec2(11.0, 11.0)),
-                    icon,
-                    theme::with_alpha(theme::CANVAS, there),
-                );
-                painter.galley_with_override_text_color(
-                    Pos2::new(tag.left() + 24.0, (tag.center().y - 0.5 * galley.size().y).round()),
-                    galley,
-                    theme::with_alpha(theme::CANVAS, there),
-                );
+            let caption = lit_name.as_deref().and_then(|name| self.light_caption(name));
+            match (caption, target) {
+                (Some((icon, words)), Some(by)) if named > 0.0 => {
+                    let galley = painter.layout_no_wrap(words.clone(), theme::medium(11.0), theme::CANVAS);
+                    let size = egui::vec2(galley.size().x + 32.0, TAG_HIGH);
+                    // The bar with the words and the sheet of a worked problem are drawn
+                    // after it, and over it.
+                    let mut keep_off = vec![bar_rests];
+                    if let Some((lines, _)) = sheet {
+                        keep_off.push(sheet_place(screen, lines.len()));
+                    }
+                    let taken = taken_so_far(ctx);
+                    // It stays where it was put while the light is on the same thing and
+                    // nothing has come under it, and is not moved twice in one moment.
+                    let rests = if player.quick { 0.05 } else { 0.3 };
+                    let stays = player.tag.as_ref().is_some_and(|tag| {
+                        let same = tag.says == words && (tag.by.min - by.min).length() < 3.0 && (tag.by.max - by.max).length() < 3.0;
+                        same && (clock - tag.since < rests || lies_on(Rect::from_min_size(by.min + tag.from, size), &keep_off, &taken) == 0.0)
+                    });
+                    if !stays {
+                        let place = tag_place(by, size, screen, &keep_off, &taken);
+                        player.tag = Some(Tag {
+                            says: words,
+                            by,
+                            from: place - by.min,
+                            since: clock,
+                            at: Rect::NOTHING,
+                        });
+                    }
+                    let from = player.tag.as_ref().map_or(egui::Vec2::ZERO, |tag| tag.from);
+                    let tag = Rect::from_min_size(light.min + from + egui::vec2(0.0, 4.0 * (1.0 - named)), size);
+                    let there = named * lit;
+                    painter.rect_filled(tag, 10.0, theme::with_alpha(theme::GOLD, there));
+                    icons::paint(
+                        &painter,
+                        Rect::from_center_size(Pos2::new(tag.left() + 14.0, tag.center().y), egui::vec2(11.0, 11.0)),
+                        icon,
+                        theme::with_alpha(theme::CANVAS, there),
+                    );
+                    painter.galley_with_override_text_color(
+                        Pos2::new(tag.left() + 24.0, (tag.center().y - 0.5 * galley.size().y).round()),
+                        galley,
+                        theme::with_alpha(theme::CANVAS, there),
+                    );
+                    if let Some(kept) = &mut player.tag {
+                        kept.at = tag;
+                    }
+                }
+                _ => player.tag = None,
             }
+        } else {
+            player.tag = None;
         }
 
         // The sheet of a problem being worked out: on the left, over the parts, which nobody
         // needs while watching. The circuit keeps clear of it (`canvas_ui`).
         let sheeted = ctx.animate_bool_with_time(Id::new("lesson sheet"), sheet.is_some(), 0.25);
         if let Some((lines, written)) = sheet {
-            let rect = Rect::from_min_size(
-                Pos2::new(screen.left() + 12.0, screen.top() + 60.0),
-                egui::vec2(SHEET_WIDE, figures::sheet_height(lines.len())),
-            );
-            figures::sheet(&painter, rect, lines, written, since as f32, sheeted);
+            figures::sheet(&painter, sheet_place(screen, lines.len()), lines, written, since as f32, sheeted);
         }
 
         // The bar with the words. It keeps out of the way of what is being shown: when the
         // light is low on the screen, the bar goes to the top.
-        let width = (screen.width() - 56.0).min(840.0);
-        let bar_high = if player.bar.height() > 20.0 { player.bar.height() } else { 112.0 };
-        let bar_at = |top: f32| {
-            Rect::from_min_size(
-                Pos2::new(screen.center().x - 0.5 * width, screen.top() + top),
-                egui::vec2(width, bar_high),
-            )
-        };
-        let (below, above) = (bar_at(screen.height() - 142.0), bar_at(62.0));
-        // How much of what is lit the bar would cover in each of its two places.
-        let covered = |bar: Rect| {
-            player.light.map_or(0.0, |light| {
-                let both = light.intersect(bar);
-                if both.is_positive() {
-                    both.area()
-                } else {
-                    0.0
-                }
-            })
-        };
-        let low = covered(below) > covered(above) + 1.0 || doing.is_some_and(|doing| below.expand(26.0).contains(doing));
+        let low = bar_goes_up(player.light);
         let top = ctx.animate_value_with_time(
             Id::new("lesson bar top"),
             if low { 62.0 } else { screen.height() - 142.0 },
@@ -1528,7 +1594,12 @@ impl App {
                 } else {
                     screen.center() - 0.5 * size
                 };
-                let cap = Rect::from_min_size(at, size);
+                let mut cap = Rect::from_min_size(at, size);
+                // The key is shown for a moment, the name of what is lit stays: where the
+                // two would meet, the key goes under the name.
+                if let Some(name) = player.tag.as_ref().map(|tag| tag.at).filter(|name| name.is_positive() && name.expand(4.0).intersects(cap)) {
+                    cap = cap.translate(egui::vec2(0.0, name.bottom() + 6.0 - cap.top()));
+                }
                 top_layer.rect_filled(
                     cap,
                     8.0,
@@ -1771,17 +1842,24 @@ impl App {
                                         .color(theme::TEXT_DIM),
                                 );
                                 ui.add_space(4.0);
+                                // The cards of a row are as tall as the one of them
+                                // that has the most to say: a title that needs a second
+                                // line gets it, and the row stays even.
+                                let of_it: Vec<usize> = (0..TOURS.len()).filter(|index| TOURS[*index].course == course).collect();
+                                let under: Vec<f32> = of_it
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(place, index)| card_words(ui, &TOURS[*index], place + 1, card).high())
+                                    .collect();
                                 ui.horizontal_wrapped(|ui| {
                                     ui.spacing_mut().item_spacing = egui::vec2(10.0, 10.0);
-                                    let mut number = 0;
-                                    for (index, tour) in TOURS.iter().enumerate() {
-                                        if tour.course != course {
-                                            continue;
-                                        }
-                                        number += 1;
+                                    for (place, index) in of_it.iter().enumerate() {
+                                        let tour = &TOURS[*index];
+                                        let row = place - place % columns as usize;
+                                        let high = under[row..(row + columns as usize).min(under.len())].iter().copied().fold(0.0, f32::max);
                                         let watched = self.settings.watched.iter().any(|id| id == tour.id);
-                                        if lesson_card(ui, tour, number, watched, card, self.clock).clicked() {
-                                            chosen = Some(index);
+                                        if lesson_card(ui, tour, place + 1, watched, card, high, self.clock).clicked() {
+                                            chosen = Some(*index);
                                         }
                                     }
                                 });
@@ -1915,6 +1993,33 @@ impl App {
         }
     }
 
+    /// What the light of a lesson is on, by its name: the sign of it, and a few words. The
+    /// middle of a bench is named by what it shows just now: the canvas is the board when
+    /// the circuit is seen as things, and the chart is the set-up in space.
+    fn light_caption(&self, name: &str) -> Option<(Icon, String)> {
+        let by_view = match name {
+            "canvas" => match self.view_mode {
+                ViewMode::Schematic => None,
+                ViewMode::Bench => Some((Icon::Bench, "The board: the circuit as things")),
+                ViewMode::Thermal => Some((Icon::Thermal, "Heat: how warm each part is")),
+            },
+            "chart" if self.bench.view == crate::radio::BenchView::Space => Some((Icon::Bench, "In space: the set-up as things")),
+            _ => None,
+        };
+        match by_view {
+            Some((icon, words)) => Some((icon, words.to_owned())),
+            None => light_caption(name),
+        }
+    }
+
+    /// For a run that checks the lessons: where the tag that names what is lit was drawn
+    /// in the last frame, and what it says.
+    #[cfg(test)]
+    pub(crate) fn tour_tag(&self) -> Option<(Rect, String)> {
+        let tag = self.tour.as_ref()?.tag.as_ref()?;
+        tag.at.is_positive().then(|| (tag.at, tag.says.clone()))
+    }
+
     /// The lesson being watched, for a script to save and a test to read.
     pub(crate) fn tour_dump(&self) -> serde_json::Value {
         match &self.tour {
@@ -1948,9 +2053,170 @@ pub fn minutes(tour: &Tour) -> String {
     }
 }
 
-/// A lesson on the Watch page: its drawing, which moves while the pointer is on it, how
-/// long it takes, a tick once it has been watched, and under those its number on the shelf,
-/// its name and what it shows.
+/// How high the tag is that names what a lesson has its light on.
+const TAG_HIGH: f32 = 20.0;
+
+/// Where the sheet of a worked problem stands: on the left, over the parts.
+fn sheet_place(screen: Rect, lines: usize) -> Rect {
+    Rect::from_min_size(
+        Pos2::new(screen.left() + 12.0, screen.top() + 60.0),
+        egui::vec2(SHEET_WIDE, figures::sheet_height(lines)),
+    )
+}
+
+/// What the tag that names what is lit has to keep off: where something is written, and
+/// where there is something to press.
+#[derive(Default)]
+struct Taken {
+    written: Vec<Rect>,
+    pressed: Vec<Rect>,
+}
+
+/// What is taken as far as this frame is drawn: the words of everything that was drawn
+/// before the lesson lays its own things over the application, and what there was to
+/// press in the frame before. Words that a page, a window or a menu has since been laid
+/// over are not among them, and neither is what is to press under one of those.
+fn taken_so_far(ctx: &egui::Context) -> Taken {
+    fn read(shape: &egui::Shape, clip: Rect, written: &mut Vec<Rect>) {
+        match shape {
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    read(shape, clip, written);
+                }
+            }
+            egui::Shape::Rect(ground) => {
+                // The ground of a page, a window, a menu: what it lies on is seen no more.
+                let seen = ground.rect.intersect(clip);
+                if ground.fill.a() >= 215 && seen.width() >= 120.0 && seen.height() >= 60.0 {
+                    written.retain(|words| !seen.expand(1.0).contains_rect(*words));
+                }
+            }
+            egui::Shape::Text(text) => {
+                if text.galley.job.text.trim().is_empty() {
+                    return;
+                }
+                let ink = text.galley.mesh_bounds.translate(text.pos.to_vec2()).intersect(clip);
+                if ink.width() > 0.0 && ink.height() > 0.0 {
+                    written.push(ink);
+                }
+            }
+            _ => {}
+        }
+    }
+    // The layers from the one at the back to the one in front, as they are painted.
+    let layers: Vec<LayerId> = ctx.memory(|memory| memory.layer_ids().collect());
+    let (written, pressed) = ctx.viewport(|viewport| {
+        let mut written = Vec::new();
+        for layer in &layers {
+            if let Some(list) = viewport.graphics.get(*layer) {
+                for entry in list.all_entries() {
+                    read(&entry.shape, entry.clip_rect, &mut written);
+                }
+            }
+        }
+        // What takes a press and the keyboard is a button, a tile, a box to write in. A
+        // little of its edge may be covered; what is tall takes a press anywhere on it,
+        // as the canvas does, and is no button.
+        let mut pressed: Vec<(LayerId, Rect)> = Vec::new();
+        for (layer, widgets) in viewport.prev_pass.widgets.layers() {
+            for widget in widgets {
+                let at = widget.interact_rect;
+                if widget.enabled && widget.sense.senses_click() && widget.sense.is_focusable() && at.height() <= 80.0 && at.width() > 12.0 && at.height() > 12.0 {
+                    pressed.push((*layer, at.shrink(6.0)));
+                }
+            }
+        }
+        (written, pressed)
+    });
+    let pressed = pressed
+        .into_iter()
+        .filter(|(layer, at)| ctx.layer_id_at(at.center()).is_none_or(|top| top == *layer))
+        .map(|(_, at)| at)
+        .collect();
+    Taken { written, pressed }
+}
+
+/// How much of a tag lies on what it has to keep off: nothing, where it is in the clear.
+/// What is drawn over it afterwards (the bar with the words, the sheet of a worked
+/// problem) counts for most, then what is written, then what there is to press.
+fn lies_on(tag: Rect, keep_off: &[Rect], taken: &Taken) -> f32 {
+    let shared = |other: &Rect| {
+        let both = tag.intersect(*other);
+        if both.width() > 0.0 && both.height() > 0.0 {
+            both.area()
+        } else {
+            0.0
+        }
+    };
+    1000.0 * keep_off.iter().map(shared).sum::<f32>() + 4.0 * taken.written.iter().map(shared).sum::<f32>() + taken.pressed.iter().map(shared).sum::<f32>()
+}
+
+/// Where the tag that names what is lit goes: on the rim of the light at its upper left
+/// corner, or as near to that as it can be and lie on nothing: further along the rim,
+/// above it, beside the light, below it, on the rim at its foot, inside it. Where there
+/// is no such place, where it lies on the least.
+fn tag_place(light: Rect, size: egui::Vec2, screen: Rect, keep_off: &[Rect], taken: &Taken) -> Pos2 {
+    // Where its upper left corner may be for all of it to be in the window.
+    let within = Rect::from_min_max(
+        Pos2::new(screen.left() + 8.0, screen.top() + 2.0),
+        Pos2::new((screen.right() - 8.0 - size.x).max(screen.left() + 8.0), (screen.bottom() - 2.0 - size.y).max(screen.top() + 2.0)),
+    );
+    // Along the rim, from the left corner to the right one. A light that is not as wide
+    // as the tag has it at its left corner, at its middle and at its right corner.
+    let first = light.left() + 10.0;
+    let last = light.right() - size.x - 10.0;
+    let mut along: Vec<f32> = Vec::new();
+    if last > first {
+        let mut left = first;
+        while left < last {
+            along.push(left);
+            left += 16.0;
+        }
+        along.push(last);
+    } else {
+        along.extend([first, light.center().x - 0.5 * size.x, last]);
+    }
+    // And on past the right corner, hanging over it: a small thing that is lit, a box
+    // to write in or a part, may have no room for its name anywhere else.
+    let mut left = last.max(first) + 16.0;
+    while left < light.right() - 24.0 {
+        along.push(left);
+        left += 16.0;
+    }
+    // Down the side of the light, from its top.
+    let down: Vec<f32> = (0..4u8)
+        .map(|step| light.top() + 2.0 + 24.0 * f32::from(step))
+        .filter(|top| *top == light.top() + 2.0 || top + size.y <= light.bottom())
+        .collect();
+    let row = |top: f32| along.iter().map(move |left| Pos2::new(*left, top)).collect::<Vec<Pos2>>();
+    let column = |left: f32| down.iter().map(move |top| Pos2::new(left, *top)).collect::<Vec<Pos2>>();
+    let places = [
+        row(light.top() - 0.5 * size.y),
+        row(light.top() - size.y - 2.0),
+        column(light.left() - size.x - 4.0),
+        column(light.right() + 4.0),
+        row(light.bottom() + 2.0),
+        row(light.bottom() - 0.5 * size.y),
+        row(light.top() + 6.0),
+    ];
+    let mut least: Option<(f32, Pos2)> = None;
+    for place in places.into_iter().flatten() {
+        if !within.expand(0.5).contains(place) {
+            continue;
+        }
+        // In the clear means a little clear of everything, and more so sideways: a line
+        // beside it may grow by a letter without the tag having to move.
+        let on = lies_on(Rect::from_min_size(place, size).expand2(egui::vec2(4.0, 1.5)), keep_off, taken);
+        if on == 0.0 {
+            return place;
+        }
+        if least.is_none_or(|(so_far, _)| on < so_far) {
+            least = Some((on, place));
+        }
+    }
+    least.map_or_else(|| within.clamp(Pos2::new(first, light.top() + 6.0)), |(_, place)| place)
+}
+
 /// What the light of a lesson is on, by its name: the sign of it, and a few words.
 fn light_caption(name: &str) -> Option<(Icon, String)> {
     if let Some(part) = name.strip_prefix("part:") {
@@ -1959,6 +2225,7 @@ fn light_caption(name: &str) -> Option<(Icon, String)> {
     let (icon, words) = match name {
         "now" => (Icon::Pulse, "Right now: what it is doing"),
         "values" => (Icon::Sliders, "Values: what you can change"),
+        "which" => (Icon::Sliders, "Which one: the kind it is"),
         "formulas" => (Icon::Formula, "Formulas, with this circuit's numbers"),
         "its-program" => (Icon::Chip, "Its program"),
         "it-says" => (Icon::Chart, "What its program prints"),
@@ -2049,9 +2316,53 @@ fn shelf_chip(ui: &mut Ui, name: &str, all: usize, watched: usize, in_sight: boo
     response.on_hover_text(format!("Go to this shelf  ·  {watched} of {all} watched"))
 }
 
-fn lesson_card(ui: &mut Ui, tour: &Tour, number: usize, watched: bool, width: f32, clock: f64) -> egui::Response {
+/// The words of the card of a lesson, set for a card of one width: its number on its
+/// shelf, its title and what it is about.
+struct CardWords {
+    numbered: std::sync::Arc<egui::Galley>,
+    title: std::sync::Arc<egui::Galley>,
+    gist: std::sync::Arc<egui::Galley>,
+}
+
+impl CardWords {
+    /// How far the title begins to the right of the number.
+    fn indent(&self) -> f32 {
+        self.numbered.size().x + 8.0
+    }
+
+    /// How much taller the title is than one line of it.
+    fn second_line(&self) -> f32 {
+        let lines = self.title.rows.len().max(1) as f32;
+        self.title.size().y * (lines - 1.0) / lines
+    }
+
+    /// How tall the card has to be under its picture to hold them: never less than holds
+    /// a title of one line and three lines about it.
+    fn high(&self) -> f32 {
+        (4.0 + 20.0 + self.second_line() + self.gist.size().y + 10.0).ceil().max(78.0)
+    }
+}
+
+/// A title is written out in full, on a second line when one is not enough: the page of
+/// lessons once drew every title on one line, and the longest ran out of its card.
+fn card_words(ui: &Ui, tour: &Tour, number: usize, width: f32) -> CardWords {
+    let painter = ui.painter();
+    let numbered = painter.layout_no_wrap(number.to_string(), theme::mono_medium(11.0), theme::TEXT_FAINT);
+    let room = width - 28.0 - (numbered.size().x + 8.0);
+    CardWords {
+        title: painter.layout(tour.title.to_owned(), theme::medium(13.5), Color32::WHITE, room),
+        gist: painter.layout(tour.gist.to_owned(), theme::body(11.5), theme::TEXT_DIM, room),
+        numbered,
+    }
+}
+
+/// The card of a lesson on the page of lessons: its drawing, which moves while the pointer
+/// is on it, how long it takes, a tick once it has been watched, and under those its
+/// number on the shelf, its name and what it shows. `under` is how tall it is under its
+/// picture: what the words of the tallest card of its row take.
+fn lesson_card(ui: &mut Ui, tour: &Tour, number: usize, watched: bool, width: f32, under: f32, clock: f64) -> egui::Response {
     let picture_high = (0.46 * width).round();
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, picture_high + 78.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, picture_high + under), Sense::click());
     if ui.is_rect_visible(rect) {
         let hover = ui.ctx().animate_bool(response.id, response.hovered());
         let press = ui.ctx().animate_bool_with_time(
@@ -2104,23 +2415,12 @@ fn lesson_card(ui: &mut Ui, tour: &Tour, number: usize, watched: bool, width: f3
         }
         let left = rect.left() + 14.0;
         let top = picture.bottom() + 10.0;
-        let numbered = painter.layout_no_wrap(number.to_string(), theme::mono_medium(11.0), theme::TEXT_FAINT);
-        let indent = numbered.size().x + 8.0;
-        painter.galley(Pos2::new(left, top + 2.0), numbered, theme::TEXT_FAINT);
-        painter.text(
-            Pos2::new(left + indent, top),
-            Align2::LEFT_TOP,
-            tour.title,
-            theme::medium(13.5),
-            Color32::WHITE,
-        );
-        let gist = painter.layout(
-            tour.gist.to_owned(),
-            theme::body(11.5),
-            theme::TEXT_DIM,
-            rect.right() - 14.0 - left - indent,
-        );
-        painter.galley(Pos2::new(left + indent, top + 20.0), gist, theme::TEXT_DIM);
+        let words = card_words(ui, tour, number, width);
+        let indent = words.indent();
+        let second_line = words.second_line();
+        painter.galley(Pos2::new(left, top + 2.0), words.numbered, theme::TEXT_FAINT);
+        painter.galley(Pos2::new(left + indent, top), words.title, Color32::WHITE);
+        painter.galley(Pos2::new(left + indent, top + 20.0 + second_line), words.gist, theme::TEXT_DIM);
     }
     response
 }
@@ -2557,5 +2857,106 @@ mod tests {
         assert_eq!(key_label(egui::Key::W, egui::Modifiers::NONE), "W");
         assert_eq!(key_label(egui::Key::Escape, egui::Modifiers::NONE), "Esc");
         assert_eq!(key_label(egui::Key::Z, egui::Modifiers::COMMAND), "Ctrl+Z");
+    }
+
+    /// The README and `docs/LESSONS.md` say how many lessons, problems and things to
+    /// design there are, and it is what there are. A count that somebody typed goes
+    /// stale the day something is added: the README said "a hundred and fourteen lessons"
+    /// when there were a hundred and fifty-one. A count that a test reads does not.
+    #[test]
+    fn what_is_written_about_the_lessons_counts_what_there_is() {
+        let readme = include_str!("../../../README.md");
+        let ledger = include_str!("../../../docs/LESSONS.md");
+        let steps: usize = TOURS.iter().map(|tour| tour.steps.len()).sum();
+        let stages: usize = crate::apply::APPLICATIONS.iter().map(|application| application.stages.len()).sum();
+        let problems = crate::practice::PROBLEMS.len();
+        let things = crate::apply::APPLICATIONS.len();
+        let circuits = crate::examples::EXAMPLES.len();
+        let mut missing = Vec::new();
+        let mut says = |file: &str, text: &str, wanted: String| {
+            if !text.contains(&wanted) {
+                missing.push(format!("{file} does not say \"{wanted}\""));
+            }
+        };
+        says("README.md", readme, format!("{} lessons", TOURS.len()));
+        says("README.md", readme, format!("{} shelves", Course::ALL.len()));
+        says("README.md", readme, format!("{problems} practice problems"));
+        says("README.md", readme, format!("{things} real things to design"));
+        says("README.md", readme, format!("{stages} stages"));
+        says("docs/LESSONS.md", ledger, format!("**{}**, in {steps} spoken steps, on {} shelves", TOURS.len(), Course::ALL.len()));
+        says("docs/LESSONS.md", ledger, format!("| Practice problems | **{problems}**"));
+        says("docs/LESSONS.md", ledger, format!("**{things}** real things to design, in {stages} stages"));
+        says("docs/LESSONS.md", ledger, format!("| Circuits that run | {circuits} "));
+        says("docs/LESSONS.md", ledger, format!("| Exercises of the radio bench | {} |", crate::radio::LESSONS.len()));
+        for course in Course::ALL {
+            let count = TOURS.iter().filter(|tour| tour.course == course).count();
+            says("README.md", readme, format!("*{}* ({count})", course.name()));
+            says("docs/LESSONS.md", ledger, format!("| {} | {count} |", course.name()));
+        }
+        assert!(missing.is_empty(), "what is written counts something else than there is:\n{}", missing.join("\n"));
+    }
+
+    /// The tag that names what is lit sits on the rim of the light at its upper left
+    /// corner, and gives way to what is written and to what there is to press: along the
+    /// rim, then off the light altogether.
+    #[test]
+    fn the_name_of_what_is_lit_keeps_off_what_is_there() {
+        let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(1280.0, 700.0));
+        let size = egui::vec2(120.0, TAG_HIGH);
+        let tag_at = |light: Rect, keep_off: &[Rect], taken: &Taken| Rect::from_min_size(tag_place(light, size, screen, keep_off, taken), size);
+        let clear = |tag: Rect, keep_off: &[Rect], taken: &Taken| lies_on(tag, keep_off, taken) == 0.0;
+
+        // Nothing in the way: on the rim, at the left corner.
+        let pane = Rect::from_min_max(Pos2::new(220.0, 52.0), Pos2::new(976.0, 452.0));
+        let nothing = Taken::default();
+        let tag = tag_at(pane, &[], &nothing);
+        assert_eq!(tag.min, Pos2::new(230.0, 42.0));
+
+        // Words at that corner: it goes along the rim until it is clear of them.
+        let words = Taken {
+            written: vec![Rect::from_min_max(Pos2::new(226.0, 56.0), Pos2::new(330.0, 70.0))],
+            pressed: Vec::new(),
+        };
+        let tag = tag_at(pane, &[], &words);
+        assert!(clear(tag, &[], &words), "it lies on the words: {tag:?}");
+        assert!((tag.top() - 42.0).abs() < 0.01 && tag.left() > 330.0, "it is still on the rim, further along: {tag:?}");
+
+        // A switch in the bar at the top, lit: the tag is as wide as the switch, and
+        // would hide it. It goes off it, and stays in the window.
+        let switch = Rect::from_min_max(Pos2::new(1074.0, 12.0), Pos2::new(1186.0, 36.0));
+        let buttons = Taken {
+            written: Vec::new(),
+            pressed: (0..3u8).map(|index| Rect::from_min_size(Pos2::new(1080.0 + 36.0 * f32::from(index), 16.0), egui::vec2(24.0, 16.0))).collect(),
+        };
+        let tag = tag_at(switch, &[], &buttons);
+        assert!(clear(tag, &[], &buttons), "it lies on the buttons: {tag:?}");
+        assert!(!tag.intersects(switch), "it lies on what it names: {tag:?}");
+        assert!(screen.contains_rect(tag), "it is not all in the window: {tag:?}");
+
+        // The whole bar at the top, lit: there is no room above it, so the tag hangs
+        // under it, and clear of what is written there.
+        let bar = Rect::from_min_max(Pos2::new(4.0, 4.0), Pos2::new(1276.0, 44.0));
+        let under = Taken {
+            written: vec![Rect::from_min_max(Pos2::new(20.0, 62.0), Pos2::new(200.0, 76.0))],
+            pressed: Vec::new(),
+        };
+        let tag = tag_at(bar, &[], &under);
+        assert!(clear(tag, &[], &under) && tag.top() > bar.bottom() && tag.left() > 200.0, "{tag:?}");
+
+        // The bar with the words of the lesson is drawn over the tag: it keeps off it
+        // before anything else.
+        let low = Rect::from_min_max(Pos2::new(4.0, 674.0), Pos2::new(1276.0, 696.0));
+        let lesson_bar = Rect::from_min_max(Pos2::new(220.0, 558.0), Pos2::new(1060.0, 680.0));
+        let tag = tag_at(low, &[lesson_bar], &nothing);
+        assert!(!tag.intersects(lesson_bar) && screen.contains_rect(tag), "{tag:?}");
+
+        // Nowhere is clear: it takes the place where it lies on the least, and is still
+        // in the window.
+        let full = Taken {
+            written: vec![screen],
+            pressed: Vec::new(),
+        };
+        let tag = tag_at(pane, &[], &full);
+        assert!(screen.contains_rect(tag), "{tag:?}");
     }
 }

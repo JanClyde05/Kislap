@@ -1,0 +1,324 @@
+"""The ledger of what is tested: docs/TESTS.md, and the check that nothing slips out.
+
+    python tools/tests_ledger.py                  writes docs/TESTS.md again
+    python tools/tests_ledger.py --check LOGS     checks, by what the steps of tools/check.ps1
+                                                  printed into the folder LOGS, that every test
+                                                  there is was run and passed, and that
+                                                  docs/TESTS.md lists the tests as they stand
+    python tools/tests_ledger.py --target-dir D   where cargo builds: target-next by default
+
+A test that is written and never run checks nothing, and nobody notices: it is left out of a
+command, or marked `#[ignore]` for being slow and then forgotten. So the tests are counted
+from the other end. Cargo is asked which tests there are, in every crate, those that are
+marked `#[ignore]` too. Each has to be found, by its name, in what a step of the check
+printed, with `ok` after it. One that is not found is named, and the check fails. The few
+that are never run are written down below with the reason, and a name in that list that
+no longer exists fails the check as well.
+
+The same list of tests, by crate and by file, is written into docs/TESTS.md, with what the
+check does with each kind and with what no test checks. The check fails when that file is
+not the list as it stands: a test that is added is added there in the same commit.
+"""
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LEDGER = ROOT / "docs" / "TESTS.md"
+
+# Tests that the check never runs, each with why.
+NEVER_RUN = {
+    ("kislap", "esplive::tests::a_program_named_by_hand_draws_on_the_display"): (
+        "a helper for the bench, not a test: it runs a compiled sketch that is named by hand in "
+        "`KISLAP_TRY_ELF` and shows what it draws. Without that name it has nothing to run."
+    ),
+}
+
+# What each program of tests is, for somebody who reads the ledger.
+PROGRAMS = {
+    "kislap": ("kislap-app", "the application itself: every module, and the look of every screen"),
+    "e2e": ("kislap-app, tests/e2e.rs", "the application worked from outside, with mouse and keyboard, in a window"),
+    "kislap_sim": ("kislap-sim", "the circuit simulator"),
+    "kislap_avr": ("kislap-avr", "the ATmega328P and the ATtiny85"),
+    "firmware": ("kislap-avr, tests/firmware.rs", "real Arduino programs run on the chip"),
+    "tiny": ("kislap-avr, tests/tiny.rs", "the ATtiny85 and how it is programmed"),
+    "kislap_pic": ("kislap-pic", "the PIC16F877A and the PIC16F84A"),
+    "programs": ("kislap-pic, tests/programs.rs", "real PIC programs, and their programming"),
+    "kislap_esp": ("kislap-esp", "the ESP32 family"),
+    "common": ("kislap-esp, tests/common.rs", "what the tests of the ESP32 share"),
+    "debug": ("kislap-esp, tests/debug.rs", "a look at one sketch, for the bench"),
+    "sketches": ("kislap-esp, tests/sketches.rs", "the sketches that come with Kislap, run as compiled"),
+    "wifi": ("kislap-esp, tests/wifi.rs", "Wi-Fi, servers, sockets, MQTT and ESP-NOW"),
+    "kislap_mascot": ("kislap-mascot", "Kisla: her pictures and her films"),
+}
+
+# Which step of tools/check.ps1 runs a test, by where it is and what it is called.
+def step_of(program, name, ignored):
+    if program == "e2e":
+        return "windows"
+    if program == "kislap" and ignored:
+        if "nothing_breaks_when_anything_is_pressed" in name:
+            return "presses"
+        return "lessons"
+    return "units"
+
+
+NOTES = """## What the check does with them
+
+`tools\\check.ps1` runs every test there is, in steps, and at its end asks this ledger
+whether any slipped out (`python tools\\tests_ledger.py --check target-next\\check`):
+
+| step | what it runs | how long |
+|---|---|---|
+| units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
+| guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
+| lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
+| presses | everything there is to press, pressed, in every place: some 11 000 presses in 148 places | a quarter of an hour |
+| windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
+| browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in; no long dash | a few minutes |
+| every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
+
+## What a test of the look holds against a screen
+
+They are in `crates/kislap-app/src/looks.rs`. The application is drawn without a window,
+frame after frame, and each frame is read as a list of shapes:
+
+- words cut off at the left or the right of what they are in;
+- words cut off at the top or the foot of a card, a button or a box (what scrolls says that
+  it scrolls, and cuts a line at its own edge on purpose);
+- words drawn over other words;
+- a letter no font has, which would be drawn as an empty box;
+- a line that jumps, or keeps changing its width, with nobody touching anything;
+- words past the edge of the window;
+- a light of a lesson that is not where the lesson means it, and a step that never arrives;
+- the name a lesson gives to what it has lit lying on something that is written, or on
+  something there is to press;
+- something to press that cannot be pressed where it is drawn, because a line of text
+  behind it takes the press;
+- a press that breaks the application.
+
+A page is read to its foot. The sign that there is more below is pressed until there is no
+more; what scrolls without such a sign is turned with the wheel of the mouse until it
+stands still, and read at every stop; and the longest pages are also drawn in a window tall
+enough for all of them at once.
+
+## What the sums are held to
+
+- Every sum written on a sheet, in a formula, in the solution of a problem or in a stage of
+  an application is worked again by the machine (`sums.rs`), and has to come out as it is
+  written, to the last figure that is written.
+- Every practice problem is built and run in the simulator: its answer by hand has to be
+  what the circuit does. So is the twin of it that its worked lesson solves, with the
+  numbers of that lesson. A problem in which the circuit is changed is solved by the
+  resistor its solution names.
+- Every step of every lesson has a recording of exactly its words.
+- What the README and `docs/LESSONS.md` say there is of lessons, problems and things to
+  design is counted against what there is.
+
+## What no test checks
+
+Said plainly, so that nobody takes a green check for more than it is.
+
+- **Whether a lesson teaches well.** The tests know that every step is played, lit, spoken
+  and drawn without a fault, and that its sums are right. Whether the words are the best
+  ones is for a person to say.
+- **What the voice sounds like.** Each recording says the words of its step: that is
+  checked by what it was made from, not by listening. `tools/check_voice.py` listens to
+  the name Kislap only.
+- **The figures that are drawn by hand** (the water in the pipe, the radar, the Smith
+  chart): that they are drawn without words cut off is checked, at every stage. That the
+  picture is a good picture is not.
+- **Colours, and the picture as a whole.** The tests read shapes and words, not pixels.
+  A wrong colour or an ugly spacing is seen by a person, in the pictures
+  `kislap --audit FOLDER` takes of every step.
+- **Sound out of the speakers.** The effects are made and counted; nothing listens to them.
+- **The 3D view where there is no graphics card.** On such a computer (the one that checks
+  on GitHub is one) the views show a sentence in place of the board, and the tests of the
+  board say that they did not look.
+- **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
+  real board does the same is the claim of the simulator, tested against known programs,
+  not against a board on the bench.
+- **The compilers of others.** The Arduino compiler, mikroC and the compilers of Espressif
+  are used when they are installed. The tests do not need them, and do not try them.
+- **The list of the Arcade Club on Google.** The script that answers for it is tried
+  without Google (`tools/club/check.js`); the sheet itself is the club's to keep.
+- **The installer and the Store package.** They are built by scripts and looked at by hand.
+- **Windows other than the one it is built on.** Every size and three scales of screen are
+  drawn; another version of Windows or another graphics driver is not.
+"""
+
+
+def run(arguments):
+    done = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return done.returncode, (done.stdout or "") + "\n" + (done.stderr or "")
+
+
+PROGRAM = re.compile(r"[\\/]deps[\\/]([A-Za-z0-9_]+)-[0-9a-f]{8,}(?:\.exe)?\)")
+
+
+def listed(target_dir, only_ignored):
+    """Every test cargo knows of, as (program, name), in the order cargo names them."""
+    found = []
+    commands = [
+        ["cargo", "test", "--release", "--workspace", "--target-dir", target_dir, "--", "--list"],
+        ["cargo", "test", "--release", "-p", "kislap-app", "--features", "club-test", "--test", "e2e", "--target-dir", target_dir, "--", "--list"],
+    ]
+    for command in commands:
+        if only_ignored:
+            command = command + ["--ignored"]
+        code, out = run(command)
+        if code != 0:
+            raise SystemExit(f"cargo could not list the tests:\n{out[-3000:]}")
+        # What cargo says of a program ("Running ...") comes on another stream than the
+        # names of its tests, and the two are not in step when both are caught: so each
+        # program is asked by itself, in the order cargo named them.
+        programs = [match.group(0) for match in re.finditer(r"\(([^()]*[\\/]deps[\\/][^()]+)\)", out)]
+        for path in programs:
+            program = PROGRAM.search(path)
+            if not program:
+                continue
+            exe = ROOT / path.strip("()")
+            if not exe.exists():
+                continue
+            arguments = [str(exe), "--list"] + (["--ignored"] if only_ignored else [])
+            done = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            for line in done.stdout.splitlines():
+                if line.endswith(": test"):
+                    pair = (program.group(1), line[: -len(": test")])
+                    if pair not in found:
+                        found.append(pair)
+    return found
+
+
+def seen_in(logs):
+    """The tests the steps of the check ran, with how each ended: (program, name) -> words."""
+    seen = {}
+    for log in sorted(Path(logs).glob("*.txt")):
+        raw = log.read_bytes()
+        text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8", errors="replace")
+        program = None
+        # A test that is run alone in its thread has its name printed when it begins and
+        # how it ended when it is over; what it printed meanwhile stands between the two,
+        # on the same line as its name. Its end is then the next line that says only that.
+        begun = None
+
+        def ended(name, how):
+            key = (program, name)
+            # Passed once is passed; failed anywhere is failed.
+            if how == "FAILED":
+                seen[key] = "FAILED"
+            elif how == "ok" and seen.get(key) != "FAILED":
+                seen[key] = "ok"
+            else:
+                seen.setdefault(key, how)
+
+        for line in text.splitlines():
+            running = PROGRAM.search(line) if "Running" in line else None
+            if running:
+                program = running.group(1)
+                begun = None
+                continue
+            line = line.strip()
+            named = re.match(r"^test (\S+) \.\.\. (.*)$", line)
+            if named and program:
+                how = re.match(r"^(ok|FAILED|ignored)\b", named.group(2))
+                if how:
+                    ended(named.group(1), how.group(1))
+                    begun = None
+                else:
+                    begun = named.group(1)
+            elif begun and line in ("ok", "FAILED", "ignored"):
+                ended(begun, line)
+                begun = None
+    return seen
+
+
+def ledger(tests, ignored):
+    """docs/TESTS.md, from the tests there are."""
+    by_program = {}
+    for program, name in tests:
+        by_program.setdefault(program, []).append(name)
+    total = len(tests)
+    lines = [
+        "# What is tested",
+        "",
+        "This file is written by `python tools/tests_ledger.py`, from the tests cargo lists.",
+        "Do not edit it by hand: add the test, run the tool, and commit both. The check fails",
+        "when this list is not the tests as they stand, and when one of them was not run.",
+        "",
+        f"There are **{total} tests** in {len(by_program)} programs of tests. "
+        f"{sum(1 for test in tests if test in ignored)} of them are marked `#[ignore]` because they take minutes "
+        "or open a window: the check runs those by name, in steps of their own.",
+        "",
+        NOTES.strip(),
+        "",
+        "## Never run by the check",
+        "",
+    ]
+    for (program, name), why in NEVER_RUN.items():
+        lines.append(f"- `{name}` ({PROGRAMS.get(program, (program, ''))[0]}): {why}")
+    lines += ["", "## Every test, by where it is", ""]
+    for program, names in by_program.items():
+        crate, what = PROGRAMS.get(program, (program, ""))
+        lines += [f"### {crate}: {what}", "", f"{len(names)} tests.", ""]
+        by_module = {}
+        for name in names:
+            module, _, test = name.rpartition("::")
+            module = module.removesuffix("::tests").removesuffix("tests") or "(the file itself)"
+            by_module.setdefault(module.rstrip(":"), []).append((test, name))
+        for module, entries in by_module.items():
+            lines.append(f"**{module}**")
+            lines.append("")
+            for test, name in entries:
+                step = step_of(program, name, (program, name) in ignored)
+                mark = "never run: see above" if (program, name) in NEVER_RUN else step
+                lines.append(f"- {test.replace('_', ' ')} · _{mark}_")
+            lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", metavar="LOGS")
+    parser.add_argument("--target-dir", default="target-next")
+    asked = parser.parse_args()
+    tests = listed(asked.target_dir, only_ignored=False)
+    ignored = set(listed(asked.target_dir, only_ignored=True))
+    if len(tests) < 300:
+        raise SystemExit(f"only {len(tests)} tests were listed: something is wrong with the listing")
+    text = ledger(tests, ignored)
+    if not asked.check:
+        LEDGER.write_text(text, encoding="utf-8", newline="\n")
+        print(f"{len(tests)} tests, {len(ignored)} of them marked #[ignore]: {LEDGER}")
+        return
+    wrong = []
+    for key in NEVER_RUN:
+        if key not in tests:
+            wrong.append(f"{key[1]} is in the list of tests that are never run, and is no longer a test")
+    seen = seen_in(asked.check)
+    for key in tests:
+        if key in NEVER_RUN:
+            continue
+        how = seen.get(key)
+        if how != "ok":
+            said = {None: "was not run by any step", "ignored": "was left out as #[ignore] by every step that came to it", "FAILED": "failed"}[how]
+            wrong.append(f"{key[1]} ({PROGRAMS.get(key[0], (key[0], ''))[0]}) {said}")
+    there = LEDGER.read_text(encoding="utf-8") if LEDGER.exists() else ""
+    if there.replace("\r\n", "\n") != text:
+        wrong.append("docs/TESTS.md is not the list of tests as they stand: run python tools/tests_ledger.py, and commit it")
+    ran = sum(1 for key in tests if seen.get(key) == "ok")
+    if wrong:
+        print(f"{len(wrong)} thing(s) slipped out:")
+        for line in wrong:
+            print(f"  {line}")
+        print(f"{ran} of {len(tests)} tests were seen to pass")
+        raise SystemExit(1)
+    print(f"every test was run and passed: {ran} of {len(tests)}, and {len(NEVER_RUN)} that is never run, with its reason")
+
+
+if __name__ == "__main__":
+    main()
