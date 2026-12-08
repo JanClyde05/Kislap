@@ -203,6 +203,21 @@ left to the tests that play lessons.
 has to show again. One that does not is the check's own. A check that cries wolf is
 switched off by the next person, and then it finds nothing.
 
+**19. An instruction told the owner to delete the club's own script.** `tools/club/README.md`
+said: open the script of the sheet, "delete what is in that file, and paste all of
+`Code.gs` in its place". It took the file to hold the empty function Google puts there.
+The club's sheet already had a script, with a function `syncForm`, and the instruction was
+followed as written.
+*Found by* the owner, who asked whether to run `syncForm`: a name that is not in Kislap's
+script, standing beside the Run button.
+*Mended:* Kislap's script goes in a project of its own and opens the sheet by its ID, so
+the club's script is never opened; the page begins by asking what is already there, and
+says how to take the paste back. A list that cannot be read is now said to be one, in
+place of telling every member that they are not on it.
+*Rule:* an instruction says what the reader should see before it says what to do, and
+what to do when they see something else. And nothing that deletes is asked for without
+the words "if it is empty".
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.

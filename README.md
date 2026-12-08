@@ -53,9 +53,9 @@ the e-mail address or the ID number that is on the club's list.
 
 ![The page where a member signs in](docs/pictures/0.1.5/club.png)
 
-The list is the Google Sheet the club keeps, and it stays private: a small script on the
-sheet answers yes or no (`tools/club/README.md` says how the club puts it there, and what this
-is and is not: a list of names at a door, not a lock). `club.json` here says where that script
+The list is the Google Sheet the club keeps, and it stays private: a small script that
+may read the sheet answers yes or no (`tools/club/README.md` says how the club sets it up,
+and what this is and is not: a list of names at a door, not a lock). `club.json` here says where that script
 is, so the club can move its list without a new Kislap. What Kislap keeps and what it sends
 is written out in `docs/PRIVACY.md`. In the code it is three files: `edition.rs` (what is
 open to whom, by name), `club.rs` (asking the list) and `clubpage.rs` (the page).

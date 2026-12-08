@@ -2,8 +2,7 @@
  * The list of the Arcade Club, answering Kislap.
  *
  * Kislap asks one question when a member signs in: is this e-mail address, or this ID
- * number, on the list? This script belongs to the sheet the list is kept in, and it
- * answers yes or no:
+ * number, on the list? This script answers yes or no:
  *
  *     https://script.google.com/macros/s/.../exec?id=someone@example.com
  *     {"kislap":1,"member":true}
@@ -12,8 +11,22 @@
  * private. The list is read every time it is asked, so somebody who was added a minute ago
  * can sign in, and somebody who was taken off is out the next time Kislap asks.
  *
- * How to put it on the sheet is in tools/club/README.md.
+ * It only reads. It can be put in one of two places, and tools/club/README.md says how:
+ *
+ * - in a project of its own at script.google.com, with the ID of the sheet in SHEET_ID.
+ *   This is the way to take when the sheet already has a script: that script is not
+ *   opened, and nothing in it is changed;
+ * - or as the script of the sheet itself (Extensions, Apps Script), when the sheet has
+ *   none yet. SHEET_ID is then left empty.
+ *
+ * Do not paste it over a script that is already there.
  */
+
+/**
+ * The ID of the sheet the list is kept in: the long word in its address, between /d/ and
+ * /edit. Left empty, the list is the sheet this script belongs to.
+ */
+const SHEET_ID = '';
 
 /** The tab the members are on, by its name. Left empty, it is the first tab. */
 const SHEET_NAME = '';
@@ -26,12 +39,18 @@ const HEADING_ROW = 1;
  */
 function doGet(request) {
   const asked = tidy(request && request.parameter ? request.parameter.id : '');
-  let member = false;
+  let answer = {kislap: 1, member: false};
   if (asked.length >= 5 && asked.length <= 120) {
-    member = everyone().has(key(asked));
+    try {
+      answer.member = everyone().has(key(asked));
+    } catch (problem) {
+      // The list could not be read. That is said, and nobody is told that they are not
+      // on it: Kislap takes an answer without "member" for one it does not understand.
+      answer = {kislap: 1, error: String(problem && problem.message ? problem.message : problem)};
+    }
   }
   return ContentService
-      .createTextOutput(JSON.stringify({kislap: 1, member: member}))
+      .createTextOutput(JSON.stringify(answer))
       .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -69,10 +88,30 @@ function signsIn(heading) {
   return has('student') && (has('number') || has('no') || has('num'));
 }
 
-/** The tab the members are on. */
+/**
+ * The tab the members are on. What is in the way of reading it is said in words that
+ * tell what to change: a script without a sheet, an ID that opens nothing, a tab that is
+ * not there.
+ */
 function membersSheet() {
-  const book = SpreadsheetApp.getActiveSpreadsheet();
-  return SHEET_NAME ? book.getSheetByName(SHEET_NAME) : book.getSheets()[0];
+  let book = null;
+  if (SHEET_ID) {
+    try {
+      book = SpreadsheetApp.openById(SHEET_ID);
+    } catch (problem) {
+      throw new Error('The sheet with the ID in SHEET_ID could not be opened. Is it the long word between /d/ and /edit of its address, and can this account open the sheet? Google says: ' + (problem && problem.message ? problem.message : problem));
+    }
+  } else {
+    book = SpreadsheetApp.getActiveSpreadsheet();
+  }
+  if (!book) {
+    throw new Error('This script does not belong to a sheet, and SHEET_ID is empty. Put the ID of the sheet between the quotes of SHEET_ID: the long word in its address, between /d/ and /edit.');
+  }
+  const sheet = SHEET_NAME ? book.getSheetByName(SHEET_NAME) : book.getSheets()[0];
+  if (!sheet) {
+    throw new Error('There is no tab called "' + SHEET_NAME + '". Set SHEET_NAME to the name of the tab the members are on.');
+  }
+  return sheet;
 }
 
 /** The headings of the columns a member can sign in with, and where those columns are. */
@@ -87,18 +126,27 @@ function columns(rows) {
   return found;
 }
 
-/** Everything a member can sign in with, from every row of the list. */
-function everyone() {
+/**
+ * The list as it stands: the tab, its rows, and the columns a member can sign in with.
+ * A tab without such a column is said to be one, with the headings it has.
+ */
+function list() {
   const sheet = membersSheet();
-  const known = new Set();
-  if (!sheet) {
-    return known;
-  }
   const rows = sheet.getDataRange().getDisplayValues();
   const where = columns(rows);
-  for (let row = HEADING_ROW; row < rows.length; row++) {
-    for (const column of where) {
-      const value = key(tidy(rows[row][column.at]));
+  if (where.length === 0) {
+    throw new Error('No column of the tab "' + sheet.getName() + '" has a heading for an e-mail address or an ID number in row ' + HEADING_ROW + '. The headings there are: ' + (rows[HEADING_ROW - 1] || []).join(' | ') + '. Name a column "Email" or "ID number", or set HEADING_ROW to the row the headings are in.');
+  }
+  return {sheet: sheet, rows: rows, where: where};
+}
+
+/** Everything a member can sign in with, from every row of the list. */
+function everyone() {
+  const found = list();
+  const known = new Set();
+  for (let row = HEADING_ROW; row < found.rows.length; row++) {
+    for (const column of found.where) {
+      const value = key(tidy(found.rows[row][column.at]));
       if (value.length >= 5) {
         known.add(value);
       }
@@ -110,23 +158,17 @@ function everyone() {
 /**
  * Run this once from the editor (choose "checkSetup" above, press Run) to see what the
  * script makes of the sheet: the columns it looks in, and how many entries it found. It
- * shows no entry itself.
+ * shows no entry itself, and it changes nothing.
  */
 function checkSetup() {
-  const sheet = membersSheet();
-  if (!sheet) {
-    console.log('There is no tab called "' + SHEET_NAME + '". Set SHEET_NAME to the name of the tab the members are on.');
+  let found;
+  try {
+    found = list();
+  } catch (problem) {
+    console.log(String(problem && problem.message ? problem.message : problem));
     return;
   }
-  const rows = sheet.getDataRange().getDisplayValues();
-  const where = columns(rows);
-  if (where.length === 0) {
-    console.log('No column of the tab "' + sheet.getName() + '" has a heading for an e-mail address or an ID number in row ' + HEADING_ROW + '.');
-    console.log('The headings there are: ' + (rows[HEADING_ROW - 1] || []).join(' | '));
-    console.log('Name a column "Email" or "ID number", or set HEADING_ROW to the row the headings are in.');
-    return;
-  }
-  console.log('Tab: ' + sheet.getName());
-  console.log('A member signs in with: ' + where.map(function(column) { return column.heading; }).join(', '));
+  console.log('Tab: ' + found.sheet.getName());
+  console.log('A member signs in with: ' + found.where.map(function(column) { return column.heading; }).join(', '));
   console.log('Entries found: ' + everyone().size);
 }

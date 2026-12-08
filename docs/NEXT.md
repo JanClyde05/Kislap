@@ -49,7 +49,7 @@ Four files hold the answer, and this section only points into them:
 - `docs/TESTS.md`: every test there is, by name, the step of the check that runs it, what
   a test of the look holds against a screen, and **what no test checks**. It is written by
   `tools/tests_ledger.py`, and the check fails when a test was not run.
-- `docs/LEARNED.md`: the eighteen faults of this version, each with how it was found, what
+- `docs/LEARNED.md`: the nineteen faults of this version, each with how it was found, what
   was changed and the rule taken from it; and what went well and is to be done again.
 - `docs/LESSONS.md`: what there is, what each kind of lesson is held to, how one is added,
   and the list, by chapter of the three books, of what would make it five hundred.
@@ -104,7 +104,7 @@ Four files hold the answer, and this section only points into them:
       is also an application of seven stages on the Apply page. All 252 new steps are
       spoken. The applications now put 115 of the 683 sections of the three books to use
       (82 before).
-- [x] **Faults found on the way** (all eighteen are in `docs/LEARNED.md`): the hint of
+- [x] **Faults found on the way** (all nineteen are in `docs/LEARNED.md`): the hint of
       every practice problem was cut off after forty letters; the menu of practice problems
       drew over its own first line; "More below" could not be pressed where text lay under
       it; titles on the page of lessons ran out of their cards; a third line was cut off at
@@ -143,6 +143,12 @@ Four files hold the answer, and this section only points into them:
 1. The same as before (the section below): open the club's list, send Kislap in, say
    whether `CONTEXT.md` goes on GitHub, say when the website may change.
 2. The package to send is now `dist\Kislap-1.1.6.0.msix`.
+3. **The club's sheet has a script of its own** (a function `syncForm`), which the first
+   instructions told him to paste over (the fourth message of 8 December: "should I
+   syncForm?"). `tools/club/README.md` was written again: Kislap's script goes in a project
+   of its own at script.google.com, with the ID of the sheet in `SHEET_ID`, and the club's
+   script is put back and left alone. He does that, tries the address in a browser, and
+   puts it in `club.json`.
 
 ## One Kislap, a home page, and the Store (the second message of 8 December 2026)
 

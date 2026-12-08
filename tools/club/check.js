@@ -4,7 +4,7 @@
 //     node tools/club/check.js
 //
 // It ends with 0 when every answer is the right one. Run it after a change to Code.gs,
-// before the script on the sheet is replaced.
+// before the script that answers for the list is replaced.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -17,18 +17,32 @@ const SHEET = [
   ['12/3/2026 8:15', '', 'No Address', '23-00789', '', 'no'],
 ];
 
-function standIns(rows) {
+// Google, stood in for. `belongs` is whether the script is the sheet's own; `id` is the
+// ID under which the sheet can be opened by a script that is not; `tabs` are the names
+// of its tabs, the first of which holds the rows.
+function standIns(rows, {belongs = true, id = 'the-id-of-the-sheet', tabs = ['Form responses 1']} = {}) {
   const sheet = {
-    getName: () => 'Form responses 1',
+    getName: () => tabs[0],
     getDataRange: () => ({getDisplayValues: () => rows}),
+  };
+  const book = {
+    getSheets: () => [sheet],
+    getSheetByName: (name) => (tabs.includes(name) ? sheet : null),
   };
   return {
     console,
     Set,
     JSON,
     String,
+    Error,
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => ({getSheets: () => [sheet], getSheetByName: () => sheet}),
+      getActiveSpreadsheet: () => (belongs ? book : null),
+      openById: (asked) => {
+        if (asked !== id) {
+          throw new Error('Requested entity was not found.');
+        }
+        return book;
+      },
     },
     ContentService: {
       MimeType: {JSON: 'application/json'},
@@ -38,15 +52,36 @@ function standIns(rows) {
 }
 
 const code = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
-const world = vm.createContext(standIns(SHEET));
-vm.runInContext(code, world);
 
-function ask(id) {
+// The script as somebody set it up: with these words between the quotes of its settings.
+function script(settings, google) {
+  let text = code;
+  for (const [name, value] of Object.entries(settings)) {
+    const empty = `const ${name} = '';`;
+    if (!text.includes(empty)) {
+      throw new Error(`Code.gs has no empty setting ${name}`);
+    }
+    text = text.replace(empty, `const ${name} = '${value}';`);
+  }
+  const world = vm.createContext(google);
+  vm.runInContext(text, world);
+  return world;
+}
+
+function ask(world, id) {
   const answer = world.doGet(id === undefined ? {} : {parameter: {id}});
   if (answer.kind !== 'application/json') {
     throw new Error('the answer is not said to be JSON');
   }
   return answer.text;
+}
+
+// What checkSetup writes into the log.
+function setup(world) {
+  const said = [];
+  world.console = {log: (line) => said.push(line)};
+  world.checkSetup();
+  return said.join('\n');
 }
 
 const YES = '{"kislap":1,"member":true}';
@@ -77,31 +112,48 @@ const cases = [
 ];
 
 let wrong = 0;
-for (const [id, expected] of cases) {
-  const got = ask(id);
-  if (got !== expected) {
+let asked = 0;
+function hold(what, well, said) {
+  asked += 1;
+  if (!well) {
     wrong += 1;
-    console.log(`WRONG ${JSON.stringify(id)}: ${got}, and not ${expected}`);
+    console.log(`WRONG ${what}: ${said}`);
   }
 }
 
-// What checkSetup says of this sheet, and of one whose headings it cannot read.
-const said = [];
-world.console = {log: (line) => said.push(line)};
-world.checkSetup();
-if (!said.join('\n').includes('Email Address, Student ID No.') || !said.join('\n').includes('Entries found: 5')) {
-  wrong += 1;
-  console.log('WRONG checkSetup: ' + said.join(' / '));
+// The script of the sheet itself, as it comes: nothing set.
+const own = script({}, standIns(SHEET));
+for (const [id, expected] of cases) {
+  const got = ask(own, id);
+  hold(JSON.stringify(id), got === expected, `${got}, and not ${expected}`);
 }
-const other = vm.createContext(standIns([['Name', 'Section'], ['Juan', 'A']]));
-vm.runInContext(code, other);
-const lost = [];
-other.console = {log: (line) => lost.push(line)};
-other.checkSetup();
-if (!lost.join('\n').includes('No column') || other.doGet({parameter: {id: 'juan@example.org'}}).text !== NO) {
-  wrong += 1;
-  console.log('WRONG a sheet without such a column: ' + lost.join(' / '));
-}
+let said = setup(own);
+hold('checkSetup', said.includes('Email Address, Student ID No.') && said.includes('Entries found: 5'), said);
 
-console.log(wrong === 0 ? `Code.gs answers as it should: ${cases.length + 2} questions.` : `${wrong} answer(s) are wrong.`);
+// A list that cannot be read is said to be one. Nobody is told that they are not on it:
+// the answer has no "member", and Kislap says that it does not understand the list.
+function unread(what, world, words) {
+  const got = ask(world, 'juan.delacruz@gmail.com');
+  const answer = JSON.parse(got);
+  const said = setup(world);
+  const well = answer.kislap === 1 && !('member' in answer) && String(answer.error).includes(words) && said.includes(words);
+  hold(what, well, `${got} / ${said}`);
+}
+unread('a sheet without a column to sign in with', script({}, standIns([['Name', 'Section'], ['Juan', 'A']])), 'No column');
+unread('a tab that is not there', script({SHEET_NAME: 'Members'}, standIns(SHEET)), 'There is no tab called "Members"');
+
+// The same script in a project of its own, beside a sheet that has a script already:
+// it opens the sheet by the ID it was given.
+const apart = script({SHEET_ID: 'the-id-of-the-sheet'}, standIns(SHEET, {belongs: false}));
+hold('a project of its own, a member', ask(apart, '21-00123') === YES, ask(apart, '21-00123'));
+hold('a project of its own, a stranger', ask(apart, 'pedro@example.org') === NO, ask(apart, 'pedro@example.org'));
+said = setup(apart);
+hold('checkSetup in a project of its own', said.includes('Entries found: 5'), said);
+unread('a project of its own that was not given the ID', script({}, standIns(SHEET, {belongs: false})), 'SHEET_ID is empty');
+unread('an ID that opens nothing', script({SHEET_ID: 'another-id'}, standIns(SHEET, {belongs: false})), 'could not be opened');
+
+// Too little is not looked up at all, and so is answered even where the list cannot be read.
+hold('too little, where the list cannot be read', ask(script({}, standIns(SHEET, {belongs: false})), '21') === NO, 'it was looked up');
+
+console.log(wrong === 0 ? `Code.gs answers as it should: ${asked} questions.` : `${wrong} answer(s) are wrong.`);
 process.exit(wrong === 0 ? 0 : 1);
