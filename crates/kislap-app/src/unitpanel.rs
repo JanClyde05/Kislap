@@ -431,8 +431,11 @@ impl App {
                         ),
                     );
                     if let Some(live) = live {
-                        if live.unit[2] > 0.0 {
-                            note(ui, format!("Now its filament is {}.", format_si(f64::from(live.unit[2]), "Ω")));
+                        // As it is on average: on the mains it is a little more and a
+                        // little less a hundred times a second.
+                        let ohms = f64::from(live.unit[crate::units::LAMP_OHMS]);
+                        if ohms > 0.0 {
+                            note(ui, format!("Now its filament is {}.", format_si(ohms, "Ω")));
                         }
                     }
                 });

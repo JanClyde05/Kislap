@@ -2452,6 +2452,63 @@ mod tests {
         assert!(faults.is_empty(), "{} faults of the look:\n{}", faults.len(), faults.join("\n"));
     }
 
+    /// A part that goes on and off faster than can be followed: the TRIAC and the DIAC of
+    /// the lamp dimmer, whose filament flickers with the mains, and a 555 made to run at a
+    /// hundred hertz, as its circuit proposes. What the panel says of each is how it
+    /// divides its time, and that stays as it is from one look to the next. Until 0.1.7
+    /// it was made of what each look happened to find the part doing: "Conducting 68 % of
+    /// the time", then 27, then 66, four times a second, and "Off" in between.
+    #[test]
+    fn what_is_said_of_a_part_too_quick_to_follow_stays_as_it_is() {
+        let views = [
+            ("dimmer", "Q1", "Conducting ", false),
+            ("dimmer", "D1", "Breaking over: ", false),
+            ("dimmer", "LA1", "Glowing with ", false),
+            ("dimmer", "LA1", "Now its filament is ", false),
+            ("timer", "U1", "Switching: its output is high ", true),
+        ];
+        let found = look_at_each(&views, |(id, name, begins, quicker)| {
+            let mut stage = Stage::new(
+                Args {
+                    example: Some((*id).to_owned()),
+                    ..Args::default()
+                },
+                TALL,
+            );
+            if *quicker {
+                // "Make C1 100 nF and it is a tone of a hundred hertz."
+                for part in &mut stage.app.doc.parts {
+                    if let crate::doc::PartKind::Capacitor { farads, polarized: true, .. } = &mut part.kind {
+                        *farads = 100e-9;
+                    }
+                }
+                stage.app.rebuild(false);
+            }
+            let part = stage.app.doc.parts.iter().find(|part| part.name == *name).map(|part| part.id);
+            stage.app.editor.sel_parts = part.into_iter().collect();
+            // The circuit starts, the filament warms up, the first rounds are measured.
+            stage.watch(SETTLES_IN);
+            let mut said: Vec<String> = stage
+                .watch(2.0)
+                .iter()
+                .map(|seen| {
+                    let mut panel = seen.words.iter().filter(|words| words.place == Place::Panel);
+                    panel.find(|words| words.text.starts_with(begins)).map_or_else(|| "(nothing that begins so)".to_owned(), |words| words.text.clone())
+                })
+                .collect();
+            let looks = said.len();
+            said.dedup();
+            let mut found = Found::default();
+            // It may settle on the figure next to it while it is looked at, once.
+            if said.len() > 2 || said.iter().any(|text| !text.starts_with(begins)) {
+                found.faults.push(format!("{id}, {name} selected: what begins with \"{begins}\" was {} things in {looks} looks: {said:?}", said.len()));
+            }
+            found
+        });
+        let faults = found.faults();
+        assert!(faults.is_empty(), "{} faults of the look:\n{}", faults.len(), faults.join("\n"));
+    }
+
     /// Every circuit once more, on a screen set to 125 and to 150 per cent: letters are
     /// set on whole dots, so what fits at one scale may be cut off at another.
     #[test]

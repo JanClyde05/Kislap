@@ -157,7 +157,8 @@ const TURNED = [
   ['Clara, Maria', 'maria@example.org', '22-00456'],
 ];
 const turned = script({}, standIns(TURNED));
-hold('a name written family name first', ask(turned, '2100123') === '{"kislap":1,"member":true,"name":"Juan Miguel P. DELA CRUZ","first":"Juan Miguel"}', ask(turned, '2100123'));
+// The family name loses its capitals as it goes behind: they marked which part it was.
+hold('a name written family name first', ask(turned, '2100123') === '{"kislap":1,"member":true,"name":"Juan Miguel P. Dela Cruz","first":"Juan Miguel"}', ask(turned, '2100123'));
 hold('the same without a middle letter', ask(turned, 'maria@example.org') === '{"kislap":1,"member":true,"name":"Maria Clara","first":"Maria"}', ask(turned, 'maria@example.org'));
 hold('a stranger is told no name', ask(turned, 'pedro@example.org') === NO, ask(turned, 'pedro@example.org'));
 
@@ -166,7 +167,66 @@ const BARE = [['Email', 'ID number'], ['juan@example.org', '21-00123']];
 const bare = script({}, standIns(BARE));
 hold('a sheet without names', ask(bare, 'juan@example.org') === YES, ask(bare, 'juan@example.org'));
 said = setup(bare);
-hold('checkSetup on a sheet without names', said.includes('no column has a heading for one'), said);
+hold('checkSetup on a sheet without names', said.includes('no column has a heading for one') && said.includes('NAME_COLUMN'), said);
+
+// A sheet as people fill one in: names in capitals and in small letters, what follows a
+// name, initials, and columns with "name" in their headings that are not the member's.
+const SHOUTED = [
+  ['Full Name (as shown on your School ID)', 'Name Extension (Jr., Sr., III)', 'In-Game Name', 'GCash Account Name', 'School / Personal Email', 'Student ID Number'],
+  ['SANTOS, MARIA CLARA B.', '', 'sparky', 'M. SANTOS', 'maria@example.org', '21-00001'],
+  ['juan dela cruz', 'Jr.', 'jdc', '', 'juan@example.org', '21-00002'],
+  ['DELA CRUZ, PEDRO, JR.', '', '', '', 'pedro@example.org', '21-00003'],
+  ["MA. CRISTINA O'BRIEN-REYES III", '', '', '', 'cristina@example.org', '21-00004'],
+  ['JC DE LEON', '', '', '', 'jc@example.org', '21-00005'],
+  ['PEÑA, NIÑO', '', '', '', 'nino@example.org', '21-00006'],
+  ['Jose Rizal, Sr.', '', '', '', 'jose@example.org', '21-00007'],
+  ['McArthur, Leigh-Anne', '', '', '', 'leigh@example.org', '21-00008'],
+  ['GO, JR ANTHONY P. JR.', '', '', '', 'jr@example.org', '21-00009'],
+  ['Jan Clyde B. Talosig', '', '', '', 'jan@example.org', '21-00010'],
+  ['JOHN PAUL A REYES', '', '', '', 'john@example.org', '21-00011'],
+  ['J. Robert Cruz', '', '', '', 'robert@example.org', '21-00012'],
+];
+const shouted = script({}, standIns(SHOUTED));
+for (const [id, name, first] of [
+  ['maria@example.org', 'Maria Clara B. Santos', 'Maria Clara'],
+  ['juan@example.org', 'Juan Dela Cruz', ''],
+  ['pedro@example.org', 'Pedro Dela Cruz Jr.', 'Pedro'],
+  ['cristina@example.org', "Ma. Cristina O'Brien-Reyes III", ''],
+  ['jc@example.org', 'JC De Leon', ''],
+  ['nino@example.org', 'Niño Peña', 'Niño'],
+  ['jose@example.org', 'Jose Rizal Sr.', ''],
+  ['leigh@example.org', 'Leigh-Anne McArthur', 'Leigh-Anne'],
+  ['jr@example.org', 'JR Anthony P. Jr. Go', 'JR Anthony'],
+  // The given names are what stands before the letter of the middle name, where there is one.
+  ['jan@example.org', 'Jan Clyde B. Talosig', 'Jan Clyde'],
+  ['john@example.org', 'John Paul A Reyes', 'John Paul'],
+  ['robert@example.org', 'J. Robert Cruz', ''],
+]) {
+  const expected = JSON.stringify(first ? {kislap: 1, member: true, name, first} : {kislap: 1, member: true, name});
+  hold(`the name of ${id}`, ask(shouted, id) === expected, `${ask(shouted, id)}, and not ${expected}`);
+}
+said = setup(shouted);
+hold('checkSetup on a sheet with other names in it', said.includes('told their name, from: Full Name (as shown on your School ID)') && !said.includes('Game') && !said.includes('GCash') && !said.includes('Extension'), said);
+
+// The club says which column holds the name: that one is read, whatever its heading, and
+// a heading that is not in the sheet tells nobody a name and says so.
+const named = script({NAME_COLUMN: ' gcash account name '}, standIns(SHOUTED));
+hold('the column the club names', ask(named, 'maria@example.org') === '{"kislap":1,"member":true,"name":"M. Santos"}', ask(named, 'maria@example.org'));
+said = setup(named);
+hold('checkSetup with the column the club names', said.includes('told their name, from: GCash Account Name'), said);
+const misnamed = script({NAME_COLUMN: 'Pangalan'}, standIns(SHOUTED));
+hold('a column that is not there', ask(misnamed, 'maria@example.org') === YES, ask(misnamed, 'maria@example.org'));
+said = setup(misnamed);
+hold('checkSetup with a column that is not there', said.includes('no column has the heading that stands in NAME_COLUMN, "Pangalan"'), said);
+
+// A name is written as a name is, unless it was typed with both kinds of letter.
+for (const [typed, written] of [
+  ['JAN CLYDE TALOSIG', 'Jan Clyde Talosig'], ['jan clyde talosig', 'Jan Clyde Talosig'], ['Jan Clyde TALOSIG', 'Jan Clyde TALOSIG'],
+  ['dela Cruz', 'dela Cruz'], ['DE LOS SANTOS', 'De Los Santos'], ['AJ', 'AJ'], ['JAY-R', 'Jay-R'], ['STA. MARIA', 'Sta. Maria'],
+  ['GO', 'Go'], ['UY', 'Uy'], ['JUAN P.', 'Juan P.'], ['JUAN III', 'Juan III'], ['', ''], ['21-00123', '21-00123'],
+]) {
+  hold(`"${typed}" as it is written`, own.asWritten(typed) === written, `${own.asWritten(typed)}, and not ${written}`);
+}
 
 // Which headings are a member's name.
 for (const [heading, holds] of [
@@ -174,6 +234,17 @@ for (const [heading, holds] of [
   ['Last Name', 'last'], ['Surname', 'last'], ['Family name', 'last'], ['Name (Last, First, M.I.)', 'full'],
   ['Nickname', ''], ['Username', ''], ['Middle Name', ''], ['Name of School', ''], ["Mother's name", ''],
   ['Team name', ''], ['Email Address', ''], ['Student ID Number', ''],
+  // What stands in brackets or after a colon explains the heading.
+  ['Full Name (as shown on your School ID)', 'full'], ['Complete Name (ex. Dela Cruz, Juan A.)', 'full'],
+  ['Complete Name (starting with your family name)', 'full'], ['Name: Last Name, First Name, M.I.', 'full'],
+  ['[Required] Full Name', 'full'], ['Last Name (Surname)', 'last'], ['First Name (Given Name)', 'first'],
+  ['Name (First Name)', 'first'], ['Name (Last Name)', 'last'], ['School (name of your university)', ''],
+  ['Middle Name (not your first name)', ''], ['First and Middle Name', 'first'],
+  // Whose name it is.
+  ["Student's Name", 'full'], ['Name of Student', 'full'], ['Your name', 'full'], ['Name / Pangalan', 'full'],
+  ['Name Extension (Jr., Sr., III)', ''], ['Suffix', ''], ['Preferred name', ''], ['In-Game Name', ''], ['IGN', ''],
+  ['Facebook Name', ''], ['Discord name', ''], ['GCash Account Name', ''], ['Name of Parent / Guardian', ''],
+  ["Adviser's Name", ''], ['Name and Section', ''], ['Event name', ''], [null, ''], ['', ''],
 ]) {
   hold(`the heading "${heading}"`, own.holdsName(heading) === holds, `${own.holdsName(heading)}, and not ${holds}`);
 }

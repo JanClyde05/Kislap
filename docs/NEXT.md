@@ -54,9 +54,16 @@ again, as we may find visual bugs, functionality bug, and more."
       with most of what was typed left out. `TELL_NAME = false` in the script keeps the
       names in the sheet. `docs/PRIVACY.md` and `tools/club/README.md` say what that
       means: whoever knows the address or the number of a member can learn that member's
-      name. Tried: the script without Google (52 questions), the answers as Kislap reads
+      name. Tried: the script without Google (113 questions), the answers as Kislap reads
       them, a window test that signs a member in and reads her name on the page, and the
       look of both pages with the longest name that is kept (sixty letters).
+      Later the same day the script was made ready for a sheet as people fill one in: a
+      name typed all in capitals is written as a name is ("TALOSIG, JAN CLYDE B." is "Jan
+      Clyde B. Talosig", greeted as Jan Clyde), "Jr." after a comma stays behind the name,
+      what stands in brackets after a heading is not taken for the heading ("Full name (as
+      on your school ID)" is a name, not a school), the name in a game, of an account or
+      on a payment is not taken for the member's, and `NAME_COLUMN` names the column
+      outright where the script would pick the wrong one.
       **He has to put the new script in the place of the old one** (`tools/club/README.md`,
       "Changing things later"): paste, put the ID back, save, Deploy, Manage deployments,
       the pencil, New version, Deploy. Until then Kislap shows what it showed before.
@@ -81,8 +88,26 @@ again, as we may find visual bugs, functionality bug, and more."
       clipboard of the computer as words, so that it can be pasted into another Kislap or
       sent to somebody. A part of the Arcade Club is not put down for somebody who is not
       signed in. Tried with the keys, in the application without a window.
-- [x] **Everything validated again**: the whole of `tools\check.ps1`, and the pictures of
-      the home page looked at by eye.
+- [x] **Everything validated again, and then again**: the whole of `tools\check.ps1`, and
+      the pictures of the home page looked at by eye. The second run found a fault the first
+      had not (the next line); the whole was run once more after it was mended.
+- [x] **What is said of a part that switches faster than can be followed** (`unitlive.rs`,
+      `units.rs`, `app.rs`, `inspector.rs`; `docs/LEARNED.md`, 23 and 24). In the lamp
+      dimmer the panel said "Conducting 68 % of the time", then 27, then 66, four times a
+      second, and "Off" in between; the DIAC "Blocking" and "Breaking over" by turns; the
+      lamp "Glowing with 40 % of its light", then 44, then 39, its filament 1.05, 1.07,
+      1.08 kΩ, and its halo shimmered. A 555 made to run at a hundred hertz, as its
+      circuit proposes, said the same kind of thing. Each figure was made of what the
+      part happened to be doing in the frames in which it was looked at. Now each is
+      measured in the time of the circuit, from one switching to the next, and is one
+      figure: "Conducting 56 % of the time", "Glowing with 46 % of its light", "Now its
+      filament is 1.07 kΩ". A thyristor is fired at the moment it reaches its mark and not
+      a step of the solver later, so every half wave of the dimmer is like the one before,
+      on the oscilloscope as well. The lamp is drawn as bright as it is on average; a 555
+      that is too quick to follow lights its output and its discharge leg each as much as
+      it is on. Tried: the measure by itself, the dimmer and the 555 on the bench of the
+      tests with looks as uneven as frames, and the panel of the application itself, read
+      for two seconds.
 
 ### What of this list a first release needs, said plainly
 

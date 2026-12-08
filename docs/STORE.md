@@ -228,7 +228,7 @@ Some parts and circuits carry a lock. They are for the members of a students' cl
 
 and press "Sign in". Every lock is then gone, for example under Examples, "The ESP32 family".
 
-Kislap uses the network for that sign-in (it asks a script on a spreadsheet the club keeps, which answers yes or no), and for nothing else by itself. The simulated ESP32 boards can reach the network only after the user switches that on in the panel of a board. The privacy policy is at https://github.com/JanClyde05/Kislap/blob/main/docs/PRIVACY.md
+Kislap uses the network for that sign-in (it asks a script on a spreadsheet the club keeps, which answers yes or no, and to a member the name the club has for them), and for nothing else by itself. The simulated ESP32 boards can reach the network only after the user switches that on in the panel of a board. The privacy policy is at https://github.com/JanClyde05/Kislap/blob/main/docs/PRIVACY.md
 ```
 
 ## After it is sent in

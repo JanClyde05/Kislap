@@ -502,6 +502,23 @@ pub const LATCH_PATH: usize = 1;
 pub const SCR_GATE: usize = 2;
 pub const TRIAC_GATE: usize = 3;
 
+// Which figure is which of what a unit shows of itself (`unitlive::Shown`), after its first.
+/// Of a 555 that goes round: how much of the time its output is high, and how long one
+/// round takes, s. And whether that is too quick to follow, which is not the part's to
+/// say: the application writes it there, for it knows how fast the circuit is watched.
+pub const TIMER_SHARE: usize = 3;
+pub const TIMER_ROUND: usize = 4;
+pub const TIMER_QUICK: usize = 5;
+/// Of a thyristor: the same three.
+pub const LATCH_SHARE: usize = 1;
+pub const LATCH_ROUND: usize = 2;
+pub const LATCH_QUICK: usize = 3;
+/// Of a lamp: its light, its power and its resistance as they are told, which is what
+/// they are on average.
+pub const LAMP_LIGHT: usize = 3;
+pub const LAMP_POWER: usize = 4;
+pub const LAMP_OHMS: usize = 5;
+
 impl UnitDef {
     pub fn family(&self) -> Family {
         match self.model {
@@ -1442,11 +1459,12 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             if volts(TIMER_RESET) - volts(TIMER_GND) < 0.7 {
                 return rests("Held in reset: its RESET leg is low, and its output stays low. Join RESET to VCC to let it run.");
             }
-            // How much of the last moments its output was high.
-            let share = f64::from(live.glow);
-            if share > 0.03 && share < 0.97 {
-                works(format!("Switching: its output is high {:.0} % of the time.", 100.0 * share))
-            } else if share >= 0.97 {
+            // Too quick to follow, it is said how it divides its time, which is measured
+            // from one going high to the next; otherwise what it is doing now.
+            if live.unit[TIMER_QUICK] > 0.5 {
+                let share = (100.0 * f64::from(live.unit[TIMER_SHARE])).clamp(1.0, 99.0);
+                works(format!("Switching: its output is high {share:.0} % of the time."))
+            } else if live.unit[0] > 0.5 {
                 works(format!(
                     "Output high, at {}. It stays so until THRES passes two thirds of the supply ({}).",
                     v(volts(TIMER_OUT) - volts(TIMER_GND)),
@@ -1573,7 +1591,10 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
         }
         Model::Scr { gate, hold, .. } => {
             let (across, through) = (volts(0) - volts(1), amps(0));
-            if live.glow > 0.5 {
+            if live.unit[LATCH_QUICK] > 0.5 {
+                let share = (100.0 * f64::from(live.unit[LATCH_SHARE])).max(1.0);
+                works(format!("On {share:.0} % of the time: it is fired in every wave, and lets go when its current falls below {}.", a(hold)))
+            } else if live.glow > 0.5 {
                 works(format!("On: {} passes. It stays on, whatever its gate does, until that falls below {}.", a(through), a(hold)))
             } else if across < -0.5 {
                 rests("Blocking: the voltage across it is the wrong way round for it.")
@@ -1584,8 +1605,12 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             }
         }
         Model::Triac { gate, .. } => {
-            if live.glow > 0.03 {
-                works(format!("Conducting {:.0} % of the time: each half wave it is on from its trigger until the current is next nothing.", 100.0 * f64::from(live.glow).min(1.0)))
+            // Fired in every half wave, it is said how much of the time it is on, which is
+            // measured from one firing to the next. One that is held on is on all of it.
+            let fired = live.unit[LATCH_ROUND] > 0.0;
+            if fired || live.glow > 0.03 {
+                let share = if fired { f64::from(live.unit[LATCH_SHARE]) } else { f64::from(live.glow).min(1.0) };
+                works(format!("Conducting {:.0} % of the time: each half wave it is on from its trigger until the current is next nothing.", (100.0 * share).max(1.0)))
             } else if live.watts > 1e-5 || (volts(0) - volts(1)).abs() > 0.8 {
                 rests(format!("Off: it waits for {} at its gate, either way round.", a(gate)))
             } else {
@@ -1593,7 +1618,9 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             }
         }
         Model::Diac { volts: breaks } => {
-            if live.glow > 0.03 {
+            // It is on for a moment only: what says that it works is that it does so again
+            // and again.
+            if live.unit[LATCH_ROUND] > 0.0 || live.glow > 0.03 {
                 works("Breaking over: each time the voltage across it reaches its own it conducts for a moment.")
             } else {
                 rests(format!("Blocking {}: it breaks over at {}.", v((volts(0) - volts(1)).abs()), v(breaks)))
@@ -1617,7 +1644,9 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             }
         }
         Model::Lamp { volts: rated, .. } => {
-            let (light, share) = (f64::from(live.unit[0]), f64::from(live.unit[1]));
+            // As they are on average: on the mains a filament flickers faster than can be
+            // followed.
+            let (light, share) = (f64::from(live.unit[LAMP_LIGHT]), f64::from(live.unit[LAMP_POWER]));
             if share > 1.3 {
                 wrong(format!("Too bright: it has {:.0} % of the power it is made for, at {}. It will not last.", 100.0 * share, v(rated)))
             } else if light > 0.02 {
@@ -1948,6 +1977,49 @@ mod tests {
     }
 
     #[test]
+    fn a_555_that_goes_round_tells_how_it_divides_its_time() {
+        // 1 kΩ, 10 kΩ and 100 nF: 686 Hz, high 11/21 of the time. What it tells of that
+        // is measured from one going high to the next, in the time of the circuit: it is
+        // the same at every look, whether the look finds the output high or low.
+        let mut rig = Rig::new(2e-3);
+        let (plus, ground) = rig.supply(9.0);
+        let (part, pins) = rig.unit("NE555");
+        let (ra, rb, c) = (rig.resistor(1000.0), rig.resistor(10_000.0), rig.capacitor(100e-9));
+        rig.tie(&[plus, pins[TIMER_VCC], pins[TIMER_RESET], ra[0]]);
+        rig.tie(&[ra[1], pins[TIMER_DISCH], rb[0]]);
+        rig.tie(&[rb[1], pins[TIMER_THRES], pins[TIMER_TRIG], c[0]]);
+        rig.tie(&[c[1], pins[TIMER_GND], ground]);
+        let mut bench = rig.bench();
+        // Nothing is told before it has gone round once.
+        assert_eq!(bench.shown(part)[TIMER_ROUND], 0.0);
+        bench.run(10e-3);
+        let mut looks = Vec::new();
+        bench.watch(30e-3, 3000, |bench| looks.push(bench.shown(part)));
+        let told = looks[0];
+        let mut shares: Vec<f32> = looks.iter().map(|shown| shown[TIMER_SHARE]).collect();
+        shares.dedup();
+        assert_eq!(shares.len(), 1, "what it tells of its share changes from look to look: {shares:?}");
+        assert!((f64::from(told[TIMER_SHARE]) - 11.0 / 21.0).abs() < 0.015, "high {} of the time", told[TIMER_SHARE]);
+        assert!(looks.iter().all(|shown| (f64::from(shown[TIMER_ROUND]) * 686.0 - 1.0).abs() < 0.03), "a round takes {} s", told[TIMER_ROUND]);
+        assert!(looks.iter().any(|shown| shown[0] > 0.5) && looks.iter().any(|shown| shown[0] < 0.5), "the looks found it high and low");
+        // Too quick to follow, it says how it divides its time, whatever it is in the
+        // moment; slow enough, what it is doing now.
+        let mut live = live_of(&bench, part, &pins);
+        let says = |live: &PartLive| doing(def("NE555"), live).expect("a 555 says what it does").says;
+        live.unit[TIMER_QUICK] = 1.0;
+        let switching = format!("Switching: its output is high {:.0} % of the time.", 100.0 * told[TIMER_SHARE]);
+        for high in [0.0, 1.0] {
+            live.unit[0] = high;
+            assert_eq!(says(&live), switching);
+        }
+        live.unit[TIMER_QUICK] = 0.0;
+        live.unit[0] = 1.0;
+        assert!(says(&live).starts_with("Output high, at "), "{}", says(&live));
+        live.unit[0] = 0.0;
+        assert!(says(&live).starts_with("Output low, and DISCH pulls down."), "{}", says(&live));
+    }
+
+    #[test]
     fn a_555_gives_one_pulse_of_the_length_of_its_formula() {
         // 10 kΩ and 10 µF: 1.1 x R x C = 110 ms. Its trigger is held low for the first
         // moments by a small capacitor that a resistor then fills.
@@ -1969,6 +2041,8 @@ mod tests {
         });
         let fell = fell.expect("the pulse ends");
         assert!((fell / 0.1099 - 1.0).abs() < 0.02, "the pulse lasted {fell} s");
+        // One pulse is not going round: nothing is told of rounds.
+        assert_eq!(bench.shown(part)[TIMER_ROUND], 0.0);
         // Afterwards it rests, its capacitor emptied, and says so.
         let live = live_of(&bench, part, &pins);
         assert!(bench.volts(pins[TIMER_THRES]) < 0.3 && bench.volts(pins[TIMER_OUT]) < 0.2);
@@ -2339,6 +2413,92 @@ mod tests {
         assert!(across.windows(2).all(|pair| pair[1] < pair[0] - 3.0), "{across:?}");
         assert!(across[0] > 205.0 && across[0] < 219.5, "nearly all of the 220 V with 22 kΩ: {} V", across[0]);
         assert!(across[4] > 60.0 && across[4] < 140.0, "less than half the power with 220 kΩ: {} V", across[4]);
+    }
+
+    #[test]
+    fn a_dimmer_says_the_same_of_itself_at_every_look() {
+        // The lamp dimmer that comes with Kislap, on the mains: its TRIAC is on for a part
+        // of every half wave, its DIAC for a moment of each, and its filament is a little
+        // hotter and a little cooler a hundred and twenty times a second. Looked at in
+        // any moment each is something else; what they tell of themselves, and what is
+        // said of them, is how they are over a wave, and stays as it is.
+        let dimmer = |ohms: f64| {
+            let mut rig = Rig::new(5e-3);
+            let mains = rig.mains(220.0);
+            let ground = rig.put(PartKind::Ground).1;
+            let (lamp, la) = rig.unit("220V 40W");
+            let (triac, q) = rig.unit("BT136-600E");
+            let (diac, d) = rig.unit("DB3");
+            let (r, c) = (rig.resistor(ohms), rig.capacitor(100e-9));
+            rig.tie(&[mains[0], la[0]]);
+            rig.tie(&[la[1], q[0], r[0]]);
+            rig.tie(&[r[1], c[0], d[0]]);
+            rig.tie(&[d[1], q[2]]);
+            rig.tie(&[mains[1], q[1], c[1], ground[0]]);
+            let mut bench = rig.bench();
+            // The filament takes a while to be as warm as it is going to be.
+            bench.run(1.5);
+            // Looked at as the application looks: a frame at a time, no two frames quite
+            // as long, and none of them a whole number of half waves.
+            let mut looks = Vec::new();
+            for look in 0..240 {
+                bench.run(0.0151 + 0.0007 * f64::from(look % 5));
+                let says = |part: PartId, pins: &[P], number: &str| doing(def(number), &live_of(&bench, part, pins)).expect("it says what it does").says;
+                looks.push((
+                    bench.shown(triac),
+                    bench.shown(lamp),
+                    bench.shown(diac),
+                    [says(triac, &q, "BT136-600E"), says(lamp, &la, "220V 40W"), says(diac, &d, "DB3")],
+                ));
+            }
+            looks
+        };
+        let looks = dimmer(100_000.0);
+        // In the moment: on and off, brighter and less bright.
+        assert!(looks.iter().any(|look| look.0[0] > 0.5) && looks.iter().any(|look| look.0[0] < 0.5), "the looks found the TRIAC on and off");
+        let lights: Vec<f32> = looks.iter().map(|look| look.1[0]).collect();
+        let (least, most) = lights.iter().fold((f32::MAX, f32::MIN), |(least, most), light| (least.min(*light), most.max(*light)));
+        assert!(most - least > 0.02, "the filament does not flicker: its light is from {least} to {most}");
+        // What is told: one figure each, from a firing every half wave of 60 Hz. One of
+        // them may settle on its neighbour while it is looked at, once; none goes to and
+        // fro, which is what a figure made of looks does: as many figures as looks.
+        let told = looks.last().expect("it was looked at");
+        for (what, figures) in [
+            ("the share of the TRIAC", looks.iter().map(|look| look.0[LATCH_SHARE]).collect::<Vec<f32>>()),
+            ("the light of the lamp", looks.iter().map(|look| look.1[LAMP_LIGHT]).collect()),
+            ("the power of the lamp", looks.iter().map(|look| look.1[LAMP_POWER]).collect()),
+            ("the resistance of the lamp", looks.iter().map(|look| look.1[LAMP_OHMS]).collect()),
+        ] {
+            let mut different = figures.clone();
+            different.dedup();
+            assert!(different.len() <= 2, "{what} changes from look to look: {different:?}");
+        }
+        assert!(looks.iter().all(|look| (f64::from(look.0[LATCH_ROUND]) * 120.0 - 1.0).abs() < 0.02), "a round of the TRIAC takes {} s", told.0[LATCH_ROUND]);
+        assert!(looks.iter().all(|look| (f64::from(look.2[LATCH_ROUND]) * 120.0 - 1.0).abs() < 0.02), "a round of the DIAC takes {} s", told.2[LATCH_ROUND]);
+        assert!(told.0[LATCH_SHARE] > 0.3 && told.0[LATCH_SHARE] < 0.9, "the TRIAC is on {} of the time", told.0[LATCH_SHARE]);
+        // The mean of the light lies within what it is from moment to moment.
+        assert!(told.1[LAMP_LIGHT] > least && told.1[LAMP_LIGHT] < most, "{} of its light, between {least} and {most}", told.1[LAMP_LIGHT]);
+        // And what is said, which is those figures in words.
+        let mut said: Vec<&[String; 3]> = looks.iter().map(|look| &look.3).collect();
+        said.dedup();
+        assert!(said.len() <= 2, "what is said changes from look to look: {said:?}");
+        assert_eq!(
+            told.3,
+            [
+                format!("Conducting {:.0} % of the time: each half wave it is on from its trigger until the current is next nothing.", 100.0 * told.0[LATCH_SHARE]),
+                format!("Glowing with {:.0} % of its light.", 100.0 * told.1[LAMP_LIGHT]),
+                "Breaking over: each time the voltage across it reaches its own it conducts for a moment.".to_owned(),
+            ]
+        );
+        // Fired later, it is on for less of the time, and the lamp has less light.
+        let later = dimmer(180_000.0);
+        let later = later.last().expect("it was looked at");
+        assert!(later.0[LATCH_SHARE] < told.0[LATCH_SHARE] - 0.05, "{} and {} of the time", later.0[LATCH_SHARE], told.0[LATCH_SHARE]);
+        assert!(later.1[LAMP_LIGHT] < told.1[LAMP_LIGHT] - 0.05, "{} and {} of its light", later.1[LAMP_LIGHT], told.1[LAMP_LIGHT]);
+        eprintln!(
+            "the dimmer: on {} of the time and {} of its light, then {} and {}; the light of a moment from {least} to {most}",
+            told.0[LATCH_SHARE], told.1[LAMP_LIGHT], later.0[LATCH_SHARE], later.1[LAMP_LIGHT]
+        );
     }
 
     #[test]

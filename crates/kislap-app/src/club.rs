@@ -6,8 +6,9 @@
 //!
 //! **The list is a sheet the club keeps** (a Google Sheet), and it grows as people join.
 //! Kislap never reads it. A small script that belongs to the sheet (`tools/club/Code.gs`,
-//! which the club puts on its sheet once) is asked, and answers yes or no: the names and
-//! the addresses on the list stay where they are. Where that script is to be found is
+//! which the club puts on its sheet once) is asked, and answers yes or no, and to a member
+//! the name in their own row where the club lets it: the list itself stays where it is,
+//! and nobody is told about a row that is not theirs. Where that script is to be found is
 //! written in `club.json` at the head of the project on GitHub, so that the club can move
 //! its list, or give the address of the page where one joins, without a new Kislap.
 //!

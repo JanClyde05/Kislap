@@ -50,6 +50,13 @@ const HEADING_ROW = 1;
 const TELL_NAME = true;
 
 /**
+ * The heading of the column that holds the name of a member, as it stands in the row of
+ * headings. Left empty, the script finds the column by itself, and checkSetup says which
+ * one it found: write a heading here only if that was the wrong one.
+ */
+const NAME_COLUMN = '';
+
+/**
  * Kislap asks here.
  */
 function doGet(request) {
@@ -184,27 +191,51 @@ function everyone(found) {
 }
 
 /**
+ * Words that make a heading with "name" in it the name of something else: another way of
+ * calling the member or a part that is not the name, somebody else, a place or a body, an
+ * account, a game or a payment.
+ */
+const NOT_THE_MEMBER = [
+  'nick', 'user', 'alias', 'preferred', 'pen', 'pet', 'code', 'maiden', 'extension', 'ext', 'suffix', 'prefix',
+  'mother', 'father', 'guardian', 'parent', 'spouse', 'sibling', 'relative', 'kin', 'emergency', 'contact',
+  'adviser', 'advisor', 'teacher', 'instructor', 'professor', 'coach', 'mentor', 'officer', 'recruiter',
+  'referrer', 'referred', 'referral', 'invited', 'representative', 'witness', 'partner',
+  'school', 'university', 'college', 'campus', 'department', 'course', 'program', 'programme', 'section',
+  'company', 'business', 'organization', 'organisation', 'org', 'team', 'group', 'squad', 'guild', 'clan',
+  'project', 'event', 'file',
+  'account', 'acct', 'profile', 'display', 'screen', 'handle', 'tag', 'game', 'ingame', 'ign', 'gamer',
+  'gamertag', 'discord', 'steam', 'facebook', 'fb', 'messenger', 'instagram', 'ig', 'tiktok', 'telegram',
+  'twitter', 'github', 'gcash', 'maya', 'paymaya', 'bank', 'payment', 'sender', 'payer', 'payor', 'receipt',
+  'reference', 'device', 'wifi',
+];
+
+/**
  * What a column holds of a name, by its heading: 'full' for the whole of it ("Name",
  * "Full name", "Name (Last name, First name, M.I.)"), 'first' and 'last' where the two
- * have columns of their own, and nothing for everything else. A nickname, a user name,
- * a middle name, and the name of a school, a parent or a team are not the member's name.
+ * have columns of their own, and nothing for everything else. What stands in brackets or
+ * after a colon explains a heading and is not what it asks for: "Full name (as on your
+ * school ID)" asks for a name, not for a school. A nickname, a user name, a middle name,
+ * what follows a name ("Jr."), a name in a game or of an account, and the name of a
+ * school, a parent or a team are not the member's name.
  */
 function holdsName(heading) {
-  const words = tidy(heading).split(/[^a-z0-9]+/).filter(String);
-  const has = function(word) { return words.indexOf(word) >= 0; };
-  const any = function(list) { return list.some(has); };
-  const first = any(['first', 'given', 'firstname', 'givenname']);
-  const last = any(['last', 'family', 'sur', 'surname', 'lastname']);
-  if (!any(['name', 'firstname', 'givenname', 'surname', 'lastname', 'fullname'])) {
+  const whole = String(heading === null || heading === undefined ? '' : heading);
+  const wordsOf = function(text) { return tidy(text).split(/[^a-z0-9]+/).filter(String); };
+  const among = function(words, list) { return list.some(function(word) { return words.indexOf(word) >= 0; }); };
+  const firsts = ['first', 'given', 'firstname', 'givenname'];
+  const lasts = ['last', 'family', 'sur', 'surname', 'lastname'];
+  const asked = wordsOf(whole.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/[(\[:\n]/)[0]);
+  if (!among(asked, ['name', 'firstname', 'givenname', 'surname', 'lastname', 'fullname'])) {
     return '';
   }
-  const others = ['nick', 'user', 'mother', 'father', 'guardian', 'parent', 'emergency', 'contact', 'school',
-    'course', 'program', 'company', 'organization', 'organisation', 'org', 'file', 'team', 'group', 'project',
-    'adviser', 'advisor', 'section'];
-  if (any(others) || (has('middle') && !first && !last)) {
+  if (among(asked, NOT_THE_MEMBER) || (among(asked, ['middle']) && !among(asked, firsts) && !among(asked, lasts))) {
     return '';
   }
-  if (first && last) {
+  // Which part of a name it is may stand in the brackets: "Name (Last name, First name)".
+  const all = wordsOf(whole);
+  const first = among(all, firsts);
+  const last = among(all, lasts);
+  if ((first && last) || among(asked, ['full', 'complete', 'whole', 'fullname'])) {
     return 'full';
   }
   return first ? 'first' : last ? 'last' : 'full';
@@ -214,6 +245,17 @@ function holdsName(heading) {
 function names(rows) {
   const headings = rows.length >= HEADING_ROW ? rows[HEADING_ROW - 1] : [];
   const where = {full: -1, first: -1, last: -1, headings: []};
+  if (NAME_COLUMN) {
+    // The column the club has named, and no other.
+    for (let column = 0; column < headings.length; column++) {
+      if (tidy(headings[column]) === tidy(NAME_COLUMN)) {
+        where.full = column;
+        where.headings.push(String(headings[column]));
+        break;
+      }
+    }
+    return where;
+  }
   for (let column = 0; column < headings.length; column++) {
     const holds = holdsName(headings[column]);
     if (holds && where[holds] < 0) {
@@ -230,23 +272,78 @@ function oneLine(value) {
 }
 
 /**
+ * Words of two letters that are names or parts of names. Any other two letters in a name
+ * that was typed in capitals are taken for initials, as in "JC".
+ */
+const SHORT_NAMES = ['de', 'la', 'le', 'da', 'di', 'du', 'el', 'al', 'st', 'ma', 'jo', 'ed', 'bo', 'cy', 'ty',
+  'li', 'lu', 'wu', 'xu', 'yu', 'su', 'tu', 'hu', 'ku', 'fu', 'mo', 'ye', 'yi', 'ng', 'go', 'co', 'uy', 'sy', 'dy',
+  'ko', 'ho', 'so', 'lo', 'te', 'au'];
+
+/**
+ * A name as it is written. One that was typed all in capitals, or all in small letters,
+ * gets a capital at the head of each word: "DELA CRUZ" becomes "Dela Cruz". Initials stay
+ * capitals ("JC", and the "P." of a middle name), and so does "III". A name with both
+ * kinds of letter is left as it was typed: whoever wrote "dela Cruz" or "McArthur" meant
+ * it.
+ */
+function asWritten(name) {
+  if (name !== name.toUpperCase() && name !== name.toLowerCase()) {
+    return name;
+  }
+  return name.toLowerCase().replace(/[\p{L}\p{M}]+/gu, function(word, at) {
+    const junior = word === 'jr' || word === 'sr';
+    const initials = word.length === 1 || (word.length === 2 && SHORT_NAMES.indexOf(word) < 0 && !(junior && at > 0));
+    if (initials || ['iii', 'vii', 'viii'].indexOf(word) >= 0) {
+      return word.toUpperCase();
+    }
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  });
+}
+
+/** What may follow a name, after a comma: "Jr.", "Sr.", "III". */
+const AFTER_A_NAME = /^(jr|sr|ii|iii|iv|v)\.?$/i;
+
+/** The given names of "Juan Miguel P." or "Juan Jr. P.", without the letter of the middle name and the "Jr.". */
+function givenOf(given) {
+  const letter = /\s+[A-Za-z]\.?$/;
+  return given.replace(letter, '').replace(/\s+(jr|sr|ii|iii|iv)\.?$/i, '').replace(letter, '');
+}
+
+/**
  * The name in a row, and the given names of it where they can be told: from the column of
  * the whole name, or from the first and the last put together. "DELA CRUZ, Juan P." is
- * turned round, as a name is said.
+ * turned round, as a name is said, and "Dela Cruz, Juan, Jr." keeps its "Jr." at the end.
+ * The given names are what stands after the comma, or in a column of their own, or before
+ * the letter of a middle name ("Jan Clyde B. Talosig"); where none of these is there,
+ * Kislap greets by the first word of the name.
  */
 function nameOf(row, where) {
-  let name = where.full >= 0 ? oneLine(row[where.full]) : '';
-  let first = where.first >= 0 ? oneLine(row[where.first]) : '';
-  const comma = name.indexOf(',');
-  if (comma > 0 && comma < name.length - 1) {
-    const given = name.slice(comma + 1).trim();
-    name = given + ' ' + name.slice(0, comma).trim();
-    // The given names, without the letter of the middle name that often follows them.
-    first = first || given.replace(/\s+[A-Za-z]\.?$/, '');
+  const cell = function(column) { return column >= 0 ? oneLine(row[column]) : ''; };
+  const parts = cell(where.full).split(',').map(function(part) { return part.trim(); }).filter(String);
+  let after = '';
+  if (parts.length > 1 && AFTER_A_NAME.test(parts[parts.length - 1])) {
+    const said = parts.pop();
+    after = /^[js]r/i.test(said) ? said.charAt(0).toUpperCase() + said.slice(1).toLowerCase() : said.toUpperCase();
+  }
+  let first = asWritten(cell(where.first));
+  let name = '';
+  if (parts.length === 2) {
+    name = asWritten(parts[1]) + ' ' + asWritten(parts[0]);
+    first = first || asWritten(givenOf(parts[1]));
+  } else {
+    name = asWritten(parts.join(', '));
+    // "Jan Clyde B. Talosig": what stands before the letter of the middle name are the
+    // given names. Without such a letter they cannot be told from the family name.
+    const middle = parts.length === 1 ? name.search(/\s[A-Za-z]\.?\s/) : -1;
+    if (!first && middle > 0) {
+      first = name.slice(0, middle).trim();
+    }
   }
   if (!name) {
-    const last = where.last >= 0 ? oneLine(row[where.last]) : '';
-    name = (first + ' ' + last).trim();
+    name = (first + ' ' + asWritten(cell(where.last))).trim();
+  }
+  if (name && after) {
+    name += ' ' + after;
   }
   return {name: name, first: name ? first : ''};
 }
@@ -270,8 +367,10 @@ function checkSetup() {
   const called = names(found.rows);
   if (!TELL_NAME) {
     console.log('A member is not told their name: TELL_NAME is false.');
+  } else if (called.headings.length === 0 && NAME_COLUMN) {
+    console.log('A member is not told their name: no column has the heading that stands in NAME_COLUMN, "' + NAME_COLUMN + '". Write it as it is in the sheet.');
   } else if (called.headings.length === 0) {
-    console.log('A member is not told their name: no column has a heading for one ("Name", "Full name", "First name" and "Last name").');
+    console.log('A member is not told their name: no column has a heading for one ("Name", "Full name", "First name" and "Last name"). Write the heading of the column with the names into NAME_COLUMN.');
   } else {
     console.log('A member is told their name, from: ' + called.headings.join(', '));
   }

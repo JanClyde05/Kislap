@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **376 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **382 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -97,7 +97,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-213 tests.
+219 tests.
 
 **about**
 
@@ -242,6 +242,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a reading keeps its unit while it swings · _units_
 - a reading keeps the room of its sign and values are left alone · _units_
 - a reading of three whole digits is given the room of a point · _units_
+- a share in whole per cent keeps the room of the figures it had · _units_
 - nothing is remembered of a reading that begins at nought · _units_
 
 **kinds**
@@ -286,6 +287,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - the last line coming and going is a jump of the end · _units_
 - the names over the board stay where they are · _units_
 - the scope keeps calling a sine a sine · _units_
+- what is said of a part too quick to follow stays as it is · _units_
 - words past the edge are cut and words on words are over · _units_
 
 **mascot**
@@ -406,13 +408,20 @@ Said plainly, so that nobody takes a green check for more than it is.
 - what is written about the lessons counts what there is · _units_
 - words take as long as they are · _units_
 
+**unitlive**
+
+- a share is told in whole per cent and does not flicker between two · _units_
+- how much of the time something is on is measured from one coming on to the next · _units_
+
 **units**
 
 - a 555 gives one pulse of the length of its formula · _units_
 - a 555 runs at the frequency of its formula · _units_
+- a 555 that goes round tells how it divides its time · _units_
 - a coil that is switched off kicks and a diode tames it · _units_
 - a comparator says which is higher and an open collector needs its resistor · _units_
 - a darlington switches an ampere from a pin · _units_
+- a dimmer says the same of itself at every look · _units_
 - a fuse is a little resistance until it goes · _units_
 - a jfet follows shockley · _units_
 - a lamp rushes when cold and settles when hot · _units_

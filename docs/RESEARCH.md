@@ -521,7 +521,8 @@ What `docs/NEXT.md` ("One Kislap, a home page, and the Store") rests on.
   and so could anybody who looks into Kislap for its address. Not done.
 - **A script that belongs to the sheet** (Extensions, Apps Script) can be deployed as a web
   app that runs as its owner and that anyone may call. It reads the sheet as the owner does
-  and answers what it is written to answer: here yes or no (`tools/club/Code.gs`). The
+  and answers what it is written to answer: here yes or no, and since 0.1.7 the name of a
+  member's own row (`tools/club/Code.gs`). The
   address ends in `/exec`, answers with a redirect to `script.googleusercontent.com`, and
   stays the same when a new version of the script is deployed. (developers.google.com,
   "Web Apps", "Content Service".) Google's limits for an ordinary account (about thirty

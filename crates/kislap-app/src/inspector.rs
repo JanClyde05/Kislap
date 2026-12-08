@@ -239,6 +239,10 @@ struct Kept {
     /// that is part of the sentence, as the rating of a resistor is, never has.
     read: Option<f64>,
     moves: bool,
+    /// Of a share in whole per cent, as "87 %" is: how many figures it lately had, and
+    /// when it last had so many.
+    figures: usize,
+    wide: f64,
 }
 
 /// What a unit as it is written is made of: how many of the unit its first letter means,
@@ -260,7 +264,8 @@ fn unit_of(written: &str) -> Option<(f64, Option<char>, &'static str)> {
 /// while, "0.85 mA" and "0.00 mA", and takes the smaller one only when it has stayed
 /// small; one that has grown past its unit takes the larger at once, for it could not be
 /// written in as little room. A reading of three whole digits is given the room of the
-/// point it lacks, and one that was below nought a moment ago keeps the room of its sign.
+/// point it lacks, one that was below nought a moment ago keeps the room of its sign, and
+/// a share in whole per cent the room of the figures it had a moment ago.
 /// What a sentence says once and for all, the value of a part, is left as it is. What is
 /// remembered of each reading, in the order they stand in the sentence, is in `kept`.
 fn settled(text: &str, kept: &mut Vec<Kept>, clock: f64) -> String {
@@ -341,9 +346,24 @@ fn settled(text: &str, kept: &mut Vec<Kept>, clock: f64) -> String {
             }
             _ => slot.below.is_some_and(|when| clock - when <= LETTER_KEPT && clock >= when).then_some(ROOM_OF_A_SIGN),
         };
-        if slot.moves && number.len() == 3 && !number.contains('.') {
+        // A share in whole per cent keeps the room of the figures it lately had: "99 %"
+        // stands where "100 %" stood, and "9 %" where "10 %" did, for as long as a letter
+        // is kept. One that hovers about a hundred would otherwise send the last word of
+        // its line to the next and back. (Every other reading has three figures whatever
+        // it reads, and the value of a part is no reading.)
+        let mut lacks = 0;
+        if unit != "%" || number.contains('.') {
+            slot.figures = 0;
+        } else if number.len() >= slot.figures || clock - slot.wide > LETTER_KEPT || clock < slot.wide {
+            slot.figures = number.len();
+            slot.wide = clock;
+        } else {
+            lacks = slot.figures - number.len();
+        }
+        if slot.moves && number.len() + lacks == 3 && !number.contains('.') {
             out.push(ROOM_OF_A_POINT);
         }
+        out.extend(std::iter::repeat_n(ROOM_OF_A_SIGN, lacks));
         out.extend(sign);
         out.push_str(&number);
         out.push(' ');
@@ -2847,5 +2867,30 @@ mod tests {
         let mut kept = Vec::new();
         assert_eq!(settled("which is 96.1 % of it", &mut kept, 0.0), "which is 96.1 % of it");
         assert_eq!(settled("which is 100 % of it", &mut kept, 0.1), format!("which is {room}100 % of it"));
+    }
+
+    #[test]
+    fn a_share_in_whole_per_cent_keeps_the_room_of_the_figures_it_had() {
+        // The light of a lamp, which is said in whole per cent, on its way past a hundred.
+        let mut kept = Vec::new();
+        let (figure, point) = (ROOM_OF_A_SIGN, ROOM_OF_A_POINT);
+        assert_eq!(settled("Glowing with 99 % of its light.", &mut kept, 0.0), "Glowing with 99 % of its light.");
+        // Wider at once, for it could not be written in as little room.
+        assert_eq!(settled("Glowing with 100 % of its light.", &mut kept, 0.1), format!("Glowing with {point}100 % of its light."));
+        // And back: as wide as it was, so that nothing after it moves.
+        assert_eq!(settled("Glowing with 99 % of its light.", &mut kept, 0.2), format!("Glowing with {point}{figure}99 % of its light."));
+        assert_eq!(settled("Glowing with 7 % of its light.", &mut kept, 0.3), format!("Glowing with {point}{figure}{figure}7 % of its light."));
+        assert_eq!(settled("Glowing with 7 % of its light.", &mut kept, 2.9), format!("Glowing with {point}{figure}{figure}7 % of its light."));
+        // Small for long enough, it has no more room than it needs; and then the room of
+        // the two figures it has now and then.
+        assert_eq!(settled("Glowing with 7 % of its light.", &mut kept, 4.0), "Glowing with 7 % of its light.");
+        assert_eq!(settled("Glowing with 12 % of its light.", &mut kept, 4.1), "Glowing with 12 % of its light.");
+        assert_eq!(settled("Glowing with 7 % of its light.", &mut kept, 4.2), format!("Glowing with {figure}7 % of its light."));
+        // The value of a part is no reading, and one that was changed gets no room for
+        // the figures it had: its point, as every reading that moves.
+        let mut kept = Vec::new();
+        assert_eq!(settled("5 V across 100 Ω", &mut kept, 0.0), "5 V across 100 Ω");
+        assert_eq!(settled("5 V across 47 Ω", &mut kept, 0.1), "5 V across 47 Ω");
+        assert_eq!(settled("5 V across 100 Ω", &mut kept, 0.2), format!("5 V across {point}100 Ω"));
     }
 }

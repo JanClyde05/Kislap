@@ -15,13 +15,125 @@ use std::collections::HashMap;
 /// What a unit shows of itself: eight figures whose meaning its family fixes.
 ///
 /// - 555: whether its output is high, whether its discharge leg conducts, whether it has
-///   enough supply to work.
+///   enough supply to work; and, while it goes round, how much of the time its output is
+///   high and how long a round takes.
 /// - Relay: where its armature is (0 at rest, 1 pulled in, between while it moves), and
 ///   the current in its coil.
-/// - Thyristor: whether it is on.
+/// - Thyristor: whether it is on; and, while it goes round, how much of the time it is on
+///   and how long a round takes.
 /// - Lamp: how bright it is (1 at its voltage), how much of its power it has, its
-///   resistance now.
+///   resistance now; and its light and its power as they are on average.
+///
+/// What is on in one moment and off in the next is told twice: as it is now, and how it
+/// divides its time ([`Rounds`]). `units.rs` names the figures (`TIMER_SHARE` and so on).
 pub type Shown = [f32; 8];
+
+/// A share as it is told: in whole per cent, and another only when it has moved by most
+/// of one. A figure that lies on the edge between two would otherwise be the one in this
+/// moment and the other in the next.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Told(f64);
+
+impl Told {
+    /// As it was told before.
+    fn of(share: f32) -> Self {
+        Told((100.0 * f64::from(share)).round().max(0.0))
+    }
+
+    fn hears(&mut self, share: f64) {
+        let percent = 100.0 * share;
+        if (percent - self.0).abs() > 0.75 {
+            self.0 = percent.round();
+        }
+    }
+
+    fn share(self) -> f32 {
+        (self.0 / 100.0) as f32
+    }
+}
+
+/// How something that goes on and off divides its time: how much of it it is on, and how
+/// long one round takes, from one coming on to the next. It is measured in the time of the
+/// circuit, between the moments at which the part is switched, and so it is exact. What is
+/// seen of a part sixty times a second says nothing of one that switches a hundred times
+/// in that second: each look finds it on or off as it happens, and a figure made of such
+/// looks is another one every time.
+#[derive(Clone, Copy, Debug, Default)]
+struct Rounds {
+    /// When it last came on, and for how long it then stayed on, once it has gone off.
+    rose: Option<f64>,
+    stayed: Option<f64>,
+    /// How much of each of the last rounds it was on, the newest last, and how many of
+    /// them there are. A TRIAC is not on for quite as long one way round as the other:
+    /// the mean of two rounds, or of four, is the same from one round to the next.
+    shares: [f64; 4],
+    count: usize,
+    /// How long the last round took, s. Nothing while it does not go round.
+    round: f64,
+    told: Told,
+}
+
+impl Rounds {
+    /// As it was told in the circuit before this one, which goes on from there.
+    fn after(share: f32, round: f32) -> Self {
+        let round = f64::from(round);
+        if round.is_finite() && round > 0.0 {
+            Self { round, told: Told::of(share), ..Self::default() }
+        } else {
+            Self::default()
+        }
+    }
+
+    /// It has just come on, or gone off, at this moment.
+    fn turned(&mut self, on: bool, now: f64) {
+        if !on {
+            if let Some(rose) = self.rose {
+                self.stayed = Some(now - rose);
+            }
+            return;
+        }
+        if let (Some(rose), Some(stayed)) = (self.rose, self.stayed) {
+            let round = now - rose;
+            if round > 0.0 {
+                if self.count == self.shares.len() {
+                    self.shares.rotate_left(1);
+                    self.count -= 1;
+                }
+                self.shares[self.count] = (stayed / round).clamp(0.0, 1.0);
+                self.count += 1;
+                self.round = round;
+                // Over two rounds or over four, so that the two ways round count alike.
+                let over = match self.count {
+                    1 => 1,
+                    2 | 3 => 2,
+                    _ => 4,
+                };
+                let mean = self.shares[self.count - over..self.count].iter().sum::<f64>() / over as f64;
+                self.told.hears(mean);
+            }
+        }
+        self.rose = Some(now);
+        self.stayed = None;
+    }
+
+    /// Nothing has switched it since `since`. After much longer than a round takes it does
+    /// not go round any more, and nothing is told of rounds.
+    fn waited(&mut self, since: f64, now: f64) {
+        if self.round > 0.0 && now - since > 3.0 * self.round {
+            *self = Self::default();
+        }
+    }
+
+    /// How much of the time it is on, and how long a round takes: nothing where it does
+    /// not go round.
+    fn shown(&self) -> (f32, f32) {
+        if self.round > 0.0 {
+            (self.told.share(), self.round as f32)
+        } else {
+            (0.0, 0.0)
+        }
+    }
+}
 
 /// A unit as the simulation needs it.
 #[derive(Clone, Debug)]
@@ -60,6 +172,11 @@ pub fn unit_setups(netlist: &Netlist, was: &HashMap<PartId, Shown>) -> Vec<UnitS
 /// How long the armature of a relay takes to pull in and to fall back, s.
 const OPERATE: f64 = 8e-3;
 const RELEASE: f64 = 4e-3;
+/// How near to its mark a thyristor is fired, as a share of the mark: the moment it is
+/// guessed to get there is met to within this.
+const NEAR_ENOUGH: f64 = 1e-4;
+/// How soon after a thyristor has switched the circuit is looked at again, s.
+const AT_ONCE: f64 = 1e-6;
 /// How much heat a filament holds, as the seconds its rated power would take to bring it
 /// from nothing to its working temperature.
 const FILAMENT: f64 = 0.15;
@@ -67,6 +184,21 @@ const FILAMENT: f64 = 0.15;
 /// zero: room temperature against 2500 K or so. Its resistance, which goes with the 1.2th
 /// power of that, is then a twelfth of what it is hot.
 const COLD: f64 = 0.126;
+/// Over how long the light and the power of a lamp are taken on average, s of the circuit:
+/// three waves of the mains.
+const MEAN_OVER: f64 = 0.05;
+
+/// How bright a filament is at this heat: 1 at its voltage. Its light goes with about the
+/// eighth power of its temperature, and what it gives off as heat with the fourth: a
+/// little less voltage is much less light. A third of the way up it does not glow yet.
+fn light_of(heat: f64) -> f64 {
+    let above = ((heat - COLD) / (1.0 - COLD)).max(0.0);
+    if above < 0.3 {
+        0.0
+    } else {
+        heat.powi(8).min(4.0)
+    }
+}
 
 pub enum Unit {
     /// Nothing to look after: the solver does all of it.
@@ -180,6 +312,9 @@ pub struct Timer {
     set: f64,
     /// When it last looked, and how far TRIG and THRES were from switching it then.
     last: Option<(f64, f64, f64)>,
+    /// When its output last changed, and how it divides its time while it goes round.
+    since: f64,
+    rounds: Rounds,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -225,6 +360,8 @@ pub struct Latch {
     since: f64,
     /// The current through it when it last looked, and when that was.
     last: Option<(f64, f64)>,
+    /// How it divides its time, where it is fired again and again.
+    rounds: Rounds,
 }
 
 pub struct Lamp {
@@ -237,6 +374,12 @@ pub struct Lamp {
     heat: f64,
     ohms: f64,
     last: f64,
+    /// Its light, its power and its resistance as they are on average, and as they are
+    /// told: the first two in whole per cent, the third when it has moved by a three
+    /// hundredth, which is less than its last figure.
+    mean: [f64; 3],
+    told: [Told; 2],
+    told_ohms: f64,
 }
 
 fn contact(closed: bool) -> DeviceKind {
@@ -276,6 +419,8 @@ impl Unit {
                     powered: false,
                     set: f64::NAN,
                     last: None,
+                    since: sim.time(),
+                    rounds: Rounds::after(was[units::TIMER_SHARE], was[units::TIMER_ROUND]),
                 })
             }
             Model::Relay { volts, ohms, .. } => {
@@ -321,6 +466,7 @@ impl Unit {
                     on: false,
                     since: sim.time(),
                     last: None,
+                    rounds: Rounds::after(was[units::LATCH_SHARE], was[units::LATCH_ROUND]),
                 };
                 if was[0] > 0.5 {
                     latch.turn(sim, true);
@@ -342,6 +488,7 @@ impl Unit {
                     on: false,
                     since: sim.time(),
                     last: None,
+                    rounds: Rounds::after(was[units::LATCH_SHARE], was[units::LATCH_ROUND]),
                 };
                 if was[0] > 0.5 {
                     latch.turn(sim, true);
@@ -353,16 +500,25 @@ impl Unit {
                     return Unit::Still;
                 };
                 let (hot, cold) = setup.def.filament();
+                // What it gives off goes with the fourth power of its temperature.
+                let heat = f64::from(was[1]).clamp(0.0, 16.0).powf(0.25).max(COLD);
+                // On average it is what it was told to be, where it was told.
+                let mean = match setup.was.filter(|was| was[units::LAMP_OHMS] > 0.0) {
+                    Some(was) => [f64::from(was[units::LAMP_LIGHT]), f64::from(was[units::LAMP_POWER]), f64::from(was[units::LAMP_OHMS])],
+                    None => [light_of(heat), heat.powi(4), (hot * heat.powf(1.2)).max(cold)],
+                };
                 let mut lamp = Lamp {
                     device,
                     nodes: [node(0), node(1)],
                     hot,
                     cold,
                     watts,
-                    // What it gives off goes with the fourth power of its temperature.
-                    heat: f64::from(was[1]).clamp(0.0, 16.0).powf(0.25).max(COLD),
+                    heat,
                     ohms: cold,
                     last: sim.time(),
+                    mean,
+                    told: [Told::of(mean[0] as f32), Told::of(mean[1] as f32)],
+                    told_ohms: mean[2],
                 };
                 lamp.warm(sim, true);
                 Unit::Lamp(lamp)
@@ -427,6 +583,7 @@ impl Unit {
                 shown[0] = f32::from(u8::from(timer.high));
                 shown[1] = f32::from(u8::from(timer.powered && !timer.high));
                 shown[2] = f32::from(u8::from(timer.powered));
+                (shown[units::TIMER_SHARE], shown[units::TIMER_ROUND]) = timer.rounds.shown();
             }
             Unit::Relay(relay) => {
                 shown[0] = match relay.armature {
@@ -436,15 +593,17 @@ impl Unit {
                 };
                 shown[1] = relay.amps as f32;
             }
-            Unit::Latch(latch) => shown[0] = f32::from(u8::from(latch.on)),
+            Unit::Latch(latch) => {
+                shown[0] = f32::from(u8::from(latch.on));
+                (shown[units::LATCH_SHARE], shown[units::LATCH_ROUND]) = latch.rounds.shown();
+            }
             Unit::Lamp(lamp) => {
-                // Its light goes with about the eighth power of its temperature, and what
-                // it gives off as heat with the fourth: a little less voltage is much
-                // less light.
-                let above = ((lamp.heat - COLD) / (1.0 - COLD)).max(0.0);
-                shown[0] = if above < 0.3 { 0.0 } else { lamp.heat.powi(8).min(4.0) as f32 };
+                shown[0] = light_of(lamp.heat) as f32;
                 shown[1] = lamp.heat.powi(4) as f32;
                 shown[2] = lamp.ohms as f32;
+                shown[units::LAMP_LIGHT] = lamp.told[0].share();
+                shown[units::LAMP_POWER] = lamp.told[1].share();
+                shown[units::LAMP_OHMS] = lamp.told_ohms as f32;
             }
             Unit::Motion(unit) => {
                 let measured = unit.sensor.last();
@@ -508,6 +667,13 @@ impl Timer {
             );
         }
         let flipped = high != self.high || powered != self.powered;
+        let now = sim.time();
+        if high != self.high {
+            self.rounds.turned(high, now);
+            self.since = now;
+        } else {
+            self.rounds.waited(self.since, now);
+        }
         self.high = high;
         self.powered = powered;
 
@@ -515,7 +681,6 @@ impl Timer {
         // been coming, in a straight line: the solver stops there, and it is looked at
         // again. A capacitor that charges slows down as it goes, so the guess is early,
         // never late, and the next one is closer.
-        let now = sim.time();
         let mut wish = None;
         if powered && !flipped {
             if let Some((then, was_set, was_clear)) = self.last {
@@ -593,10 +758,12 @@ impl Latch {
         self.on = on;
         self.since = sim.time();
         self.last = None;
+        self.rounds.turned(on, self.since);
     }
 
     fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
         let now = sim.time();
+        self.rounds.waited(self.since, now);
         let across = sim.node_voltage(self.nodes[0]) - sim.node_voltage(self.nodes[1]);
         // What passes through it, with its sign, and what goes into its gate.
         let through: f64 = match self.kind {
@@ -610,16 +777,36 @@ impl Latch {
         };
         let gate: f64 = self.gate.iter().map(|device| sim.pin_current(*device, 0).max(0.0)).sum();
         if !self.on {
-            let fires = match self.kind {
-                // An SCR needs its anode above its cathode as well as its gate current.
-                LatchKind::Scr => gate >= self.fires && across > 0.8,
-                LatchKind::Triac => gate >= self.fires && across.abs() > 1.0,
-                LatchKind::Diac => across.abs() >= self.fires,
+            // How near it is to being fired: the current into its gate against the one
+            // that fires it, and for a DIAC the voltage across it against the one it
+            // breaks over at. An SCR needs its anode above its cathode as well.
+            let (near, may) = match self.kind {
+                LatchKind::Scr => (gate, across > 0.8),
+                LatchKind::Triac => (gate, across.abs() > 1.0),
+                LatchKind::Diac => (across.abs(), true),
             };
-            if fires {
+            if may && near >= self.fires * (1.0 - NEAR_ENOUGH) {
                 self.turn(sim, true);
+                // What it has switched is looked at again at once. A DIAC empties its
+                // capacitor into the gate of a TRIAC within millionths of a second: the
+                // TRIAC is fired by that, now, and not a step of the solver later.
+                return Some(now + AT_ONCE);
             }
-            return None;
+            // When will it get there? From how fast it has been coming, in a straight
+            // line: the solver stops there, and it is looked at again. Without this it
+            // is fired at the end of whichever step of the solver first finds it past
+            // its mark, which is up to a step late, and another amount late in every
+            // wave: the lamp of a dimmer then has another brightness in each.
+            let mut wish = None;
+            if let Some((then, before)) = self.last {
+                let passed = now - then;
+                if may && passed > 0.0 && near > before {
+                    let rate = (near - before) / passed;
+                    wish = Some(now + ((self.fires - near) / rate).max(2e-9));
+                }
+            }
+            self.last = Some((now, near));
+            return wish;
         }
         if now <= self.since {
             return None;
@@ -667,9 +854,93 @@ impl Lamp {
         // Its resistance goes with the 1.2th power of its temperature: at half its voltage
         // it takes more than half its current.
         let ohms = (self.hot * self.heat.powf(1.2)).max(self.cold);
+        // Its light, its power and its resistance as whoever looks at the lamp would say
+        // them: what they are on average. On the mains a filament is a little hotter and
+        // a little cooler a hundred or a hundred and twenty times a second, and its light
+        // goes with the eighth power of that: looked at sixty times a second it is
+        // another figure every time.
+        let blend = 1.0 - (-passed / MEAN_OVER).exp();
+        for (mean, now) in self.mean.iter_mut().zip([light_of(self.heat), self.heat.powi(4), ohms]) {
+            *mean += (now - *mean) * blend;
+        }
+        self.told[0].hears(self.mean[0]);
+        self.told[1].hears(self.mean[1]);
+        if !((self.mean[2] / self.told_ohms - 1.0).abs() <= 0.003) {
+            self.told_ohms = self.mean[2];
+        }
         if first || (ohms / self.ohms - 1.0).abs() > 0.02 {
             let _ = sim.update_device(self.device, DeviceKind::Resistor { ohms });
             self.ohms = ohms;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_share_is_told_in_whole_per_cent_and_does_not_flicker_between_two() {
+        let mut told = Told::default();
+        told.hears(0.5962);
+        assert_eq!(told.share(), 0.6);
+        // On the edge between two, and a little to either side of it: as it was told.
+        for share in [0.5951, 0.5949, 0.5950, 0.6049, 0.6051, 0.5930] {
+            told.hears(share);
+            assert_eq!(told.share(), 0.6, "after {share}");
+        }
+        // Moved by most of one per cent, it is the nearest whole one.
+        told.hears(0.6080);
+        assert_eq!(told.share(), 0.61);
+        assert_eq!(Told::of(0.37).share(), 0.37);
+    }
+
+    #[test]
+    fn how_much_of_the_time_something_is_on_is_measured_from_one_coming_on_to_the_next() {
+        let mut rounds = Rounds::default();
+        assert_eq!(rounds.shown(), (0.0, 0.0));
+        // On for 6 ms of every 10. Nothing is told before a whole round has been seen.
+        rounds.turned(true, 0.0);
+        rounds.turned(false, 0.006);
+        assert_eq!(rounds.shown(), (0.0, 0.0));
+        rounds.turned(true, 0.010);
+        assert_eq!(rounds.shown(), (0.6, 0.010));
+        // A little longer one way round than the other, as a TRIAC is, and each going off
+        // a step of the solver early or late: from the second round on, what is told
+        // stays as it is.
+        let mut rounds = Rounds::default();
+        let mut now = 0.0;
+        rounds.turned(true, now);
+        for round in 0..40 {
+            let on = if round % 2 == 0 { 0.0062 } else { 0.0058 };
+            let step = 0.000_02 * (f64::from(round * 7 % 5) - 2.0);
+            rounds.turned(false, now + on + step);
+            now += 0.010;
+            rounds.turned(true, now);
+            if round > 0 {
+                assert_eq!(rounds.shown().0, 0.6, "after round {round}");
+            }
+        }
+        // On for longer: within four rounds that is what is told.
+        for _ in 0..4 {
+            rounds.turned(false, now + 0.008);
+            now += 0.010;
+            rounds.turned(true, now);
+        }
+        assert_eq!(rounds.shown().0, 0.8);
+        // The circuit before this one told so much: it goes on from there, and takes what
+        // it then measures.
+        let mut next = Rounds::after(0.8, 0.010);
+        assert_eq!(next.shown(), (0.8, 0.010));
+        next.turned(true, 0.0);
+        next.turned(false, 0.002);
+        next.turned(true, 0.010);
+        assert_eq!(next.shown(), (0.2, 0.010));
+        assert_eq!(Rounds::after(0.0, 0.0).shown(), (0.0, 0.0));
+        // Nothing switches it for three rounds: it does not go round any more.
+        rounds.waited(now, now + 0.029);
+        assert_eq!(rounds.shown().1, 0.010);
+        rounds.waited(now, now + 0.031);
+        assert_eq!(rounds.shown(), (0.0, 0.0));
     }
 }

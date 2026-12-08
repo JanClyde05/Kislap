@@ -253,6 +253,49 @@ whichever comes first, and what is wrong then is held against it.
 *Rule:* a test that goes by the clock on the wall says what it does on a busy computer.
 "Run it again" is not an answer: the next person will not know that it is one of those.
 
+**23. "Conducting 68 % of the time", then 27, then 66: a figure made of looks.** The panel
+said how much of the time a TRIAC is on, how much of the time the output of a 555 is high,
+how much of its light a lamp has. Each was made of what the part happened to be doing in
+the frames in which it was looked at, sixty a second, smoothed a little. A part on the
+mains switches a hundred and twenty times a second: each look finds it on or off as it
+happens, and the figure was another one four times a second, with "Off: it waits for its
+gate" in between. The DIAC beside it said "Blocking" and "Breaking over" by turns, the
+lamp had 40 % of its light, then 44, then 39, and its halo shimmered. It had been so
+since those parts were made, through every check.
+*Found by* running the whole check a second time, on a computer that was busy: the figure
+passed a hundred three times in five seconds, and the test that minds the width of a line
+caught it. Entry 22 had just been written about tests that fail because the computer is
+busy. This was the other kind: looked at alone the test passed, and the figure was wrong
+all the same. That test minds widths, not sense.
+*Mended, in four places.* What is said of a part that switches is measured in the time of
+the circuit, from one switching to the next (`Rounds` in `unitlive.rs`), told in whole per
+cent, and changed only when it has moved by most of one; the light, the power and the
+resistance of a lamp are told as they are over a few waves. Under that lay a second fault,
+of the simulation itself: a DIAC was fired at the end of whichever step of the solver
+first found it past its voltage, up to a fifth of a millisecond late and another amount in
+every half wave, so the lamp of the dimmer really did get another share of each. A
+thyristor now says when it expects to reach its mark, as the 555 always did, and the
+solver stops there. A share in whole per cent keeps the room of the figures it lately
+had, so that one near a hundred does not push the words after it to the next line and
+back. And there is a test that holds what is said against what was said a look ago.
+*Rule:* a figure that says "of the time" is measured over time, by the clock of what it
+measures. A look is a sample, and samples of something faster than the looks are noise.
+And a test by the clock that fails once is read before it is run again: "it passes when
+it is run alone" has two meanings, and one of them is that the fault needs company to
+show.
+
+**24. The first test of that mend passed because of how it looked.** It looked at the
+dimmer six hundred times in a tenth of a second. That is a look every 167 millionths of
+a second, which is a fiftieth of a half wave of 60 Hz to the last digit: the solver took
+one step to a look, every half wave was stepped exactly like the one before, and the fault
+of the DIAC could not show. In the application, where a frame is seventeen thousandths of
+a second and no two are alike, it showed at once.
+*Found by* the test of the application's own panel, written beside it, which failed.
+*Mended:* the looks of the test are as uneven as frames, and none is a whole number of
+half waves.
+*Rule:* what is uneven in use is tried unevenly. A test whose numbers divide each other
+is suspect.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -343,6 +386,17 @@ test holds every step to a recording of exactly its words.
 **Building beside the owner's Kislap.** Everything is built into `target-next`. The
 Kislap the owner runs was never touched, and the one that is packed is built last, without
 what the tests need.
+
+**The whole check, run again when nothing had changed.** It had passed, and it was run
+once more before the package went anywhere, only because a sentence of a README had been
+touched. That run found entry 23. Tests that go by the clock on the wall see other moments
+every time: a second run is not a repetition of the first, and costs half an hour.
+
+**A measure taken where the thing happens.** The parts beside the solver are looked at
+after every step of it, however short. What is counted there (how long a TRIAC was on, of
+how long from one firing to the next) is exact, costs nothing, and is the same on a slow
+computer and a fast one. The application, which looks sixty times a second, is told the
+result and does not have to guess it.
 
 ## What is still done by eye
 

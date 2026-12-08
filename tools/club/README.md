@@ -70,16 +70,18 @@ sheet is the simple choice; an account the sheet is shared with will do as well.
    list (unsafe)**, then **Allow**. Google says the app is not verified because you made it
    yourself a minute ago. That is as it should be.
 6. Read what it wrote under **Execution log**. It names the columns a member can sign in
-   with and counts the entries, like this:
+   with, counts the entries, and names the column it reads a member's name from, like this:
 
    ```text
    Tab: Form responses 1
    A member signs in with: Email Address, Student ID No.
    Entries found: 57
+   A member is told their name, from: Full name
    ```
 
-   If it says something else, it says what to change: the ID, the name of the tab, or the
-   headings ("The columns", below).
+   If it says something else, it says what to change: the ID, the name of the tab, the
+   headings ("The columns", below), or which column holds the names ("The name of a
+   member", below).
 7. Press **Deploy**, then **New deployment**. Press the cog beside "Select type" and choose
    **Web app**. Fill it in like this:
    - Description: `Kislap`
@@ -108,8 +110,9 @@ address that is on the list after the URL:
 https://script.google.com/macros/s/AKfy...../exec?id=someone@example.com
 ```
 
-- `{"kislap":1,"member":true}`: it works. Try an address that is not on the list too: it
-  must say `false`.
+- `{"kislap":1,"member":true,"name":"Juan dela Cruz"}`: it works (without `"name"` where
+  the script found no column of names, or was told to keep them). Try an address that is
+  not on the list too: it must say `{"kislap":1,"member":false}`, with no name.
 - `{"kislap":1,"error":"..."}`: the script could not read the list, and the words after
   `error` say why. Kislap tells a member that it does not understand the list: nobody is
   told that they are not on it.
@@ -146,7 +149,8 @@ its list yet.
 
 "Execute as me" means the script reads the sheet as you do, and "Anyone" means Kislap may ask
 it without being signed in to Google. Neither opens the sheet to anybody: the only thing that
-can be got out of it is yes or no.
+can be got out of it is yes or no, and with a yes the name of that one row (the next part
+says how to keep that in too).
 
 ## The name of a member
 
@@ -159,9 +163,26 @@ by the headings of row 1:
 | `Name`, `Full name`, `Complete name`, `Name (Last name, First name, M.I.)` | the whole name |
 | `First name`, `Given name` together with `Last name`, `Surname`, `Family name` | put together, first name first |
 
-A name written family name first, "DELA CRUZ, Juan P.", is turned round as it is said. A
-nickname, a user name, a middle name, and the name of a school, a parent or a team are not
-taken. `checkSetup` says which column it reads the name from.
+A name written family name first, "DELA CRUZ, Juan P.", is turned round as it is said:
+"Juan P. Dela Cruz". A name, or the part of it before or after the comma, that was typed
+all in capitals or all in small letters is written as a name is: "JUAN DELA CRUZ" is
+greeted as "Juan Dela Cruz" (two capitals that are not known as a name, as "JC", are left
+as initials, and "III" stays as it is). What was typed with both kinds of letter is left
+exactly as it was typed.
+
+Kisla greets by the given names where the sheet shows which they are: after the comma, in
+a column of their own, or before the letter of a middle name ("Jan Clyde B. Talosig" is
+greeted as Jan Clyde). Otherwise she greets by the first word of the name.
+
+What stands in brackets or after a colon is taken as an explanation of the heading: `Full
+name (as on your school ID)` is the whole name. A nickname, a user name, a middle name,
+"Jr." in a column of its own, a name in a game or of an account (`In-game name`, `GCash
+name`, `Facebook name`), and the name of a school, a parent or a team are not taken.
+
+`checkSetup` says which column it reads the name from. If that is not the right one, or it
+found none, write the heading of the right column between the quotes of `NAME_COLUMN` at
+the top of the script, as it stands in the sheet, and run `checkSetup` again. The sheet and
+the form are left as they are.
 
 It is told only to somebody who typed an address or a number that is on the list. That
 means: **whoever knows the address or the ID number of a member can learn that member's

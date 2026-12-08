@@ -19,6 +19,9 @@ and Kisla stands beside it, arrives, greets by name, does things of her own, and
 what goes with whatever the pointer is on. A member of the Arcade Club is called by the
 name the club's list has for them. Parts are copied, pasted and made again with Ctrl+C,
 Ctrl+V and Ctrl+D, and what is copied can be pasted into another Kislap or sent as words.
+What the panel says of a part that switches faster than can be followed (a TRIAC on the
+mains, a 555 at a hundred hertz, the filament of a lamp) is measured in the time of the
+circuit and stays as it is: it used to be another figure four times a second.
 `docs/NEXT.md` says what of the long list is still open, and that none of it stands
 between Kislap and the Store.
 
@@ -61,8 +64,16 @@ the e-mail address or the ID number that is on the club's list.
 
 ![The page where a member signs in](docs/pictures/0.1.5/club.png)
 
+Where the list has a name for a member, Kislap calls them by it (the member in these two
+pictures is a made-up one, of the tests):
+
+![The page of the club for somebody who is signed in: the name the list has for her, and a welcome by her given names](docs/pictures/0.1.7/club-member.png)
+
+![Her home page: the card of the club says who is signed in, the circuits of the club are open, and Kisla wears a crown while the pointer is on the card](docs/pictures/0.1.7/home-member.png)
+
 The list is the Google Sheet the club keeps, and it stays private: a small script that
-may read the sheet answers yes or no (`tools/club/README.md` says how the club sets it up,
+may read the sheet answers yes or no, and with a yes the name of that row unless the club
+has switched that off (`tools/club/README.md` says how the club sets it up,
 and what this is and is not: a list of names at a door, not a lock). `club.json` here says where that script
 is, so the club can move its list without a new Kislap. What Kislap keeps and what it sends
 is written out in `docs/PRIVACY.md`. In the code it is three files: `edition.rs` (what is

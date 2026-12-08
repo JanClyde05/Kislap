@@ -242,7 +242,8 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
         Model::Lamp { .. } => {
             sym.line(&[(-2.0, 0.0), (-0.85, 0.0)]);
             sym.line(&[(0.85, 0.0), (2.0, 0.0)]);
-            let light = shown[0].clamp(0.0, 1.5);
+            // As bright as it is on average, which is what the application follows.
+            let light = glow.clamp(0.0, 1.5);
             let warm = Color32::from_rgb(255, 196, 110);
             if light > 0.01 {
                 theme::glow(sym.painter, sym.p(0.0, 0.0), zoom * (1.2 + 2.4 * light.min(1.2)), warm, (0.25 + 0.6 * light).min(0.9));
@@ -285,13 +286,22 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
                     ((x, y1), (0.0, -1.0))
                 };
                 sym.line(&[(x, y), edge]);
-                // Its output glows while it is high, and its discharge leg while it pulls down.
-                let lit = working && ((index == crate::units::TIMER_OUT && shown[0] > 0.5) || (index == crate::units::TIMER_DISCH && shown[1] > 0.5));
-                if lit {
+                // Its output glows while it is high, and its discharge leg while it pulls
+                // down. Where it switches faster than can be followed both do, each as much
+                // as it is on of the time: what it happens to be in each frame is a flicker.
+                let share = shown[crate::units::TIMER_SHARE].clamp(0.0, 1.0);
+                let lit = match (working, shown[crate::units::TIMER_QUICK] > 0.5, index) {
+                    (true, true, crate::units::TIMER_OUT) => share,
+                    (true, true, crate::units::TIMER_DISCH) => 1.0 - share,
+                    (true, false, crate::units::TIMER_OUT) => f32::from(u8::from(shown[0] > 0.5)),
+                    (true, false, crate::units::TIMER_DISCH) => f32::from(u8::from(shown[1] > 0.5)),
+                    _ => 0.0,
+                };
+                if lit > 0.02 {
                     let dot = sym.p(edge.0 + 0.3 * inward.0, edge.1 + 0.3 * inward.1);
                     let hue = if index == crate::units::TIMER_OUT { theme::GOLD } else { theme::BLUE };
-                    theme::glow(sym.painter, dot, 0.45 * zoom, hue, 0.5);
-                    sym.painter.circle_filled(dot, 0.15 * zoom, hue);
+                    theme::glow(sym.painter, dot, 0.45 * zoom, hue, 0.5 * lit);
+                    sym.painter.circle_filled(dot, 0.15 * zoom, theme::with_alpha(hue, 0.3 + 0.7 * lit));
                 }
                 if lettered {
                     let sideways = inward.0 != 0.0;

@@ -156,6 +156,11 @@ impl Default for PartState {
 const WARMEST_KEPT: f64 = 4.0;
 const NEAR_WARMEST: f32 = 0.3;
 
+/// A part that goes on and off within this, as whoever watches counts the time, cannot be
+/// followed: s. What is said and shown of it is then how it divides its time, which stays
+/// as it is, and not what it happens to be in each look.
+const TOO_QUICK: f64 = 0.25;
+
 impl PartState {
     /// Follows the temperature of the part for [`PartState::warmest`]. A part that is
     /// switched on and off warms and cools by turns: an LED that blinks goes up and down
@@ -1473,6 +1478,11 @@ impl App {
         // theirs), and what it shows of itself from beside the solver.
         let mut clicks = 0;
         let mut told: Vec<(usize, kislap_sim::DeviceKind)> = Vec::new();
+        // A part that goes on and off in less of the watcher's time than can be followed:
+        // a round of it takes so long in the time of the circuit, s, and nothing where it
+        // does not go round.
+        let speed = self.doc.speed;
+        let quick = |round: f32| round > 0.0 && f64::from(round) < TOO_QUICK * speed;
         for (link, shown) in self.netlist.units.iter().zip(&snap.units) {
             let Some(part) = self.doc.parts.iter().find(|part| part.id == link.part) else {
                 continue;
@@ -1565,7 +1575,9 @@ impl App {
                     }
                 }
                 Model::Lamp { volts, .. } => {
-                    live.glow += (shown[0] - live.glow) * ease(0.05);
+                    // As bright as it is on average: on the mains its light of the moment,
+                    // looked at sixty times a second, is a shimmer that no lamp has.
+                    live.glow += (shown[crate::units::LAMP_LIGHT] - live.glow) * ease(0.05);
                     if shown[1] > 1.7 && !part.burnt {
                         state.overheat += dt;
                         if state.overheat > 0.6 {
@@ -1617,11 +1629,25 @@ impl App {
                         state.overheat = (state.overheat - dt).max(0.0);
                     }
                     if let Model::Timer { .. } = link.def.model {
-                        live.glow += (shown[0] - live.glow) * ease(0.03);
+                        // Too quick to follow, it is as bright as it is high of the time.
+                        let quick = quick(shown[crate::units::TIMER_ROUND]);
+                        live.unit[crate::units::TIMER_QUICK] = f32::from(u8::from(quick));
+                        let lit = if quick { shown[crate::units::TIMER_SHARE] } else { shown[0] };
+                        live.glow += (lit - live.glow) * ease(0.03);
                     }
                 }
                 Model::Scr { .. } | Model::Triac { .. } | Model::Diac { .. } => {
-                    live.glow += (shown[0] - live.glow) * ease(0.03);
+                    // Fired again and again, faster than can be followed, it is as bright as
+                    // it is on of the time; a DIAC, which is on for a moment only, is
+                    // half lit while it goes on breaking over.
+                    let quick = quick(shown[crate::units::LATCH_ROUND]);
+                    live.unit[crate::units::LATCH_QUICK] = f32::from(u8::from(quick));
+                    let lit = match (quick, &link.def.model) {
+                        (true, Model::Diac { .. }) => 0.5,
+                        (true, _) => shown[crate::units::LATCH_SHARE],
+                        (false, _) => shown[0],
+                    };
+                    live.glow += (lit - live.glow) * ease(0.03);
                 }
                 Model::Motion { .. } => {
                     // The small light that says it has power; and more at VCC than the
