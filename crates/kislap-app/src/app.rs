@@ -307,6 +307,12 @@ pub struct App {
     /// The home page lies over the bench, and since when: Kislap opens on it.
     pub(crate) home_open: bool,
     pub(crate) home_opened: f64,
+    /// What was copied last, and how often it has been put down since: each time a
+    /// little further aside.
+    pub(crate) clip: Option<crate::clip::Clip>,
+    pub(crate) clip_pasted: i32,
+    /// What goes on in the picture at the head of the home page.
+    pub(crate) home_scene: crate::home::Scene,
     /// The page where a member of the Arcade Club signs in, and what it waits for.
     pub(crate) club: crate::clubpage::Club,
     /// The page of lessons to watch is open.
@@ -509,6 +515,9 @@ impl App {
             film: None,
             home_open: false,
             home_opened: 0.0,
+            home_scene: crate::home::Scene::default(),
+            clip: None,
+            clip_pasted: 0,
             club: crate::clubpage::Club::default(),
             watch_open: false,
             apply_open: false,
@@ -2351,6 +2360,8 @@ impl App {
                 Say("rotates,"),
                 Key("X"),
                 Say("mirrors,"),
+                Key("Ctrl+D"),
+                Say("makes another,"),
                 Key("Del"),
                 Say("removes it."),
             ],
@@ -2535,7 +2546,9 @@ impl eframe::App for App {
             || self.clock - self.panel_changed < 0.2
             || self.clock - self.opened < 1.0
             || (self.about_open && self.clock - self.about_opened < 3.0)
-            || (self.home_open && self.clock - self.home_opened < 1.2)
+            // The home page is alive for as long as it shows: its circuit runs, and
+            // Kisla does not stand still.
+            || (self.home_open && !self.watch_open && !self.apply_open)
             || (self.club.open && (self.clock - self.club.opened < 0.3 || self.club.asking()))
             || (self.pending.is_some() && self.clock - self.pending_since < 0.3)
             || self.intro.showing()

@@ -7,9 +7,15 @@
  *     https://script.google.com/macros/s/.../exec?id=someone@example.com
  *     {"kislap":1,"member":true}
  *
- * Nothing else leaves the sheet: no name, no row, no other column. The sheet itself stays
- * private. The list is read every time it is asked, so somebody who was added a minute ago
- * can sign in, and somebody who was taken off is out the next time Kislap asks.
+ * A member is also told the name that stands in their own row, so that Kislap can greet
+ * them by it (TELL_NAME, below, switches that off):
+ *
+ *     {"kislap":1,"member":true,"name":"Juan dela Cruz","first":"Juan"}
+ *
+ * Nothing else leaves the sheet: no row, no other column, and no name to somebody who did
+ * not type an address or a number that is on the list. The sheet itself stays private.
+ * The list is read every time it is asked, so somebody who was added a minute ago can
+ * sign in, and somebody who was taken off is out the next time Kislap asks.
  *
  * It only reads. It can be put in one of two places, and tools/club/README.md says how:
  *
@@ -35,6 +41,15 @@ const SHEET_NAME = '';
 const HEADING_ROW = 1;
 
 /**
+ * Whether a member who signs in is told the name in their own row. Kislap then says
+ * "Signed in as Juan dela Cruz" in place of "Signed in as ju•••@gmail.com". It is told
+ * only to somebody who typed an address or a number that is on the list: whoever knows
+ * one of those can learn the name that goes with it. Set it to false, and nothing but yes
+ * or no leaves the sheet.
+ */
+const TELL_NAME = true;
+
+/**
  * Kislap asks here.
  */
 function doGet(request) {
@@ -42,7 +57,18 @@ function doGet(request) {
   let answer = {kislap: 1, member: false};
   if (asked.length >= 5 && asked.length <= 120) {
     try {
-      answer.member = everyone().has(key(asked));
+      const found = list();
+      const row = everyone(found).get(key(asked));
+      answer.member = row !== undefined;
+      if (answer.member && TELL_NAME) {
+        const called = nameOf(found.rows[row], names(found.rows));
+        if (called.name) {
+          answer.name = called.name;
+        }
+        if (called.first) {
+          answer.first = called.first;
+        }
+      }
     } catch (problem) {
       // The list could not be read. That is said, and nobody is told that they are not
       // on it: Kislap takes an answer without "member" for one it does not understand.
@@ -140,19 +166,89 @@ function list() {
   return {sheet: sheet, rows: rows, where: where};
 }
 
-/** Everything a member can sign in with, from every row of the list. */
-function everyone() {
-  const found = list();
-  const known = new Set();
+/**
+ * Everything a member can sign in with, from every row of the list, each with the row it
+ * stands in. Where two rows hold the same, the first of them is the member's.
+ */
+function everyone(found) {
+  const known = new Map();
   for (let row = HEADING_ROW; row < found.rows.length; row++) {
     for (const column of found.where) {
       const value = key(tidy(found.rows[row][column.at]));
-      if (value.length >= 5) {
-        known.add(value);
+      if (value.length >= 5 && !known.has(value)) {
+        known.set(value, row);
       }
     }
   }
   return known;
+}
+
+/**
+ * What a column holds of a name, by its heading: 'full' for the whole of it ("Name",
+ * "Full name", "Name (Last name, First name, M.I.)"), 'first' and 'last' where the two
+ * have columns of their own, and nothing for everything else. A nickname, a user name,
+ * a middle name, and the name of a school, a parent or a team are not the member's name.
+ */
+function holdsName(heading) {
+  const words = tidy(heading).split(/[^a-z0-9]+/).filter(String);
+  const has = function(word) { return words.indexOf(word) >= 0; };
+  const any = function(list) { return list.some(has); };
+  const first = any(['first', 'given', 'firstname', 'givenname']);
+  const last = any(['last', 'family', 'sur', 'surname', 'lastname']);
+  if (!any(['name', 'firstname', 'givenname', 'surname', 'lastname', 'fullname'])) {
+    return '';
+  }
+  const others = ['nick', 'user', 'mother', 'father', 'guardian', 'parent', 'emergency', 'contact', 'school',
+    'course', 'program', 'company', 'organization', 'organisation', 'org', 'file', 'team', 'group', 'project',
+    'adviser', 'advisor', 'section'];
+  if (any(others) || (has('middle') && !first && !last)) {
+    return '';
+  }
+  if (first && last) {
+    return 'full';
+  }
+  return first ? 'first' : last ? 'last' : 'full';
+}
+
+/** Where the name of a member stands: the column of the whole name, of the first, of the last. */
+function names(rows) {
+  const headings = rows.length >= HEADING_ROW ? rows[HEADING_ROW - 1] : [];
+  const where = {full: -1, first: -1, last: -1, headings: []};
+  for (let column = 0; column < headings.length; column++) {
+    const holds = holdsName(headings[column]);
+    if (holds && where[holds] < 0) {
+      where[holds] = column;
+      where.headings.push(String(headings[column]));
+    }
+  }
+  return where;
+}
+
+/** What a cell holds, on one line, with single spaces, and no longer than a name is. */
+function oneLine(value) {
+  return String(value === null || value === undefined ? '' : value).replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
+/**
+ * The name in a row, and the given names of it where they can be told: from the column of
+ * the whole name, or from the first and the last put together. "DELA CRUZ, Juan P." is
+ * turned round, as a name is said.
+ */
+function nameOf(row, where) {
+  let name = where.full >= 0 ? oneLine(row[where.full]) : '';
+  let first = where.first >= 0 ? oneLine(row[where.first]) : '';
+  const comma = name.indexOf(',');
+  if (comma > 0 && comma < name.length - 1) {
+    const given = name.slice(comma + 1).trim();
+    name = given + ' ' + name.slice(0, comma).trim();
+    // The given names, without the letter of the middle name that often follows them.
+    first = first || given.replace(/\s+[A-Za-z]\.?$/, '');
+  }
+  if (!name) {
+    const last = where.last >= 0 ? oneLine(row[where.last]) : '';
+    name = (first + ' ' + last).trim();
+  }
+  return {name: name, first: name ? first : ''};
 }
 
 /**
@@ -170,5 +266,13 @@ function checkSetup() {
   }
   console.log('Tab: ' + found.sheet.getName());
   console.log('A member signs in with: ' + found.where.map(function(column) { return column.heading; }).join(', '));
-  console.log('Entries found: ' + everyone().size);
+  console.log('Entries found: ' + everyone(found).size);
+  const called = names(found.rows);
+  if (!TELL_NAME) {
+    console.log('A member is not told their name: TELL_NAME is false.');
+  } else if (called.headings.length === 0) {
+    console.log('A member is not told their name: no column has a heading for one ("Name", "Full name", "First name" and "Last name").');
+  } else {
+    console.log('A member is told their name, from: ' + called.headings.join(', '));
+  }
 }

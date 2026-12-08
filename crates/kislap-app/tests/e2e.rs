@@ -67,7 +67,13 @@ fn club_list(members: &'static [&'static str]) -> (String, std::sync::Arc<std::s
             let request = String::from_utf8_lossy(&bytes[..count]).into_owned();
             let line = request.lines().next().unwrap_or("");
             let id = line.split("id=").nth(1).and_then(|rest| rest.split(' ').next()).unwrap_or("").replace("%40", "@");
-            let body = format!("{{\"kislap\":1,\"member\":{}}}", members.contains(&id.as_str()));
+            // An entry may carry the name the list has for it: `member@example.com=Maria Clara`.
+            let entry = members.iter().find(|entry| entry.split('=').next() == Some(id.as_str()));
+            let body = match entry.map(|entry| entry.split_once('=').map(|(_, name)| name)) {
+                Some(Some(name)) => format!("{{\"kislap\":1,\"member\":true,\"name\":\"{name}\"}}"),
+                Some(None) => "{\"kislap\":1,\"member\":true}".to_owned(),
+                None => "{\"kislap\":1,\"member\":false}".to_owned(),
+            };
             let _ = stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
             noted.lock().unwrap().push(id);
         }
@@ -766,7 +772,7 @@ fn somebody_who_is_not_signed_in_has_what_the_first_kislap_had() {
     assert!(out.join("member.kislap").exists(), "the member's circuit was not saved");
     let out = run_as("guest", "guest", &[], false, &[]);
     let start = load(&out, "start.json");
-    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.6"), Some(false)));
+    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.7"), Some(false)));
     // A run that a script works opens on the bench, with the first circuit there ever was.
     assert_eq!((start["home"].as_bool(), start["title"].as_str()), (Some(false), Some("LED with a series resistor")));
     assert_eq!(count(&start, "examples"), 25);
@@ -804,7 +810,7 @@ fn somebody_who_is_not_signed_in_has_what_the_first_kislap_had() {
 #[test]
 #[ignore = "opens a window"]
 fn a_member_signs_in_once_and_everything_opens() {
-    let (list, asked) = club_list(&["member@example.com", "21-00123"]);
+    let (list, asked) = club_list(&["member@example.com=Maria Clara Santos", "21-00123"]);
     let out = run_as("sign_in", "sign_in", &[], false, &[("KISLAP_CLUB_LIST", &list)]);
     // Nothing typed: nothing is asked, and the page says what to type.
     let empty = load(&out, "empty.json");
@@ -818,7 +824,9 @@ fn a_member_signs_in_once_and_everything_opens() {
     // A member is in, and everything is open: every tile and every circuit.
     let member = load(&out, "member.json");
     assert_eq!((member["club"].as_bool(), member["club_page"]["tone"].as_str()), (Some(true), Some("good")));
-    assert_eq!(member["club_page"]["member"], "me\u{2022}\u{2022}\u{2022}@example.com");
+    // She is called by the name the list has for her, and welcomed by it.
+    assert_eq!(member["club_page"]["member"], "Maria Clara Santos");
+    assert!(member["club_page"]["says"].as_str().unwrap().starts_with("Welcome to the Arcade Club, Maria."), "{}", member["club_page"]);
     assert_eq!((count(&member, "tiles"), count(&member, "examples")), (75, 42));
     assert_eq!(load(&out, "opened.json")["title"], "ESP32: a first sketch");
     // Signed out, it is closed again; the circuit that was open stays.

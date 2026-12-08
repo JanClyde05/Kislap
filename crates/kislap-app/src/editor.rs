@@ -1485,6 +1485,7 @@ impl App {
             return;
         }
         let pressed = |key: Key| ctx.input(|input| input.key_pressed(key) && !input.modifiers.command);
+        self.clip_keys(ctx);
         if pressed(Key::Delete) || pressed(Key::Backspace) {
             self.delete_selection();
         }

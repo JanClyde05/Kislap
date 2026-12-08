@@ -110,7 +110,13 @@ pub(crate) fn standing(pass: Option<&Pass>, now: u64) -> (bool, bool) {
 /// What is said when the list has answered somebody who pressed "Sign in".
 fn said_of(answer: &Answer) -> (String, Tone) {
     match answer {
-        Answer::Member => ("Welcome to the Arcade Club. Everything is open on this computer now.".to_owned(), Tone::Good),
+        Answer::Member(called) => {
+            let greeting = match called.first.as_deref().or_else(|| called.name.as_deref().and_then(|name| name.split_whitespace().next())) {
+                Some(first) => format!("Welcome to the Arcade Club, {first}. Everything is open on this computer now."),
+                None => "Welcome to the Arcade Club. Everything is open on this computer now.".to_owned(),
+            };
+            (greeting, Tone::Good)
+        }
         Answer::Stranger => (
             "That is not on the club's list. Write it as you did when you registered. If you have only just joined, the list may not have you yet.".to_owned(),
             Tone::Wrong,
@@ -239,8 +245,8 @@ impl App {
         match asked {
             Asked::SignIn(who) => {
                 self.club.said = Some(said_of(&answer));
-                if answer == Answer::Member {
-                    self.settings.club = Some(Pass::new(&who, now));
+                if let Answer::Member(called) = &answer {
+                    self.settings.club = Some(Pass::new(&who, now).called(called));
                     self.settings.save();
                     edition::set_member(true);
                     self.club.typed.clear();
@@ -251,9 +257,9 @@ impl App {
                 }
             }
             Asked::Again(pass) => match answer {
-                Answer::Member => {
+                Answer::Member(called) => {
                     let back = !edition::club();
-                    self.settings.club = Some(pass.renewed(now));
+                    self.settings.club = Some(pass.renewed(now).called(&called));
                     self.settings.save();
                     edition::set_member(true);
                     self.club.typed.clear();
@@ -266,7 +272,7 @@ impl App {
                     self.settings.save();
                     edition::set_member(false);
                     self.toast(
-                        &format!("{} is no longer on the list of the Arcade Club: this computer is signed out.", pass.hidden()),
+                        &format!("{} is no longer on the list of the Arcade Club: this computer is signed out.", pass.shown()),
                         theme::ORANGE,
                     );
                 }
@@ -277,15 +283,24 @@ impl App {
         }
     }
 
-    /// Who is signed in, for a line of a page: most of the address or the number left out.
+    /// Who is signed in, for a line of a page: the name the list has for them, or, where
+    /// it gave none, the address or the number with most of it left out.
     pub(crate) fn club_member(&self) -> Option<String> {
         if !edition::club() {
             return None;
         }
         Some(match &self.settings.club {
-            Some(pass) => pass.hidden(),
+            Some(pass) => pass.shown(),
             None => "a test".to_owned(),
         })
+    }
+
+    /// What to greet whoever is signed in by: their given names, when the list told them.
+    pub(crate) fn club_greeted(&self) -> Option<String> {
+        if !edition::club() {
+            return None;
+        }
+        self.settings.club.as_ref().and_then(Pass::greeted)
     }
 
     /// The page. It closes on its button, on Escape and on a click outside it.
@@ -331,14 +346,16 @@ impl App {
             ui.add_space(16.0);
             if member {
                 let who = match &pass {
-                    Some(pass) => format!("Signed in as {} since {}.", pass.hidden(), club::day_of(pass.since)),
+                    Some(pass) => format!("Signed in as {} since {}.", pass.shown(), club::day_of(pass.since)),
                     None => "Signed in for a test: no list was asked.".to_owned(),
                 };
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     let (mark, _) = ui.allocate_exact_size(egui::vec2(16.0, 18.0), Sense::hover());
                     icons::paint(ui.painter(), mark.shrink2(egui::vec2(1.0, 2.0)), Icon::Check, theme::GREEN);
-                    ui.label(RichText::new(who).font(theme::medium(13.0)).color(Color32::WHITE));
+                    // Told to wrap: a label in a row is one line however long, and a long
+                    // name would run out of the page.
+                    ui.add(egui::Label::new(RichText::new(who).font(theme::medium(13.0)).color(Color32::WHITE)).wrap());
                 });
                 ui.add_space(8.0);
                 words(ui, "Everything in Kislap is open on this computer.", 12.5, theme::TEXT);
@@ -528,10 +545,23 @@ mod tests {
 
     #[test]
     fn every_answer_of_the_list_is_said_in_words() {
-        for answer in [Answer::Member, Answer::Stranger, Answer::Closed, Answer::Silent("The club's list did not answer.".to_owned())] {
+        let called = club::Called {
+            name: Some("Maria Clara Santos".to_owned()),
+            first: None,
+        };
+        for answer in [
+            Answer::Member(club::Called::default()),
+            Answer::Member(called.clone()),
+            Answer::Stranger,
+            Answer::Closed,
+            Answer::Silent("The club's list did not answer.".to_owned()),
+        ] {
             let (line, tone) = said_of(&answer);
             assert!(line.ends_with('.') && line.len() > 20, "{line}");
-            assert_eq!(tone == Tone::Good, answer == Answer::Member);
+            assert_eq!(tone == Tone::Good, matches!(answer, Answer::Member(_)));
         }
+        // A member the list has a name for is welcomed by it; one without is welcomed all the same.
+        assert!(said_of(&Answer::Member(called)).0.starts_with("Welcome to the Arcade Club, Maria."));
+        assert!(said_of(&Answer::Member(club::Called::default())).0.starts_with("Welcome to the Arcade Club. "));
     }
 }

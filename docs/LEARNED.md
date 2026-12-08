@@ -218,6 +218,41 @@ place of telling every member that they are not on it.
 what to do when they see something else. And nothing that deletes is asked for without
 the words "if it is empty".
 
+### 0.1.7, 8 December 2026
+
+**20. The owner was told to try the very file the tools build into.** "Open
+`target-next\release\kislap.exe`", said the answer about signing in. He did, and left it
+open. The next build could not put the new Kislap in its place ("Access is denied"), and
+the tests that open a window would have run the old one.
+*Found by* the build failing. *Mended for the moment:* a file that is being run can be
+renamed, so the one he had open was given another name and went on running. *Mended for
+good:* what he is given to try is a copy in a folder of its own (`dist\try`), which no
+build writes to.
+*Rule:* what is handed to somebody is a copy. The place a tool writes to belongs to the
+tool.
+
+**21. Words that move were ruled out before they were drawn.** The home page was asked to
+be alive: animations, idle animations, Kisla. The fault of 0.1.0 was text that jittered,
+and a page full of things that move is where that comes back. So the rule was written
+first (`docs/DESIGN.md`, rule 9: what is written never moves, only what is drawn does;
+everything that moves is something Kislap really does), and the page was built to it:
+the parts of the page come in by clearing, not by sliding, so that every line is where it
+will stay from its first frame.
+*Rule:* when a request pulls against an old lesson, write down how both are kept before
+the first line of code.
+
+**22. Two tests failed because the computer was busy, not because Kislap was wrong.** The
+whole check was run while the owner used the computer for something else. A test that
+times the chip ("it must run faster than a real one") found 1.2 times in place of more
+than 1.3, once. And one lesson of 151 was read in the fifth of a second in which the page
+it had just opened was still coming in, with what lay under it showing through.
+*Found by* the check failing, and by each test passing three times when it was run alone.
+*Mended:* the chip is timed up to three times and its best run counts; a step of a lesson
+is read when nothing is wrong with the frame any more, or after seven tenths of a second,
+whichever comes first, and what is wrong then is held against it.
+*Rule:* a test that goes by the clock on the wall says what it does on a busy computer.
+"Run it again" is not an answer: the next person will not know that it is one of those.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -275,6 +310,16 @@ for more than it is.
 is chosen, the compilers, the network: each goes through `outside.rs`. That is what made
 it safe to press every button with nobody at the screen. A test reads the source and
 fails if anything goes round the door.
+
+**The longest case is added with the feature, not after the complaint.** The name of a
+member can be sixty letters. The page of the club and the home page of a member with such
+a name were added to the pages that are looked at in the same change that brought the
+name, and the line "Signed in as ..." was told to wrap before it ever ran out of its page.
+Entry 1 of this file was the same kind of line, found a version too late.
+
+**What was already there was used.** Kisla had 148 films of what she does, each with a
+name. The home page asks for them by name, and a test holds every name it uses to the
+list: the page got its life in an afternoon because the films were made as data.
 
 **Two tests that look at the same thing in different ways.** The pages are read by one
 test in the window somebody has, and pressed by another in a window so tall that nothing

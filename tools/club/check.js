@@ -54,14 +54,15 @@ function standIns(rows, {belongs = true, id = 'the-id-of-the-sheet', tabs = ['Fo
 const code = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
 
 // The script as somebody set it up: with these words between the quotes of its settings.
+// TELL_NAME is the one setting that is a yes or a no.
 function script(settings, google) {
   let text = code;
   for (const [name, value] of Object.entries(settings)) {
-    const empty = `const ${name} = '';`;
+    const empty = name === 'TELL_NAME' ? 'const TELL_NAME = true;' : `const ${name} = '';`;
     if (!text.includes(empty)) {
-      throw new Error(`Code.gs has no empty setting ${name}`);
+      throw new Error(`Code.gs has no setting ${name} as it comes`);
     }
-    text = text.replace(empty, `const ${name} = '${value}';`);
+    text = text.replace(empty, name === 'TELL_NAME' ? `const TELL_NAME = ${value};` : `const ${name} = '${value}';`);
   }
   const world = vm.createContext(google);
   vm.runInContext(text, world);
@@ -86,17 +87,20 @@ function setup(world) {
 
 const YES = '{"kislap":1,"member":true}';
 const NO = '{"kislap":1,"member":false}';
+// A member is told the name in their own row, and nobody else's.
+const JUAN = '{"kislap":1,"member":true,"name":"Juan dela Cruz"}';
+const MARIA = '{"kislap":1,"member":true,"name":"Maria Clara"}';
 const cases = [
   // An address, however its capitals are typed, and with the space a form leaves.
-  ['juan.delacruz@gmail.com', YES],
-  ['  Juan.DelaCruz@GMAIL.com', YES],
-  ['maria@example.org', YES],
+  ['juan.delacruz@gmail.com', JUAN],
+  ['  Juan.DelaCruz@GMAIL.com', JUAN],
+  ['maria@example.org', MARIA],
   // An ID number, with its dash, without it, and with a space.
-  ['21-00123', YES],
-  ['2100123', YES],
-  ['21 00123', YES],
-  ['2022-00456', YES],
-  ['23-00789', YES],
+  ['21-00123', JUAN],
+  ['2100123', JUAN],
+  ['21 00123', JUAN],
+  ['2022-00456', MARIA],
+  ['23-00789', '{"kislap":1,"member":true,"name":"No Address"}'],
   // Not on the list.
   ['pedro@example.org', NO],
   ['21-00124', NO],
@@ -128,7 +132,51 @@ for (const [id, expected] of cases) {
   hold(JSON.stringify(id), got === expected, `${got}, and not ${expected}`);
 }
 let said = setup(own);
-hold('checkSetup', said.includes('Email Address, Student ID No.') && said.includes('Entries found: 5'), said);
+hold('checkSetup', said.includes('Email Address, Student ID No.') && said.includes('Entries found: 5') && said.includes('told their name, from: Full name'), said);
+
+// The name can be kept in the sheet: then nothing but yes or no leaves it.
+const quiet = script({TELL_NAME: 'false'}, standIns(SHEET));
+hold('a name that is not told', ask(quiet, '21-00123') === YES, ask(quiet, '21-00123'));
+said = setup(quiet);
+hold('checkSetup where the name is not told', said.includes('TELL_NAME is false'), said);
+
+// A sheet with the name in two columns, and columns that are not the member's name.
+const TWO = [
+  ['Timestamp', 'Last Name', 'First Name', 'Middle Name', 'Nickname', 'Name of School', 'Email', 'ID No.'],
+  ['12/1/2026', 'Dela Cruz', '  Juan  Miguel ', 'Pascual', 'JM', 'Cagayan State University', 'jm@example.org', '21-00123'],
+  ['12/2/2026', 'Clara', '', '', '', 'CSU', 'maria@example.org', '22-00456'],
+];
+const two = script({}, standIns(TWO));
+hold('a name in two columns', ask(two, 'jm@example.org') === '{"kislap":1,"member":true,"name":"Juan Miguel Dela Cruz","first":"Juan Miguel"}', ask(two, 'jm@example.org'));
+hold('a name with its first part left empty', ask(two, '22-00456') === '{"kislap":1,"member":true,"name":"Clara"}', ask(two, '22-00456'));
+
+// A sheet that asks for the name with the family name first.
+const TURNED = [
+  ['Name (Last Name, First Name, M.I.)', 'School / Personal Email', 'Student ID Number'],
+  ['DELA CRUZ, Juan Miguel P.', 'jm@example.org', '21-00123'],
+  ['Clara, Maria', 'maria@example.org', '22-00456'],
+];
+const turned = script({}, standIns(TURNED));
+hold('a name written family name first', ask(turned, '2100123') === '{"kislap":1,"member":true,"name":"Juan Miguel P. DELA CRUZ","first":"Juan Miguel"}', ask(turned, '2100123'));
+hold('the same without a middle letter', ask(turned, 'maria@example.org') === '{"kislap":1,"member":true,"name":"Maria Clara","first":"Maria"}', ask(turned, 'maria@example.org'));
+hold('a stranger is told no name', ask(turned, 'pedro@example.org') === NO, ask(turned, 'pedro@example.org'));
+
+// A sheet without a column for a name: a member is in, and is told none.
+const BARE = [['Email', 'ID number'], ['juan@example.org', '21-00123']];
+const bare = script({}, standIns(BARE));
+hold('a sheet without names', ask(bare, 'juan@example.org') === YES, ask(bare, 'juan@example.org'));
+said = setup(bare);
+hold('checkSetup on a sheet without names', said.includes('no column has a heading for one'), said);
+
+// Which headings are a member's name.
+for (const [heading, holds] of [
+  ['Name', 'full'], ['Full Name', 'full'], ['Complete name', 'full'], ['First Name', 'first'], ['Given name', 'first'],
+  ['Last Name', 'last'], ['Surname', 'last'], ['Family name', 'last'], ['Name (Last, First, M.I.)', 'full'],
+  ['Nickname', ''], ['Username', ''], ['Middle Name', ''], ['Name of School', ''], ["Mother's name", ''],
+  ['Team name', ''], ['Email Address', ''], ['Student ID Number', ''],
+]) {
+  hold(`the heading "${heading}"`, own.holdsName(heading) === holds, `${own.holdsName(heading)}, and not ${holds}`);
+}
 
 // A list that cannot be read is said to be one. Nobody is told that they are not on it:
 // the answer has no "member", and Kislap says that it does not understand the list.
@@ -145,7 +193,7 @@ unread('a tab that is not there', script({SHEET_NAME: 'Members'}, standIns(SHEET
 // The same script in a project of its own, beside a sheet that has a script already:
 // it opens the sheet by the ID it was given.
 const apart = script({SHEET_ID: 'the-id-of-the-sheet'}, standIns(SHEET, {belongs: false}));
-hold('a project of its own, a member', ask(apart, '21-00123') === YES, ask(apart, '21-00123'));
+hold('a project of its own, a member', ask(apart, '21-00123') === JUAN, ask(apart, '21-00123'));
 hold('a project of its own, a stranger', ask(apart, 'pedro@example.org') === NO, ask(apart, 'pedro@example.org'));
 said = setup(apart);
 hold('checkSetup in a project of its own', said.includes('Entries found: 5'), said);

@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **371 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **376 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -97,7 +97,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-208 tests.
+213 tests.
 
 **about**
 
@@ -128,6 +128,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a payload is shown as words or as bytes · _units_
 - what a client listens to is a sentence · _units_
 - what is said under a message names who and how many · _units_
+
+**clip**
+
+- a part is copied pasted and made again with the keys · _units_
+- what is copied is the parts and the wires between them · _units_
 
 **club**
 
@@ -223,6 +228,9 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **home**
 
+- everything kisla does on the home page is a film of hers · _units_
+- she arrives and then does things of her own · _units_
+- she greets by the hour and by name · _units_
 - the circuits on the home page are circuits there are · _units_
 
 **icons**

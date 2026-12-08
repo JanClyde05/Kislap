@@ -38,6 +38,8 @@ const JOIN: &str = "";
 const LOOK_AGAIN: u64 = 30 * 86_400;
 /// And so long it holds when the list cannot be reached, s.
 const HOLDS: u64 = 90 * 86_400;
+/// The most letters of a name that are kept and shown.
+pub const NAME_LONGEST: usize = 60;
 
 /// What a member keeps on this computer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +51,20 @@ pub struct Pass {
     pub checked: u64,
     /// What shows that the three above were written by Kislap and not by hand.
     pub seal: String,
+    /// The name the list has for this member, and the given names of it, when the list
+    /// tells them: to greet by. They open nothing, and are not under the seal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<String>,
+}
+
+/// What the list calls a member: the name in their row, and the given names of it where
+/// the list can tell them apart. Nothing, where the club keeps the names to itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Called {
+    pub name: Option<String>,
+    pub first: Option<String>,
 }
 
 /// Seconds since 1970, by the clock of the computer.
@@ -157,9 +173,32 @@ impl Pass {
             since: now,
             checked: now,
             seal: String::new(),
+            name: None,
+            first: None,
         };
         pass.seal = pass.sealing();
         pass
+    }
+
+    /// The same, called what the list calls this member now. A list that no longer tells
+    /// names takes the name away again.
+    pub fn called(mut self, called: &Called) -> Self {
+        self.name = called.name.clone();
+        self.first = called.first.clone();
+        self
+    }
+
+    /// Who it is, for a line that says who is signed in: the name, where the list gave
+    /// one; otherwise what was typed, with most of it left out.
+    pub fn shown(&self) -> String {
+        self.name.clone().unwrap_or_else(|| self.hidden())
+    }
+
+    /// What to greet by: the given names, or the first word of the name.
+    pub fn greeted(&self) -> Option<String> {
+        self.first
+            .clone()
+            .or_else(|| self.name.as_ref().and_then(|name| name.split_whitespace().next().map(str::to_owned)))
     }
 
     fn sealing(&self) -> String {
@@ -218,8 +257,8 @@ pub fn hide(who: &str) -> String {
 /// What the list answered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Answer {
-    /// It is on the list.
-    Member,
+    /// It is on the list, and this is what the list calls it.
+    Member(Called),
     /// It is not.
     Stranger,
     /// The club has not said where its list is yet.
@@ -303,10 +342,23 @@ pub fn answer_of(text: &str) -> Answer {
         Err(_) => return Answer::Silent("The list answered in a way Kislap does not understand.".to_owned()),
     };
     match (value.get("kislap").is_some(), value.get("member").and_then(serde_json::Value::as_bool)) {
-        (true, Some(true)) => Answer::Member,
+        (true, Some(true)) => Answer::Member(Called {
+            name: name_from(value.get("name")),
+            first: name_from(value.get("first")),
+        }),
         (true, Some(false)) => Answer::Stranger,
         _ => Answer::Silent("The list answered in a way Kislap does not understand.".to_owned()),
     }
+}
+
+/// A name as the list gave it, made fit to be shown: on one line, with nothing in it
+/// that is not written, and no longer than a name is. Nothing, where no letter is left.
+fn name_from(value: Option<&serde_json::Value>) -> Option<String> {
+    let given = value?.as_str()?;
+    let one_line = given.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name: String = one_line.chars().filter(|letter| !letter.is_control()).take(NAME_LONGEST).collect();
+    let name = name.trim().to_owned();
+    name.chars().any(char::is_alphabetic).then_some(name)
 }
 
 /// Asks the list at `list` whether `who` is on it.
@@ -400,8 +452,43 @@ mod tests {
         assert_eq!(places(r#"{"list": " https://script.google.com/macros/s/abc/exec ", "join": "https://example.org/join"}"#), ("https://script.google.com/macros/s/abc/exec".to_owned(), "https://example.org/join".to_owned()));
         assert_eq!(places(r#"{"list": ""}"#), (String::new(), String::new()));
         assert_eq!(places("not a file of the club"), (String::new(), String::new()));
-        assert_eq!(answer_of(r#"{"kislap":1,"member":true}"#), Answer::Member);
+        assert_eq!(answer_of(r#"{"kislap":1,"member":true}"#), Answer::Member(Called::default()));
         assert_eq!(answer_of(" {\"kislap\":1,\"member\":false}\n"), Answer::Stranger);
+        // The name a member is called by, where the list tells it: on one line, and no
+        // longer than a name is. What is not a name is not taken for one.
+        let named = |name: &str, first: Option<&str>| {
+            Answer::Member(Called {
+                name: Some(name.to_owned()),
+                first: first.map(str::to_owned),
+            })
+        };
+        assert_eq!(answer_of(r#"{"kislap":1,"member":true,"name":"Juan dela Cruz"}"#), named("Juan dela Cruz", None));
+        assert_eq!(answer_of(r#"{"kislap":1,"member":true,"name":"  Juan  Miguel\n Dela Cruz ","first":"Juan Miguel"}"#), named("Juan Miguel Dela Cruz", Some("Juan Miguel")));
+        for no_name in [r#"{"kislap":1,"member":true,"name":""}"#, r#"{"kislap":1,"member":true,"name":"   "}"#, r#"{"kislap":1,"member":true,"name":12345}"#, r#"{"kislap":1,"member":true,"name":"---"}"#] {
+            assert_eq!(answer_of(no_name), Answer::Member(Called::default()), "{no_name}");
+        }
+        let long = format!(r#"{{"kislap":1,"member":true,"name":"{}"}}"#, "Maria ".repeat(40));
+        let Answer::Member(called) = answer_of(&long) else {
+            panic!("a member with a long name is a member");
+        };
+        assert!(called.name.is_some_and(|name| name.chars().count() <= NAME_LONGEST && !name.ends_with(' ')));
+        // A stranger is told no name, whatever the answer holds.
+        assert_eq!(answer_of(r#"{"kislap":1,"member":false,"name":"Juan"}"#), Answer::Stranger);
+        // The pass keeps the name, shows it, and greets by the given names.
+        let pass = Pass::new("ju@example.com", 1_000_000);
+        assert_eq!((pass.shown(), pass.greeted()), ("ju\u{2022}\u{2022}\u{2022}@example.com".to_owned(), None));
+        let Answer::Member(called) = named("Juan Miguel Dela Cruz", Some("Juan Miguel")) else {
+            unreachable!()
+        };
+        let known = pass.clone().called(&called);
+        assert!(known.sealed() && known.holds(1_000_000));
+        assert_eq!((known.shown(), known.greeted()), ("Juan Miguel Dela Cruz".to_owned(), Some("Juan Miguel".to_owned())));
+        let Answer::Member(only) = named("Maria Clara", None) else {
+            unreachable!()
+        };
+        assert_eq!(pass.clone().called(&only).greeted(), Some("Maria".to_owned()));
+        // A list that stops telling names takes the name away.
+        assert_eq!(known.called(&Called::default()).shown(), "ju\u{2022}\u{2022}\u{2022}@example.com");
         // A page that is not the script (a sign-in page of Google, an error) is no answer.
         for other in ["<html>Sign in</html>", r#"{"member":true}"#, r#"{"kislap":1}"#, ""] {
             assert!(matches!(answer_of(other), Answer::Silent(_)), "{other:?}");
@@ -422,8 +509,13 @@ mod tests {
                 let request = String::from_utf8_lossy(&bytes[..count]).into_owned();
                 let line = request.lines().next().unwrap_or("").to_owned();
                 let id = line.split("id=").nth(1).and_then(|rest| rest.split(' ').next()).unwrap_or("").replace("%40", "@");
-                let member = members.contains(&id.as_str());
-                let body = format!("{{\"kislap\":1,\"member\":{member}}}");
+                // An entry may carry the name the list has for it: `21-00123=Maria Clara`.
+                let entry = members.iter().find(|entry| entry.split('=').next() == Some(id.as_str()));
+                let body = match entry.map(|entry| entry.split_once('=').map(|(_, name)| name)) {
+                    Some(Some(name)) => format!("{{\"kislap\":1,\"member\":true,\"name\":\"{name}\"}}"),
+                    Some(None) => "{\"kislap\":1,\"member\":true}".to_owned(),
+                    None => "{\"kislap\":1,\"member\":false}".to_owned(),
+                };
                 let _ = stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
                 asked.push(line);
             }
@@ -434,9 +526,15 @@ mod tests {
 
     #[test]
     fn the_list_is_asked_one_question_and_answers_yes_or_no() {
-        let (list, serving) = stand_in(&["member@example.com", "21-00123"], 3);
-        assert_eq!(ask_at(&list, "member@example.com"), Answer::Member);
-        assert_eq!(ask_at(&list, "21-00123"), Answer::Member);
+        let (list, serving) = stand_in(&["member@example.com", "21-00123=Maria Clara"], 3);
+        assert_eq!(ask_at(&list, "member@example.com"), Answer::Member(Called::default()));
+        assert_eq!(
+            ask_at(&list, "21-00123"),
+            Answer::Member(Called {
+                name: Some("Maria Clara".to_owned()),
+                first: None,
+            })
+        );
         assert_eq!(ask_at(&list, "stranger@example.com"), Answer::Stranger);
         let asked = serving.join().unwrap();
         // What is sent is what was typed, and nothing else.

@@ -7,12 +7,12 @@ and what comes next) opens for a member of the Arcade Club of JIECEP - CSU who s
 Signing in is one question: is this e-mail address, or this ID number, on the club's list?
 The list is the Google Sheet the club already keeps. Kislap never reads the sheet, and the
 sheet stays private. A small script that is allowed to read the sheet is asked, and it answers
-yes or no and nothing else.
+yes or no, and for a member the name in their own row, so that Kislap can greet them by it.
 
 ```text
 Kislap  ->  club.json on GitHub      where is the list?
 Kislap  ->  the script               ?id=someone@example.com
-        <-                           {"kislap":1,"member":true}
+        <-                           {"kislap":1,"member":true,"name":"Juan dela Cruz"}
 ```
 
 There are three files:
@@ -147,6 +147,28 @@ its list yet.
 "Execute as me" means the script reads the sheet as you do, and "Anyone" means Kislap may ask
 it without being signed in to Google. Neither opens the sheet to anybody: the only thing that
 can be got out of it is yes or no.
+
+## The name of a member
+
+A member who signs in is told the name that stands in their own row, and Kislap says
+"Signed in as Juan dela Cruz" and greets them on its home page. The script finds the name
+by the headings of row 1:
+
+| A heading | Is taken as |
+|---|---|
+| `Name`, `Full name`, `Complete name`, `Name (Last name, First name, M.I.)` | the whole name |
+| `First name`, `Given name` together with `Last name`, `Surname`, `Family name` | put together, first name first |
+
+A name written family name first, "DELA CRUZ, Juan P.", is turned round as it is said. A
+nickname, a user name, a middle name, and the name of a school, a parent or a team are not
+taken. `checkSetup` says which column it reads the name from.
+
+It is told only to somebody who typed an address or a number that is on the list. That
+means: **whoever knows the address or the ID number of a member can learn that member's
+name**, by typing it into Kislap or into the address of the script. If the club would
+rather not, set `TELL_NAME` to `false` at the top of the script: then nothing but yes or
+no leaves the sheet, and Kislap shows what was typed with most of it left out
+(`ju•••@gmail.com`).
 
 ## What Google asks leave for
 

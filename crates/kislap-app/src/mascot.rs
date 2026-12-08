@@ -233,7 +233,7 @@ impl Lab {
 
 /// The hour of the day in the Philippines, which is eight hours ahead of Greenwich the
 /// whole year, and whether it is December there.
-fn hour_and_december() -> (f32, bool) {
+pub(crate) fn hour_and_december() -> (f32, bool) {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())

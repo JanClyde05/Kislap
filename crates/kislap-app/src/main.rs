@@ -32,6 +32,7 @@ mod audit;
 mod bands;
 mod brokerwin;
 mod chips;
+mod clip;
 mod club;
 mod clubpage;
 mod doc;

@@ -1166,7 +1166,18 @@ fn look_at_lesson_on(stage: &mut Stage, index: usize) -> Found {
                 // holds against the step only what is wrong when it has stood still.
                 let (mut seen, mut facts) = (seen, facts);
                 let settling = Instant::now();
-                while (facts["wrong"].as_array().is_some_and(|wrong| !wrong.is_empty()) || !under_the_tag(stage, &seen).is_empty()) && settling.elapsed() < Duration::from_millis(700) {
+                // What is wrong with a frame as it stands: with the step, with the name of
+                // what is lit, or with the look of it. A page that a step opens comes in
+                // over a fifth of a second, and while it does its ground is not solid yet:
+                // what is written under it shows through, and is read as words under words.
+                // With eight lessons played at once on a busy computer the step was once
+                // read in that moment.
+                let unsettled = |stage: &Stage, seen: &Seen, facts: &serde_json::Value| {
+                    let mut trial = Found::default();
+                    trial.look("", std::slice::from_ref(seen));
+                    facts["wrong"].as_array().is_some_and(|wrong| !wrong.is_empty()) || !under_the_tag(stage, seen).is_empty() || !trial.faults().is_empty()
+                };
+                while unsettled(stage, &seen, &facts) && settling.elapsed() < Duration::from_millis(700) {
                     std::thread::sleep(Duration::from_millis(8));
                     seen = stage.draw();
                     match stage.app.tour_waits_for_picture() {
@@ -1228,6 +1239,10 @@ enum Page {
     Home,
     /// The page where a member of the Arcade Club signs in.
     Club,
+    /// The home page and the page of the club for a member the list has a name for: the
+    /// longest name that is kept, which has to have room wherever it is said.
+    HomeOf,
+    ClubOf,
     /// The menu of the circuits that come with Kislap, open.
     Examples,
     /// The File menu, open.
@@ -1263,7 +1278,7 @@ impl Page {
             pages.push(Page::Radio(lesson, true));
         }
         pages.extend([Page::Watch, Page::Apply, Page::About, Page::Sketch("blink"), Page::Sketch("esp-blink"), Page::Antenna, Page::Broker]);
-        pages.extend([Page::Home, Page::Club, Page::Examples, Page::File, Page::PracticeMenu, Page::RadioMenu]);
+        pages.extend([Page::Home, Page::Club, Page::HomeOf, Page::ClubOf, Page::Examples, Page::File, Page::PracticeMenu, Page::RadioMenu]);
         for (index, application) in crate::apply::APPLICATIONS.iter().enumerate() {
             pages.extend((0..application.stages.len()).map(|stage| Page::Stage(index, stage)));
         }
@@ -1300,6 +1315,8 @@ impl Page {
             Page::Broker => "the window of the broker".to_owned(),
             Page::Home => "the home page".to_owned(),
             Page::Club => "the page of the Arcade Club".to_owned(),
+            Page::HomeOf => "the home page of a member with a long name".to_owned(),
+            Page::ClubOf => "the page of the Arcade Club of a member with a long name".to_owned(),
             Page::Examples => "the menu of examples".to_owned(),
             Page::File => "the File menu".to_owned(),
             Page::PracticeMenu => "the menu of practice problems".to_owned(),
@@ -1409,6 +1426,22 @@ impl Page {
                 app.open_home();
             }
             Page::Club => app.open_club(Some("The part \"555 timer\" is for the members of the club.".to_owned())),
+            Page::HomeOf | Page::ClubOf => {
+                // Sixty letters, which is the most that is kept of a name, in words as
+                // long as names have them; and given names that are four of those.
+                let name = "Maximiliano Sebastian Bartholomew Montgomery-Villanueva Jr X".to_owned();
+                assert_eq!(name.chars().count(), crate::club::NAME_LONGEST);
+                let called = crate::club::Called {
+                    name: Some(name),
+                    first: Some("Maximiliano Sebastian Bartholomew".to_owned()),
+                };
+                app.settings.club = Some(crate::club::Pass::new("someone@example.com", crate::club::now()).called(&called));
+                if matches!(self, Page::HomeOf) {
+                    app.open_home();
+                } else {
+                    app.open_club(None);
+                }
+            }
             // A menu opens when its name in the bar is pressed. The File menu is at its
             // tallest with five circuits that were opened lately.
             Page::Examples | Page::File | Page::PracticeMenu | Page::RadioMenu => {

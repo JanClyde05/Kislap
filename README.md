@@ -14,7 +14,17 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-08: version 0.1.6.** A version about being sure, and about more to learn
+**State on 2026-12-08: version 0.1.7.** The home page is alive: at its head a circuit runs
+and Kisla stands beside it, arrives, greets by name, does things of her own, and takes up
+what goes with whatever the pointer is on. A member of the Arcade Club is called by the
+name the club's list has for them. Parts are copied, pasted and made again with Ctrl+C,
+Ctrl+V and Ctrl+D, and what is copied can be pasted into another Kislap or sent as words.
+`docs/NEXT.md` says what of the long list is still open, and that none of it stands
+between Kislap and the Store.
+
+![The home page of 0.1.7: a circuit that runs, and Kisla with a word about the room the pointer is on](docs/pictures/0.1.7/home.png)
+
+**Version 0.1.6, also of 8 December 2026.** A version about being sure, and about more to learn
 from. Every lesson, page, window and menu is drawn and read by a test to its last line;
 everything that can be pressed is pressed; every sum that is written anywhere is worked
 again by the machine; every practice problem is run in the simulator. `docs/TESTS.md` lists
@@ -38,8 +48,6 @@ family running real sketches**, with Wi-Fi, ESP-NOW, MQTT with a broker inside, 
 open in the browser of the computer, WebSockets, an OLED on any two pins, and the two buttons
 of every board. `docs/NEXT.md` has what was asked, what is done and what comes next (motors, a
 workshop for 3D designs, a board to lay out, radios); `docs/PARTS.md` is the ledger of parts.
-
-![The home page: what Kislap is, who made it, and every way in](docs/pictures/0.1.5/home.png)
 
 ![A board serves a page and keeps a WebSocket open to it: the slider dims the LED, the knob and the button move the page](docs/pictures/0.1.5/esp-socket.png)
 
@@ -384,7 +392,7 @@ tools/check_voice.py listens to them with a speech recogniser and says what it h
 tools/local.py       where the speech programs are on the computer Kislap is made on
 tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
 tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
-tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.6.0.msix
+tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.7.0.msix
 tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
 tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
 tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
@@ -440,7 +448,7 @@ with the words it should say.
 powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 35 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  341 tests, six minutes
+cargo test --release --workspace                                  346 tests, six minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
                                                                   27 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
@@ -498,7 +506,7 @@ kislap --script tests\e2e\interact.script --example led
 
 ```
 cargo build --release -p kislap-app                               the Kislap that is handed out
-python tools\make_msix.py                                         dist\Kislap-1.1.6.0.msix, for the Microsoft Store
+python tools\make_msix.py                                         dist\Kislap-1.1.7.0.msix, for the Microsoft Store
 powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\Kislap-Setup.exe
 powershell -ExecutionPolicy Bypass -File tools\make_site.ps1      fills site\ for Netlify
 ```
@@ -509,7 +517,7 @@ Both scripts that pack ask the program for its version (`kislap --version`) and 
 **The Microsoft Store** signs what it is sent, so nothing is bought and Windows does not
 warn whoever installs it. `tools\make_msix.py` makes the MSIX with the name and the publisher
 that Partner Center shows for Kislap. The Store takes no version that begins with 0, so the
-package of Kislap 0.1.6 is 1.1.6.0. `docs/STORE.md` is the whole of it: what to fill in, the
+package of Kislap 0.1.7 is 1.1.7.0. `docs/STORE.md` is the whole of it: what to fill in, the
 words of the listing, the screenshots (`tools\make_store_pictures.py` takes them), and what
 to write to those who certify it.
 

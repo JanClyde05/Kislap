@@ -7,11 +7,13 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 8 December 2026** Kislap is 0.1.6: one program for everybody, which opens on a home
+**On 8 December 2026** Kislap is 0.1.7: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>) and packed for the Microsoft Store
-(`docs/STORE.md`). The two sections after this one say what was asked and what was done:
-first 0.1.6 (a whole test, more lessons, and what was learnt), then 0.1.5. The program he
+(`docs/STORE.md`). The three sections after this one say what was asked and what was done:
+first 0.1.7 (the name of a member, a home page that is alive, copy and paste, and what of
+this list a first release needs), then 0.1.6 (a whole test, more lessons, and what was
+learnt), then 0.1.5. The program he
 runs (`target/release/kislap.exe`), the installer and the website are still 0.1.0.
 `CONTEXT.md` is the working notes: it is kept beside the project and is not on GitHub.
 
@@ -30,6 +32,85 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.7: a name, a home page that is alive, and what a first release needs (the sixth message of 8 December 2026)
+
+What he asked, in his words: of the line "Signed in as 26•••81 since 8 December 2026",
+"the name should be displayed here"; of the home page, "can you improve the layout of this
+interface? it looks bland, slop, lacks icons, graphics, and cool animations and idle
+animations, and animations of Kisla"; and "before we upload on the microsoft store. we need
+to finish the unfinished task from the Next, and validate the functionalities of everything
+again, as we may find visual bugs, functionality bug, and more."
+
+### Done, each tried by a test
+
+- [x] **The name of a member** (`tools/club/Code.gs`, `club.rs`, `clubpage.rs`). The script
+      of the list tells a member the name in their own row (`"name"`, and the given names
+      as `"first"` where it can tell them), found by the headings of the sheet: one column
+      for the whole name, or one for the first and one for the last; a name written family
+      name first is turned round. Kislap keeps it with the pass, says "Signed in as Maria
+      Clara Santos since 8 December 2026" on the page of the club and on the home page,
+      welcomes by it, and Kisla greets by it. A list that tells no name is shown as before,
+      with most of what was typed left out. `TELL_NAME = false` in the script keeps the
+      names in the sheet. `docs/PRIVACY.md` and `tools/club/README.md` say what that
+      means: whoever knows the address or the number of a member can learn that member's
+      name. Tried: the script without Google (52 questions), the answers as Kislap reads
+      them, a window test that signs a member in and reads her name on the page, and the
+      look of both pages with the longest name that is kept (sixty letters).
+      **He has to put the new script in the place of the old one** (`tools/club/README.md`,
+      "Changing things later"): paste, put the ID back, save, Deploy, Manage deployments,
+      the pencil, New version, Deploy. Until then Kislap shows what it showed before.
+- [x] **The home page is alive** (`home.rs`; `docs/DESIGN.md`, rule 9, says what that is
+      and is not). At its head a circuit runs: a battery, a resistor and an LED in a loop,
+      the current going round as dots, the LED lit and breathing. Kisla stands beside it:
+      she arrives when the page opens, greets by the hour and by name, does fifteen things
+      of her own in turn while nothing is done, takes up what goes with whatever the
+      pointer is on (an antenna for the radio bench, a book for the lessons, a program for
+      Blink) and says a line about it, and answers a press on her. The four ways into the
+      other rooms each have a drawing that does one small thing (a sign to play that beats,
+      a ring that goes out from a target, three stages done in turn, an antenna that
+      sends), and lessons and practice have a line that says how much is done. Every
+      circuit card has the sign that it runs. The parts of the page come in one after
+      another. Nothing that is written moves. Tried: every film of Kisla that the page
+      names is one of her 148; the look of the page in every size and scale, for a guest,
+      a member, and a member with the longest name.
+- [x] **U1: copy, paste, cut and another of the same** (`clip.rs`). Ctrl+C, Ctrl+V, Ctrl+X,
+      Ctrl+D: the parts that are selected, the wires that are selected and the wires that
+      run between those parts; put down beside where they were and selected, each paste a
+      little further aside; one step of undo takes it back. What is copied is on the
+      clipboard of the computer as words, so that it can be pasted into another Kislap or
+      sent to somebody. A part of the Arcade Club is not put down for somebody who is not
+      signed in. Tried with the keys, in the application without a window.
+- [x] **Everything validated again**: the whole of `tools\check.ps1`, and the pictures of
+      the home page looked at by eye.
+
+### What of this list a first release needs, said plainly
+
+More than sixty lines of this file are not ticked. They are not one task: they are the
+plan of a year. Sorted by what they are:
+
+| what | about how many | how large |
+|---|---|---|
+| Motors, servos, steppers, brushless and their drivers (M1 to M6) | 6 | weeks: each is a model, a symbol, a body in 3D, a panel and a test |
+| The workshop for 3D designs (W1 to W4) | 4 | a new section of the application: months |
+| The board: footprints, tracks, Gerber (B1 to B5) | 5 | a new section of the application: months |
+| Radios on the buses of a board, and an SDR (A1 to A5) | 5 | weeks each |
+| The rest of the ESP32 (TLS, Bluetooth, Zigbee, a file system, its lessons) | 15 | weeks |
+| More parts, chips and boards (P, C) | 6 | weeks |
+| The simulator: Bode plot, spectrum, sweeps, a second opinion (S) | 7 | days to weeks each |
+| The editor and the instruments (U2 to U10) | 9 | days each |
+| The radio bench (R), lessons, voice and films (L), the website and the size (G) | 7 | days each |
+
+None of them stands between Kislap and the Store. What a first release needs is that
+what it has works, looks right and says honestly what it is: that is what the check, the
+ledger of tests and the pages about privacy and the licence are for, and they are done.
+The Store takes updates, and every member gets them by themselves: the motors can be
+0.2, the board 0.3.
+
+**If he wants more in before it goes in, this is the order to take them**, by how much a
+student would miss them: the lessons for the ESP32 and the club's parts (L1); the cursors
+of the oscilloscope (U6) and the Bode plot (S2); net labels (U2); the voice made smaller
+(G8); a DC motor with a driver (M1, M2); then the radios (A1 to A3).
 
 ## Version 0.1.6: a whole test, more lessons, and what was learnt (the third message of 8 December 2026)
 
@@ -769,7 +850,7 @@ dependency.
 - [ ] S7 a circuit that drives the step to its smallest says so instead of seeming to hang.
 
 ### U. The editor and the instruments
-- [ ] U1 copy, paste, duplicate · [ ] U2 net labels · [ ] U3 wires that reroute.
+- [x] U1 copy, paste, cut, duplicate (0.1.7: `clip.rs`) · [ ] U2 net labels · [ ] U3 wires that reroute.
 - [ ] U4 sheets within sheets, a circuit saved as a module · [ ] U5 a breadboard view.
 - [ ] U6 scope: cursors, a choice of trigger, X-Y · [ ] U7 a multimeter with probes.
 - [ ] U8 a logic analyser that reads I2C, SPI, UART and 1-Wire · [ ] U9 a bench supply with

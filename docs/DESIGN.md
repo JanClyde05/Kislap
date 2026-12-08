@@ -38,6 +38,15 @@ skills, and others of the kind, are free on GitHub; see the end.
 9. **Motion is an answer.** Something moves because the user did something, it starts fast
    and settles, and it is over in a fifth of a second. Nothing moves by itself to be looked
    at. One moment is staged: the parts rising out of the board when the 3D view opens.
+   **And one place is alive: the home page** (the owner's word, 8 December 2026: "it looks
+   bland ... lacks icons, graphics, cool animations and idle animations, and animations of
+   Kisla"). It is the door, and what is alive in Kislap is alive there: a circuit runs,
+   with its current going round and its LED lit; Kisla arrives, greets, does things of her
+   own, and takes up what goes with the door the pointer is on; the drawing of each door
+   does one small thing over and over. Three rules keep it from being noise. What is
+   written never moves: only what is drawn does. Everything that moves is something Kislap
+   really does (current, light, a wave leaving an antenna, Kisla), never an ornament. And
+   the one accent stays the one accent.
 10. **If it can be a picture, draw it.** A resistor's colour bands are shown on a resistor.
     An example is listed with the symbol of its main part. Icons are drawn in code as
     vectors; there are no icon files and no icon font.

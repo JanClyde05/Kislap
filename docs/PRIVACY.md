@@ -1,6 +1,6 @@
 # Kislap and your privacy
 
-*Kislap 0.1.6. Last changed on 8 December 2026.*
+*Kislap 0.1.7. Last changed on 8 December 2026.*
 
 Kislap is a circuit lab that runs on your own computer. It has no accounts of its own, no
 advertising, and it does not watch what you do. This page says what it keeps, what it sends,
@@ -10,7 +10,8 @@ and when.
 
 - Your circuits and your settings stay on your computer.
 - Kislap asks the network for one thing by itself: the list of the Arcade Club, when you
-  press "Sign in" on the page of the club. What it sends is what you typed there.
+  press "Sign in" on the page of the club. What it sends is what you typed there. What
+  comes back is yes or no, and for a member the name the club has for them.
 - A sketch of an ESP32 board can reach the internet or your network only after you have
   switched that on.
 - Nothing is sent to the person who made Kislap. There is no telemetry and no crash report.
@@ -21,7 +22,7 @@ and when.
 |---|---|
 | Your circuits | The files you save, in the folder you choose (`Documents\Kislap` until you choose another) |
 | Your settings: the folder, the files opened lately, sound, the lessons watched, the practice problems solved, the radio bench as you left it | `%APPDATA%\Kislap\settings.json` |
-| Your pass for the Arcade Club, if you signed in: the e-mail address or ID number you typed, the day you signed in, and the day the list last said yes | The same file |
+| Your pass for the Arcade Club, if you signed in: the e-mail address or ID number you typed, the day you signed in, the day the list last said yes, and your name as the club's list has it, if the club lets the list tell it | The same file |
 
 Nobody else is sent any of it. Deleting that file puts Kislap back as it was when it was new.
 "Sign out" on the page of the club takes the pass out of it. (A Kislap from the Microsoft
@@ -39,8 +40,14 @@ When you press "Sign in", and only then, Kislap does two things over an encrypte
 1. It reads a small public file on GitHub (`club.json` in the project of Kislap) that says
    where the club keeps its list. Nothing of yours is sent with that, except what every
    request on the internet carries: your address on the network.
-2. It asks the club's list, a script on a Google Sheet that the club keeps, whether what you
-   typed is on it. **What you typed is sent, and nothing else.** The answer is yes or no.
+2. It asks the club's list, a script that reads a Google Sheet the club keeps, whether what
+   you typed is on it. **What you typed is sent, and nothing else.** The answer is yes or
+   no. With a yes the list also gives the name that stands in your own row, so that Kislap
+   can say "Signed in as Juan dela Cruz" and greet you by it. It is shown on the home page
+   and on the page of the club, on your computer, and sent nowhere. The club can switch
+   that off, and Kislap then shows what you typed with most of it left out. Anybody who
+   knows an address or a number that is on the list can learn the name that goes with it
+   in this way, and nothing else about its owner.
 
 When the pass on your computer is a month old, Kislap asks the list once more when it starts,
 with the same address or number, to see that you are still a member.
