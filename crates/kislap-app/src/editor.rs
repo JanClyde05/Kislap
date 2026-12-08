@@ -9,7 +9,7 @@ use crate::theme;
 use egui::{
     Align2, Color32, Key, Painter, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui,
 };
-use kislap_sim::format_si;
+use kislap_sim::format_reading;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Drag {
@@ -1308,9 +1308,9 @@ impl App {
                             rect,
                             anchor,
                             &[
-                                (format_si(volts as f64, "V"), theme::TEXT),
+                                (format_reading(volts as f64, "V"), theme::TEXT),
                                 (
-                                    format!("carrying {}", format_si(amps as f64, "A")),
+                                    format!("carrying {}", format_reading(amps as f64, "A")),
                                     theme::TEXT_DIM,
                                 ),
                             ],
@@ -1364,12 +1364,22 @@ impl App {
             }
             return Some(lines);
         }
+        // What a meter on it shows: its mean or its RMS where the circuit is somewhere
+        // else in every frame (`reading.rs`), and then it is said which.
+        let read = &live.read;
+        let how = |how: crate::reading::How| match how {
+            crate::reading::How::Now => "",
+            crate::reading::How::Mean => " mean",
+            crate::reading::How::Rms => " RMS",
+        };
         if part.kind.pins().len() == 2 {
             lines.push((
                 format!(
-                    "{} across, {} through",
-                    format_si((live.volts[0] - live.volts[1]) as f64, "V"),
-                    format_si(live.amps[0] as f64, "A")
+                    "{}{} across, {}{} through",
+                    format_reading(f64::from(read.volts), "V"),
+                    how(read.volts_how),
+                    format_reading(f64::from(read.amps), "A"),
+                    how(read.amps_how)
                 ),
                 theme::TEXT,
             ));
@@ -1379,18 +1389,21 @@ impl App {
                     format!(
                         "{}: {}, {}",
                         pin.name,
-                        format_si(live.volts[index] as f64, "V"),
-                        format_si(live.amps[index] as f64, "A")
+                        format_reading(f64::from(read.leg_volts[index]), "V"),
+                        format_reading(f64::from(read.leg_amps[index]), "A")
                     ),
                     theme::TEXT,
                 ));
+            }
+            if read.averaged {
+                lines.push(("These are means: it changes faster than can be followed".to_owned(), theme::TEXT_DIM));
             }
         }
         if part.kind.thermal().is_some() {
             lines.push((
                 format!(
                     "{} as heat, about {:.0} °C",
-                    format_si(live.watts as f64, "W"),
+                    format_reading(f64::from(read.watts), "W"),
                     live.temp
                 ),
                 if live.stressed {

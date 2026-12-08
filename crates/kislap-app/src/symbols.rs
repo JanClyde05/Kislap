@@ -4,7 +4,7 @@ use crate::doc::{LedColor, Part, PartKind, WaveShape, P};
 use crate::library::{self, DiodeFamily};
 use crate::theme;
 use egui::{Align2, Color32, Painter, Pos2, Rect, Shape, Stroke};
-use kislap_sim::format_si;
+use kislap_sim::format_reading;
 
 /// The mapping between grid coordinates and the screen.
 #[derive(Clone, Copy, Debug)]
@@ -63,6 +63,22 @@ pub struct PartLive {
     pub pitch: f32,
     /// For a part of `units.rs`: what it shows of itself (see `unitlive::Shown`).
     pub unit: [f32; 8],
+    /// What its panel shows of it, as a meter reads it: as it is in this instant where
+    /// that can be followed, its mean or its RMS where it cannot (see `reading.rs`).
+    pub read: crate::reading::Read,
+}
+
+impl PartLive {
+    /// The part as its panel reads it: where it changes faster than can be followed, with
+    /// the means at its legs in the place of what is there in this instant.
+    pub fn as_read(&self) -> Self {
+        let mut read = *self;
+        if self.read.averaged {
+            read.volts = self.read.leg_volts;
+            read.amps = self.read.leg_amps;
+        }
+        read
+    }
 }
 
 impl Default for PartLive {
@@ -80,6 +96,7 @@ impl Default for PartLive {
             loud: 0.0,
             pitch: 0.0,
             unit: [0.0; 8],
+            read: crate::reading::Read::default(),
         }
     }
 }
@@ -1164,8 +1181,10 @@ pub const SCREEN_LIT: Color32 = Color32::from_rgb(186, 226, 255);
 /// The reading a meter shows, taken from the live values.
 pub fn meter_reading(part: &Part, live: &PartLive) -> Option<String> {
     match part.kind {
-        PartKind::Voltmeter => Some(format_si(live.meter as f64, "V")),
-        PartKind::Ammeter => Some(format_si(live.meter as f64, "A")),
+        // A meter shows all its digits whatever it reads: 9.00 V on a battery that
+        // nothing is drawn from, as the one on the bench does.
+        PartKind::Voltmeter => Some(format_reading(live.meter as f64, "V")),
+        PartKind::Ammeter => Some(format_reading(live.meter as f64, "A")),
         _ => None,
     }
 }
@@ -1228,7 +1247,13 @@ pub fn label_places(part: &Part, line: f32) -> Vec<LabelPlace> {
     );
 
     let two_pin = part.kind.pins().len() == 2;
-    let wide = (max_x - min_x) >= (max_y - min_y);
+    // A part with two pins lies the way its pins lie, whatever its body: a round one, a
+    // lamp or a motor, is as wide as it is tall, and its names would otherwise be written
+    // above it when it stands upright, across the wire that comes down to it.
+    let wide = match part.pin_positions().as_slice() {
+        [first, second] => (second.x - first.x).abs() >= (second.y - first.y).abs(),
+        _ => (max_x - min_x) >= (max_y - min_y),
+    };
     if matches!(part.kind, PartKind::Potentiometer { .. }) && wide {
         vec![below, above]
     } else if two_pin && wide {
@@ -1258,6 +1283,10 @@ pub fn label_places(part: &Part, line: f32) -> Vec<LabelPlace> {
             ),
         ]
     } else {
+        // A part with legs on both sides often has a wire leaving each of them, and
+        // then neither side is clear: under it or over it, between its legs, there is
+        // room. (Under it first: what a sensor or a display shows of itself is drawn
+        // over it.)
         vec![
             place(
                 (max_x + 0.1, min_y + 0.35),
@@ -1271,6 +1300,8 @@ pub fn label_places(part: &Part, line: f32) -> Vec<LabelPlace> {
                 (min_x - 0.1, max_y - 0.35),
                 Align2::RIGHT_CENTER,
             ),
+            below,
+            above,
         ]
     }
 }

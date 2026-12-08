@@ -1,7 +1,7 @@
 # Kislap in the Microsoft Store
 
 What the Store has of Kislap, how the package is made, and everything Partner Center asks for
-in a submission, ready to paste. Written on 8 December 2026 for version 0.1.5 and brought up to 0.1.7
+in a submission, ready to paste. Written on 8 December 2026 for version 0.1.5 and brought up to 0.1.8
 the same day: the first that goes in is whichever is sent.
 
 ## What there is
@@ -26,13 +26,13 @@ cargo build --release -p kislap-app --target-dir target-next
 python tools\make_msix.py --program target-next\release\kislap.exe
 ```
 
-That writes `dist\Kislap-1.1.7.0.msix` (134 MB: the voice of the lessons is most of
+That writes `dist\Kislap-1.1.8.0.msix` (134 MB: the voice of the lessons is most of
 it). `tools\check.ps1` leaves the right program in `target-next\release` when it is over;
 run it first.
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.7 is the package 1.1.7.0. Kislap says 0.1.7 of itself, in its window and in
+  Kislap 0.1.8 is the package 1.1.8.0. Kislap says 0.1.8 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -99,7 +99,7 @@ it is not a browser. That gives the rating for everybody.
 
 ### Packages
 
-Upload `dist\Kislap-1.1.7.0.msix`. Device family: Windows 10/11 Desktop, which is what the
+Upload `dist\Kislap-1.1.8.0.msix`. Device family: Windows 10/11 Desktop, which is what the
 package names. Partner Center reads the package and compares its identity with the product's;
 if it objects, the three values of the table above are not what the product has.
 
@@ -125,7 +125,7 @@ Kislap is a free circuit lab for students of electronics. You draw a circuit, an
 - Wires take the colour of their voltage, and dots move with the current.
 - Parts get warm and fail as real ones do: a resistor that is asked for too much smokes.
 - One press shows the same circuit as real parts on a bench in 3D, and another as a thermal camera would see it.
-- An oscilloscope, a voltmeter and an ammeter measure what you built.
+- An oscilloscope with cursors, a voltmeter and an ammeter measure what you built, and one press plots the frequency response of a filter or an amplifier.
 - An Arduino Nano, an ATtiny85 and two PIC microcontrollers run real programs, and a PICkit 3 programs a PIC as on the bench.
 - 151 lessons to watch: Kisla, the guide, draws the idea, then builds it in front of you while a voice says what she is doing.
 - 43 practice problems: solve them by hand, and the circuit checks your answer.
@@ -134,7 +134,7 @@ Kislap is a free circuit lab for students of electronics. You draw a circuit, an
 
 Kislap opens on a home page that holds every way in. If you are new, start with "Watch it being done".
 
-For members of the Arcade Club of JIECEP - CSU there is more: the ESP32 family running real sketches with Wi-Fi, web pages, WebSockets and MQTT, and regulators, timers, relays, transformers and many more parts and circuits. A member signs in once, with the e-mail address or the ID number that is on the club's list. Everything else is open to everybody, with no account.
+For members of the Arcade Club of JIECEP - CSU there is more: the ESP32 family running real sketches with Wi-Fi, web pages, WebSockets and MQTT, and regulators, timers, relays, transformers, motors and many more parts and circuits. A member signs in once, with the e-mail address or the ID number that is on the club's list. Everything else is open to everybody, with no account.
 
 Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the students of JIECEP - CSU, Cagayan State University. It is free and may not be sold, and its source is open at github.com/JanClyde05/Kislap.
 ```
@@ -142,7 +142,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.7, the first in the Microsoft Store. Kislap opens on a home page where a circuit runs and Kisla, the guide, greets you. New: a shelf of design lessons, from a need to a working circuit, that begins with the antenna of a ship's radar; 43 practice problems, each with a lesson that works one like it; 18 things to design. For members of the Arcade Club: the ESP32 family with Wi-Fi, web pages, WebSockets and MQTT, and 119 more parts. Text that was cut off or covered is mended throughout.
+Version 0.1.8, the first in the Microsoft Store. Kislap opens on a home page where a circuit runs and Kisla, the guide, greets you. New: cursors on the oscilloscope, and the frequency response of any circuit at one press; figures that read a fast circuit as a meter does, by its mean or its RMS; a shelf of design lessons, from a need to a working circuit, that begins with the antenna of a ship's radar; 43 practice problems, each with a lesson that works one like it; 18 things to design. For members of the Arcade Club: the ESP32 family with Wi-Fi, web pages, WebSockets and MQTT, and 125 more parts, among them motors that turn as fast as their datasheets say. Text that was cut off or covered is mended throughout.
 ```
 
 **Product features** (one a line)
@@ -152,7 +152,8 @@ Circuits that run while you draw them
 Voltage as colour, current as moving dots
 Parts that heat up and fail as real ones do
 The same circuit in 3D, and as a thermal picture
-An oscilloscope with four channels
+An oscilloscope with four channels and cursors
+The frequency response of a circuit at one press
 Arduino Nano, ATtiny85 and PIC microcontrollers running real programs
 151 lessons, spoken and drawn
 Practice problems the circuit checks

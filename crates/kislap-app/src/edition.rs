@@ -53,7 +53,7 @@ pub fn name() -> &'static str {
 }
 
 /// What a member has that others do not, in a sentence.
-pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers and thirty more tiles of parts, and seventeen more circuits to open.";
+pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors and thirty-three more tiles of parts, and eighteen more circuits to open.";
 
 /// The tiles of the palette that are open to everybody: those of 0.1.0, by the names on them.
 pub const PUBLIC_TILES: [&str; 45] = [
@@ -187,7 +187,7 @@ mod tests {
         }
         // What is said to be for members is what there is.
         let club_tiles = tiles.iter().filter(|(kind, name)| !(PUBLIC_TILES.contains(name) && public_part(kind))).count();
-        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (30, 17), "FOR_MEMBERS says thirty tiles and seventeen circuits");
+        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (33, 18), "FOR_MEMBERS says thirty-three tiles and eighteen circuits");
     }
 
     #[test]

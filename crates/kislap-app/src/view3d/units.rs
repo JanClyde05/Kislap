@@ -373,7 +373,77 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
             b.cuboid(lamp - Vec3::new(0.0, 0.24, 0.0), Vec3::new(0.14, 0.05, 0.1), &Material::new([30, 70, 44], 0.4));
             (top, half.0 + 0.6, Some((lamp, [0.2, 1.0, 0.45])))
         }
+        Model::Motor { .. } => {
+            let steel = Material::metal([186, 190, 198], 0.32);
+            let brass = Material::metal([200, 166, 92], 0.36);
+            let white = Material::new([232, 234, 236], 0.55);
+            // Two wires from the pads to the tabs at its back.
+            let wires = |b: &mut MeshBuilder, back: f32, height: f32, apart: f32| {
+                for (side, colour) in [(-1.0f32, [200, 52, 44]), (1.0, [34, 36, 40])] {
+                    stub(b, (2.0 * side, 0.0), (1.45 * side, 0.0));
+                    b.tube(
+                        &[
+                            Vec3::new(1.45 * side, 0.06, 0.0),
+                            Vec3::new(1.45 * side, 0.3, -0.3),
+                            Vec3::new(1.0 * side, 0.3, back - 0.25),
+                            Vec3::new(apart * side, height, back - 0.12),
+                        ],
+                        0.07,
+                        &Material::new(colour, 0.6),
+                    );
+                }
+            };
+            match def.pack {
+                Pack::Gearbox => {
+                    // The yellow box of gears lies along the board, the motor at its back,
+                    // and the shaft for a wheel goes through it from side to side.
+                    let yellow = Material::new([236, 190, 40], 0.5);
+                    b.cuboid(Vec3::new(0.0, 0.72, 0.15), Vec3::new(0.62, 0.62, 1.15), &yellow);
+                    b.cylinder(Vec3::new(0.0, 0.72, 1.3), Vec3::new(0.0, 0.72, 1.5), 0.6, 20, &yellow, false, true);
+                    b.cylinder(Vec3::new(0.0, 0.72, -1.9), Vec3::new(0.0, 0.72, -1.0), 0.52, 20, &steel, true, true);
+                    b.cylinder(Vec3::new(0.0, 0.72, -2.05), Vec3::new(0.0, 0.72, -1.9), 0.44, 16, &white, true, false);
+                    b.cylinder(Vec3::new(-0.95, 0.72, 0.75), Vec3::new(0.95, 0.72, 0.75), 0.13, 12, &white, true, true);
+                    wires(b, -1.9, 0.72, 0.3);
+                    none((1.5, 2.3))
+                }
+                Pack::MicroGear => {
+                    // A small can, plates of brass with the gears between them, and a shaft
+                    // with a flat on it.
+                    b.cuboid(Vec3::new(0.0, 0.1, -0.2), Vec3::new(0.5, 0.1, 0.9), &black_plastic());
+                    b.cylinder(Vec3::new(0.0, 0.62, -1.0), Vec3::new(0.0, 0.62, 0.15), 0.44, 18, &steel, true, true);
+                    b.cylinder(Vec3::new(0.0, 0.62, -1.12), Vec3::new(0.0, 0.62, -1.0), 0.36, 14, &white, true, false);
+                    b.cuboid(Vec3::new(0.0, 0.62, 0.45), Vec3::new(0.44, 0.38, 0.3), &brass);
+                    b.cylinder(Vec3::new(0.0, 0.62, 0.75), Vec3::new(0.0, 0.62, 1.2), 0.1, 10, &steel, false, true);
+                    wires(b, -1.0, 0.62, 0.22);
+                    none((1.2, 1.9))
+                }
+                _ => {
+                    // A can of steel in a clip, a cap of plastic at its back, and its shaft.
+                    b.cuboid(Vec3::new(0.0, 0.1, -0.1), Vec3::new(0.62, 0.1, 0.9), &black_plastic());
+                    b.cylinder(Vec3::new(0.0, 0.8, -0.95), Vec3::new(0.0, 0.8, 0.7), 0.68, 24, &steel, true, true);
+                    b.cylinder(Vec3::new(0.0, 0.8, -1.15), Vec3::new(0.0, 0.8, -0.95), 0.6, 20, &white, true, false);
+                    b.cylinder(Vec3::new(0.0, 0.8, 0.7), Vec3::new(0.0, 0.8, 0.86), 0.24, 14, &steel, false, true);
+                    b.cylinder(Vec3::new(0.0, 0.8, 0.86), Vec3::new(0.0, 0.8, 1.3), 0.07, 8, &steel, false, true);
+                    wires(b, -0.95, 0.8, 0.34);
+                    none((1.6, 1.9))
+                }
+            }
+        }
     }
+}
+
+/// Where the shaft of a motor comes out of its body, in the coordinates of the part, which
+/// way it points, and whether what stands on it is a wheel (a gear motor's) or a small
+/// propeller that shows which way a bare shaft turns.
+pub(super) fn shaft(def: &UnitDef) -> Option<(Vec3, Vec3, bool)> {
+    let Model::Motor { .. } = def.model else {
+        return None;
+    };
+    Some(match def.pack {
+        Pack::Gearbox => (Vec3::new(0.97, 0.72, 0.75), Vec3::X, true),
+        Pack::MicroGear => (Vec3::new(0.0, 0.62, 1.22), Vec3::Z, false),
+        _ => (Vec3::new(0.0, 0.8, 1.32), Vec3::Z, false),
+    })
 }
 
 /// Half of what a unit covers on the board, across and front to back: where its name must
@@ -391,5 +461,7 @@ pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
         Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => (2.1, 2.1),
         Model::Motion { small: true } => (4.3, 4.3),
         Model::Motion { .. } => (4.4, 4.3),
+        Model::Motor { .. } if def.pack == Pack::Gearbox => (2.3, 2.6),
+        Model::Motor { .. } => (2.3, 1.9),
     }
 }

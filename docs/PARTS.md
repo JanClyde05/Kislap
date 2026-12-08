@@ -137,6 +137,28 @@ every lesson and a real browser (`tools/check.ps1`):**
   Arduino IDE is section 14; the footprints of KiCad that the parts are to stand on are in
   `docs/FOOTPRINTS.md`.
 
+**M1, in 0.1.8 (8 December 2026), tried by the tests of `units.rs` and by the look of the
+circuit that comes with it:** motors with brushes, six part numbers in a family of their
+own. With the two motion sensors that came with the ESP32 that is **127 part numbers in
+16 families** now.
+- **130** (Mabuchi's FA-130RA-18100: 3 V, 12 300 turns a minute and 0.15 A with nothing on
+  its shaft, 2.1 A held still), the yellow **TT gear motor** at 1:48 and 1:120 (6 V, 200 and
+  80 turns a minute, 1.5 A held still), and the **N20** with a gearbox at 1:30, 1:100 and
+  1:298 (Pololu's figures for 6 V, high power: 1000, 310 and 100 turns a minute, 1.6 A held
+  still).
+- To the solver a motor is its winding and its shaft, and the shaft is a capacitor: what
+  is across it is what the motor generates as it turns, and a current into it is a torque.
+  So it takes its rush at the start, takes less as it gains speed, and feeds current back
+  when it is switched off (which is what the diode across it is for) without anything
+  being stepped by hand. Beside the solver: dry friction, a load set in its panel as a
+  share of what stalls it, and a hand that holds the shaft.
+- Its symbol has a mark that goes round with the shaft; in 3D the can, the yellow gearbox
+  and the small metal one each have their body, with a propeller or a wheel that turns.
+  Held still for long it gets hot and burns.
+- One circuit to open: "A motor and its speed", pulses through a MOSFET with the diode
+  across the motor.
+- Not in yet: the 775, encoders, and everything else of the line "Motors" in section 6.
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:
@@ -318,7 +340,7 @@ Digital potentiometers: X9C103, MCP41010.
 | [x] Switch, [x] push button | add: slide SPDT (SS12D00, MSK-12C02), toggle SPST/SPDT/DPDT, rocker, DIP switch 2 to 8 ways, tactile 6x6 and 3x4x2 (the owner has it), micro switch with lever, limit switch, key switch, reed switch, tilt and vibration switch, rotary switch | `S2` |
 | [x] Relay | SRD-05VDC-SL-C (5 V, the blue one), 12 V, 24 V, HK4100F: one contact that changes over | `S2` |
 | [ ] More relays | two contacts (DPDT); reed relay; latching; solid-state SSR-25DA, G3MB-202P | `S2` |
-| [ ] Motors | DC brushed (130, N20 geared, TT yellow gear motor, 775), vibration coin, stepper 28BYJ-48 and NEMA 17, servo SG90, MG90S, MG996R, continuous servo, brushless with ESC, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
+| [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [ ] the rest | 775, vibration coin, stepper 28BYJ-48 and NEMA 17, servo SG90, MG90S, MG996R, continuous servo, brushless with ESC, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
 | [x] Buzzers (active, passive, THT, SMD) | add: speaker 8 Ω (0.5 W, 3 W), piezo disc, electret microphone, MEMS microphone, ultrasonic transducer 40 kHz | `S2` |
 | [x] Battery 9 V, 5 V and 3.3 V supplies; [x] fifteen kinds with what each has inside (PP3, AA, AAA, NiMH, CR2032, 18650, LiPo, lead-acid, USB, adapter, bench supply); [x] the mains, 220 V 60 Hz | still to add: capacity that runs down, and: AA / AAA alkaline, NiMH, CR2032, CR123A, 18650 Li-ion, LiPo 1S (3.7 V) with 150 to 5,000 mAh, LiFePO4, 12 V lead-acid 7 Ah, 9 V PP3 alkaline; battery holders; solar cell 5 V / 6 V panels; USB 5 V; bench supply with a current limit; mains 220 V 60 Hz (Philippines) | `S2` |
 | [x] Function generator, [x] radio signal | add: noise, pulse, sweep, an audio file `S5` |
@@ -610,7 +632,8 @@ reaches for.
 
 **Already in the ledger, each with its stage:** every motor he named (section 6), every
 driver (8.6), nRF24L01+, LoRa and SDR (section 9), the displays, the sensors of 8.2 to 8.5,
-KiCad's library (section 12). None of them is in the application yet except the MPU-6050.
+KiCad's library (section 12). None of them was in the application then except the
+MPU-6050; the motors with brushes came with 0.1.8.
 
 **Was not in the ledger, and is now:**
 

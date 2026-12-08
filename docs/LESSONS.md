@@ -11,7 +11,7 @@ source by the tests: when a lesson is added, change them here in the same commit
 | Practice problems | **43**, each with a worked lesson of its own (they are among the 151) | `crates/kislap-app/src/practice.rs` |
 | Applications | **18** real things to design, in 87 stages | `crates/kislap-app/src/apply.rs` |
 | Exercises of the radio bench | 7 | `crates/kislap-app/src/radio.rs` |
-| Circuits that run | 42 (25 for everybody, 17 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
+| Circuits that run | 43 (25 for everybody, 18 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
 
 The owner asked for five hundred lessons. There are 151. This file says honestly how far
 that is, and gives the list of the 374 that would make it 525, chapter by chapter of

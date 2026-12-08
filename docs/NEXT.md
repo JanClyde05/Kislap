@@ -7,11 +7,13 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 8 December 2026** Kislap is 0.1.7: one program for everybody, which opens on a home
+**On 9 December 2026** Kislap is 0.1.8: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>) and packed for the Microsoft Store
-(`docs/STORE.md`). The three sections after this one say what was asked and what was done:
-first 0.1.7 (the name of a member, a home page that is alive, copy and paste, and what of
+(`docs/STORE.md`). The four sections after this one say what was asked and what was done:
+first 0.1.8 (motors, the cursors of the oscilloscope, the frequency response: the first
+pass through the long list, which he asked to have finished before anything is sent in),
+then 0.1.7 (the name of a member, a home page that is alive, copy and paste, and what of
 this list a first release needs), then 0.1.6 (a whole test, more lessons, and what was
 learnt), then 0.1.5. The program he
 runs (`target/release/kislap.exe`), the installer and the website are still 0.1.0.
@@ -32,6 +34,115 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.8: things that move, and two instruments (the seventh message of 8 December 2026, finished on the 9th)
+
+What he asked, in his words: "proceed finishing the app. we will update soon the website
+after we upload the app to the microsoft store. first we need to finish the pending task.
+and we need to fix any functionality and visual bug." So the order is his: the long list
+first, then the Store, then the website. The list is worked through in passes, each of
+which leaves Kislap whole, checked and packed. This is the first.
+
+### Done, each tried by a test
+
+- [x] **M1: motors with brushes** (`units.rs`, `unitlive.rs`, `unitsym.rs`, `unitpanel.rs`,
+      `view3d/units.rs`). Six part numbers: the 130 (Mabuchi's FA-130RA-18100), the yellow
+      TT gear motor at 1:48 and 1:120, and the N20 with a gearbox at 1:30, 1:100 and 1:298
+      (Pololu's figures for 6 V, high power). Each is given by what it is sold with: its
+      voltage, its speed and current with nothing on its shaft, its current and its torque
+      held still, its gears. To the solver it is its winding and, behind that, the shaft as
+      a capacitor: what is across it is what the motor generates as it turns, and a current
+      into it is a torque. Nothing is stepped by hand, so a motor on pulses, on a transistor
+      or on a battery that sags is right by itself. Beside the solver: dry friction, which
+      holds a shaft that rests and pushes against one that turns, so that too little
+      voltage only makes it hum; the load on the shaft, set in its panel as a share of what
+      stalls it; and a hand that holds it. Its symbol has a mark that goes round as fast as
+      the shaft, and is a ring when that is too fast to see; in 3D a propeller or a wheel
+      does the same. It gets hot held still, and burns. Its panel says why it takes less
+      when it runs, that current is torque, and what has to drive it. One circuit to open,
+      "A motor and its speed": pulses through a MOSFET, with the diode across the motor.
+      Tried for all six: free speed and idle current to a hundredth, the current held still
+      and its heat, the rush at the start, half a load against a sum by hand, a load that
+      stalls it, backwards, too little to start, running out when it is switched off.
+- [x] **U6, its first part: cursors on the oscilloscope** (`scope.rs`). A button in the
+      corner of the screen puts two lines on it, A and B, which a hand drags. Beside the
+      screen: where each stands, the time between them and how often something that long
+      happens in a second, and what the chosen trace is under each and by how much it
+      differs. Tried on a sine of 1 kHz: half a screen apart reads "Δt 1.00 ms  1/Δt
+      1.00 kHz", and a drag moves the nearer one. The choice of trigger and X-Y are still
+      open.
+- [x] **S2: the frequency response** (`response.rs`; a Bode plot). The button under the
+      cursors sweeps the generator of the circuit over two decades each way from where it
+      is set, ten frequencies to a decade, and plots what every probe shows of it: decibels
+      above, degrees below, over the frequency on a scale of decades, read off under the
+      pointer. It is measured, not worked out: for each frequency the circuit is run until
+      its probes repeat and a whole number of periods is weighed against a sine and a
+      cosine, as a network analyser does. So it holds for any circuit, at the level the
+      generator is set to; an amplifier's capacitors are filled before the first sine.
+      Under the plot it says what it found: "CH2 lets the low frequencies through and is
+      3 dB down at 1.03 kHz". Tried: the filter that comes with Kislap against its formula
+      at all 41 frequencies (to a hundredth and a degree), its corner to three thousandths,
+      the amplifier that comes with Kislap, a band with two corners, and the window itself.
+- [x] **What is read off a part that switches fast** (`reading.rs`, `kislap_sim::Gauge`).
+      The panel of the running motor said "Voltage 33.4 mV": the figure of a part was what
+      it was at the end of each frame, which for a circuit that switches a thousand times
+      a second is another figure sixty times a second, and none of them what a meter
+      shows. The solver now keeps, for every node and for two gauges on every part, what
+      was read summed over time and its square summed over time. From those the
+      application knows whether a part does as much within the frames as between them,
+      and then reads it as a meter does: its mean, or its RMS where it swings about
+      nothing (a lamp on the mains: "Voltage, RMS 220 V"), written anew five times a
+      second. The panel says which. The cards under the figures, the box that comes up
+      when the pointer rests on a part, and the voltmeter and the ammeter of the circuit
+      go by the same figures. A part that can be followed is shown as it is in each
+      instant, as before. Tried: pulses, the mains, a ripple of twenty millivolts, a slow
+      wave, a blink, a capacitor that fills, the band between slow and fast, the motor's
+      own circuit in the application, and a voltmeter across that motor.
+- [x] **The words of every circuit, read for holes** (`looks.rs`). What is drawn is read
+      for a run of spaces in the middle of a sentence, and the source itself is read,
+      every string of every file as the compiler reads it: 22 500 of them.
+- [x] **No wire through a name** (`looks.rs`, `symbols.rs`). In every circuit that comes
+      with Kislap, no wire runs through the name or the value of a part: the names of a
+      part with legs on both sides may go under it or over it where neither side is clear.
+- [x] **Faults found on the way** (`docs/LEARNED.md`, 25 to 36): the names of a lamp or a
+      motor that stands upright were written across the wire that comes down to it; a
+      battery that feeds something in pulses said "6 V" and "6.00 V" by turns, and so did
+      the leakage of a diode, the sentences of the regulators and the 555, the box under
+      the pointer and the meters on the drawing; the last frequency under the new plot
+      was cut off at its edge; a measurement was taken a step of the solver after the
+      moment it was asked for; the corner of a filter, found on a straight line between
+      two points, was half a per cent low; the words of the motor's circuit had five
+      holes in them; the winding of the motor rang with the few picofarads of the
+      transistor after every pulse, which cost the solver nine hundred steps a pulse; a
+      voltmeter across that motor showed a third of a volt the wrong way; two readings
+      a whole period apart differed by "-7.45 nV" between the cursors; the oscilloscope
+      called three levels with jumps between them "a sawtooth"; a wire ran through the
+      name of a part in four circuits, three of them since 0.1.1; and a lesson that is
+      played in a hurry, as the check plays it, now and then pressed the cross of its own
+      bar while the bar was on its way out of the hand's way.
+
+### What these lines still leave open, said plainly
+
+- **M1**: no encoder on the shaft, and nothing is fastened to it yet (that is stage W).
+  The torque that is told is reckoned from the figures a motor is sold with, which for
+  the cheap ones are rough.
+- **U6**: the trigger is still the first channel, rising, at the middle of its swing; no
+  X-Y.
+- **S2**: one generator, the first of the circuit, and always two decades each way. A
+  board does not run its program during a sweep.
+- **What is read off a part**: the pins of a board and of a chip are still shown as they
+  are at the end of each frame. A MOSFET has no diode from its source to its drain yet,
+  which a bridge of four of them will need (M2). And the circuit of the motor asks more
+  of the solver than a slow computer gives in the time it has: it then runs slower than
+  the clock, as any circuit does that is too much for the computer, and says how much
+  slower where the pointer rests on the count of steps at the foot.
+
+### The next pass, in the order it will be taken
+
+L1 (lessons for the motor, the ESP32 and the club's parts, written and spoken), U2 (net
+labels), M2 (L298N, L293D, TB6612FNG: what drives a motor both ways), M3 (servos), G8
+(the voice made smaller: it is 138 MB of the 165), then A1 to A3 (the four-wire bus,
+nRF24L01+, LoRa).
 
 ## Version 0.1.7: a name, a home page that is alive, and what a first release needs (the sixth message of 8 December 2026)
 
@@ -536,7 +647,7 @@ Each is months of work for one pair of hands. They are written so that every ste
 something that works and is tried by a test.
 
 **Stage M: things that move.** Motors, what drives them, and what they do to the supply.
-- [ ] M1. A DC motor as a unit: the resistance and inductance of its winding and a source
+- [x] M1 (0.1.8; the section at the head has what was done and how). A DC motor as a unit: the resistance and inductance of its winding and a source
       for what it generates as it turns, with its speed kept beside the solver (torque from
       the current, friction, a load to set, a hand that holds the shaft). The 130 motor, the
       TT gear motor, the N20 by its ratios. The shaft turns in 3D at the speed that was
@@ -868,7 +979,7 @@ dependency.
 
 ### S. The simulator
 - [ ] S1 a sparse solver beside the dense one, chosen by the size of the circuit.
-- [ ] S2 frequency response (a Bode plot) · [ ] S3 a spectrum on the scope (FFT).
+- [x] S2 frequency response (a Bode plot; 0.1.8: `response.rs`) · [ ] S3 a spectrum on the scope (FFT).
 - [ ] S4 a sweep of a value, and Monte Carlo over the tolerances that are already there.
 - [ ] S5 a second opinion in the tests (ngspice) · [ ] S6 a coil that saturates, a battery
       that runs down, a ceramic capacitor under voltage.
@@ -877,7 +988,7 @@ dependency.
 ### U. The editor and the instruments
 - [x] U1 copy, paste, cut, duplicate (0.1.7: `clip.rs`) · [ ] U2 net labels · [ ] U3 wires that reroute.
 - [ ] U4 sheets within sheets, a circuit saved as a module · [ ] U5 a breadboard view.
-- [ ] U6 scope: cursors, a choice of trigger, X-Y · [ ] U7 a multimeter with probes.
+- [ ] U6 scope: cursors (done in 0.1.8), a choice of trigger, X-Y · [ ] U7 a multimeter with probes.
 - [ ] U8 a logic analyser that reads I2C, SPI, UART and 1-Wire · [ ] U9 a bench supply with
       a current limit, a second generator.
 - [ ] U10 egui and wgpu brought up to date, as a pass of its own.

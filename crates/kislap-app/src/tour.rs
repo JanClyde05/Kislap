@@ -225,6 +225,8 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
         &["q-switch", "switch-kinds", "inductor"]
     } else if lower.contains("lamp") {
         &["ohm", "heat", "led-uses"]
+    } else if lower.contains("motor") {
+        &["q-switch", "inductor", "pwm-adc"]
     } else if lower.contains("esp32") {
         &["mcu", "first-sketch", "pins", "pwm-adc", "i2c-oled", "mcu-pick"]
     } else if lower.contains("motion") {
@@ -330,6 +332,7 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "relay" => &["q-switch", "inductor", "switch-kinds"],
         "threshold" => &["opamp", "divider", "sensors"],
         "dimmer" => &["signal", "scope", "d-kinds"],
+        "motor" => &["q-switch", "pwm-adc", "inductor"],
         "esp-blink" => &["first-sketch", "mcu", "pins", "mcu-pick"],
         "esp-button" => &["pins", "switch-kinds", "first-sketch", "mcu"],
         "esp-motion" => &["i2c-oled", "sensors", "sensor-kinds"],
@@ -461,8 +464,11 @@ pub struct Player {
     pub(crate) ended: Option<f64>,
     /// Where the light is.
     light: Option<Rect>,
-    /// Where the bar with the words is: real clicks on it get through.
+    /// Where the bar with the words is: real clicks on it get through. And when it last
+    /// moved: it goes out of the way of what a step lights and presses, and takes a
+    /// quarter of a second over it.
     bar: Rect,
+    bar_moved: f64,
     /// No voice and next to no waiting: for a run that only checks that a lesson works.
     quick: bool,
     /// For a run that checks the lessons: this step is over and waits for its picture to
@@ -607,6 +613,7 @@ impl App {
             ended: None,
             light: None,
             bar: Rect::NOTHING,
+            bar_moved: 0.0,
             quick: self.quick_tours,
             wants_picture: false,
             pictured: false,
@@ -936,7 +943,13 @@ impl App {
             let eased = share * share * (3.0 - 2.0 * share);
             player.cursor = aim.from + (aim.to - aim.from) * eased;
             player.cursor_shown = true;
-            if share >= 1.0 {
+            // The bar with the words goes out of the way of what is pressed, and takes a
+            // quarter of a second over it. A hand that is there sooner waits until the bar
+            // has gone and stands still: a press under the bar is a press on the bar, and
+            // on its cross that puts the lesson away. A lesson that is played in a hurry,
+            // as a run that checks the lessons plays it, has such a hand.
+            let in_the_way = (player.bar.expand(6.0).contains(aim.to) || clock - player.bar_moved < 0.06) && clock - aim.since < glide + 1.5;
+            if share >= 1.0 && !in_the_way {
                 let aim = player.aim.take().expect("checked above");
                 if matches!(aim.command, Command::Click(..) | Command::Pick(_) | Command::Drag(..)) {
                     player.click = Some((aim.to, clock));
@@ -1542,6 +1555,9 @@ impl App {
                             pressed = bar(ui, tour, &player, speaking, said as f32, clock);
                         });
                 });
+            if (area.response.rect.min - player.bar.min).length() > 0.5 {
+                player.bar_moved = clock;
+            }
             player.bar = area.response.rect;
         }
 

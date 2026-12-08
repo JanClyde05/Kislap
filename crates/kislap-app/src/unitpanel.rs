@@ -10,7 +10,7 @@ use crate::mathfmt::{frac, sub, sup, t};
 use crate::symbols::PartLive;
 use crate::units::{self, Model, UnitDef};
 use egui::Ui;
-use kislap_sim::format_si;
+use kislap_sim::{format_reading, format_si};
 
 impl App {
     /// The part with two legs that joins two nets, if there is exactly that between them.
@@ -51,8 +51,13 @@ impl App {
     }
 
     pub(crate) fn unit_cards(&self, ui: &mut Ui, name: &str, def: &UnitDef, live: Option<&PartLive>) {
+        // What a part is made for is written as on the part; what is read off it while it
+        // runs, with all three of its digits whatever they are, so that the line it stands
+        // in is as long in one look as in the next.
         let v = |value: f64| format_si(value, "V");
         let a = |value: f64| format_si(value, "A");
+        let read_v = |value: f64| format_reading(value, "V");
+        let read_a = |value: f64| format_reading(value, "A");
         let volts = |pin: usize| live.map(|live| f64::from(live.volts[pin]));
         let amps = |pin: usize| live.map(|live| f64::from(live.amps[pin]));
         match def.model {
@@ -92,13 +97,13 @@ impl App {
                                 ui,
                                 format!(
                                     "Now: ({} − {}) × {} = {}, and {} × {} for itself: {} in all.",
-                                    v(input),
-                                    v(output),
-                                    a(passes),
-                                    format_si((input - output) * passes, "W"),
-                                    v(input),
+                                    read_v(input),
+                                    read_v(output),
+                                    read_a(passes),
+                                    format_reading((input - output) * passes, "W"),
+                                    read_v(input),
                                     a(own),
-                                    format_si((input - output) * passes + input * own, "W")
+                                    format_reading((input - output) * passes + input * own, "W")
                                 ),
                             );
                         }
@@ -186,7 +191,7 @@ impl App {
                         "It is an amplifier with nothing fed back: the smallest difference between its inputs sends its output all the way to one side. Put a fixed voltage on one input, from a divider, and what is to be watched on the other.",
                     );
                     if let (Some(plus), Some(minus)) = (volts(0), volts(1)) {
-                        note(ui, format!("Now: IN+ is at {}, IN− at {}.", v(plus), v(minus)));
+                        note(ui, format!("Now: IN+ is at {}, IN− at {}.", read_v(plus), read_v(minus)));
                     }
                 });
                 if open {
@@ -299,11 +304,11 @@ impl App {
                             ui,
                             format!(
                                 "Now: VGS = {}, so {} × (1 − {:.2})² = {}. It passes {}.",
-                                v(sign * held),
+                                read_v(sign * held),
                                 a(idss),
                                 (held / -pinch).clamp(0.0, 1.0),
-                                a(by_formula),
-                                a(sign * drain)
+                                read_a(by_formula),
+                                read_a(sign * drain)
                             ),
                         );
                     }
@@ -327,7 +332,7 @@ impl App {
                     );
                     if let (Some(collector), Some(base)) = (amps(0), amps(1)) {
                         if base.abs() > 1e-7 && collector.abs() > 1e-6 {
-                            note(ui, format!("Now: {} in, {} through: {} times as much.", a(base.abs()), a(collector.abs()), crate::inspector::times(collector.abs() / base.abs())));
+                            note(ui, format!("Now: {} in, {} through: {} times as much.", read_a(base.abs()), read_a(collector.abs()), crate::inspector::times(collector.abs() / base.abs())));
                         }
                     }
                 });
@@ -396,7 +401,7 @@ impl App {
                     );
                     if let (Some(lamp), Some(passes)) = (amps(0), amps(2)) {
                         if lamp > 1e-5 {
-                            note(ui, format!("Now: {} in, {} out.", a(lamp), a(passes)));
+                            note(ui, format!("Now: {} in, {} out.", read_a(lamp), read_a(passes)));
                         }
                     }
                 });
@@ -435,7 +440,7 @@ impl App {
                         // little less a hundred times a second.
                         let ohms = f64::from(live.unit[crate::units::LAMP_OHMS]);
                         if ohms > 0.0 {
-                            note(ui, format!("Now its filament is {}.", format_si(ohms, "Ω")));
+                            note(ui, format!("Now its filament is {}.", format_reading(ohms, "Ω")));
                         }
                     }
                 });
@@ -504,6 +509,53 @@ impl App {
                     note(
                         ui,
                         "It is asleep when it gets power. Write 1 to register 0x6B to wake it; read 0x75 and it answers 0x68, which says it is there; read six bytes from 0x3B for the three accelerations. Wire.beginTransmission(0x68), Wire.write(register), Wire.endTransmission(false), Wire.requestFrom(0x68, 6).",
+                    );
+                });
+            }
+            Model::Motor { volts: rated, rpm, idle, stall, ratio, .. } => {
+                let spec = def.motor();
+                card(ui, "Why it takes less when it runs", |ui| {
+                    formula(ui, vec![t("V ="), t("I × R"), t("+"), sub("V", "generated")]);
+                    note(
+                        ui,
+                        format!(
+                            "A motor that turns is a generator too: what it generates pushes back against what drives it, and grows with its speed. Free on {}, it generates {} of them at {rpm:.0} rpm, and only {} flows. Held still it generates nothing, and all {} drive current through the {} of its winding: {}.",
+                            v(rated),
+                            v(spec.free),
+                            a(idle),
+                            v(rated),
+                            format_si(spec.ohms, "Ω"),
+                            a(stall)
+                        ),
+                    );
+                    if let (Some(plus), Some(minus), Some(through)) = (volts(0), volts(1), amps(0)) {
+                        let across = plus - minus;
+                        note(ui, format!("Now: {} across it and {} through it, so it generates {}.", read_v(across), read_a(through), read_v(across - through * spec.ohms)));
+                    }
+                });
+                card(ui, "Current is push", |ui| {
+                    formula(ui, vec![t("torque ="), t("k × I")]);
+                    note(
+                        ui,
+                        format!(
+                            "Every ampere pushes the motor inside with {}, and the same k is its volts for each radian a second: a motor is one number. Load it and it slows down, generates less, and takes more current, until that current makes the torque the load asks for.{}",
+                            format_si(spec.constant, "N·m"),
+                            if ratio > 1.0 {
+                                format!(" Its gears turn the shaft {ratio:.0} times slower and push that much harder, less what they lose.")
+                            } else {
+                                String::new()
+                            }
+                        ),
+                    );
+                });
+                card(ui, "What drives it", |ui| {
+                    note(
+                        ui,
+                        format!(
+                            "Never a pin of a board: a pin gives 20 or 40 mA, and this takes {} running and {} for the first moment, which is as much as when it is held still. A transistor, a MOSFET or a driver chip switches it. A diode across the motor, its bar towards the plus, takes the kick of the winding when the current is cut.",
+                            a(idle),
+                            a(stall)
+                        ),
                     );
                 });
             }

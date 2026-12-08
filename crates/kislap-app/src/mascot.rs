@@ -141,6 +141,7 @@ fn part_of(kind: &PartKind) -> Part {
                 Family::Lamp => Part::Led,
                 Family::Fuse => Part::Resistor,
                 Family::Module => Part::Sensor,
+                Family::Motor => Part::Coil,
             }
         }
     }

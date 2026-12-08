@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **382 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **406 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -97,7 +97,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-219 tests.
+241 tests.
 
 **about**
 
@@ -270,11 +270,14 @@ Said plainly, so that nobody takes a green check for more than it is.
 **looks**
 
 - a figure that changes legs is no jump · _units_
+- a hole in a sentence is told from figures set in columns · _units_
 - a line that comes and goes makes the lines under it jump · _units_
 - a line that loses and gains a digit wobbles · _units_
 - a reading that changes where it stands is no jump · _units_
 - a scroll is told from a change · _units_
 - no lesson is spoilt by the one before it · _lessons_
+- no sentence in the source has a hole in it · _units_
+- no wire runs through a name in any circuit · _units_
 - nothing breaks when anything is pressed · _presses_
 - nothing is cut off for somebody who is not signed in · _units_
 - nothing is cut off in any lesson · _lessons_
@@ -284,10 +287,14 @@ Said plainly, so that nobody takes a green check for more than it is.
 - numbers are taken out of a line · _units_
 - the application draws without a window · _units_
 - the bars have room for everything in them · _units_
+- the cursors of the oscilloscope read what lies between them · _units_
+- the frequency response is swept and said · _units_
 - the last line coming and going is a jump of the end · _units_
 - the names over the board stay where they are · _units_
 - the scope keeps calling a sine a sine · _units_
+- the strings of a source are read as the compiler reads them · _units_
 - what is said of a part too quick to follow stays as it is · _units_
+- what switches too fast to follow is read as a meter reads it · _units_
 - words past the edge are cut and words on words are over · _units_
 
 **mascot**
@@ -338,6 +345,24 @@ Said plainly, so that nobody takes a green check for more than it is.
 - the bench undoes and redoes · _units_
 - the lessons point at the parts they name · _units_
 
+**reading**
+
+- a circuit that stands still or begins again is shown as it is · _units_
+- a ripple too small to move the figure much is still averaged · _units_
+- a screen that is slow judges by as many frames · _units_
+- between what can be followed and what cannot a part stays what it was · _units_
+- pulses are read as their mean and the figure stands still · _units_
+- the mains are read as their rms · _units_
+- what can be followed is shown as it is · _units_
+
+**response**
+
+- a band has two corners and a flat line none · _units_
+- a circuit without a generator or a probe says what is missing · _units_
+- a resistor and a capacitor are three decibels down where the formula says · _units_
+- a sweep is ten frequencies to a decade two decades each way · _units_
+- an amplifier is swept at the level its generator is set to · _units_
+
 **rf**
 
 - a dragged dot finds the size that puts it there · _units_
@@ -358,6 +383,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a finished sweep is held for its trigger no longer than it is worth · _units_
 - the scale steps are one two five · _units_
 - the trigger finds rising crossings only · _units_
+- what is read off the cursors is a time a rate and a difference · _units_
 
 **script**
 
@@ -425,6 +451,8 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a fuse is a little resistance until it goes · _units_
 - a jfet follows shockley · _units_
 - a lamp rushes when cold and settles when hot · _units_
+- a motor on pulses does not ring after each of them · _units_
+- a motor runs at the figures it is sold with · _units_
 - a relay pulls in changes over and lets go · _units_
 - a thyristor stays on after its gate has gone if enough flows · _units_
 - a transformer a bridge and a capacitor make a supply · _units_
@@ -638,7 +666,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-sim: the circuit simulator
 
-49 tests.
+51 tests.
 
 **device**
 
@@ -662,10 +690,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 - measures duty · _units_
 - recognises the standard shapes · _units_
 - steady and ripple · _units_
+- three levels are not a sawtooth · _units_
 
 **(the file itself)**
 
 - a coupling steps the voltage down and the current up · _units_
+- a gauge reads the mean and the root of the mean square · _units_
 - a negative regulator is the same turned round · _units_
 - a phototransistor given more light than its resistor lets through settles · _units_
 - a reflective sensor passes current as light comes back · _units_

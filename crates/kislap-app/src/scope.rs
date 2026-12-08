@@ -29,6 +29,15 @@ pub struct ScopeUi {
     ranged: bool,
     /// The trace whose signal is described in words.
     pub selected: usize,
+    /// The two cursors: whether they are on the screen, and where each stands, as a share
+    /// of the width of the screen from its left edge.
+    pub cursors: bool,
+    pub cursor_at: [f32; 2],
+    /// Which of them a hand has hold of.
+    held: Option<usize>,
+    /// What stands under each cursor in this frame: the voltage of every trace there,
+    /// where the sweep has got so far.
+    under: [Vec<Option<f32>>; 2],
 }
 
 impl Default for ScopeUi {
@@ -41,6 +50,10 @@ impl Default for ScopeUi {
             center: 0.0,
             ranged: false,
             selected: 0,
+            cursors: false,
+            cursor_at: [0.25, 0.75],
+            held: None,
+            under: [Vec::new(), Vec::new()],
         }
     }
 }
@@ -51,6 +64,48 @@ impl ScopeUi {
         self.previous = None;
         self.ranged = false;
     }
+}
+
+/// The names of the two cursors.
+const CURSORS: [&str; 2] = ["A", "B"];
+
+/// How long after the left edge of the screen a cursor stands, s: the screen is ten
+/// divisions wide.
+pub(crate) fn cursor_time(at: f32, timebase: f64) -> f64 {
+    f64::from(at) * f64::from(DIVISIONS_X) * timebase
+}
+
+/// What is read off the two cursors, in the three lines the oscilloscope writes: where
+/// each stands, how far apart they are and how often something that long happens in a
+/// second, and what the chosen trace is under each and by how much it differs. Where
+/// neither the sweep that is being drawn nor what is left of the one before it has
+/// anything under a cursor, nothing is read there.
+pub(crate) fn cursor_lines(at: [f32; 2], timebase: f64, channel: usize, under: [Option<f32>; 2]) -> [String; 3] {
+    let reading = |value: f64, unit: &str| kislap_sim::format_reading(value, unit).trim_start().to_owned();
+    let times = at.map(|at| cursor_time(at, timebase));
+    let apart = times[1] - times[0];
+    let often = if apart.abs() > 1e-15 {
+        reading(1.0 / apart.abs(), "Hz")
+    } else {
+        "-".to_owned()
+    };
+    let volts = |volts: Option<f32>| volts.map_or_else(|| "-".to_owned(), |volts| reading(f64::from(volts), "V"));
+    // What the two differ by, where that is more than the last digit a trace is kept
+    // to: two readings of 9.05 mV a whole period apart differ by a few billionths of a
+    // volt, which is how the trace is stored and nothing in the circuit.
+    let differs = match under {
+        [Some(first), Some(second)] => {
+            let apart = f64::from(second) - f64::from(first);
+            let kept = 1e-5 * f64::from(first.abs().max(second.abs()));
+            reading(if apart.abs() <= kept { 0.0 } else { apart }, "V")
+        }
+        _ => "-".to_owned(),
+    };
+    [
+        format!("A {:<9} B {}", reading(times[0], "s"), reading(times[1], "s")),
+        format!("Δt {:<8} 1/Δt {often}", reading(apart, "s")),
+        format!("CH{} A {:<8} B {:<8} Δ {differs}", channel + 1, volts(under[0]), volts(under[1])),
+    ]
 }
 
 /// The next value of the 1-2-5 series at or above `value`.
@@ -261,6 +316,20 @@ impl App {
             let screen_size = egui::vec2((panel.x - side - 8.0).max(120.0), panel.y);
             let (screen, _) = ui.allocate_exact_size(screen_size, Sense::hover());
             self.draw_scope_screen(ui, screen, &data, traces, live);
+            // In the corner of the screen: the cursors, on and off.
+            let corner = Rect::from_min_size(Pos2::new(screen.right() - 36.0, screen.top() + 12.0), egui::vec2(24.0, 22.0));
+            if self.screen_button(ui, corner, Icon::Cursors, "Cursors: two lines to measure a time and a voltage between. Drag them.", self.scope.cursors, "scope-cursors") {
+                self.scope.cursors = !self.scope.cursors;
+            }
+            // And under it the sweep of frequencies, which has a window of its own.
+            let below = corner.translate(egui::vec2(0.0, 26.0));
+            if self.screen_button(ui, below, Icon::Sweep, "Frequency response: sweeps the generator and plots what each probe shows, in decibels and degrees.", self.response.open, "scope-response") {
+                if self.response.open {
+                    self.response.open = false;
+                } else {
+                    self.open_response();
+                }
+            }
 
             ui.vertical(|ui| {
                 ui.set_width(side);
@@ -380,6 +449,24 @@ impl App {
                 ui.add_space(3.0);
                 let trace = self.scope.selected;
                 let channel = self.scope.channels[trace];
+                // With the cursors on, what is read off them stands where the signal is
+                // otherwise put into words: whoever measures has read those.
+                if self.scope.cursors {
+                    ui.label(
+                        RichText::new(format!("Between the cursors, on channel {}", channel + 1))
+                            .font(theme::medium(12.0))
+                            .color(theme::TEXT_DIM),
+                    );
+                    let under = [0, 1].map(|cursor| self.scope.under[cursor].get(trace).copied().flatten());
+                    for line in cursor_lines(self.scope.cursor_at, self.doc.timebase, channel, under) {
+                        let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 17.0), Sense::hover());
+                        // Every letter of this face is as wide as every other: a figure
+                        // that gains a sign or a letter keeps its place.
+                        let figures = ui.painter().layout_no_wrap(line, theme::mono(11.5), theme::TEXT);
+                        ui.painter().galley(row.left_center() + egui::vec2(2.0, -0.5 * figures.size().y), figures, theme::TEXT);
+                    }
+                    return;
+                }
                 ui.label(
                     RichText::new(format!("What channel {} shows", channel + 1))
                         .font(theme::medium(12.0))
@@ -397,12 +484,12 @@ impl App {
                             } else {
                                 format_si(tone, "").trim().to_owned()
                             },
-                            format_si(*swing, "V")
+                            kislap_sim::format_reading(*swing, "V")
                         ),
                         None => format!(
                             "A signal too fast to follow at this sweep: {} from top to bottom. \
                              Press < for a faster sweep to see its shape.",
-                            format_si(*swing, "V")
+                            kislap_sim::format_reading(*swing, "V")
                         ),
                     },
                     (None, _) => describe(&stats[trace], "V"),
@@ -412,6 +499,20 @@ impl App {
                 crate::inspector::live_text(ui, reading, theme::body(12.0), None, theme::TEXT);
             });
         });
+    }
+
+    /// A small button in a corner of the screen of the oscilloscope, which is on or off.
+    /// Returns whether it was pressed.
+    fn screen_button(&mut self, ui: &mut Ui, rect: Rect, icon: Icon, tip: &str, on: bool, name: &str) -> bool {
+        let response = ui.interact(rect, ui.id().with(name), Sense::click());
+        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, tip));
+        let hover = ui.ctx().animate_bool(response.id, response.hovered());
+        let fill = if on { theme::PANEL_HOVER } else { theme::mix(theme::PANEL, theme::PANEL_RAISED, hover) };
+        ui.painter().rect_filled(rect, 6.0, theme::with_alpha(fill, 0.94));
+        let ink = if on { Color32::WHITE } else { theme::mix(theme::TEXT_DIM, Color32::WHITE, hover) };
+        icons::paint(ui.painter(), rect.shrink2(egui::vec2(6.5, 5.5)), icon, ink);
+        self.spot(name, rect);
+        response.on_hover_text(tip).clicked()
     }
 
     fn draw_scope_screen(&mut self, ui: &mut Ui, screen: Rect, data: &ScopeData, traces: usize, live: bool) {
@@ -600,6 +701,74 @@ impl App {
             }
         }
 
+        self.spot("scope-plot", plot);
+        // The cursors: two lines that a hand moves, each with its letter, and a dot where
+        // each crosses a trace.
+        if self.scope.cursors {
+            let response = ui.interact(plot, ui.id().with("the cursors of the oscilloscope"), Sense::click_and_drag());
+            let pointer = response.interact_pointer_pos().or_else(|| response.hover_pos());
+            let x_of = |at: f32| plot.left() + at * plot.width();
+            let nearest = |x: f32| {
+                let distance = |cursor: usize| (x_of(self.scope.cursor_at[cursor]) - x).abs();
+                if distance(1) < distance(0) {
+                    1
+                } else {
+                    0
+                }
+            };
+            if response.drag_started() || response.clicked() {
+                self.scope.held = pointer.map(|pointer| nearest(pointer.x));
+            }
+            if let (Some(held), Some(pointer)) = (self.scope.held, pointer) {
+                if response.dragged() || response.clicked() {
+                    self.scope.cursor_at[held] = ((pointer.x - plot.left()) / plot.width()).clamp(0.0, 1.0);
+                }
+            }
+            if response.drag_stopped() || response.clicked() {
+                self.scope.held = None;
+            }
+            if response.hovered() || response.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            for cursor in 0..2 {
+                let at = self.scope.cursor_at[cursor];
+                let x = x_of(at);
+                let ink = if self.scope.held == Some(cursor) { Color32::WHITE } else { theme::TEXT };
+                painter.add(Shape::dashed_line(&[Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, theme::with_alpha(ink, 0.8)), 5.0, 3.0));
+                let tag = Rect::from_center_size(Pos2::new(x.clamp(plot.left() + 8.0, plot.right() - 8.0), plot.top() + 9.0), egui::vec2(14.0, 14.0));
+                painter.rect_filled(tag, 3.0, ink);
+                painter.text(tag.center(), Align2::CENTER_CENTER, CURSORS[cursor], theme::heading_bold(11.0), theme::CANVAS);
+                let mut under = Vec::with_capacity(traces);
+                for trace in 0..traces {
+                    // A cursor reads the sweep that is drawn bright, as far as it has got:
+                    // its left edge is the left edge of the screen. Further to the right
+                    // it reads what is left of the sweep before, which is still there to
+                    // be seen: a slow sweep takes seconds to reach a cursor.
+                    let volts = bright
+                        .and_then(|(from, to)| {
+                            let sample = from + f64::from(at) * window;
+                            (sample <= to).then(|| middle(data, trace, sample.floor() as i64)).flatten()
+                        })
+                        .or_else(|| {
+                            let (from, to) = dim?;
+                            let sample = self.scope.previous.unwrap_or(from) + f64::from(at) * window;
+                            (sample >= from && sample <= to).then(|| middle(data, trace, sample.floor() as i64)).flatten()
+                        });
+                    if let Some(volts) = volts {
+                        let channel = self.scope.channels[trace];
+                        let color = theme::CHANNELS[channel % theme::CHANNELS.len()];
+                        let dot = Pos2::new(x, y_of(volts));
+                        if plot.contains(dot) {
+                            painter.circle_filled(dot, 3.2, theme::CANVAS);
+                            painter.circle_stroke(dot, 3.2, Stroke::new(1.4, color));
+                        }
+                    }
+                    under.push(volts);
+                }
+                self.scope.under[cursor] = under;
+            }
+        }
+
         // Scale readouts.
         painter.text(
             Pos2::new(plot.left() + 2.0, screen.bottom() - 9.0),
@@ -639,6 +808,32 @@ impl App {
 mod tests {
     use super::*;
     use std::collections::VecDeque;
+
+    #[test]
+    fn what_is_read_off_the_cursors_is_a_time_a_rate_and_a_difference() {
+        // The screen is ten divisions wide: at 1 ms a division, a quarter of the way
+        // across is 2.5 ms after its left edge.
+        assert!((cursor_time(0.25, 1e-3) - 2.5e-3).abs() < 1e-12);
+        let lines = cursor_lines([0.25, 0.75], 1e-3, 0, [Some(1.5), Some(-0.5)]);
+        assert_eq!(lines[0], "A 2.50 ms   B 7.50 ms");
+        assert_eq!(lines[1], "Δt 5.00 ms  1/Δt 200 Hz");
+        assert_eq!(lines[2], "CH1 A 1.50 V   B -500 mV  Δ -2.00 V");
+        // The second in front of the first: the time between them is below nought, and
+        // what happens that often is counted as it is.
+        let lines = cursor_lines([0.5, 0.4], 20e-6, 2, [None, Some(3.3)]);
+        assert_eq!(lines[1], "Δt -20.0 µs 1/Δt 50.0 kHz");
+        // Where the sweep has not got as far as a cursor, nothing is read there.
+        assert_eq!(lines[2], "CH3 A -        B 3.30 V   Δ -");
+        // One on the other: no time between them, and no rate.
+        assert_eq!(cursor_lines([0.5, 0.5], 1e-3, 0, [None, None])[1], "Δt 0 s      1/Δt -");
+        // A whole period apart, a trace is where it was: what is left between the two is
+        // how the trace is stored, and was read as "Δ -7.45 nV".
+        let lines = cursor_lines([0.25, 0.75], 200e-6, 0, [Some(9.05e-3), Some(9.05e-3 - 7.45e-9)]);
+        assert_eq!(lines[2], "CH1 A 9.05 mV  B 9.05 mV  Δ 0 V");
+        // A ripple of a millivolt on five volts is a difference, and is read.
+        let lines = cursor_lines([0.25, 0.75], 200e-6, 0, [Some(5.0), Some(5.001)]);
+        assert_eq!(lines[2], "CH1 A 5.00 V   B 5.00 V   Δ 1.00 mV");
+    }
 
     #[test]
     fn the_scale_steps_are_one_two_five() {

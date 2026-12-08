@@ -212,6 +212,30 @@ pub struct Simulator {
     last_step: f64,
     /// A moment no step may pass, set from outside.
     stop: Option<f64>,
+    /// The voltage of every node summed over time since the start, V·s, and its square
+    /// summed over time, V²·s.
+    flux: Vec<[f64; 2]>,
+    gauges: Vec<GaugeRt>,
+}
+
+/// What a meter is clipped to, to be read as a meter reads: on average, and as the steady
+/// value that would heat a resistor as much (the root of the mean of its square). A
+/// figure taken at one instant of a circuit that switches a thousand times a second says
+/// nothing; these two say what a meter on it shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Gauge {
+    /// The voltage from the first node to the second.
+    Between(usize, usize),
+    /// The current into these pins of these devices, taken together.
+    Into(Vec<(usize, usize)>),
+}
+
+struct GaugeRt {
+    gauge: Gauge,
+    /// What it read after the last step, and that and its square summed over time.
+    last: f64,
+    sum: f64,
+    squares: f64,
 }
 
 #[inline]
@@ -855,9 +879,47 @@ impl Simulator {
             stats: SimStats::default(),
             last_step: 0.0,
             stop: None,
+            flux: vec![[0.0; 2]; node_count],
+            gauges: Vec::new(),
         };
         simulator.refresh_step_limits();
         Ok(simulator)
+    }
+
+    /// Clips a gauge on, and gives the number it is asked by. It reads from this moment.
+    pub fn add_gauge(&mut self, gauge: Gauge) -> usize {
+        let last = self.reads(&gauge);
+        self.gauges.push(GaugeRt {
+            gauge,
+            last,
+            sum: 0.0,
+            squares: 0.0,
+        });
+        self.gauges.len() - 1
+    }
+
+    /// What a gauge has read since it was clipped on, summed over time, and the square of
+    /// it summed over time: divided by the time between two readings, the difference of
+    /// the first is the mean, and of the second the mean of the square.
+    pub fn gauge(&self, index: usize) -> (f64, f64) {
+        self.gauges.get(index).map_or((0.0, 0.0), |gauge| (gauge.sum, gauge.squares))
+    }
+
+    /// The voltage of a node against ground summed over time since the start, V·s, and
+    /// its square summed over time: what [`Simulator::gauge`] gives for a gauge.
+    pub fn node_flux(&self, node: usize) -> (f64, f64) {
+        self.flux.get(node).map_or((0.0, 0.0), |flux| (flux[0], flux[1]))
+    }
+
+    fn reads(&self, gauge: &Gauge) -> f64 {
+        let volts = |node: usize| self.x.get(node).copied().unwrap_or(0.0);
+        match gauge {
+            Gauge::Between(plus, minus) => volts(*plus) - volts(*minus),
+            Gauge::Into(pins) => pins
+                .iter()
+                .map(|&(device, pin)| self.rt.get(device).and_then(|rt| rt.pin_i.get(pin)).copied().unwrap_or(0.0))
+                .sum(),
+        }
     }
 
     fn refresh_step_limits(&mut self) {
@@ -1240,6 +1302,23 @@ impl Simulator {
                 rt.heat_energy += 0.5 * (rt.heat + heat) * h;
                 rt.pin_i = pins;
                 rt.heat = heat;
+            }
+            // What the meters read: `next` holds what the nodes were before this step.
+            for node in 0..self.node_count {
+                let (before, now) = (self.next[node], self.x[node]);
+                // It went from the one to the other along a straight line.
+                self.flux[node][0] += 0.5 * (before + now) * h;
+                self.flux[node][1] += (before * before + before * now + now * now) * h / 3.0;
+            }
+            if !self.gauges.is_empty() {
+                let mut gauges = std::mem::take(&mut self.gauges);
+                for gauge in &mut gauges {
+                    let (before, now) = (gauge.last, self.reads(&gauge.gauge));
+                    gauge.sum += 0.5 * (before + now) * h;
+                    gauge.squares += (before * before + before * now + now * now) * h / 3.0;
+                    gauge.last = now;
+                }
+                self.gauges = gauges;
             }
             self.stats.steps += 1;
             self.last_step = h;

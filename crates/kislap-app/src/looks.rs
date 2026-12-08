@@ -61,6 +61,188 @@ pub(crate) struct Words {
     /// How many grounds had been laid over the work before it was written: a page, a
     /// window, the bar of a lesson. Words with a lower count may lie under one of them.
     pub laid_over: usize,
+    /// It is a sentence with a hole in it: see [`gap`].
+    pub gap: bool,
+}
+
+/// Whether a sentence has a hole in the middle of it: a run of spaces, or a new line that
+/// begins further in and goes on with what the line before had not finished. That is
+/// what is left of words that were written over several lines of the source and lost the
+/// mark that joins a line to the next. Figures that are set in columns and the terms of
+/// a formula stand apart on purpose, and are no sentence.
+pub(crate) fn gap(text: &str) -> bool {
+    let words = text
+        .split_whitespace()
+        .filter(|word| word.chars().count() >= 2 && word.chars().all(char::is_alphabetic))
+        .count();
+    if words < 8 {
+        return false;
+    }
+    // A run of spaces between two words. Two things that are said on one line with a
+    // mark between them, "36 Ω to the radio   ·   gain up to 5 dBi", stand apart on purpose.
+    let hole = |line: &str| {
+        let letters: Vec<char> = line.trim().chars().collect();
+        let mut at = 0;
+        while at < letters.len() {
+            if letters[at] != ' ' {
+                at += 1;
+                continue;
+            }
+            let from = at;
+            while at < letters.len() && letters[at] == ' ' {
+                at += 1;
+            }
+            // (Trimmed, the line neither begins nor ends with a space.)
+            if at - from >= 3 && from > 0 && at < letters.len() {
+                let (left, right) = (letters[from - 1], letters[at]);
+                if (left.is_alphanumeric() || ",.;:!?)".contains(left)) && (right.is_alphanumeric() || right == '(') {
+                    return true;
+                }
+            }
+        }
+        false
+    };
+    let mut before: Option<&str> = None;
+    for line in text.lines() {
+        if hole(line) {
+            return true;
+        }
+        if let Some(before) = before {
+            let goes_on = line.starts_with("   ") && line.trim_start().chars().next().is_some_and(char::is_lowercase);
+            let unfinished = before.trim_end().chars().last().is_some_and(|last| last.is_alphanumeric() || last == ',');
+            if goes_on && unfinished {
+                return true;
+            }
+        }
+        before = Some(line);
+    }
+    false
+}
+
+/// The ordinary string literals of a Rust source, each with the line it begins on, as the
+/// compiler reads them: a backslash at the end of a line takes the line break and the
+/// indentation of the next line with it. Raw strings are left out: they hold listings,
+/// which are laid out as they are meant to be.
+#[cfg(test)]
+fn literals(source: &str) -> Vec<(usize, String)> {
+    let chars: Vec<char> = source.chars().collect();
+    let at = |index: usize| chars.get(index).copied().unwrap_or('\0');
+    let names = |index: usize| at(index).is_alphanumeric() || at(index) == '_';
+    let mut found = Vec::new();
+    let mut index = 0;
+    let mut line = 1;
+    while index < chars.len() {
+        let (this, next) = (chars[index], at(index + 1));
+        match this {
+            '\n' => {
+                line += 1;
+                index += 1;
+            }
+            '/' if next == '/' => {
+                while index < chars.len() && chars[index] != '\n' {
+                    index += 1;
+                }
+            }
+            '/' if next == '*' => {
+                let mut depth = 1;
+                index += 2;
+                while index < chars.len() && depth > 0 {
+                    if chars[index] == '/' && at(index + 1) == '*' {
+                        depth += 1;
+                        index += 2;
+                    } else if chars[index] == '*' && at(index + 1) == '/' {
+                        depth -= 1;
+                        index += 2;
+                    } else {
+                        if chars[index] == '\n' {
+                            line += 1;
+                        }
+                        index += 1;
+                    }
+                }
+            }
+            // A raw string, r"..." or r#"..."#, with a b before it or without: not part
+            // of a name, as the r of `for` is.
+            'r' if (next == '"' || next == '#') && (index == 0 || !names(index - 1) || (chars[index - 1] == 'b' && (index == 1 || !names(index - 2)))) => {
+                let mut cursor = index + 1;
+                let mut hashes = 0;
+                while at(cursor) == '#' {
+                    hashes += 1;
+                    cursor += 1;
+                }
+                if at(cursor) != '"' {
+                    index += 1;
+                    continue;
+                }
+                cursor += 1;
+                // To the quote that as many hashes follow.
+                while cursor < chars.len() {
+                    if chars[cursor] == '"' && (1..=hashes).all(|nth| at(cursor + nth) == '#') {
+                        cursor += 1 + hashes;
+                        break;
+                    }
+                    if chars[cursor] == '\n' {
+                        line += 1;
+                    }
+                    cursor += 1;
+                }
+                index = cursor;
+            }
+            '"' => {
+                let began = line;
+                let mut text = String::new();
+                index += 1;
+                while index < chars.len() && chars[index] != '"' {
+                    if chars[index] == '\\' {
+                        match at(index + 1) {
+                            '\n' => {
+                                line += 1;
+                                index += 2;
+                                while index < chars.len() && chars[index].is_whitespace() {
+                                    if chars[index] == '\n' {
+                                        line += 1;
+                                    }
+                                    index += 1;
+                                }
+                            }
+                            'n' => {
+                                text.push('\n');
+                                index += 2;
+                            }
+                            other => {
+                                text.push(if other == '"' || other == '\\' { other } else { 'x' });
+                                index += 2;
+                            }
+                        }
+                        continue;
+                    }
+                    if chars[index] == '\n' {
+                        line += 1;
+                    }
+                    text.push(chars[index]);
+                    index += 1;
+                }
+                index += 1;
+                found.push((began, text));
+            }
+            // A letter in quotes, or the name of a lifetime, which has no second quote.
+            '\'' => {
+                if next == '\\' {
+                    index += 3;
+                    while index < chars.len() && chars[index] != '\'' {
+                        index += 1;
+                    }
+                    index += 1;
+                } else if at(index + 2) == '\'' {
+                    index += 3;
+                } else {
+                    index += 1;
+                }
+            }
+            _ => index += 1,
+        }
+    }
+    found
 }
 
 impl Words {
@@ -375,6 +557,12 @@ impl Reader<'_> {
                         ink.is_positive().then(|| ink.translate(by))
                     })
                     .collect();
+                // What is set in the font of figures is set in columns: a listing, a table.
+                let columns = galley.job.sections.iter().all(|section| match &section.format.font_id.family {
+                    FontFamily::Monospace => true,
+                    FontFamily::Name(name) => name.starts_with("mono"),
+                    FontFamily::Proportional => false,
+                });
                 self.words.push(Words {
                     text: galley.job.text.clone(),
                     laid,
@@ -386,6 +574,7 @@ impl Reader<'_> {
                     missing,
                     size,
                     laid_over: self.covers.len(),
+                    gap: !columns && gap(&galley.job.text),
                 });
             }
             other => self.reaches(clip, other.visual_bounding_rect().intersect(clip)),
@@ -918,6 +1107,15 @@ impl Found {
             if !words.missing.is_empty() {
                 self.faults.push(format!("{at}: no font has {:?} of \"{}\"", words.missing, short(&words.text)));
             }
+            if words.gap {
+                let hole = words.text.find("   ").unwrap_or(0);
+                let from = words.text[..hole].char_indices().rev().nth(24).map_or(0, |(index, _)| index);
+                self.faults.push(format!(
+                    "{at}: a hole in the middle of a sentence in {:?}: \"{}\"",
+                    words.place,
+                    short(&words.text[from..])
+                ));
+            }
             if !words.in_sight() || words.place == Place::Canvas {
                 continue;
             }
@@ -1214,7 +1412,23 @@ fn look_at_lesson_on(stage: &mut Stage, index: usize) -> Found {
         std::thread::sleep(Duration::from_millis(4));
     }
     if steps < tour.steps.len() && began.elapsed() <= Duration::from_secs(240) {
-        found.faults.push(format!("the lesson {}: {steps} of its {} steps were seen", tour.id, tour.steps.len()));
+        // And what there is to go by, for whoever has to find out why.
+        let stands = match stage.app.tour.as_ref() {
+            None => "the lesson has been put away".to_owned(),
+            Some(player) => format!(
+                "the lesson \"{}\" stands at step {}{}",
+                crate::tour::TOURS[player.tour].id,
+                player.step + 1,
+                if player.ended.is_some() { ", and is over" } else { "" }
+            ),
+        };
+        let said: Vec<&str> = stage.app.toasts.iter().map(|toast| toast.text.as_str()).collect();
+        found.faults.push(format!(
+            "the lesson {}: {steps} of its {} steps were seen; {stands}, {:.1} s after it began; the application said {said:?}",
+            tour.id,
+            tour.steps.len(),
+            began.elapsed().as_secs_f64()
+        ));
     }
     found
 }
@@ -1235,6 +1449,10 @@ enum Page {
     Antenna,
     /// The window of the broker, over the circuit of two boards that speak MQTT.
     Broker,
+    /// The window of the frequency response, over a filter that has been swept.
+    Response,
+    /// The oscilloscope with its two cursors on, and what is read off them.
+    Cursors,
     /// The home page, which Kislap opens on.
     Home,
     /// The page where a member of the Arcade Club signs in.
@@ -1277,7 +1495,7 @@ impl Page {
             pages.push(Page::Radio(lesson, false));
             pages.push(Page::Radio(lesson, true));
         }
-        pages.extend([Page::Watch, Page::Apply, Page::About, Page::Sketch("blink"), Page::Sketch("esp-blink"), Page::Antenna, Page::Broker]);
+        pages.extend([Page::Watch, Page::Apply, Page::About, Page::Sketch("blink"), Page::Sketch("esp-blink"), Page::Antenna, Page::Broker, Page::Response, Page::Cursors]);
         pages.extend([Page::Home, Page::Club, Page::HomeOf, Page::ClubOf, Page::Examples, Page::File, Page::PracticeMenu, Page::RadioMenu]);
         for (index, application) in crate::apply::APPLICATIONS.iter().enumerate() {
             pages.extend((0..application.stages.len()).map(|stage| Page::Stage(index, stage)));
@@ -1313,6 +1531,8 @@ impl Page {
             Page::Sketch(example) => format!("the sketch window of {example}"),
             Page::Antenna => "the window of the board antenna".to_owned(),
             Page::Broker => "the window of the broker".to_owned(),
+            Page::Response => "the window of the frequency response".to_owned(),
+            Page::Cursors => "the oscilloscope with its cursors".to_owned(),
             Page::Home => "the home page".to_owned(),
             Page::Club => "the page of the Arcade Club".to_owned(),
             Page::HomeOf => "the home page of a member with a long name".to_owned(),
@@ -1342,6 +1562,7 @@ impl Page {
         let example = match self {
             Page::Sketch(example) => *example,
             Page::Broker => "esp-mqtt",
+            Page::Response | Page::Cursors => "rc",
             _ => "led",
         };
         let mut stage = Stage::new(
@@ -1421,6 +1642,8 @@ impl Page {
             }
             Page::Antenna => app.antenna = Some(crate::pcbant::Ask::default()),
             Page::Broker => app.open_broker(),
+            Page::Response => app.open_response(),
+            Page::Cursors => app.scope.cursors = true,
             Page::Home => {
                 app.settings.recent = (1..=5).map(|number| std::path::PathBuf::from(format!("C:/circuits/my circuit number {number}.kislap"))).collect();
                 app.open_home();
@@ -2147,6 +2370,7 @@ mod tests {
                         missing: Vec::new(),
                         size: 12.5,
                         laid_over: 0,
+                        gap: false,
                     }
                 })
                 .collect(),
@@ -2412,6 +2636,284 @@ mod tests {
         assert!(faults.is_empty(), "{} faults of the look:\n{}", faults.len(), faults.join("\n"));
     }
 
+    /// The motor's circuit was written over six lines of the source, and five of them
+    /// had lost the mark that joins a line to the next: its words stood in the panel with
+    /// five holes in them, and every test was green.
+    #[test]
+    fn a_hole_in_a_sentence_is_told_from_figures_set_in_columns() {
+        // The holes are put in here, so that this file has none of its own.
+        let hole = " ".repeat(10);
+        assert!(gap(&format!("VG1 switches Q1 on and off, and Q1 switches M1, which takes{hole}far more than a pin of a board gives.")));
+        assert!(!gap("VG1 switches Q1 on and off, and Q1 switches M1, which takes far more than a pin of a board gives."));
+        // The same slip where the line break stayed in: the sentence goes on, further in.
+        assert!(gap(&format!("VG1 switches Q1 on and off, and Q1 switches M1, which takes\n{hole}far more than a pin of a board gives.")));
+        // The readings beside the screen of the scope, and the terms of a formula.
+        assert!(!gap("CH1 A 1.50 V   B -500 mV  Δ -2.00 V"));
+        assert!(!gap("Q = C V        E ="));
+        // Two spaces after a full stop are a way of writing.
+        assert!(!gap("1. No current flows into the inputs.  2. With feedback to the minus input, the output goes wherever it must."));
+        // And so are two things on a line with a mark between them.
+        assert!(!gap("A quarter of a wave over a ground: it looks like 36 Ω to the radio   ·   gain up to 5 dBi"));
+        // A list whose lines begin further in is laid out so on purpose.
+        assert!(!gap(&format!("What a first circuit needs, and what each of them is for:\n{hole}A battery, which pushes.\n{hole}A resistor, which holds back.")));
+    }
+
+    #[test]
+    fn the_strings_of_a_source_are_read_as_the_compiler_reads_them() {
+        let source = "let a = \"one \\\n        two\"; // \"not this\"\nlet b = r#\"nor \"this\"\"#; let c = '\"'; let d: &'static str = \"three\\n four \\\"five\\\"\";\n/* \"nor this\" */ let e = b\"six\";";
+        let found = literals(source);
+        let texts: Vec<&str> = found.iter().map(|(_, text)| text.as_str()).collect();
+        assert_eq!(texts, ["one two", "three\n four \"five\"", "six"]);
+        assert_eq!(found.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [1, 3, 4]);
+    }
+
+    /// What the pages show is looked at for holes when it is drawn ([`gap`]). What is only
+    /// said in a state that no test brings about (a part that burnt, a number nobody chose)
+    /// is read here, in the source itself: every sentence of every file.
+    #[test]
+    fn no_sentence_in_the_source_has_a_hole_in_it() {
+        // Listings, which are set in columns: a script, a sketch, what avrdude prints, the
+        // registers of a chip that crashed.
+        const LISTINGS: [&str; 4] = ["script.rs", "sketch.rs", "stk500.rs", "machine.rs"];
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("the folder of the crates");
+        let mut files = Vec::new();
+        let mut folders = vec![crates.to_path_buf()];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).expect("a folder of the source").flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if path.file_name().is_some_and(|name| name != "target") {
+                        folders.push(path);
+                    }
+                } else if path.extension().is_some_and(|kind| kind == "rs") {
+                    files.push(path);
+                }
+            }
+        }
+        assert!(files.len() > 80, "only {} files of source were found", files.len());
+        let mut holes = Vec::new();
+        let mut read = 0;
+        for file in &files {
+            let name = file.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+            if LISTINGS.contains(&name) {
+                continue;
+            }
+            let source = std::fs::read_to_string(file).expect("a file of the source").replace("\r\n", "\n");
+            for (line, literal) in literals(&source) {
+                read += 1;
+                if gap(&literal) {
+                    holes.push(format!("{}:{line}: {}", file.display(), short(&literal)));
+                }
+            }
+        }
+        assert!(read > 15_000, "only {read} strings were read");
+        assert!(holes.is_empty(), "{} sentences with a hole in them:\n{}", holes.len(), holes.join("\n"));
+    }
+
+    /// A motor on pulses is at 6 V in one frame, at nothing in the next and at 4 V in the
+    /// third: taken as it is at the end of each frame, the figure in its panel was another
+    /// sixty times a second, and none of them what a meter on the motor shows. Until 0.1.8
+    /// that is how every part of a circuit that switches fast was read.
+    #[test]
+    fn what_switches_too_fast_to_follow_is_read_as_a_meter_reads_it() {
+        use crate::reading::How;
+        let mut stage = Stage::new(
+            Args {
+                example: Some("motor".to_owned()),
+                ..Args::default()
+            },
+            TALL,
+        );
+        let part = |stage: &Stage, name: &str| stage.app.doc.parts.iter().find(|part| part.name == name).expect("a part of the circuit").id;
+        let (motor, gate, switch) = (part(&stage, "M1"), part(&stage, "R2"), part(&stage, "Q1"));
+        stage.app.editor.sel_parts = vec![motor];
+        // It gets up to speed, and is known for what it is: until what is read off it
+        // is the same half a second later. (On a computer that runs many tests at a time
+        // the circuit takes longer over its first second than the clock does.)
+        let settles = |stage: &mut Stage, what: &str| {
+            let mut before = f32::NAN;
+            for _ in 0..80 {
+                stage.watch(0.5);
+                let read = stage.app.states[&motor].live.read;
+                if read.averaged && (read.volts - before).abs() < 0.005 * read.volts.abs() && read.volts > 4.0 {
+                    return;
+                }
+                before = read.volts;
+            }
+            panic!("{what}: the motor does not come to a steady {before} V");
+        };
+        settles(&mut stage, "at first");
+        // Two seconds at the pace of a screen: what is read off it in every frame, and
+        // what it is at the end of that frame.
+        let mut shown = Vec::new();
+        let mut instants = Vec::new();
+        let mut last = None;
+        let until = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < until {
+            let began = Instant::now();
+            let seen = stage.draw();
+            let live = stage.app.states[&motor].live;
+            shown.push(live.read);
+            instants.push(live.volts[0] - live.volts[1]);
+            last = Some(seen);
+            if let Some(rest) = Duration::from_millis(16).checked_sub(began.elapsed()) {
+                std::thread::sleep(rest);
+            }
+        }
+        assert!(shown.len() > 8, "only {} frames in two seconds", shown.len());
+        assert!(shown.iter().all(|read| read.averaged && read.volts_how == How::Mean && read.amps_how == How::Mean), "the motor is not read by its means");
+        let span = |figure: &dyn Fn(&crate::reading::Read) -> f32| {
+            shown.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), read| (low.min(figure(read)), high.max(figure(read))))
+        };
+        // On for six tenths of the time at 6 V, and running on in the rest: between 4 and
+        // 5.5 V on average, and the same to a few hundredths for as long as it is watched
+        // (to a thousandth on a computer that has nothing else to do; the tests run many
+        // at a time, and the circuit then gets through fewer pulses in the moments a
+        // mean is taken over).
+        let (low, high) = span(&|read| read.volts);
+        assert!(low > 4.0 && high < 5.5 && high - low < 0.05 * high, "across the motor: {low} to {high} V");
+        let (low, high) = span(&|read| read.amps);
+        assert!(low > 0.08 && high < 0.3 && high - low < 0.06 * high, "through the motor: {low} to {high} A");
+        let (low, high) = span(&|read| read.watts);
+        assert!(low > 0.05 && high - low < 0.06 * high, "its heat: {low} to {high} W");
+        // What it is at the end of a frame is never that: it has nearly all of the
+        // battery while the transistor is on, what it generates while it runs on, and a
+        // third of a volt the wrong way while the current of its winding goes round
+        // through the diode.
+        let mean = shown.last().expect("a frame").volts;
+        assert!(instants.iter().any(|volts| (volts - mean).abs() > 0.5), "at the end of every frame the motor is at its mean of {mean} V");
+        // The figure is written anew a few times a second, not sixty.
+        let changes = shown.windows(2).filter(|pair| pair[0].volts != pair[1].volts).count();
+        assert!(changes <= 12, "the figure changed {changes} times in two seconds");
+        // And the panel says what kind of figure it is.
+        let words: Vec<String> = last.expect("a frame").words.iter().filter(|words| words.place == Place::Panel).map(|words| words.text.clone()).collect();
+        for word in ["Voltage, mean", "Current, mean"] {
+            assert!(words.iter().any(|text| text == word), "the panel does not say \"{word}\": {words:?}");
+        }
+        // The resistor at the gate and the transistor are read the same way.
+        let pull = stage.app.states[&gate].live.read;
+        assert!(pull.averaged && (pull.volts.abs() - 2.9).abs() < 0.3, "the resistor at the gate: {} V", pull.volts);
+        let transistor = stage.app.states[&switch].live.read;
+        assert!(transistor.averaged && transistor.leg_amps[0] > 0.08, "the transistor: {} A into its drain", transistor.leg_amps[0]);
+
+        // A voltmeter put across the motor shows that mean too. It showed a third of a
+        // volt the wrong way, which is where the end of a frame finds the motor.
+        let ends = stage.app.doc.part(motor).expect("the motor").pin_positions();
+        let gcd = |mut a: i32, mut b: i32| {
+            while b != 0 {
+                (a, b) = (b, a % b);
+            }
+            a.abs()
+        };
+        // Its wires run straight to the motor from where no pin and no end of a wire
+        // lies on their way.
+        let meter = (30..60)
+            .find_map(|x| {
+                let mut doc = stage.app.doc.clone();
+                let meter = doc.add_part(crate::doc::PartKind::Voltmeter, crate::doc::P::new(x, 23), 0, false);
+                let probes = doc.part(meter)?.pin_positions();
+                let clear = (0..2).all(|pin| gcd(probes[pin].x - ends[pin].x, probes[pin].y - ends[pin].y) == 1);
+                clear.then(|| {
+                    for pin in 0..2 {
+                        doc.wires.push(crate::doc::Wire { a: probes[pin], b: ends[pin] });
+                    }
+                    stage.app.doc = doc;
+                    meter
+                })
+            })
+            .expect("a place for the voltmeter");
+        stage.app.rebuild(false);
+        settles(&mut stage, "with a voltmeter across it");
+        stage.watch(1.0);
+        let (shows, mean) = (stage.app.states[&meter].live.meter, stage.app.states[&motor].live.read.volts);
+        assert!((shows - mean).abs() < 0.05 * mean && mean > 4.0, "the voltmeter shows {shows} V across a motor that has {mean} V on average");
+
+        // A circuit that can be followed is shown as it is: the filter, slowed a thousand times.
+        let mut stage = Stage::new(
+            Args {
+                example: Some("rc".to_owned()),
+                ..Args::default()
+            },
+            TALL,
+        );
+        let resistor = part(&stage, "R1");
+        stage.watch(1.5);
+        let live = stage.app.states[&resistor].live;
+        assert!(!live.read.averaged && live.read.volts_how == How::Now, "the filter is read by its means");
+        assert!((live.read.volts - (live.volts[0] - live.volts[1])).abs() < 1e-4, "{} V is read off it, and it is at {} V", live.read.volts, live.volts[0] - live.volts[1]);
+    }
+
+    /// The names and the values of the parts, in every circuit that comes with Kislap: no
+    /// wire runs through one. Where two names touch on a crowded drawing is for whoever
+    /// draws the circuit to see to, and these are the circuits Kislap draws itself: the
+    /// value of the generator in the motor's circuit, "square 500 Hz 5 Vpp", stood across
+    /// the wire that comes down from the battery.
+    #[test]
+    fn no_wire_runs_through_a_name_in_any_circuit() {
+        // Whether a line from one point to another passes through a box.
+        fn crosses(from: Pos2, to: Pos2, within: Rect) -> bool {
+            let (mut enters, mut leaves) = (0.0f32, 1.0f32);
+            let step = to - from;
+            for (start, by, low, high) in [(from.x, step.x, within.left(), within.right()), (from.y, step.y, within.top(), within.bottom())] {
+                if by.abs() < 1e-6 {
+                    if start < low || start > high {
+                        return false;
+                    }
+                    continue;
+                }
+                let (first, second) = ((low - start) / by, (high - start) / by);
+                enters = enters.max(first.min(second));
+                leaves = leaves.min(first.max(second));
+            }
+            enters < leaves
+        }
+        // The circuits to open, and the circuits of the practice problems.
+        let mut circuits: Vec<(String, Args)> = crate::examples::EXAMPLES
+            .iter()
+            .map(|example| {
+                let args = Args {
+                    example: Some(example.id.to_owned()),
+                    ..Args::default()
+                };
+                (example.id.to_owned(), args)
+            })
+            .collect();
+        circuits.extend(crate::practice::PROBLEMS.iter().map(|problem| {
+            let args = Args {
+                practice: Some(problem.id.to_owned()),
+                ..Args::default()
+            };
+            (format!("the problem {}", problem.id), args)
+        }));
+        let mut faults = Vec::new();
+        let mut read = 0;
+        for (circuit, args) in circuits {
+            let mut stage = Stage::new(args, WINDOW);
+            stage.draw();
+            let seen = stage.draw();
+            let view = stage.app.editor.view;
+            // What is written beside a part: its name, and what it is. (The number of a
+            // probe sits on the end of its lead, which is no wire.)
+            let named: Vec<String> = stage.app.doc.parts.iter().flat_map(|part| [part.name.clone(), part.kind.value_text()]).filter(|text| !text.is_empty()).collect();
+            for words in seen.words.iter().filter(|words| words.place == Place::Canvas && words.in_sight() && named.iter().any(|name| words.text.starts_with(name.as_str()))) {
+                read += 1;
+                let ink = words.ink.shrink(1.0);
+                for wire in &stage.app.doc.wires {
+                    let from = view.to_screen(wire.a.x as f32, wire.a.y as f32);
+                    let to = view.to_screen(wire.b.x as f32, wire.b.y as f32);
+                    if ink.is_positive() && crosses(from, to, ink) {
+                        faults.push(format!(
+                            "{circuit}: the wire from ({}, {}) to ({}, {}) runs through \"{}\"",
+                            wire.a.x, wire.a.y, wire.b.x, wire.b.y, words.text
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(read > 500, "only {read} names were read");
+        assert!(faults.is_empty(), "{} names with a wire through them:\n{}", faults.len(), faults.join("\n"));
+    }
+
     /// Every circuit that comes with Kislap, watched while it runs: nothing in the panel
     /// on the right may jump again and again, be cut off, lack a letter or lie over
     /// something else. With `KISLAP_LOOKS=NAME` it is that circuit only (`all` for every
@@ -2509,6 +3011,103 @@ mod tests {
         assert!(faults.is_empty(), "{} faults of the look:\n{}", faults.len(), faults.join("\n"));
     }
 
+    /// The cursors of the oscilloscope, over a sine of 1 kHz at 200 µs a division: half
+    /// a screen apart is one period, and what is read off them says so. A hand takes the
+    /// nearer one and moves it.
+    #[test]
+    fn the_cursors_of_the_oscilloscope_read_what_lies_between_them() {
+        let mut stage = Stage::new(
+            Args {
+                example: Some("rc".to_owned()),
+                ..Args::default()
+            },
+            WINDOW,
+        );
+        stage.app.scope.cursors = true;
+        stage.app.scope.cursor_at = [0.2, 0.7];
+        // The circuit is slowed a thousand times: its sweep takes two seconds to cross
+        // the screen, and longer on a computer that has other things to do. What is
+        // read is read when the sweep has passed both cursors.
+        let said = |stage: &mut Stage| -> Vec<String> {
+            let mut read = Vec::new();
+            for _ in 0..20 {
+                let frames = stage.watch(0.8);
+                let last = frames.last().expect("a frame was drawn");
+                read = last.words.iter().filter(|words| words.place == Place::Scope).map(|words| words.text.clone()).collect();
+                let whole = |line: &String| line.starts_with("CH1 A ") && !line.contains(" - ") && !line.ends_with('-');
+                if read.iter().any(whole) {
+                    break;
+                }
+            }
+            read
+        };
+        let read = said(&mut stage);
+        assert!(read.iter().any(|line| line == "A 400 µs    B 1.40 ms"), "{read:?}");
+        assert!(read.iter().any(|line| line == "Δt 1.00 ms  1/Δt 1.00 kHz"), "{read:?}");
+        // Both cursors are on the trace of the first channel, a period apart: the same
+        // voltage under each, to within what the sweep is drawn with.
+        let under = read.iter().find(|line| line.starts_with("CH1 A ")).unwrap_or_else(|| panic!("nothing is read off channel 1: {read:?}"));
+        assert!(!under.contains(" - ") && !under.ends_with('-'), "a cursor reads nothing: {under}");
+        // A hand on the screen: the cursor nearer to it goes where the hand goes.
+        let plot = stage.app.spot_rect("scope-plot").expect("the oscilloscope is on the screen");
+        let at = |share: f32| Pos2::new(plot.left() + share * plot.width(), plot.center().y);
+        let hold = |pressed: bool, pos: Pos2| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        for event in [egui::Event::PointerMoved(at(0.72)), hold(true, at(0.72)), egui::Event::PointerMoved(at(0.8)), egui::Event::PointerMoved(at(0.9)), hold(false, at(0.9))] {
+            stage.events = vec![event];
+            stage.draw();
+        }
+        let moved = stage.app.scope.cursor_at;
+        assert!((moved[0] - 0.2).abs() < 1e-6 && (moved[1] - 0.9).abs() < 0.01, "the cursors are at {moved:?}");
+        let read = said(&mut stage);
+        assert!(read.iter().any(|line| line == "Δt 1.40 ms  1/Δt 714 Hz"), "{read:?}");
+    }
+
+    /// The frequency response of the filter that comes with Kislap, as its window shows
+    /// it: swept on a thread of its own, and what is found is said under the plot.
+    #[test]
+    fn the_frequency_response_is_swept_and_said() {
+        let mut stage = Stage::new(
+            Args {
+                example: Some("rc".to_owned()),
+                ..Args::default()
+            },
+            WINDOW,
+        );
+        stage.watch(0.3);
+        stage.app.open_response();
+        let began = Instant::now();
+        while stage.app.response.busy() && began.elapsed().as_secs_f64() < 20.0 {
+            stage.watch(0.1);
+        }
+        assert!(!stage.app.response.busy() && stage.app.response.points.len() == 41, "{} of 41 frequencies after {:.1} s", stage.app.response.points.len(), began.elapsed().as_secs_f64());
+        let frames = stage.watch(0.3);
+        let read: Vec<&str> = frames.last().expect("a frame was drawn").words.iter().map(|words| words.text.as_str()).collect();
+        // 1 / (2π × 1550 Ω × 100 nF): R1 and the 50 Ω of the generator itself.
+        assert!(read.contains(&"CH2 lets the low frequencies through and is 3 dB down at 1.03 kHz."), "{read:?}");
+        assert!(read.iter().any(|line| line.starts_with("VG1 sends a sine of 2 V at every frequency from 10 Hz to 100 kHz")), "{read:?}");
+        // A circuit that is changed after it was swept is said to be another one.
+        stage.app.scene_rev += 1;
+        let frames = stage.watch(0.2);
+        assert!(frames.last().expect("a frame").words.iter().any(|words| words.text.starts_with("The circuit has changed since this was measured")));
+        // And one with no generator says what is missing, and sweeps nothing.
+        let mut stage = Stage::new(
+            Args {
+                example: Some("led".to_owned()),
+                ..Args::default()
+            },
+            WINDOW,
+        );
+        stage.app.open_response();
+        let frames = stage.watch(0.3);
+        assert!(!stage.app.response.busy());
+        assert!(frames.last().expect("a frame").words.iter().any(|words| words.text.starts_with("There is no generator in this circuit.")));
+    }
+
     /// Every circuit once more, on a screen set to 125 and to 150 per cent: letters are
     /// set on whole dots, so what fits at one scale may be cut off at another.
     #[test]
@@ -2529,7 +3128,7 @@ mod tests {
     #[test]
     fn the_names_over_the_board_stay_where_they_are() {
         let mut views = Vec::new();
-        for id in ["heat", "blink", "blinker", "esp-blink", "regulator", "dimmer"] {
+        for id in ["heat", "blink", "blinker", "esp-blink", "regulator", "dimmer", "motor"] {
             for mode in [crate::app::ViewMode::Bench, crate::app::ViewMode::Thermal] {
                 views.push((id, mode));
             }

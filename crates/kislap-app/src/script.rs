@@ -25,10 +25,13 @@
 //! view schematic|3d|thermal
 //! view home|club|about    the home page, the page where a member of the Arcade Club signs
 //!                         in, the window that says who made Kislap
+//! view response           the window of the frequency response, which sweeps as it opens
 //! select NAME             select a part by its name
 //! set NAME=VALUE          give a part a value, such as `set R1=47`; for a board of the ESP32
 //!                         family `set U1=boot:down`, `set U1=rst:up` hold and let go a button,
-//!                         and `set U1=open` opens its servers to this computer
+//!                         and `set U1=open` opens its servers to this computer; for a motor
+//!                         `set M1=load:40` puts 40 per cent of what stalls it on its shaft,
+//!                         and `set M1=held:1` holds the shaft still (`held:0` lets it go)
 //! redraw                  draw the path on the Smith chart once more
 //! detail on|off           show everything on the radio bench, or the short of it
 //! bench mode N            set the radio of the bench to its Nth setting, counted from 0

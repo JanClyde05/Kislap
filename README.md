@@ -14,7 +14,24 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-08: version 0.1.7.** The home page is alive: at its head a circuit runs
+**State on 2026-12-09: version 0.1.8.** Things that move, and two instruments. There are
+motors: the 130, the yellow TT gear motor and the N20 with its gearbox, each made from the
+figures it is sold with. A motor takes its rush at the start, slows under a load, feeds
+current back when it is switched off, hums when it gets too little, and burns when it is
+held. The oscilloscope has two cursors, to read a time and a difference off its screen,
+and one press sweeps the generator of a circuit and plots its frequency response, measured
+as a network analyser measures it. And a part of a circuit that switches faster than can
+be followed is read as a meter reads it, by its mean or, on alternating current, its RMS:
+it used to be another figure in every frame. `docs/NEXT.md` says what of the long list is
+done and what the next pass takes; `docs/LEARNED.md`, 25 to 36, says what this one found.
+
+![A gear motor on pulses through a MOSFET. Its panel reads it as a meter does: the mean of a voltage that is somewhere else in every frame](docs/pictures/0.1.8/motor.png)
+
+![The frequency response of the filter that comes with Kislap: decibels and degrees over four decades, and what was found said under the plot](docs/pictures/0.1.8/response.png)
+
+![The cursors of the oscilloscope: the time between them, how often that happens in a second, and what the trace is under each](docs/pictures/0.1.8/cursors.png)
+
+**Version 0.1.7, of 8 December 2026.** The home page is alive: at its head a circuit runs
 and Kisla stands beside it, arrives, greets by name, does things of her own, and takes up
 what goes with whatever the pointer is on. A member of the Arcade Club is called by the
 name the club's list has for them. Parts are copied, pasted and made again with Ctrl+C,
@@ -22,8 +39,6 @@ Ctrl+V and Ctrl+D, and what is copied can be pasted into another Kislap or sent 
 What the panel says of a part that switches faster than can be followed (a TRIAC on the
 mains, a 555 at a hundred hertz, the filament of a lamp) is measured in the time of the
 circuit and stays as it is: it used to be another figure four times a second.
-`docs/NEXT.md` says what of the long list is still open, and that none of it stands
-between Kislap and the Store.
 
 ![The home page of 0.1.7: a circuit that runs, and Kisla with a word about the room the pointer is on](docs/pictures/0.1.7/home.png)
 
@@ -403,7 +418,7 @@ tools/check_voice.py listens to them with a speech recogniser and says what it h
 tools/local.py       where the speech programs are on the computer Kislap is made on
 tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
 tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
-tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.7.0.msix
+tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.8.0.msix
 tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
 tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
 tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
@@ -517,7 +532,7 @@ kislap --script tests\e2e\interact.script --example led
 
 ```
 cargo build --release -p kislap-app                               the Kislap that is handed out
-python tools\make_msix.py                                         dist\Kislap-1.1.7.0.msix, for the Microsoft Store
+python tools\make_msix.py                                         dist\Kislap-1.1.8.0.msix, for the Microsoft Store
 powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\Kislap-Setup.exe
 powershell -ExecutionPolicy Bypass -File tools\make_site.ps1      fills site\ for Netlify
 ```
@@ -528,7 +543,7 @@ Both scripts that pack ask the program for its version (`kislap --version`) and 
 **The Microsoft Store** signs what it is sent, so nothing is bought and Windows does not
 warn whoever installs it. `tools\make_msix.py` makes the MSIX with the name and the publisher
 that Partner Center shows for Kislap. The Store takes no version that begins with 0, so the
-package of Kislap 0.1.7 is 1.1.7.0. `docs/STORE.md` is the whole of it: what to fill in, the
+package of Kislap 0.1.8 is 1.1.8.0. `docs/STORE.md` is the whole of it: what to fill in, the
 words of the listing, the screenshots (`tools\make_store_pictures.py` takes them), and what
 to write to those who certify it.
 

@@ -65,6 +65,8 @@ mod pcbant;
 mod pickit;
 mod practice;
 mod radio;
+mod reading;
+mod response;
 mod rf;
 mod scope;
 mod scroll;

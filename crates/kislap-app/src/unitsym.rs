@@ -390,5 +390,30 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
                 sym.label(0.0, -1.55, Align2::CENTER_CENTER, "MPU-6050", theme::mono(0.4 * zoom), theme::TEXT_FAINT);
             }
         }
+        Model::Motor { rpm, .. } => {
+            // A circle with an M, as schematics have it, and its plus marked.
+            sym.line(&[(-2.0, 0.0), (-1.0, 0.0)]);
+            sym.line(&[(1.0, 0.0), (2.0, 0.0)]);
+            sym.circle(0.0, 0.0, 1.0, fill);
+            sym.text(0.0, 0.0, "M", 0.95, ink);
+            sym.plus(-1.45, -0.45);
+            // Its shaft: a mark that goes round as fast as the shaft does, clockwise with
+            // the plus above the minus. Faster than can be followed it is a ring.
+            let now = shown[crate::units::MOTOR_NOW];
+            if now.abs() > 0.004 {
+                let turns = now.abs() * rpm as f32 / 60.0;
+                if turns < TOO_FAST_TO_SEE {
+                    let angle = shown[crate::units::MOTOR_ANGLE];
+                    let mark = sym.p(0.74 * angle.cos(), 0.74 * angle.sin());
+                    theme::glow(sym.painter, mark, 0.3 * zoom, theme::GOLD, 0.4);
+                    sym.painter.circle_filled(mark, 0.12 * zoom, theme::GOLD);
+                } else {
+                    sym.painter.circle_stroke(sym.p(0.0, 0.0), 0.74 * zoom, Stroke::new(0.16 * zoom, theme::with_alpha(theme::GOLD, 0.5)));
+                }
+            }
+        }
     }
 }
+
+/// A shaft that turns more often than this in a second is not seen turning: turns a second.
+pub(crate) const TOO_FAST_TO_SEE: f32 = 6.0;

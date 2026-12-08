@@ -23,7 +23,7 @@ pub const SHELVES: [(&str, Icon, &[&str]); 9] = [
     (
         "Power, timing and switching",
         Icon::Clock,
-        &["regulator", "supply", "timer", "relay", "threshold", "dimmer"],
+        &["regulator", "supply", "timer", "relay", "threshold", "dimmer", "motor"],
     ),
     ("Sensors", Icon::Target, &["night", "thermo", "ir"]),
     (
@@ -40,7 +40,7 @@ pub const SHELVES: [(&str, Icon, &[&str]); 9] = [
     ("Radio", Icon::Antenna, &["radio"]),
 ];
 
-pub const EXAMPLES: [Example; 42] = [
+pub const EXAMPLES: [Example; 43] = [
     Example {
         id: "esp-blink",
         name: "ESP32: a first sketch",
@@ -360,6 +360,13 @@ pub const EXAMPLES: [Example; 42] = [
         gist: "A TRIAC, fired later or sooner in each half wave, dims a lamp on the mains.",
         hero: || PartKind::unit("BT136-600E"),
         build: dimmer,
+    },
+    Example {
+        id: "motor",
+        name: "A motor and its speed",
+        gist: "Pulses through a MOSFET set how fast a gear motor turns.",
+        hero: || PartKind::unit("TT 1:48"),
+        build: motor,
     },
 ];
 
@@ -1111,6 +1118,59 @@ fn dimmer() -> Doc {
     b.doc
 }
 
+fn motor() -> Doc {
+    let mut b = Builder::new(
+        "A motor and its speed",
+        "VG1 switches Q1 on and off five hundred times a second, about as often as a pin of \
+         an Arduino does when it is given analogWrite, and Q1 switches M1, which takes far \
+         more than a pin of a board gives. Select VG1 and change its duty: the wider the \
+         pulses, the faster the wheel turns, for the motor goes by what the voltage is on \
+         average. D1 is the way round for the current of the winding each time Q1 cuts it: \
+         delete D1, and probe 1 shows what the winding does then. Select M1 and put a load \
+         on its shaft, or hold it still: it slows down, and takes more.",
+        1e-3,
+        1.0,
+    );
+    // The motor stands to the left of the transistor, which is tall: on the board, seen
+    // from the front, it is then in sight.
+    b.part(battery(6.0), -17, 1, 1);
+    b.part(PartKind::unit("TT 1:48"), -5, -2, 1);
+    b.part(PartKind::diode("1N5819"), -1, -2, 3);
+    b.part(PartKind::nmos("IRLZ44N"), 1, 4, 0);
+    b.part(
+        PartKind::FunctionGen {
+            shape: WaveShape::Square,
+            amplitude: 2.5,
+            offset: 2.5,
+            freq: 500.0,
+            duty: 0.6,
+            ohms: 50.0,
+            tone: 1000.0,
+            depth: 0.6,
+        },
+        -8,
+        6,
+        1,
+    );
+    b.part(resistor(100.0), -4, 4, 0);
+    b.part(resistor(10_000.0), -1, 6, 1);
+    // Six volts along the top: the motor, and the bar of the diode.
+    b.wire(&[(-17, -1), (-17, -6), (-5, -6), (-5, -4)]);
+    b.wire(&[(-5, -6), (-1, -6), (-1, -4)]);
+    // The other end of the motor: the diode, and the drain.
+    b.wire(&[(-5, 0), (-1, 0)]);
+    b.wire(&[(-1, 0), (2, 0), (2, 2)]);
+    // The pulses, through R1, to the gate; R2 holds the gate down when nothing drives it.
+    b.wire(&[(-8, 4), (-6, 4)]);
+    b.wire(&[(-2, 4), (-1, 4)]);
+    // Ground along the bottom.
+    b.wire(&[(-17, 3), (-17, 8), (2, 8), (2, 6)]);
+    b.ground(-13, 8);
+    b.probe(-3, 0, 0);
+    b.probe(-7, 4, 1);
+    b.doc
+}
+
 fn led() -> Doc {
     let mut b = Builder::new(
         "LED with a series resistor",
@@ -1486,18 +1546,19 @@ fn counter() -> Doc {
         1.0,
     );
     board_and_display(&mut b, "obstacle");
-    // The supply, over the top to the sensor.
-    b.wire(&[(-13, -2), (-13, -8), (12, -8)]);
-    b.wire(&[(12, -8), (16, -8)]);
+    // The supply, over the top to the sensor. The two resistors stand a step further
+    // out than the legs of the sensor they feed: its name is written between them.
+    b.wire(&[(-13, -2), (-13, -8), (11, -8)]);
+    b.wire(&[(11, -8), (17, -8)]);
     b.flipped(PartKind::IrPair { near: 0.0 }, 14, 0, 0);
-    b.part(resistor(220.0), 16, -4, 1);
-    b.part(resistor(10_000.0), 12, -4, 1);
-    b.wire(&[(12, -8), (12, -6)]);
-    b.wire(&[(16, -8), (16, -6)]);
-    b.wire(&[(12, -2), (12, -1)]);
-    b.wire(&[(16, -2), (16, -1)]);
+    b.part(resistor(220.0), 17, -4, 1);
+    b.part(resistor(10_000.0), 11, -4, 1);
+    b.wire(&[(11, -8), (11, -6)]);
+    b.wire(&[(17, -8), (17, -6)]);
+    b.wire(&[(11, -2), (11, -1), (12, -1)]);
+    b.wire(&[(17, -2), (17, -1), (16, -1)]);
     // Pin 2 listens where the resistor meets the transistor.
-    b.wire(&[(5, -5), (5, -6), (10, -6), (10, -1), (12, -1)]);
+    b.wire(&[(5, -5), (5, -6), (10, -6), (10, -1), (11, -1)]);
     b.wire(&[(12, 1), (12, 3), (14, 3)]);
     b.wire(&[(14, 3), (16, 3), (16, 1)]);
     b.ground(14, 3);

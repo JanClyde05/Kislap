@@ -750,10 +750,14 @@ fn band_picture(ui: &mut Ui, ohms: f64) {
 /// What a part is doing: its voltage, current and heat; for a part with more than two legs,
 /// the voltage at each leg and the current into it.
 fn readings(ui: &mut Ui, kind: &PartKind, live: &PartLive) {
+    use crate::reading::How;
+    // What a meter on the part shows: as it is in this instant where that can be
+    // followed, and its mean or its RMS where the circuit is somewhere else in every frame.
+    let read = &live.read;
     let heat = kind.thermal().map(|_| {
         (
             "Heat",
-            format_reading(live.watts as f64, "W"),
+            format_reading(read.watts as f64, "W"),
             "The power this part turns into heat.",
             if live.stressed {
                 theme::ORANGE
@@ -766,15 +770,31 @@ fn readings(ui: &mut Ui, kind: &PartKind, live: &PartLive) {
     if pins.len() == 2 {
         let mut items = vec![
             (
-                "Voltage",
-                format_reading((live.volts[0] - live.volts[1]) as f64, "V"),
-                "Across the part: how far apart its two ends are.",
+                match read.volts_how {
+                    How::Now => "Voltage",
+                    How::Mean => "Voltage, mean",
+                    How::Rms => "Voltage, RMS",
+                },
+                format_reading(read.volts as f64, "V"),
+                match read.volts_how {
+                    How::Now => "Across the part: how far apart its two ends are.",
+                    How::Mean => "Across the part, on average. The circuit changes faster than a figure can follow: this is the mean of the last moments, which is what a meter on it shows.",
+                    How::Rms => "Across the part, as RMS: the steady voltage that would heat a resistor as much. It swings both ways faster than a figure can follow, and this is what a meter set to AC shows.",
+                },
                 Color32::WHITE,
             ),
             (
-                "Current",
-                format_reading(live.amps[0] as f64, "A"),
-                "Through the part.",
+                match read.amps_how {
+                    How::Now => "Current",
+                    How::Mean => "Current, mean",
+                    How::Rms => "Current, RMS",
+                },
+                format_reading(read.amps as f64, "A"),
+                match read.amps_how {
+                    How::Now => "Through the part.",
+                    How::Mean => "Through the part, on average. The circuit changes faster than a figure can follow: this is the mean of the last moments, which is what a meter in line with it shows.",
+                    How::Rms => "Through the part, as RMS: the steady current that would heat a resistor as much. It goes both ways faster than a figure can follow, and this is what a meter set to AC shows.",
+                },
                 Color32::WHITE,
             ),
         ];
@@ -787,19 +807,31 @@ fn readings(ui: &mut Ui, kind: &PartKind, live: &PartLive) {
         .min_col_width(72.0)
         .spacing([10.0, 4.0])
         .show(ui, |ui| {
-            for heading in ["Leg", "Voltage", "Current in"] {
+            // Where the circuit is somewhere else in every frame, what a meter at each
+            // leg shows: the mean of the last moments.
+            let headings = if read.averaged {
+                ["Leg", "Mean voltage", "Mean current"]
+            } else {
+                ["Leg", "Voltage", "Current in"]
+            };
+            for heading in headings {
                 ui.label(
                     RichText::new(heading)
                         .font(theme::body(11.5))
                         .color(theme::TEXT_DIM),
-                );
+                )
+                .on_hover_text(if read.averaged {
+                    "The circuit changes faster than a figure can follow: these are the means of the last moments, which is what a meter shows. Current is counted into the leg."
+                } else {
+                    "As it is in this instant. Current is counted into the leg."
+                });
             }
             ui.end_row();
-            for (index, pin) in pins.iter().enumerate() {
+            for (index, pin) in pins.iter().enumerate().take(crate::symbols::LEGS) {
                 ui.label(RichText::new(pin.name).font(theme::medium(12.5)).color(theme::TEXT));
                 for value in [
-                    format_reading(live.volts[index] as f64, "V"),
-                    format_reading(live.amps[index] as f64, "A"),
+                    format_reading(read.leg_volts[index] as f64, "V"),
+                    format_reading(read.leg_amps[index] as f64, "A"),
                 ] {
                     // Room for a minus sign is kept in front of every figure, so that
                     // its digits stay where they are when the sign comes and goes.
@@ -1762,6 +1794,15 @@ impl App {
                                     ui.end_row();
                                 }
                             }
+                            // A motor has something on its shaft, or a hand.
+                            if let crate::units::Model::Motor { .. } = crate::units::def(number).model {
+                                set.resize(2, 0.0);
+                                let (load, held) = set.split_at_mut(crate::units::MOTOR_SET_HELD);
+                                percent_slider(ui, &mut edit, "Load on its shaft", &mut load[crate::units::MOTOR_SET_LOAD], 0.0..=100.0);
+                                let mut holds = held[0] > 0.5;
+                                choice(ui, &mut edit, "Its shaft", &mut holds, &[(false, "Free to turn"), (true, "Held still")]);
+                                held[0] = f64::from(u8::from(holds));
+                            }
                             // What its datasheet says. Each line says more when it is pointed at.
                             for (name, value, means) in crate::units::def(number).facts() {
                                 ui.label(RichText::new(name).color(theme::TEXT_DIM)).on_hover_text(means);
@@ -1940,10 +1981,21 @@ impl App {
         // What the cards say, they say with the figures of the circuit as it runs: here
         // every sentence is one that keeps its place while those change.
         use self::{live_faint as faint, live_note as note};
-        let across = live.map(|live| (live.volts[0] - live.volts[1]) as f64);
-        let through = live.map(|live| live.amps[0] as f64);
-        let volts = |value: f64| format_si(value, "V");
-        let amps = |value: f64| format_si(value, "A");
+        // And those figures are the ones that stand above the cards: where the circuit
+        // is somewhere else in every frame, what a meter reads off the part, its means
+        // (`reading.rs`). A sum that is right for the one is right for the other.
+        let seen = live.map(PartLive::as_read);
+        let live = seen.as_ref();
+        let averaged = live.is_some_and(|live| live.read.averaged);
+        let across = live.map(|live| f64::from(live.read.volts));
+        let through = live.map(|live| f64::from(live.read.amps));
+        // What is read off the circuit as it runs is written with all three of its
+        // digits whatever it is: the leakage of a diode comes to exactly 4 µA for a moment
+        // and is "4.00 µA" then, or the line it stands in would be shorter in one look
+        // and longer in the next. What a part is marked with is written as on the part,
+        // with `format_si`.
+        let volts = |value: f64| format_reading(value, "V");
+        let amps = |value: f64| format_reading(value, "A");
 
         match *kind {
             PartKind::Unit { ref number, .. } => self.unit_cards(ui, name, crate::units::def(number), live),
@@ -2058,8 +2110,10 @@ impl App {
                             frac(vec![sup("V", "2")], vec![t("R")]),
                         ],
                     );
-                    if let Some(v) = across {
-                        let power = v * v / ohms;
+                    if let (Some(v), Some(live)) = (across, live) {
+                        // On pulses its heat is not the square of its mean voltage over
+                        // its resistance: it is what the solver summed.
+                        let power = if averaged { f64::from(live.read.watts) } else { v * v / ohms };
                         note(
                             ui,
                             format!(
@@ -2127,8 +2181,8 @@ impl App {
                             format!(
                                 "{} holds {} and {} at {}.",
                                 name,
-                                format_si(farads * v.abs(), "C"),
-                                format_si(0.5 * farads * v * v, "J"),
+                                format_reading(farads * v.abs(), "C"),
+                                format_reading(0.5 * farads * v * v, "J"),
                                 volts(v)
                             ),
                         );
@@ -2195,7 +2249,7 @@ impl App {
                             ui,
                             format!(
                                 "{} stored at {}. Interrupt that current and the voltage jumps.",
-                                format_si(0.5 * henries * i * i, "J"),
+                                format_reading(0.5 * henries * i * i, "J"),
                                 amps(i)
                             ),
                         );
@@ -2229,13 +2283,17 @@ impl App {
                 card(ui, "A real source sags under load", |ui| {
                     formula(ui, vec![t("V = E − I × r")]);
                     if let (Some(v), Some(i)) = (across, through) {
+                        // Two readings and two values. With nothing drawn from it, what
+                        // is at its terminals is exactly what it is marked with, and is
+                        // written with all its digits all the same: where it feeds
+                        // something in pulses it is that in every other look.
                         note(
                             ui,
                             format!(
                                 "{} at its terminals while delivering {} (E = {}, r = {}).",
                                 volts(v),
                                 amps(i.abs()),
-                                volts(emf),
+                                format_si(emf, "V"),
                                 format_si(ohms, "Ω")
                             ),
                         );
@@ -2244,7 +2302,7 @@ impl App {
                         ui,
                         format!(
                             "Shorted, it would push {} and heat up inside.",
-                            amps(emf / ohms.max(1e-6))
+                            format_si(emf / ohms.max(1e-6), "A")
                         ),
                     );
                 });
@@ -2266,7 +2324,7 @@ impl App {
                         format!(
                             "One cycle takes {}; {} peak to peak.",
                             format_si(1.0 / freq.max(1e-12), "s"),
-                            volts(2.0 * amplitude)
+                            format_si(2.0 * amplitude, "V")
                         ),
                     );
                 });
@@ -2284,7 +2342,7 @@ impl App {
                             ui,
                             format!(
                                 "{} RMS: the DC voltage that would heat a resistor as much.",
-                                volts(amplitude / 2f64.sqrt())
+                                format_si(amplitude / 2f64.sqrt(), "V")
                             ),
                         );
                     });
@@ -2342,7 +2400,7 @@ impl App {
                             format!(
                                 "In reverse it holds about {} across itself. The series \
                                  resistor takes up the rest.",
-                                volts(zener)
+                                format_si(zener, "V")
                             ),
                         );
                     });
@@ -2368,8 +2426,8 @@ impl App {
                                 ui,
                                 format!(
                                     "({} − {}) / 15 mA = {}. Use {} or more.",
-                                    volts(supply),
-                                    volts(forward),
+                                    format_si(supply, "V"),
+                                    format_si(forward, "V"),
                                     format_si(exact, "Ω"),
                                     format_si(e12_at_least(exact), "Ω")
                                 ),
@@ -2380,8 +2438,8 @@ impl App {
                             format!(
                                 "The {} supply is below the {} this colour needs: it will not \
                                  light.",
-                                volts(supply),
-                                volts(forward)
+                                format_si(supply, "V"),
+                                format_si(forward, "V")
                             ),
                         ),
                         None => {}
@@ -2392,7 +2450,7 @@ impl App {
                             "A {} LED drops about {}. 10 to 20 mA is bright; above 30 mA it \
                              is being damaged.",
                             color.name().to_lowercase(),
-                            volts(forward)
+                            format_si(forward, "V")
                         ),
                     );
                 });
@@ -2482,7 +2540,18 @@ impl App {
                         let vce = sign * (live.volts[0] - live.volts[2]) as f64;
                         let ic = sign * live.amps[0] as f64;
                         let ib = sign * live.amps[1] as f64;
-                        let region = if ib < 1e-7 {
+                        // Somewhere else in every frame, it has no one state to be named
+                        // by. What its means still say is how many times the base
+                        // current the collector current is: on for part of the time
+                        // only, both are less by as much.
+                        let region = if averaged && ib >= 1e-7 {
+                            format!(
+                                "It changes faster than a figure can follow. On average IC / IB = {}; the figures under this are means too.",
+                                times(ic / ib)
+                            )
+                        } else if averaged {
+                            "It changes faster than a figure can follow: the figures under this are its means.".to_owned()
+                        } else if ib < 1e-7 {
                             "Cut off: no base current, so no collector current. An open switch."
                                 .to_owned()
                         } else if vce < 0.3 {
@@ -2544,16 +2613,18 @@ impl App {
                         let vgs = sign * (live.volts[1] - live.volts[2]) as f64;
                         let vds = sign * (live.volts[0] - live.volts[2]) as f64;
                         let id = sign * live.amps[0] as f64;
-                        let region = if vgs < threshold {
+                        let region = if averaged {
+                            "It changes faster than a figure can follow: the figures under this are its means.".to_owned()
+                        } else if vgs < threshold {
                             format!(
                                 "Off: the gate is at {} and the threshold is {}.",
                                 volts(vgs),
-                                volts(threshold)
+                                format_si(threshold, "V")
                             )
                         } else if vds < vgs - threshold {
                             format!(
                                 "Fully on: it behaves like {} between drain and source.",
-                                format_si(1.0 / (k * (vgs - threshold)), "Ω")
+                                format_reading(1.0 / (k * (vgs - threshold)), "Ω")
                             )
                         } else {
                             "Partly on (saturation): the gate voltage sets the current.".to_owned()
@@ -2594,7 +2665,7 @@ impl App {
                             ui.label(
                                 RichText::new("No supply: connect V+ and V−.").color(theme::ORANGE),
                             );
-                        } else if output > top - 0.15 || output < bottom + 0.15 {
+                        } else if !averaged && (output > top - 0.15 || output < bottom + 0.15) {
                             ui.label(
                                 RichText::new(
                                     "The output is against a supply rail: it is clipping, and \

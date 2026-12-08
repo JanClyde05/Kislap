@@ -242,6 +242,14 @@ pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
     let step = steps.iter().sum::<f64>() / steps.len().max(1) as f64;
     let spread = (steps.iter().map(|each| (each - step) * (each - step)).sum::<f64>() / steps.len().max(1) as f64).sqrt();
     let straight = step > 0.0 && spread / step < 0.35;
+    // And whether it goes up or down a ramp: most of its steps are of a size, whatever its
+    // one return is. A wave that stands at one level, jumps to another and stands there is
+    // no ramp, however seldom it rises: most of its steps are nothing at all.
+    let mut by_size = steps.clone();
+    by_size.sort_by(f64::total_cmp);
+    let usual = by_size.get(by_size.len() / 2).copied().unwrap_or(0.0);
+    let alike = steps.iter().filter(|each| (usual / 3.0..=usual * 3.0).contains(*each)).count();
+    let ramps = usual > 1e-3 * peak_to_peak / period_samples.max(1.0) && alike as f64 >= 0.7 * steps.len() as f64;
 
     stats.mean = span_mean;
     stats.rms = span_squares.sqrt();
@@ -263,7 +271,7 @@ pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
         // With fewer than sixteen samples to a period the corners take too large a share
         // of the steps for them to be even: there the two measures above decide alone.
         SignalKind::Triangle
-    } else if distortion > 0.5 && !(0.15..0.85).contains(&rising_share) {
+    } else if distortion > 0.5 && !(0.15..0.85).contains(&rising_share) && ramps {
         SignalKind::Sawtooth
     } else {
         SignalKind::Periodic
@@ -463,6 +471,28 @@ mod tests {
         };
         let (samples, dt) = sample(triangle, 12.3e-3, 123);
         assert_eq!(analyze(&samples, dt).kind, SignalKind::Triangle);
+    }
+
+    /// The lower end of a motor on pulses stands at ground while its transistor is on, a
+    /// little above the supply while the current of its winding goes round through the
+    /// diode, and at what the motor leaves of the supply for the rest. It seldom rises,
+    /// and was called a sawtooth, "a slow ramp one way and a fast return": it has no ramp.
+    #[test]
+    fn three_levels_are_not_a_sawtooth() {
+        let dt = 5e-6;
+        let samples: Vec<f32> = (0..1000)
+            .map(|index| match index % 200 {
+                0..=119 => 0.004,
+                120..=139 => 6.35,
+                _ => 2.1,
+            })
+            .collect();
+        let stats = analyze(&samples, dt);
+        assert_eq!(stats.kind, SignalKind::Periodic, "{stats:?}");
+        assert!((stats.frequency.unwrap() - 1000.0).abs() < 10.0);
+        // A ramp that is a little bent, as a capacitor fills, is one still.
+        let bent: Vec<f32> = (0..1000).map(|index| 5.0 * (1.0 - (-f64::from(index % 200) / 150.0).exp()) as f32).collect();
+        assert_eq!(analyze(&bent, dt).kind, SignalKind::Sawtooth);
     }
 
     /// A sine with few samples to a period is still a sine. From the first crossing to

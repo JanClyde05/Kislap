@@ -690,6 +690,9 @@ impl App {
     /// rise with it and are hidden behind what stands in front.
     fn build_lights(&mut self) {
         let mut lit: Vec<(usize, Mat4, Vec<[f32; 4]>, f32, Material)> = Vec::new();
+        // What stands on the shaft of each motor: where the shaft is, which way it
+        // points, whether it is a wheel, how far round it is, and its turns a second.
+        let mut turning: Vec<(usize, Mat4, Vec3, Vec3, bool, f32, f32)> = Vec::new();
         for (index, slot) in self.view3d.slots.iter().enumerate() {
             if index >= MAX_PARTS {
                 break;
@@ -775,10 +778,46 @@ impl App {
                     let material = Material::linear([r, g, b], 0.3).emissive(2.6);
                     lit.push((index, parts::placement(part), runs, parts::OLED_FACE, material));
                 }
+                PartKind::Unit { ref number, .. } => {
+                    let def = crate::units::def(number);
+                    let (Some((at, axis, wheel)), crate::units::Model::Motor { rpm, .. }) = (units::shaft(def), def.model) else {
+                        continue;
+                    };
+                    let shown = self.states.get(&slot.id).filter(|_| !part.burnt).map_or([0.0; 8], |state| state.live.unit);
+                    let turns = shown[crate::units::MOTOR_NOW].abs() * rpm as f32 / 60.0;
+                    turning.push((index, parts::placement(part), at, axis, wheel, shown[crate::units::MOTOR_ANGLE], turns));
+                }
                 _ => {}
             }
         }
         let traces = &mut self.view3d.traces;
+        for (index, placement, at, axis, wheel, angle, turns) in turning {
+            traces.set_part(index + 1);
+            // Its own coordinates: the shaft is its Z, and it turns clockwise for whoever
+            // looks at the end of the shaft.
+            let own = Mat4::from_translation(at) * Mat4::from_quat(glam::Quat::from_rotation_arc(Vec3::Z, axis)) * Mat4::from_rotation_z(-angle);
+            traces.set_transform(placement * own);
+            let white = Material::new([234, 236, 238], 0.5);
+            let red = Material::new([226, 62, 52], 0.5);
+            let seen = turns < crate::unitsym::TOO_FAST_TO_SEE;
+            if wheel {
+                // A wheel with a tyre, and one spoke painted so that its turning shows.
+                traces.cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 0.34), 0.62, 22, &Material::new([32, 33, 37], 0.8), true, true);
+                traces.cylinder(Vec3::new(0.0, 0.0, 0.34), Vec3::new(0.0, 0.0, 0.36), 0.42, 18, &Material::new([236, 190, 40], 0.5), false, true);
+                if seen {
+                    traces.cuboid(Vec3::new(0.21, 0.0, 0.37), Vec3::new(0.19, 0.055, 0.012), &white);
+                }
+            } else if seen {
+                // Two blades, one with a red tip.
+                traces.cuboid(Vec3::ZERO, Vec3::new(0.56, 0.075, 0.03), &white);
+                traces.cuboid(Vec3::new(0.46, 0.0, 0.0), Vec3::new(0.1, 0.077, 0.032), &red);
+                traces.cylinder(Vec3::new(0.0, 0.0, -0.05), Vec3::new(0.0, 0.0, 0.06), 0.12, 10, &white, true, true);
+            } else {
+                // Too fast to see: what blades look like then.
+                traces.cylinder(Vec3::new(0.0, 0.0, -0.01), Vec3::new(0.0, 0.0, 0.01), 0.56, 22, &Material::new([150, 152, 158], 0.7), true, true);
+                traces.cylinder(Vec3::new(0.0, 0.0, -0.05), Vec3::new(0.0, 0.0, 0.06), 0.12, 10, &white, true, true);
+            }
+        }
         for (index, placement, areas, height, material) in lit {
             traces.set_part(index + 1);
             traces.set_transform(placement);

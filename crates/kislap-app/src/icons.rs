@@ -53,6 +53,8 @@ pub enum Icon {
     Chart,
     Home,
     Lock,
+    Cursors,
+    Sweep,
 }
 
 /// Draws an icon inside `rect`.
@@ -321,6 +323,19 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             fill(&[(9.0, 0.0), (2.0, -2.0), (0.0, 0.0), (2.0, 2.0)]);
         }
         Icon::Check => line(&[(-6.5, 0.5), (-2.0, 5.0), (7.0, -5.0)]),
+        Icon::Cursors => {
+            // Two lines across a screen, and the span between them.
+            line(&[(-6.0, -8.0), (-6.0, 8.0)]);
+            line(&[(6.0, -8.0), (6.0, 8.0)]);
+            line(&[(-3.2, 0.0), (3.2, 0.0)]);
+            line(&[(-1.4, -2.2), (-3.4, 0.0), (-1.4, 2.2)]);
+            line(&[(1.4, -2.2), (3.4, 0.0), (1.4, 2.2)]);
+        }
+        Icon::Sweep => {
+            // What a filter lets through, frequency by frequency: flat, then falling.
+            line(&[(-8.5, -4.0), (-1.5, -4.0), (1.5, -2.6), (8.0, 7.0)]);
+            line(&[(-8.5, 8.5), (8.5, 8.5)]);
+        }
         Icon::Link => {
             // An arrow leaving a box: this opens somewhere else.
             line(&[(-1.0, -6.5), (-6.5, -6.5), (-6.5, 6.5), (6.5, 6.5), (6.5, 1.0)]);

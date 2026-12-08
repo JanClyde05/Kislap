@@ -37,7 +37,8 @@ struct Told(f64);
 impl Told {
     /// As it was told before.
     fn of(share: f32) -> Self {
-        Told((100.0 * f64::from(share)).round().max(0.0))
+        let percent = (100.0 * f64::from(share)).round();
+        Told(if percent.is_finite() { percent } else { 0.0 })
     }
 
     fn hears(&mut self, share: f64) {
@@ -208,6 +209,115 @@ pub enum Unit {
     Latch(Latch),
     Lamp(Lamp),
     Motion(Box<MotionUnit>),
+    Motor(Motor),
+}
+
+/// A motor with brushes. The solver has its winding and its shaft (`units::build`); what
+/// is looked after here is what the solver cannot know: that dry friction pushes against
+/// whichever way the shaft turns and holds it when it rests, that a load does the same,
+/// and that a hand can hold it.
+pub struct Motor {
+    /// The solver's nodes of its minus pin and of its shaft.
+    minus: usize,
+    shaft: usize,
+    winding: usize,
+    takes: usize,
+    hold: usize,
+    spec: units::MotorSpec,
+    /// How many radians a second the shaft that comes out does with nothing on it.
+    free_speed: f64,
+    /// The load on its shaft as a share of what stalls it, and whether a hand holds it.
+    load: f64,
+    held: bool,
+    /// Which way it turns, 1 or -1: nothing while it rests.
+    way: Option<f64>,
+    /// What the source of its friction and its load is set to, A.
+    set: f64,
+    /// Where the shaft that comes out is, in radians, and when it was last looked at.
+    angle: f64,
+    last: f64,
+    /// Its speed as a share of its free speed: now, over a few turns, and as it is told.
+    now: f64,
+    mean: f64,
+    told: Told,
+}
+
+impl Motor {
+    /// It rests: friction, or a hand, holds its shaft.
+    fn rest(&mut self, sim: &mut Simulator) {
+        let _ = sim.update_device(
+            self.hold,
+            DeviceKind::Switch {
+                closed: true,
+                on_ohms: self.spec.held_ohms,
+                off_ohms: 1e9,
+            },
+        );
+        self.take(sim, 0.0);
+        self.way = None;
+    }
+
+    /// It turns this way: the shaft is free, and what rubs and what is on it take theirs.
+    fn turn(&mut self, sim: &mut Simulator, way: f64) {
+        let _ = sim.update_device(
+            self.hold,
+            DeviceKind::Switch {
+                closed: false,
+                on_ohms: self.spec.held_ohms,
+                off_ohms: 1e9,
+            },
+        );
+        self.take(sim, way * self.needs());
+        self.way = Some(way);
+    }
+
+    fn take(&mut self, sim: &mut Simulator, amps: f64) {
+        if amps != self.set {
+            let _ = sim.update_device(self.takes, DeviceKind::CurrentSource { wave: Waveform::Dc(amps) });
+            self.set = amps;
+        }
+    }
+
+    /// The current that does no more than hold against its dry friction and its load, A.
+    fn needs(&self) -> f64 {
+        self.spec.rub + self.load * self.spec.most
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let now = sim.time();
+        let passed = (now - self.last).max(0.0);
+        self.last = now;
+        let generated = sim.node_voltage(self.shaft) - sim.node_voltage(self.minus);
+        let through = sim.pin_current(self.winding, 0);
+        let needs = self.needs();
+        match self.way {
+            Some(_) if self.held => self.rest(sim),
+            // It breaks loose when the torque is a fifth more than what holds it: what
+            // rubs holds harder at rest than it drags in motion.
+            None if !self.held && through.abs() > 1.2 * needs => self.turn(sim, through.signum()),
+            Some(way) if generated * way <= 0.0 => {
+                // It has come to rest. Pushed on the same way it goes on; pushed hard
+                // enough the other way it turns round; otherwise it stays where it is.
+                if through * way > needs {
+                    self.take(sim, way * needs);
+                } else if through * way < -1.2 * needs {
+                    self.turn(sim, -way);
+                } else {
+                    self.rest(sim);
+                }
+            }
+            // A hand on the slider: more or less on its shaft.
+            Some(way) => self.take(sim, way * needs),
+            None => {}
+        }
+        self.now = if self.way.is_some() { generated / self.spec.free } else { 0.0 };
+        self.angle = (self.angle + self.now * self.free_speed * passed).rem_euclid(std::f64::consts::TAU);
+        // What is told of its speed is what it is over a few turns: driven in pulses it
+        // is a little faster and a little slower many times a second.
+        self.mean += (self.now - self.mean) * (1.0 - (-passed / MEAN_OVER).exp());
+        self.told.hears(self.mean);
+        None
+    }
 }
 
 /// A motion sensor on its board: the chip, as `kislap-esp` has it, and where it is in the
@@ -226,6 +336,13 @@ pub struct MotionUnit {
     powered: bool,
     /// The changes of its interrupt pin that are still to come, each with its time.
     edges: std::collections::VecDeque<(f64, bool)>,
+}
+
+/// What is on the shaft of a motor, from what is set on the part: the load as a share of
+/// what stalls it, and whether a hand holds it.
+pub fn motor_set(set: &[f64]) -> (f64, bool) {
+    let at = |index: usize| set.get(index).copied().filter(|value| value.is_finite()).unwrap_or(0.0);
+    (at(units::MOTOR_SET_LOAD).clamp(0.0, 1.0), at(units::MOTOR_SET_HELD) > 0.5)
 }
 
 /// How a motion sensor is held and moved, from what is set on the part: turned about X and
@@ -542,14 +659,56 @@ impl Unit {
                     edges: std::collections::VecDeque::new(),
                 }))
             }
+            Model::Motor { rpm, .. } => {
+                let (Some(winding), Some(spin), Some(takes), Some(hold), Some(&shaft)) = (
+                    device(units::MOTOR_WINDING),
+                    device(units::MOTOR_SPIN),
+                    device(units::MOTOR_TAKES),
+                    device(units::MOTOR_HOLD),
+                    setup.inner.first(),
+                ) else {
+                    return Unit::Still;
+                };
+                let spec = setup.def.motor();
+                let (load, held) = motor_set(&setup.set);
+                let mut motor = Motor {
+                    minus: node(1),
+                    shaft,
+                    winding,
+                    takes,
+                    hold,
+                    spec,
+                    free_speed: rpm * std::f64::consts::TAU / 60.0,
+                    load,
+                    held,
+                    way: None,
+                    set: 0.0,
+                    angle: f64::from(was[units::MOTOR_ANGLE]).rem_euclid(std::f64::consts::TAU),
+                    last: sim.time(),
+                    now: 0.0,
+                    mean: f64::from(was[units::MOTOR_SPEED]),
+                    told: Told::of(was[units::MOTOR_SPEED]),
+                };
+                // It goes on turning as it turned in the circuit before this one.
+                let turned = f64::from(was[units::MOTOR_NOW]);
+                if turned.is_finite() && turned.abs() > 1e-3 && !held {
+                    sim.set_state(spin, turned * spec.free);
+                    motor.now = turned;
+                    motor.turn(sim, turned.signum());
+                }
+                Unit::Motor(motor)
+            }
             _ => Unit::Still,
         }
     }
 
     /// Gives it what has been set on the part anew, without starting the circuit again.
     pub fn set(&mut self, set: &[f64]) {
-        if let Unit::Motion(unit) = self {
-            unit.sensor.set_motion(motion_of(set));
+        match self {
+            Unit::Motion(unit) => unit.sensor.set_motion(motion_of(set)),
+            // What it then does about it, it does when it is next looked at.
+            Unit::Motor(motor) => (motor.load, motor.held) = motor_set(set),
+            _ => {}
         }
     }
 
@@ -572,6 +731,7 @@ impl Unit {
                 None
             }
             Unit::Motion(unit) => unit.watch(sim),
+            Unit::Motor(motor) => motor.watch(sim),
         }
     }
 
@@ -615,6 +775,14 @@ impl Unit {
                 shown[5] = unit.sensor.sample_rate() as f32;
                 shown[6] = unit.sensor.waiting() as f32 / 1024.0;
                 shown[7] = f32::from(u8::from(unit.sensor.interrupts()));
+            }
+            Unit::Motor(motor) => {
+                shown[units::MOTOR_SPEED] = motor.told.share();
+                shown[units::MOTOR_HELD] = f32::from(u8::from(motor.held));
+                shown[units::MOTOR_STILL] = f32::from(u8::from(motor.way.is_none()));
+                shown[units::MOTOR_ANGLE] = motor.angle as f32;
+                shown[units::MOTOR_NOW] = motor.now as f32;
+                shown[units::MOTOR_LOAD] = motor.load as f32;
             }
         }
         shown

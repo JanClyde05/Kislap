@@ -15,7 +15,7 @@
 
 use crate::doc::{pin, PinDef, Thermal};
 use kislap_sim::{
-    format_si, BjtModel, Circuit, DeviceKind, DiodeModel, MosModel, OpAmpModel, OptoModel, RegModel, Waveform,
+    format_reading, format_si, BjtModel, Circuit, DeviceKind, DiodeModel, MosModel, OpAmpModel, OptoModel, RegModel, Waveform,
 };
 
 /// What sort of part a unit is.
@@ -37,6 +37,8 @@ pub enum Family {
     Fuse,
     /// A small board with a sensor on it and what the sensor needs around it.
     Module,
+    /// A small motor with brushes, with or without a gearbox.
+    Motor,
 }
 
 /// What a part number does, with its numbers.
@@ -98,6 +100,46 @@ pub enum Model {
     /// sketch reads it over two wires. `small` is the board with six pads, without the
     /// two for a second sensor behind it.
     Motion { small: bool },
+    /// A motor with brushes, by the figures it is sold with. On `volts`, with nothing on
+    /// it, the shaft that comes out turns `rpm` times a minute and the motor takes `idle`
+    /// amperes; held still it takes `stall` and pushes with `torque` newton metres.
+    /// `ratio` is its gearbox: so many turns of the motor inside to one of the shaft, and 1
+    /// where there is none.
+    Motor {
+        volts: f64,
+        rpm: f64,
+        idle: f64,
+        stall: f64,
+        torque: f64,
+        ratio: f64,
+    },
+}
+
+/// A motor as the solver has it, worked out from the figures it is sold with
+/// ([`UnitDef::motor`]). The shaft of the motor inside is a capacitor: what is across it
+/// is what the motor generates as it turns, and the charge in it is its momentum.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MotorSpec {
+    /// The resistance and the inductance of its winding.
+    pub ohms: f64,
+    pub henries: f64,
+    /// What it generates on its voltage with nothing on its shaft, V: its voltage less
+    /// what its idle current loses in the winding.
+    pub free: f64,
+    /// Volts for each radian a second of the motor inside, which is also newton metres
+    /// for each ampere.
+    pub constant: f64,
+    /// Its inertia as a capacitor, and its smooth friction as a resistor across that.
+    pub farads: f64,
+    pub drag_ohms: f64,
+    /// The current that does no more than overcome its dry friction, A.
+    pub rub: f64,
+    /// The current, beyond that, of the load that just stalls it on its voltage, A.
+    pub most: f64,
+    /// How much of the torque of the motor inside reaches the shaft that comes out.
+    pub passes: f64,
+    /// What a hand that holds the shaft is to the solver, Ω.
+    pub held_ohms: f64,
 }
 
 /// The case a unit comes in: what stands on the board.
@@ -127,6 +169,12 @@ pub enum Pack {
     Glass,
     /// A small board that stands on a row of pins.
     Breakout,
+    /// A motor by itself: a steel can with two tabs to solder to.
+    Can,
+    /// The yellow gearbox of robot cars, the motor at one end and a shaft out of both sides.
+    Gearbox,
+    /// A small motor with a gearbox of brass plates on its nose.
+    MicroGear,
 }
 
 /// One part number.
@@ -136,6 +184,17 @@ pub struct UnitDef {
     pub model: Model,
     pub pack: Pack,
     pub about: &'static str,
+}
+
+const fn motor(volts: f64, rpm: f64, idle: f64, stall: f64, torque: f64, ratio: f64) -> Model {
+    Model::Motor {
+        volts,
+        rpm,
+        idle,
+        stall,
+        torque,
+        ratio,
+    }
 }
 
 const fn fixed(volts: f64, dropout: f64, limit: f64, own: f64, most: f64) -> Model {
@@ -391,6 +450,45 @@ pub static UNITS: &[UnitDef] = &[
         Pack::Breakout,
         "The same sensor on a board of 15 by 12 mm with six pads: V, G, S (clock), D (data), I (interrupt) and A (address).",
     ),
+    // ---- Motors with brushes. The figures are those of Mabuchi's FA-130RA-18100, of the
+    // yellow TT motor as its makers list it, and of Pololu's micro metal gearmotor (6 V,
+    // high power), whose motor is the N20.
+    unit(
+        "130",
+        motor(3.0, 12_300.0, 0.15, 2.1, 3.53e-3, 1.0),
+        Pack::Can,
+        "The small motor of toys and fans, for 1.5 to 3 V: fast and weak, 12 300 turns a minute with nothing on its shaft.",
+    ),
+    unit(
+        "TT 1:48",
+        motor(6.0, 200.0, 0.16, 1.5, 0.078, 48.0),
+        Pack::Gearbox,
+        "The yellow gear motor of robot cars, its shaft out of both sides for a wheel: 200 turns a minute on 6 V, and it runs from 3 V.",
+    ),
+    unit(
+        "TT 1:120",
+        motor(6.0, 80.0, 0.16, 1.5, 0.18, 120.0),
+        Pack::Gearbox,
+        "The same motor with more gears: 80 turns a minute on 6 V, and more than twice the push.",
+    ),
+    unit(
+        "N20 1:30",
+        motor(6.0, 1000.0, 0.1, 1.6, 0.056, 30.0),
+        Pack::MicroGear,
+        "A motor the size of a finger joint with a gearbox of metal on its nose: 1000 turns a minute on 6 V.",
+    ),
+    unit(
+        "N20 1:100",
+        motor(6.0, 310.0, 0.1, 1.6, 0.167, 100.0),
+        Pack::MicroGear,
+        "The usual one for a small robot: 310 turns a minute on 6 V, and 1.7 kg at a centimetre from its shaft before it stalls.",
+    ),
+    unit(
+        "N20 1:298",
+        motor(6.0, 100.0, 0.1, 1.6, 0.4, 298.0),
+        Pack::MicroGear,
+        "Slow and strong: 100 turns a minute on 6 V. Its gears give way before its motor does: it is not to be stalled.",
+    ),
 ];
 
 /// What stands for a number that this version does not know: a part of a later one.
@@ -437,6 +535,8 @@ static PINS_PPAIR: [PinDef; 3] = [pin(1, 2, "collector"), pin(-2, 0, "base"), pi
 static PINS_SCR: [PinDef; 3] = [pin(-2, 0, "anode"), pin(2, 0, "cathode"), pin(1, 2, "gate")];
 static PINS_TRIAC: [PinDef; 3] = [pin(-2, 0, "MT2"), pin(2, 0, "MT1"), pin(1, 2, "gate")];
 static PINS_TWO: [PinDef; 2] = [pin(-2, 0, "A"), pin(2, 0, "B")];
+/// A motor turns forwards, clockwise as one looks at its shaft, with its plus above its minus.
+static PINS_MOTOR: [PinDef; 2] = [pin(-2, 0, "+"), pin(2, 0, "-")];
 static PINS_OPTO: [PinDef; 4] = [pin(-3, -1, "anode"), pin(-3, 1, "cathode"), pin(3, -1, "collector"), pin(3, 1, "emitter")];
 /// The pins of a GY-521 in the order they stand on it, each where a schematic has it: the
 /// supply above, ground below, the bus on the left, what it tells and is told on the right.
@@ -518,6 +618,34 @@ pub const LATCH_QUICK: usize = 3;
 pub const LAMP_LIGHT: usize = 3;
 pub const LAMP_POWER: usize = 4;
 pub const LAMP_OHMS: usize = 5;
+/// Of a motor: how fast its shaft turns, as a share of what it does on its voltage with
+/// nothing on it, below nought when it turns backwards, as it is told (in whole per cent,
+/// over a few turns); whether a hand holds it; whether it stands still; where its shaft
+/// is, in radians; its speed in this moment; and how much of what stalls it is on its shaft.
+pub const MOTOR_SPEED: usize = 0;
+pub const MOTOR_HELD: usize = 1;
+pub const MOTOR_STILL: usize = 2;
+pub const MOTOR_ANGLE: usize = 3;
+pub const MOTOR_NOW: usize = 4;
+pub const MOTOR_LOAD: usize = 5;
+/// The devices of a motor, in the order [`build`] makes them: its winding, its inertia,
+/// its smooth friction, what its dry friction and its load take, the hand on its shaft,
+/// and last the iron of its armature.
+pub const MOTOR_WINDING: usize = 0;
+pub const MOTOR_SPIN: usize = 1;
+pub const MOTOR_TAKES: usize = 3;
+pub const MOTOR_HOLD: usize = 4;
+/// How many times the resistance of the wire the iron of a motor's armature is to what
+/// changes too fast to pass through the winding as through a coil: the iron takes it up
+/// as a resistance does. Without it the winding and the few picofarads of whatever
+/// switches it ring three hundred thousand times a second for a hundred rounds after
+/// every pulse, which no motor does: its iron stops that within a round. Four hundred
+/// times is what stops it without a swing either way, for a winding of four ohms.
+const IRON: f64 = 400.0;
+/// What is set on a motor: the load on its shaft as a share of what stalls it, and
+/// whether a hand holds it (1) or not (0).
+pub const MOTOR_SET_LOAD: usize = 0;
+pub const MOTOR_SET_HELD: usize = 1;
 
 impl UnitDef {
     pub fn family(&self) -> Family {
@@ -537,6 +665,7 @@ impl UnitDef {
             Model::Lamp { .. } => Family::Lamp,
             Model::Fuse { .. } => Family::Fuse,
             Model::Motion { .. } => Family::Module,
+            Model::Motor { .. } => Family::Motor,
         }
     }
 
@@ -561,6 +690,7 @@ impl UnitDef {
             Model::Opto { .. } => &PINS_OPTO,
             Model::Motion { small: true } => &PINS_MOTION_SMALL,
             Model::Motion { .. } => &PINS_MOTION,
+            Model::Motor { .. } => &PINS_MOTOR,
         }
     }
 
@@ -587,6 +717,8 @@ impl UnitDef {
             Model::Lamp { .. } => "Lamp",
             Model::Fuse { .. } => "Fuse",
             Model::Motion { .. } => "Motion sensor",
+            Model::Motor { ratio, .. } if ratio > 1.0 => "Gear motor",
+            Model::Motor { .. } => "DC motor",
         }
     }
 
@@ -611,6 +743,8 @@ impl UnitDef {
             Model::Lamp { .. } => "A filament that glows. Cold, it has a tenth of the resistance it has hot.",
             Model::Fuse { .. } => "A thin wire that melts when too much current passes, before something dearer does.",
             Model::Motion { .. } => "Feels which way is down and how it is shaken and turned: an accelerometer and a gyroscope in one chip, the MPU-6050. A board reads it over two wires.",
+            Model::Motor { ratio, .. } if ratio > 1.0 => "A motor with gears on its nose: they trade speed for push. More voltage turns it faster, the voltage the other way round turns it backwards, and held still it takes many times what it takes running.",
+            Model::Motor { .. } => "Turns when current passes through it: faster with more voltage, and backwards with the voltage the other way round. Held still it takes many times what it takes running.",
         }
     }
 
@@ -625,6 +759,7 @@ impl UnitDef {
             Family::Diac => "D",
             Family::Lamp => "LA",
             Family::Fuse => "F",
+            Family::Motor => "M",
         }
     }
 
@@ -662,6 +797,7 @@ impl UnitDef {
             Family::Lamp => [-1.0, -1.0, 1.0, 1.0],
             Family::Fuse => [-1.2, -0.5, 1.2, 0.5],
             Family::Module => [-3.0, -3.0, 3.0, 3.0],
+            Family::Motor => [-1.1, -1.1, 1.1, 1.1],
         }
     }
 
@@ -678,6 +814,10 @@ impl UnitDef {
             Pack::Square => 12.0,
             Pack::Block => 60.0,
             Pack::Core | Pack::Bulb | Pack::Glass | Pack::Breakout => 100.0,
+            // A can of steel the size of a thumb gives off about a watt for every thirty
+            // kelvins; the small one about half of that.
+            Pack::Can | Pack::Gearbox => 30.0,
+            Pack::MicroGear => 55.0,
         };
         let spec = |kelvin_per_watt: f64, rated_c: f64, fail_c: f64| {
             Some(Thermal {
@@ -702,6 +842,53 @@ impl UnitDef {
             // A lamp is meant to be hot, and a fuse to melt: each ends in its own way.
             Model::Lamp { .. } | Model::Fuse { .. } => None,
             Model::Motion { .. } => spec(120.0, 85.0, 150.0),
+            // The lacquer of its winding gives way: a motor that is held still for long.
+            Model::Motor { .. } => spec(pack, 80.0, 150.0),
+        }
+    }
+
+    /// A motor as the solver has it, from the figures it is sold with.
+    pub fn motor(&self) -> MotorSpec {
+        let Model::Motor { volts, rpm, idle, stall, torque, ratio } = self.model else {
+            return MotorSpec {
+                ohms: 1.0,
+                henries: 1e-3,
+                free: 1.0,
+                constant: 1e-3,
+                farads: 1e-2,
+                drag_ohms: 10.0,
+                rub: 0.01,
+                most: 1.0,
+                passes: 1.0,
+                held_ohms: 0.01,
+            };
+        };
+        // Held still, only its winding is in the way of the current.
+        let ohms = volts / stall;
+        // With nothing on its shaft it generates all of its voltage but what its idle
+        // current loses in the winding, at the speed the motor inside then has.
+        let free = volts - idle * ohms;
+        let constant = free / (rpm * ratio * std::f64::consts::TAU / 60.0);
+        // What it takes with nothing on its shaft is friction: most of it the brushes
+        // and the bearings, which rub as hard at any speed, and the rest what grows
+        // with the speed.
+        let rub = 0.6 * idle;
+        let drag_ohms = free / (0.4 * idle);
+        // From a standstill it is at two thirds of its speed within about two hundredths
+        // of a second, three with gears to turn: that is its inertia.
+        let reaches = if ratio > 1.0 { 0.03 } else { 0.02 };
+        MotorSpec {
+            ohms,
+            // A winding takes about four ten-thousandths of a second to let a current in.
+            henries: 4e-4 * ohms,
+            free,
+            constant,
+            farads: reaches / ohms,
+            drag_ohms,
+            rub,
+            most: stall - rub,
+            passes: (torque / (constant * (stall - rub) * ratio)).min(1.0),
+            held_ohms: 1e-3 * ohms,
         }
     }
 
@@ -774,7 +961,7 @@ impl UnitDef {
             Model::Comparator { .. } => &[&[0, 1, 2, 3, 4]],
             Model::Bridge { .. } => &[&[0, 1, 2, 3]],
             Model::Regulator { .. } | Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => &[&[0, 1, 2]],
-            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } => &[&[0, 1]],
+            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } | Model::Motor { .. } => &[&[0, 1]],
             Model::Motion { small: true } => &[&[0, 1, 2, 3, 4, 5]],
             Model::Motion { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
         }
@@ -931,6 +1118,31 @@ impl UnitDef {
                 ("INT", "a pulse of 50 µs".to_owned(), "It goes high for a moment each time a sample is ready, when a sketch asks for that."),
                 ("Clock", "within 1 %".to_owned(), "Its own, not the board's: two of them never sample at quite the same rate."),
             ],
+            Model::Motor { volts, rpm, idle, stall, torque, ratio } => {
+                let spec = self.motor();
+                // As its makers say it: grams or kilograms at a centimetre from the shaft.
+                let weight = torque / 9.806_65e-2;
+                let pushes = if weight < 0.1 {
+                    format!("{} ({:.0} g·cm)", format_si(torque, "N·m"), 1000.0 * weight)
+                } else {
+                    format!("{} ({weight:.1} kg·cm)", format_si(torque, "N·m"))
+                };
+                let mut facts = vec![
+                    ("Made for", v(volts), "The voltage its figures are given at. It turns on less, more slowly, and wears out sooner on more."),
+                    ("Free", format!("{rpm:.0} rpm, {}", a(idle)), "How fast its shaft turns on that voltage with nothing to turn, and what it takes for that: only its own friction."),
+                    ("Held still", a(stall), "What it takes when its shaft cannot turn: its voltage over the resistance of its winding, with nothing else in the way. All of it becomes heat."),
+                    ("Pushes with", pushes, "Its torque when it is held still, which is the most it has: a force at a distance from the shaft. At half its free speed it has half of this."),
+                    ("Winding", format_si(spec.ohms, "Ω"), "The resistance of its wire: its voltage over what it takes held still. A meter reads a little more, through the brushes."),
+                ];
+                if ratio > 1.0 {
+                    facts.push((
+                        "Gears",
+                        format!("1 : {ratio:.0}"),
+                        "So many turns of the motor inside for one of the shaft that comes out: that much slower, and that much stronger, less what the gears lose.",
+                    ));
+                }
+                facts
+            }
         }
     }
 }
@@ -1349,6 +1561,38 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
                 r.resistor(10e6, Pin(5), rail);
             }
         }
+        Model::Motor { .. } => {
+            // Its winding, and behind it the shaft of the motor inside, as a capacitor:
+            // what is across that is what the motor generates as it turns, and the charge
+            // in it is its momentum. A current into it is a torque that speeds it up; a
+            // resistor across it is friction that grows with the speed. The source beside
+            // them takes what dry friction and the load on the shaft take, and the switch
+            // is whatever keeps the shaft from turning: its own friction while it rests,
+            // or a hand. `unitlive.rs` sets the last two.
+            let spec = def.motor();
+            let shaft = r.inner();
+            // The wire of the winding and the iron it is wound on, side by side, are its
+            // resistance: see `IRON`.
+            r.add(
+                DeviceKind::Inductor {
+                    henries: spec.henries,
+                    series_ohms: spec.ohms * IRON / (IRON - 1.0),
+                },
+                &[Pin(0), shaft],
+            );
+            r.add(DeviceKind::Capacitor { farads: spec.farads }, &[shaft, Pin(1)]);
+            r.resistor(spec.drag_ohms, shaft, Pin(1));
+            r.add(DeviceKind::CurrentSource { wave: Waveform::Dc(0.0) }, &[shaft, Pin(1)]);
+            r.add(
+                DeviceKind::Switch {
+                    closed: true,
+                    on_ohms: spec.held_ohms,
+                    off_ohms: 1e9,
+                },
+                &[shaft, Pin(1)],
+            );
+            r.resistor(spec.ohms * IRON, Pin(0), shaft);
+        }
     }
     r.built
 }
@@ -1384,8 +1628,12 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
     const FLOWS: f64 = 1e-6;
     let volts = |pin: usize| f64::from(live.volts[pin]);
     let amps = |pin: usize| f64::from(live.amps[pin]);
-    let v = |value: f64| format_si(value, "V");
-    let a = |value: f64| format_si(value, "A");
+    // What is read off the part is written as a reading, with all its digits whatever
+    // they are; what it is made for, as it is written on the part.
+    let v = |value: f64| format_reading(value, "V");
+    let a = |value: f64| format_reading(value, "A");
+    let made_v = |value: f64| format_si(value, "V");
+    let made_a = |value: f64| format_si(value, "A");
     match def.model {
         Model::Regulator { volts: rated, dropout, limit, own, negative, adjustable, enable, .. } => {
             let sign = if negative { -1.0 } else { 1.0 };
@@ -1407,7 +1655,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 ));
             }
             // What it takes away from what it passes, and what it draws for itself.
-            let heat = format_si((input - output).max(0.0) * passes.max(0.0) + input.max(0.0) * own, "W");
+            let heat = format_reading((input - output).max(0.0) * passes.max(0.0) + input.max(0.0) * own, "W");
             if (output - rated).abs() <= 0.03 * rated {
                 let what = if adjustable {
                     format!("Holding {} between OUT and ADJ, as it should, and passing {}.", v(sign * output), a(passes))
@@ -1424,7 +1672,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 return wrong(format!(
                     "Its output is at {}, beyond the {} it holds: something else is driving that point.",
                     v(sign * output),
-                    v(sign * rated)
+                    made_v(sign * rated)
                 ));
             }
             if passes >= 0.93 * limit {
@@ -1438,8 +1686,8 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 return wrong(format!(
                     "Out of regulation: {} at its input is too little. It needs {} more than it gives, so {} or more. Until then its output follows its input: {}.",
                     v(sign * input),
-                    v(dropout),
-                    v(sign * (rated + dropout)),
+                    made_v(dropout),
+                    made_v(sign * (rated + dropout)),
                     v(sign * output)
                 ));
             }
@@ -1453,7 +1701,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 } else if supply < 0.3 {
                     rests("No supply: join VCC to the plus and GND to the minus.")
                 } else {
-                    wrong(format!("Only {} of supply: it needs {} or more.", v(supply), v(least)))
+                    wrong(format!("Only {} of supply: it needs {} or more.", v(supply), made_v(least)))
                 };
             }
             if volts(TIMER_RESET) - volts(TIMER_GND) < 0.7 {
@@ -1483,7 +1731,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 return if supply < 0.3 {
                     rests("No supply: join V+ to the plus and V- to the minus or to ground.")
                 } else {
-                    wrong(format!("Only {} of supply: it needs {} or more.", v(supply), v(least)))
+                    wrong(format!("Only {} of supply: it needs {} or more.", v(supply), made_v(least)))
                 };
             }
             let (plus, minus, out) = (volts(0), volts(1), volts(2) - volts(4));
@@ -1530,7 +1778,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 wrong(format!(
                     "Not pulled in: {} across its coil is too little. It pulls in from {}.",
                     v(across),
-                    v(0.75 * rated)
+                    made_v(0.75 * rated)
                 ))
             } else {
                 rests(format!("At rest: no current in its coil, and COM is joined to NC.{passes}"))
@@ -1541,10 +1789,10 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 if live.stressed {
                     wrong(format!(
                         "Overloaded: {} is being lost in its wire, and it is getting hot. More is being drawn than it is made for.",
-                        format_si(f64::from(live.watts), "W")
+                        format_reading(f64::from(live.watts), "W")
                     ))
                 } else {
-                    works(format!("Working: {} is lost as heat in the wire of its windings.", format_si(f64::from(live.watts), "W")))
+                    works(format!("Working: {} is lost as heat in the wire of its windings.", format_reading(f64::from(live.watts), "W")))
                 }
             } else {
                 rests("Nothing drives its first winding. It passes alternating voltage only: a battery shows on the other side for a moment, and no longer.")
@@ -1559,10 +1807,10 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 wrong(format!(
                     "Its gate is {} the wrong side of its source, and the gate conducts: a JFET is worked with its gate held back, between nothing and {}.",
                     v(gate),
-                    v(-sign * pinch)
+                    made_v(-sign * pinch)
                 ))
             } else if gate <= -pinch {
-                rests(format!("Pinched off: with {} from gate to source it passes nothing. It shuts at {}.", v(sign * gate), v(-sign * pinch)))
+                rests(format!("Pinched off: with {} from gate to source it passes nothing. It shuts at {}.", v(sign * gate), made_v(-sign * pinch)))
             } else if drain > FLOWS {
                 if span < gate + pinch {
                     works(format!("On, and behaving as a resistor: {} with only {} across it.", a(drain), v(span)))
@@ -1593,13 +1841,13 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             let (across, through) = (volts(0) - volts(1), amps(0));
             if live.unit[LATCH_QUICK] > 0.5 {
                 let share = (100.0 * f64::from(live.unit[LATCH_SHARE])).max(1.0);
-                works(format!("On {share:.0} % of the time: it is fired in every wave, and lets go when its current falls below {}.", a(hold)))
+                works(format!("On {share:.0} % of the time: it is fired in every wave, and lets go when its current falls below {}.", made_a(hold)))
             } else if live.glow > 0.5 {
-                works(format!("On: {} passes. It stays on, whatever its gate does, until that falls below {}.", a(through), a(hold)))
+                works(format!("On: {} passes. It stays on, whatever its gate does, until that falls below {}.", a(through), made_a(hold)))
             } else if across < -0.5 {
                 rests("Blocking: the voltage across it is the wrong way round for it.")
             } else if across > 0.8 {
-                rests(format!("Off, and holding back {}: it waits for {} into its gate.", v(across), a(gate)))
+                rests(format!("Off, and holding back {}: it waits for {} into its gate.", v(across), made_a(gate)))
             } else {
                 rests("No voltage across it.")
             }
@@ -1612,7 +1860,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 let share = if fired { f64::from(live.unit[LATCH_SHARE]) } else { f64::from(live.glow).min(1.0) };
                 works(format!("Conducting {:.0} % of the time: each half wave it is on from its trigger until the current is next nothing.", (100.0 * share).max(1.0)))
             } else if live.watts > 1e-5 || (volts(0) - volts(1)).abs() > 0.8 {
-                rests(format!("Off: it waits for {} at its gate, either way round.", a(gate)))
+                rests(format!("Off: it waits for {} at its gate, either way round.", made_a(gate)))
             } else {
                 rests("No voltage across it.")
             }
@@ -1623,7 +1871,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             if live.unit[LATCH_ROUND] > 0.0 || live.glow > 0.03 {
                 works("Breaking over: each time the voltage across it reaches its own it conducts for a moment.")
             } else {
-                rests(format!("Blocking {}: it breaks over at {}.", v((volts(0) - volts(1)).abs()), v(breaks)))
+                rests(format!("Blocking {}: it breaks over at {}.", v((volts(0) - volts(1)).abs()), made_v(breaks)))
             }
         }
         Model::Opto { .. } => {
@@ -1648,11 +1896,11 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             // followed.
             let (light, share) = (f64::from(live.unit[LAMP_LIGHT]), f64::from(live.unit[LAMP_POWER]));
             if share > 1.3 {
-                wrong(format!("Too bright: it has {:.0} % of the power it is made for, at {}. It will not last.", 100.0 * share, v(rated)))
+                wrong(format!("Too bright: it has {:.0} % of the power it is made for, at {}. It will not last.", 100.0 * share, made_v(rated)))
             } else if light > 0.02 {
                 works(format!("Glowing with {:.0} % of its light.", 100.0 * light))
             } else if share > 0.01 {
-                rests(format!("Warm, but too little to glow: it is made for {}.", v(rated)))
+                rests(format!("Warm, but too little to glow: it is made for {}.", made_v(rated)))
             } else {
                 rests("Dark: no voltage across it. Is the loop closed?")
             }
@@ -1660,9 +1908,9 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
         Model::Fuse { amps: rated, .. } => {
             let through = (f64::from(live.watts).max(0.0) / def.fuse_ohms()).sqrt();
             if through > rated {
-                wrong(format!("Carrying {}, more than the {} it is made for: it is about to melt.", a(through), a(rated)))
+                wrong(format!("Carrying {}, more than the {} it is made for: it is about to melt.", a(through), made_a(rated)))
             } else if through > FLOWS {
-                works(format!("Whole: {} passes, of the {} it carries.", a(through), a(rated)))
+                works(format!("Whole: {} passes, of the {} it carries.", a(through), made_a(rated)))
             } else {
                 rests("Whole. Nothing flows through it.")
             }
@@ -1686,6 +1934,36 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                     "Awake at {address}, taking {:.0} samples a second: X {:+.2} g, Y {:+.2} g, Z {:+.2} g. Turn and shake it with the sliders.",
                     live.unit[5], live.unit[2], live.unit[3], live.unit[4]
                 ))
+            }
+        }
+        Model::Motor { volts: rated, rpm, .. } => {
+            let spec = def.motor();
+            let (across, through) = (volts(0) - volts(1), amps(0).abs());
+            // As it is told: over a few turns, and in whole per cent of its free speed.
+            let share = f64::from(live.unit[MOTOR_SPEED]);
+            // What its friction and the load on its shaft take before it moves at all.
+            let needs = spec.rub + f64::from(live.unit[MOTOR_LOAD]) * spec.most;
+            if live.unit[MOTOR_HELD] > 0.5 {
+                if through > 1e-3 {
+                    wrong(format!("Held still: it takes {}, all that its winding lets through, and every bit of it becomes heat. Let it go before it burns.", a(through)))
+                } else {
+                    rests("Held still, with nothing driving it.")
+                }
+            } else if share.abs() >= 0.005 {
+                let way = if share < 0.0 { " backwards" } else { "" };
+                works(format!(
+                    "Turning{way} at {:.0} rpm, which is {:.0} % of what it does on {} with nothing on its shaft. It takes {}.",
+                    rpm * share.abs(),
+                    100.0 * share.abs(),
+                    made_v(rated),
+                    a(through)
+                ))
+            } else if through > 0.1 * needs {
+                wrong(format!("Not turning: {} is too little to move it. It takes about {} to break loose.", a(through), made_a(1.2 * needs)))
+            } else if across.abs() > 0.05 {
+                rests(format!("Still: {} across it, and next to no current. Is the loop closed?", v(across.abs())))
+            } else {
+                rests("Still: no voltage across it.")
             }
         }
     }
@@ -2560,6 +2838,93 @@ mod tests {
         assert_eq!(how, Mood::Wrong);
     }
 
+    /// A motor on a battery of this voltage through a switch, with this on its shaft, after
+    /// it has run for `seconds`: the bench, the motor, its pins and the switch.
+    fn motor_rig(number: &str, supply: f64, set: &[f64], seconds: f64) -> (Bench, PartId, Vec<P>, PartId) {
+        let mut rig = Rig::new(1e-3);
+        // A battery that gives what the motor takes held still without sagging.
+        let (_, battery) = rig.put(PartKind::Battery { volts: supply, ohms: 1e-4 });
+        let ground = rig.put(PartKind::Ground).1;
+        let (switch, s) = rig.put(PartKind::Switch { closed: true });
+        let (part, m) = rig.unit(number);
+        if let Some(PartKind::Unit { set: held, .. }) = rig.doc.part_mut(part).map(|part| &mut part.kind) {
+            *held = set.to_vec();
+        }
+        rig.tie(&[battery[0], s[0]]);
+        rig.tie(&[s[1], m[0]]);
+        rig.tie(&[m[1], battery[1], ground[0]]);
+        let mut bench = rig.bench();
+        bench.run(seconds);
+        (bench, part, m, switch)
+    }
+
+    #[test]
+    fn a_motor_runs_at_the_figures_it_is_sold_with() {
+        for number in ["130", "TT 1:48", "TT 1:120", "N20 1:30", "N20 1:100", "N20 1:298"] {
+            let Model::Motor { volts, rpm, idle, stall, torque, ratio } = def(number).model else {
+                panic!("{number} is not a motor");
+            };
+            let spec = def(number).motor();
+            let says = |bench: &Bench, part: PartId, pins: &[P]| doing(def(number), &live_of(bench, part, pins)).expect("a motor says what it does");
+            // With nothing on its shaft: its free speed, and what it takes for that.
+            let (bench, part, pins, _) = motor_rig(number, volts, &[], 0.6);
+            let shown = bench.shown(part);
+            assert!((f64::from(shown[MOTOR_NOW]) - 1.0).abs() < 0.01, "{number} free: {} of its speed", shown[MOTOR_NOW]);
+            assert!((bench.amps(part, 0) / idle - 1.0).abs() < 0.02, "{number} free: it takes {} A, and is sold with {idle} A", bench.amps(part, 0));
+            assert_eq!((shown[MOTOR_SPEED], shown[MOTOR_HELD], shown[MOTOR_STILL]), (1.0, 0.0, 0.0), "{number}");
+            let free = says(&bench, part, &pins);
+            assert_eq!(free.mood, Mood::Works, "{number}");
+            assert!(free.says.starts_with(&format!("Turning at {rpm:.0} rpm, which is 100 % of what it does on")), "{number}: {}", free.says);
+            // Free, little of what it takes becomes heat; and its shaft has gone round.
+            assert!(bench.heat(part) < volts * idle, "{number} free: {} W of heat", bench.heat(part));
+            assert!((0.0..std::f32::consts::TAU).contains(&shown[MOTOR_ANGLE]), "{number}: its shaft is at {}", shown[MOTOR_ANGLE]);
+            // Held still: its voltage over its winding, and all of it heat.
+            let (bench, part, pins, _) = motor_rig(number, volts, &[0.0, 1.0], 0.3);
+            // (The switch of the rig is a hundredth of an ohm, which a small winding feels.)
+            assert!((bench.amps(part, 0) / stall - 1.0).abs() < 0.015, "{number} held: it takes {} A, and is sold with {stall} A", bench.amps(part, 0));
+            assert!((bench.heat(part) / (volts * stall) - 1.0).abs() < 0.03, "{number} held: {} W of heat", bench.heat(part));
+            assert_eq!((bench.shown(part)[MOTOR_NOW], bench.shown(part)[MOTOR_HELD]), (0.0, 1.0), "{number}");
+            let held = says(&bench, part, &pins);
+            assert!(held.mood == Mood::Wrong && held.says.starts_with("Held still: it takes "), "{number}: {}", held.says);
+            // The first moment after it is switched on is the same thing: it does not turn yet.
+            let (bench, part, ..) = motor_rig(number, volts, &[], 1.5e-3);
+            assert!(bench.amps(part, 0) > 0.75 * stall, "{number}: {} A at the start", bench.amps(part, 0));
+            // Half of what stalls it on its shaft: it slows down until the current makes that
+            // torque, which a sum by hand gives too.
+            let (bench, part, ..) = motor_rig(number, volts, &[0.5], 0.8);
+            let takes = spec.rub + 0.5 * spec.most;
+            let generated = (volts / spec.ohms - takes) / (1.0 / spec.ohms + 1.0 / spec.drag_ohms);
+            let now = f64::from(bench.shown(part)[MOTOR_NOW]);
+            assert!((now - generated / spec.free).abs() < 0.01, "{number} with half its load: {now} of its speed, and {} by hand", generated / spec.free);
+            assert!(now > 0.4 && now < 0.6, "{number} with half its load: {now} of its speed");
+            // All of it: it does not start, and says what it would take.
+            let (bench, part, pins, _) = motor_rig(number, volts, &[1.0], 0.3);
+            assert_eq!(bench.shown(part)[MOTOR_STILL], 1.0, "{number} with all its load");
+            let stuck = says(&bench, part, &pins);
+            assert!(stuck.mood == Mood::Wrong && stuck.says.starts_with("Not turning: "), "{number}: {}", stuck.says);
+            // The other way round, it turns backwards as fast.
+            let (bench, part, pins, _) = motor_rig(number, -volts, &[], 0.6);
+            assert!((f64::from(bench.shown(part)[MOTOR_NOW]) + 1.0).abs() < 0.01, "{number} backwards: {}", bench.shown(part)[MOTOR_NOW]);
+            assert!(says(&bench, part, &pins).says.starts_with("Turning backwards at "), "{number}");
+            // On too little to overcome what rubs, it stands still and hums.
+            let (bench, part, pins, _) = motor_rig(number, 0.9 * spec.rub * spec.ohms, &[], 0.3);
+            assert_eq!(bench.shown(part)[MOTOR_STILL], 1.0, "{number} on too little");
+            assert!(says(&bench, part, &pins).says.starts_with("Not turning: "), "{number}");
+            // Switched off, it runs out and comes to rest, and stays there.
+            let (mut bench, part, pins, switch) = motor_rig(number, volts, &[], 0.6);
+            bench.change(switch, &PartKind::Switch { closed: false });
+            bench.run(0.01);
+            let running_out = f64::from(bench.shown(part)[MOTOR_NOW]);
+            assert!(running_out > 0.05 && running_out < 0.99, "{number}: a hundredth of a second after it is switched off it turns at {running_out}");
+            bench.run(1.5);
+            assert_eq!((bench.shown(part)[MOTOR_NOW], bench.shown(part)[MOTOR_STILL]), (0.0, 1.0), "{number} switched off");
+            assert_eq!(says(&bench, part, &pins).mood, Mood::Rests, "{number} switched off");
+            // What its figures say of its push is what the solver's motor has, to the gears.
+            let pushes = spec.passes * spec.constant * spec.most * ratio;
+            assert!((pushes / torque - 1.0).abs() < 1e-9 && spec.passes > 0.15 && spec.passes <= 1.0, "{number}: {pushes} N·m, and {} of it passes", spec.passes);
+        }
+    }
+
     #[test]
     fn a_fuse_is_a_little_resistance_until_it_goes() {
         let mut rig = Rig::new(1e-3);
@@ -2579,5 +2944,39 @@ mod tests {
         let mut bench = rig.bench();
         bench.run(2e-3);
         assert!(bench.volts(load[0]).abs() < 1e-3);
+    }
+
+    /// The winding of a motor and the few picofarads of the transistor that switches it
+    /// would ring three hundred thousand times a second for a hundred rounds after every
+    /// pulse, were it not for the iron of its armature (`IRON`): the scope showed a wave
+    /// that no motor makes, and the solver took nine hundred steps for every pulse.
+    #[test]
+    fn a_motor_on_pulses_does_not_ring_after_each_of_them() {
+        let doc = (crate::examples::find_any("motor").expect("the circuit of the motor").build)();
+        let motor = doc.parts.iter().find(|part| part.name == "M1").expect("its motor");
+        let drain = motor.pin_positions()[1];
+        let mut bench = Bench::new(&doc);
+        bench.run(0.3);
+        // (While the winding rang it took nine hundred steps for every pulse; it takes
+        // some two hundred and fifty now, most of them where the transistor switches.)
+        let steps = bench.sim().stats().steps;
+        assert!(steps < 60_000, "{steps} steps of the solver for a hundred and fifty pulses");
+        // One round of the pulses, a microsecond at a time: on for 1200 of them, off for 800.
+        let mut seen = Vec::new();
+        for _ in 0..2000 {
+            bench.run(1e-6);
+            seen.push(bench.volts(drain));
+        }
+        let (on, off) = seen.split_at(1200);
+        assert!(on[20..1180].iter().all(|volts| volts.abs() < 0.1), "switched on, its lower end is not at ground");
+        // Switched off, the current of the winding goes round through the diode, a
+        // little above the supply; when it is used up, what is left is the supply less
+        // what the motor generates as it runs on.
+        assert!(off[5..40].iter().all(|volts| (6.2..6.6).contains(volts)), "the diode does not take the current of the winding: {:?}", &off[5..10]);
+        let ends = 40 + off[40..].iter().position(|volts| *volts < 6.0).expect("the current of the winding is never used up");
+        let rest = &off[(ends + 20).min(off.len() - 1)..off.len() - 5];
+        let (low, high) = rest.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), volts| (low.min(*volts), high.max(*volts)));
+        assert!(rest.len() > 150 && high - low < 0.15, "after the pulse it goes on between {low} and {high} V for {} µs", rest.len());
+        assert!(low > 1.0 && high < 4.0, "running on, it leaves {low} to {high} V at its lower end");
     }
 }

@@ -66,6 +66,9 @@ pub enum Command {
         device: usize,
         kind: DeviceKind,
     },
+    /// What the circuit that was last loaded is to be read by, as meters read: the
+    /// snapshot then carries what each has read (`Snapshot::gauges`).
+    Gauges(Vec<kislap_sim::Gauge>),
     Timebase {
         dt_max: f64,
         bin: f64,
@@ -456,6 +459,12 @@ pub struct Snapshot {
     /// Heat each device has released since the start, J.
     pub heat_energy: Vec<f64>,
     pub heat_power: Vec<f64>,
+    /// The voltage of each node summed over time since the start, V·s, and its square
+    /// summed over time.
+    pub node_flux: Vec<[f64; 2]>,
+    /// What each gauge has read since the start, summed over time, and its square summed
+    /// over time (`Command::Gauges`).
+    pub gauges: Vec<[f64; 2]>,
     /// Capacitor voltage or inductor current of each device that stores energy.
     pub states: Vec<Option<f64>>,
     pub error: Option<String>,
@@ -679,6 +688,8 @@ struct Worker {
     /// The units of the circuit, and how they are wired, to make them anew.
     units: Vec<crate::unitlive::Unit>,
     unit_setups: Vec<crate::unitlive::UnitSetup>,
+    /// What the circuit is read by as meters read, to clip them on anew.
+    gauges: Vec<kislap_sim::Gauge>,
     /// The boards of the ESP32 family, and how they are wired, to make them anew.
     esps: Vec<crate::esplive::EspUnit>,
     esp_setups: Vec<crate::esplive::EspSetup>,
@@ -1604,6 +1615,9 @@ impl Worker {
                 // was pulled in is pulled in.
                 self.units = self.unit_setups.iter().map(|setup| crate::unitlive::Unit::new(setup, &mut sim)).collect();
                 self.unit_wish = None;
+                for gauge in &self.gauges {
+                    sim.add_gauge(gauge.clone());
+                }
                 let now = Instant::now();
                 self.spans = circuit
                     .devices
@@ -1693,6 +1707,8 @@ impl Worker {
                 self.esp_setups = esps;
                 self.display_setups = displays;
                 self.ears = buzzers.into_iter().map(Ear::new).collect();
+                // The gauges of the circuit before this one name its nodes, not these.
+                self.gauges.clear();
                 self.circuit = Some(circuit);
                 self.probes = probes;
                 self.dt_max = dt_max;
@@ -1852,6 +1868,15 @@ impl Worker {
                         unit.master = Some(icsp::Master::new(kind, task.1));
                     }
                     unit.wake = unit.time;
+                }
+            }
+            Command::Gauges(gauges) => {
+                // A circuit that is begun again has them clipped on anew: see `build`.
+                self.gauges = gauges;
+                if let Some(sim) = &mut self.sim {
+                    for gauge in &self.gauges {
+                        sim.add_gauge(gauge.clone());
+                    }
                 }
             }
             Command::Update { device, kind } => {
@@ -2126,6 +2151,16 @@ impl Worker {
                 snapshot
                     .nodes
                     .extend((0..sim.node_count()).map(|node| sim.node_voltage(node)));
+                snapshot.node_flux.clear();
+                snapshot.node_flux.extend((0..sim.node_count()).map(|node| {
+                    let (sum, squares) = sim.node_flux(node);
+                    [sum, squares]
+                }));
+                snapshot.gauges.clear();
+                snapshot.gauges.extend((0..self.gauges.len()).map(|index| {
+                    let (sum, squares) = sim.gauge(index);
+                    [sum, squares]
+                }));
                 snapshot.pin_current.resize(devices, [0.0; 5]);
                 snapshot.pin_charge.resize(devices, [0.0; 5]);
                 snapshot.heat_energy.resize(devices, 0.0);
@@ -2146,6 +2181,8 @@ impl Worker {
                 snapshot.time = 0.0;
                 snapshot.spans.clear();
                 snapshot.nodes.clear();
+                snapshot.node_flux.clear();
+                snapshot.gauges.clear();
                 snapshot.pin_current.clear();
                 snapshot.pin_charge.clear();
                 snapshot.heat_energy.clear();
@@ -2179,6 +2216,7 @@ impl Worker {
             chip_setups: Vec::new(),
             units: Vec::new(),
             unit_setups: Vec::new(),
+            gauges: Vec::new(),
             esps: Vec::new(),
             esp_setups: Vec::new(),
             displays: Vec::new(),
@@ -2241,6 +2279,71 @@ fn worker(receiver: Receiver<Command>, shared: Arc<Mutex<Shared>>) {
                 std::thread::yield_now();
             }
         }
+    }
+}
+
+/// A circuit run by itself, as fast as this computer runs it and with nobody watching:
+/// what a sweep of frequencies measures on (`response.rs`). The parts that do something of
+/// their own beside the solver are there; boards do not run their programs.
+pub(crate) struct Trial {
+    worker: Worker,
+}
+
+impl Trial {
+    pub(crate) fn new() -> Self {
+        Self { worker: Worker::new() }
+    }
+
+    /// Starts `circuit`, which is the netlist's with whatever the trial has changed in
+    /// it, from nought, or from the voltages of its capacitors and the currents of its
+    /// coils that are given. No step of the solver is longer than `dt_max`.
+    pub(crate) fn load(&mut self, netlist: &crate::netlist::Netlist, circuit: Circuit, dt_max: f64, states: Vec<(usize, f64)>) {
+        self.worker.handle(Command::Load {
+            circuit,
+            probes: Vec::new(),
+            dt_max,
+            bin: dt_max,
+            states,
+            boards: Vec::new(),
+            chips: Vec::new(),
+            buzzers: Vec::new(),
+            units: crate::unitlive::unit_setups(netlist, &Default::default()),
+            esps: Vec::new(),
+            displays: Vec::new(),
+        });
+    }
+
+    /// Lets it run until this moment of its own time. False when the solver gave up, or
+    /// the circuit is one it does not take.
+    pub(crate) fn run_to(&mut self, time: f64) -> bool {
+        // The step that would pass that moment is cut to end exactly there: what is
+        // weighed against a sine has to be looked at when the sine is where it is taken
+        // to be.
+        if let Some(sim) = &mut self.worker.sim {
+            sim.set_stop(Some(time));
+        }
+        self.worker.target = time;
+        self.worker.run_to_target(None);
+        self.worker.error.is_none() && self.worker.sim.is_some()
+    }
+
+    /// Its own time, s.
+    pub(crate) fn time(&self) -> f64 {
+        self.worker.sim.as_ref().map_or(0.0, kislap_sim::Simulator::time)
+    }
+
+    /// The voltage at a node of the solver.
+    pub(crate) fn volts(&self, node: usize) -> f64 {
+        self.worker.sim.as_ref().map_or(0.0, |sim| sim.node_voltage(node))
+    }
+
+    /// What its capacitors and coils hold now, device by device: where another run of the
+    /// same circuit can begin.
+    pub(crate) fn states(&self, devices: usize) -> Vec<(usize, f64)> {
+        let Some(sim) = &self.worker.sim else {
+            return Vec::new();
+        };
+        (0..devices).filter_map(|device| sim.state(device).map(|value| (device, value))).collect()
     }
 }
 

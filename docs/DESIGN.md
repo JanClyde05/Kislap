@@ -34,7 +34,12 @@ skills, and others of the kind, are free on GitHub; see the end.
 7. **Always say what to do next.** The bar at the bottom names the next step for the tool in
    use, with keys drawn as keys. An empty canvas offers circuits that already work.
 8. **Numbers line up.** Every reading is in the mono face, so that digits do not jump as
-   they change.
+   they change. A reading keeps its three digits whatever it is ("9.00 V"); a value is
+   written as on the part ("9 V"); who writes a figure says which it is. **And a figure
+   can be read.** What changes faster than it can be followed is not shown as it is at
+   the end of each frame, sixty other figures a second: it is shown as a meter shows it,
+   by its mean or, where it swings about nothing, its RMS, written anew five times a
+   second, and the word over it says which (`reading.rs`).
 9. **Motion is an answer.** Something moves because the user did something, it starts fast
    and settles, and it is over in a fifth of a second. Nothing moves by itself to be looked
    at. One moment is staged: the parts rising out of the board when the 3D view opens.

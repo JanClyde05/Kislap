@@ -1,7 +1,7 @@
 //! The solver checked against circuits whose answers are known in closed form.
 
 use crate::device::{BjtModel, Circuit, DeviceKind, DiodeModel, MosModel, OpAmpModel, RegModel, Waveform, GND, VT};
-use crate::sim::{SimOptions, Simulator};
+use crate::sim::{Gauge, SimOptions, Simulator};
 use std::f64::consts::TAU;
 
 fn dc_source(volts: f64) -> DeviceKind {
@@ -883,4 +883,72 @@ fn a_small_regulator_that_is_short_of_headroom_settles_too() {
             assert!(out > -0.01 && out < 5.1 && out <= source, "limit {limit} A, {source} V in: {out} V out");
         }
     }
+}
+
+/// A gauge reads as a meter does: the mean of what it is clipped to, and the steady value
+/// that would heat a resistor as much.
+#[test]
+fn a_gauge_reads_the_mean_and_the_root_of_the_mean_square() {
+    // Pulses of 5 V, a quarter of the time, into 1 kΩ: 1.25 V on average, and 2.5 V RMS.
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Square {
+                offset: 2.5,
+                amplitude: 2.5,
+                freq: 1000.0,
+                duty: 0.25,
+            },
+            series_ohms: 0.0,
+        },
+        &[top, GND],
+    );
+    let load = circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, GND]);
+    let mut sim = Simulator::new(&circuit, options(2e-5)).unwrap();
+    let volts = sim.add_gauge(Gauge::Between(top, GND));
+    let amps = sim.add_gauge(Gauge::Into(vec![(load, 0)]));
+    // Twenty whole pulses, from a moment that is not the beginning of one.
+    sim.set_stop(Some(3.3e-3));
+    sim.run_until(3.3e-3, 1_000_000).unwrap();
+    let (began, volts_began, amps_began, node_began) = (sim.time(), sim.gauge(volts), sim.gauge(amps), sim.node_flux(top));
+    sim.set_stop(Some(23.3e-3));
+    sim.run_until(23.3e-3, 1_000_000).unwrap();
+    let passed = sim.time() - began;
+    assert_close(passed, 20e-3, 1e-9, "the time between the two readings");
+    let mean = |now: (f64, f64), before: (f64, f64)| (now.0 - before.0) / passed;
+    let rms = |now: (f64, f64), before: (f64, f64)| ((now.1 - before.1) / passed).sqrt();
+    assert_close(mean(sim.gauge(volts), volts_began), 1.25, 2e-3, "the mean of the pulses");
+    assert_close(rms(sim.gauge(volts), volts_began), 2.5, 2e-3, "their RMS");
+    assert_close(mean(sim.gauge(amps), amps_began), 1.25e-3, 2e-3, "the mean current");
+    assert_close(rms(sim.gauge(amps), amps_began), 2.5e-3, 2e-3, "the RMS current");
+    // A node is read as a gauge between it and ground is.
+    assert_close(mean(sim.node_flux(top), node_began), 1.25, 2e-3, "the mean of the node");
+    assert_close(rms(sim.node_flux(top), node_began), 2.5, 2e-3, "the RMS of the node");
+
+    // A sine of 2 V about nought: nothing on average, and 2 / √2 RMS.
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Sine {
+                offset: 0.0,
+                amplitude: 2.0,
+                freq: 60.0,
+                phase_deg: 0.0,
+            },
+            series_ohms: 0.0,
+        },
+        &[top, GND],
+    );
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    let volts = sim.add_gauge(Gauge::Between(top, GND));
+    sim.set_stop(Some(0.1));
+    sim.run_until(0.1, 1_000_000).unwrap();
+    let (sum, squares) = sim.gauge(volts);
+    assert!((sum / sim.time()).abs() < 2e-3, "the mean of a sine: {}", sum / sim.time());
+    assert_close((squares / sim.time()).sqrt(), 2.0 / 2f64.sqrt(), 1e-3, "the RMS of a sine");
+    // A gauge that was never clipped on reads nothing.
+    assert_eq!(sim.gauge(7), (0.0, 0.0));
 }

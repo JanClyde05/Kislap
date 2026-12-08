@@ -238,9 +238,14 @@ pub struct App {
     prev_time: f64,
     prev_charge: Vec<[f64; 5]>,
     prev_energy: Vec<f64>,
+    prev_flux: Vec<[f64; 2]>,
     /// Capacitor voltages and inductor currents, kept across edits of the circuit.
     carry: HashMap<PartId, f64>,
     pub(crate) states: HashMap<PartId, PartState>,
+    /// Where each part is clipped to the solver, to be read as a meter reads it, and what
+    /// listens to each from frame to frame (`reading.rs`).
+    clips: HashMap<PartId, crate::reading::Clips>,
+    pub(crate) meters: HashMap<PartId, crate::reading::Meter>,
     /// What is being said of each part whose panel has been open, kept steady while the
     /// part does one thing and another by turns. See [`crate::doing::Steady`].
     pub(crate) said: HashMap<PartId, crate::doing::Steady>,
@@ -337,6 +342,8 @@ pub struct App {
     /// there, whether the message is to be retained, whether the keyboard is there, and
     /// whether the topic was one that cannot be published on.
     pub(crate) broker_open: bool,
+    /// The window of the frequency response, and the sweep it shows.
+    pub(crate) response: crate::response::Response,
     pub(crate) broker_topic: String,
     pub(crate) broker_message: String,
     pub(crate) broker_retain: bool,
@@ -474,8 +481,11 @@ impl App {
             prev_time: 0.0,
             prev_charge: Vec::new(),
             prev_energy: Vec::new(),
+            prev_flux: Vec::new(),
             carry: HashMap::new(),
             states: HashMap::new(),
+            clips: HashMap::new(),
+            meters: HashMap::new(),
             said: HashMap::new(),
             warmest: None,
             seg_current: Vec::new(),
@@ -531,6 +541,7 @@ impl App {
             esp_typing: false,
             esp_opening: None,
             broker_open: false,
+            response: crate::response::Response::default(),
             broker_topic: String::new(),
             broker_message: String::new(),
             broker_retain: false,
@@ -740,13 +751,26 @@ impl App {
             let PartKind::Unit { number, set } = &mut part.kind else {
                 return None;
             };
-            if !matches!(crate::units::def(number).model, crate::units::Model::Motion { .. }) {
-                return None;
-            }
             let (what, amount) = value.split_once(':')?;
-            let place = ["roll", "pitch", "shake", "hertz"].iter().position(|each| *each == what)?;
-            set.resize(4, 0.0);
-            set[place] = amount.parse().ok()?;
+            match crate::units::def(number).model {
+                crate::units::Model::Motion { .. } => {
+                    let place = ["roll", "pitch", "shake", "hertz"].iter().position(|each| *each == what)?;
+                    set.resize(4, 0.0);
+                    set[place] = amount.parse().ok()?;
+                }
+                // A motor: what is on its shaft in per cent of what stalls it, and whether
+                // a hand holds it, as `load:40` and `held:1`.
+                crate::units::Model::Motor { .. } => {
+                    let amount: f64 = amount.parse().ok()?;
+                    set.resize(2, 0.0);
+                    match what {
+                        "load" => set[crate::units::MOTOR_SET_LOAD] = (amount / 100.0).clamp(0.0, 1.0),
+                        "held" => set[crate::units::MOTOR_SET_HELD] = f64::from(u8::from(amount > 0.5)),
+                        _ => return None,
+                    }
+                }
+                _ => return None,
+            }
             Some(part.id)
         });
         if let Some(id) = turned {
@@ -1005,11 +1029,16 @@ impl App {
             esps: crate::esplive::esp_setups(&self.doc, &self.netlist),
             displays: crate::esplive::display_setups(&self.netlist),
         });
+        // And what every part is read by, as a meter reads it.
+        let (gauges, clips) = crate::reading::gauges(&self.doc, &self.netlist);
+        self.sim.send(Command::Gauges(gauges));
+        self.clips = clips;
         let segments = self.netlist.segments.len();
         self.seg_current = vec![0.0; segments];
         self.seg_phase.resize(segments, 0.0);
         let doc = &self.doc;
         self.states.retain(|id, _| doc.part(*id).is_some());
+        self.meters.retain(|id, _| doc.part(*id).is_some());
         self.said.retain(|id, _| doc.part(*id).is_some());
         self.editor
             .sel_wires
@@ -1097,7 +1126,9 @@ impl App {
         if let Some(PartKind::Unit { number, set }) = self.doc.part(id).map(|part| &part.kind) {
             let place = self.netlist.units.iter().position(|link| link.part == id);
             let same = place.is_some_and(|place| self.netlist.units[place].def.number == crate::units::def(number).number);
-            if let (true, Some(place), true) = (same, place, matches!(crate::units::def(number).model, crate::units::Model::Motion { .. })) {
+            // And so does a motor whose shaft is loaded or held: it goes on turning.
+            let hand = matches!(crate::units::def(number).model, crate::units::Model::Motion { .. } | crate::units::Model::Motor { .. });
+            if let (true, Some(place), true) = (same, place, hand) {
                 self.sim.send(Command::UnitSet { unit: place, set: set.clone() });
                 self.dirty = true;
                 self.scene_rev += 1;
@@ -1216,6 +1247,18 @@ impl App {
                 (snap.pin_charge[device][pin] - prev_charge[device][pin]) / dt_sim
             } else {
                 snap.pin_current[device][pin]
+            }
+        };
+
+        // And the mean voltage of a node since the last frame, which is what a voltmeter
+        // shows. As a node is at the end of a frame it may be anywhere, and not by chance:
+        // the solver has most to do just after something switches, so that is where the
+        // end of a frame most often finds a circuit that switches fast.
+        let prev_flux = &self.prev_flux;
+        let mean_volts = |node: usize| -> f64 {
+            match (snap.node_flux.get(node), prev_flux.get(node)) {
+                (Some(now), Some(before)) if advanced && prev_flux.len() == snap.node_flux.len() => (now[0] - before[0]) / dt_sim,
+                _ => snap.nodes.get(node).copied().unwrap_or(0.0),
             }
         };
 
@@ -1426,7 +1469,8 @@ impl App {
                     live.lever += (pressed as u8 as f32 - live.lever) * ease(0.03);
                 }
                 PartKind::Voltmeter => {
-                    live.meter += (live.volts[0] - live.volts[1] - live.meter) * ease(0.2);
+                    let between = (mean_volts(nodes[0]) - mean_volts(nodes[1])) as f32;
+                    live.meter += (between - live.meter) * ease(0.2);
                 }
                 PartKind::Ammeter => {
                     live.meter += (average(device, 0) as f32 - live.meter) * ease(0.2);
@@ -1680,6 +1724,49 @@ impl App {
         for state in self.states.values_mut() {
             state.follow_warmth(clock, dt);
         }
+        // What is read off each part, as a meter reads it: as it is in this instant where
+        // that can be followed, its mean or its RMS where the circuit is somewhere else
+        // in every frame.
+        let running = self.running && snap.running;
+        for (id, state) in &mut self.states {
+            let live = &mut state.live;
+            let listened = self.clips.get(id).and_then(|clips| {
+                let across = snap.gauges.get(clips.first)?;
+                let through = snap.gauges.get(clips.first + 1)?;
+                let mut legs = Vec::with_capacity(clips.legs.len());
+                for (node, pins) in &clips.legs {
+                    let into = |each: &dyn Fn(usize, usize) -> Option<f64>| pins.iter().filter_map(|&(device, pin)| each(device, pin)).sum::<f64>();
+                    legs.push(crate::reading::Leg {
+                        volts: *snap.nodes.get(*node)?,
+                        amps: into(&|device, pin| snap.pin_current.get(device)?.get(pin).copied()),
+                        flux: *snap.node_flux.get(*node)?,
+                        charge: into(&|device, pin| snap.pin_charge.get(device)?.get(pin).copied()),
+                    });
+                }
+                let heat: f64 = clips.devices.iter().filter_map(|&device| snap.heat_energy.get(device)).sum();
+                let frame = crate::reading::Frame {
+                    clock,
+                    time: snap.time,
+                    running,
+                    across: legs[clips.across.0].volts - legs[clips.across.1].volts,
+                    through: legs[0].amps,
+                    watts: f64::from(live.watts),
+                    sums: [across[0], across[1], through[0], through[1], heat],
+                    legs: &legs,
+                };
+                Some(self.meters.entry(*id).or_default().hears(&frame))
+            });
+            live.read = listened.unwrap_or_else(|| crate::reading::Read::as_it_is(&live.volts, &live.amps, live.watts));
+            // A meter that is a part of the circuit shows the same mean, and stands as
+            // still: it is a meter for direct current, as its panel says.
+            if live.read.averaged {
+                match self.doc.part(*id).map(|part| &part.kind) {
+                    Some(PartKind::Voltmeter) => live.meter = live.read.leg_volts[0] - live.read.leg_volts[1],
+                    Some(PartKind::Ammeter) => live.meter = live.read.leg_amps[0],
+                    _ => {}
+                }
+            }
+        }
         // And what each part is doing, in words, whether or not its panel is open: what
         // it does by turns has to be seen turn by turn. See `doing::Steady`.
         for part in &self.doc.parts {
@@ -1698,6 +1785,7 @@ impl App {
         self.prev_time = snap.time;
         self.prev_charge.clone_from(&snap.pin_charge);
         self.prev_energy.clone_from(&snap.heat_energy);
+        self.prev_flux.clone_from(&snap.node_flux);
         self.snap = snap;
 
         if !burns.is_empty() {
@@ -2541,6 +2629,7 @@ impl eframe::App for App {
         if self.workspace != Workspace::Radio && !self.home_open {
             self.ide_ui(ctx);
             self.broker_ui(ctx);
+            self.response_ui(ctx);
         }
         self.home_page(ctx);
         if self.about_open {
@@ -2876,6 +2965,7 @@ impl App {
             }
             Action::View(name) if name == "about" => self.open_about(),
             Action::View(name) if name == "broker" => self.open_broker(),
+            Action::View(name) if name == "response" => self.open_response(),
             Action::View(name) if name == "home" => self.open_home(),
             Action::View(name) if name == "club" => self.open_club(None),
             Action::View(name) => {
@@ -3056,6 +3146,24 @@ impl App {
                     "temp": state.map(|state| state.live.temp),
                     "glow": state.map(|state| state.live.glow),
                     "meter": state.map(|state| state.live.meter),
+                    // What its panel shows of it, as a meter reads it: across it, into
+                    // it and its heat, and whether those are what it is in this instant
+                    // ("now"), its mean or its RMS.
+                    "read": state.map(|state| {
+                        let read = &state.live.read;
+                        let how = |how: crate::reading::How| match how {
+                            crate::reading::How::Now => "now",
+                            crate::reading::How::Mean => "mean",
+                            crate::reading::How::Rms => "rms",
+                        };
+                        serde_json::json!({
+                            "volts": read.volts,
+                            "amps": read.amps,
+                            "watts": read.watts,
+                            "how": [how(read.volts_how), how(read.amps_how)],
+                            "averaged": read.averaged,
+                        })
+                    }),
                     "loud": state.map(|state| state.live.loud),
                     "pitch": state.map(|state| state.live.pitch),
                 })
@@ -3268,6 +3376,19 @@ impl App {
         // The broker the boards of the ESP32 family meet at, and its window.
         let broker = &self.snap.broker;
         state["broker_open"] = serde_json::Value::Bool(self.broker_open);
+        // The frequency response: whether its window is open, how far the sweep has got,
+        // and what it found, as it is said under the plot.
+        state["response"] = serde_json::json!({
+            "open": self.response.open,
+            "busy": self.response.busy(),
+            "points": self.response.points.len(),
+            "says": self.response.plan.as_ref().filter(|_| !self.response.busy()).map(|plan| crate::response::findings(plan, &self.response.points)),
+            "why_not": self.response.why_not,
+        });
+        state["scope"] = serde_json::json!({
+            "cursors": self.scope.cursors,
+            "cursor_at": self.scope.cursor_at,
+        });
         state["broker"] = serde_json::json!({
             "clients": broker.clients.iter().map(|client| client.name.clone()).collect::<Vec<_>>(),
             "count": broker.count,
@@ -3557,6 +3678,14 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::Buzzer { active: false, smd: false }, "Passive buzzer"),
                 (PartKind::Buzzer { active: true, smd: true }, "SMD active"),
                 (PartKind::Buzzer { active: false, smd: true }, "SMD passive"),
+            ],
+        ),
+        (
+            "Motors",
+            vec![
+                (PartKind::unit("130"), "DC motor"),
+                (PartKind::unit("TT 1:48"), "TT gear motor"),
+                (PartKind::unit("N20 1:100"), "N20 gear motor"),
             ],
         ),
         (

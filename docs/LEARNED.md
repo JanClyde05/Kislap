@@ -296,6 +296,171 @@ half waves.
 *Rule:* what is uneven in use is tried unevenly. A test whose numbers divide each other
 is suspect.
 
+### 0.1.8, 8 and 9 December 2026
+
+**25. The names of a part that stands upright were written across its wire.** The first
+picture of the new motor showed "M1" and "TT 1:48" above it, with the wire to its plus
+running through both. Where the names of a part with two pins go was decided by the
+shape of its body: wider than tall, above and below; taller than wide, beside it. A motor
+is round, and a lamp is: as wide as tall, and so "wide" whichever way they stood. A lamp
+turned upright had had the same fault since 0.1.5, and no circuit that comes with Kislap
+has one.
+*Found by* looking at the picture, which is the rule of entry 17 once more.
+*Mended:* a part with two pins lies the way its pins lie.
+*Rule:* ask the thing itself, not something that usually goes with it. And the tests
+look at the circuits there are: a part is tried turned, too, before it is called done.
+
+**26. A battery said "6 V" and "6.00 V" by turns.** A reading keeps three digits and a
+value is written short ("6 V"), and which of the two a number is, is said by whoever
+writes it (`format_reading`, `format_si`). The line in the panel of a battery, "... at
+its terminals while delivering ...", wrote two readings as values. Nobody saw it, because
+in every circuit there was the battery always delivered something. The motor is fed in
+pulses: between two pulses the battery delivers nothing and stands at exactly its 6 V,
+sixty looks a second.
+*Found by* the test of the look, on the first run with the new circuit in it.
+*Mended:* the two readings are written as readings.
+*Rule:* a new circuit is a new test of every old part in it. That is a reason to add
+circuits, and a reason to run everything when one is added.
+
+**27. The last frequency under the new plot was cut off.** "100 kHz" stood under the
+middle of its line, and its line is the right edge of the plot.
+*Found by* the test of the look, before anybody had seen the window: the window was put
+on the list of pages in the same hour it was drawn.
+*Mended:* the first name begins where the plot begins, and the last ends where it ends.
+*Rule:* the longest case goes on the list with the feature (as "What went well" says of
+the name of a member). It was right again.
+
+**28. A measurement was taken a step later than it was asked for.** The frequency
+response weighs what a probe shows against a sine "as it is now". The circuit was told to
+run to a moment and stopped at the end of whichever step passed it: for a circuit with
+nothing beside the solver, no step is cut short at a moment that is asked for. At 10 Hz
+that was most of a degree, the wrong way.
+*Found by* the test against the formula of the filter: a capacitor that was a quarter of
+a degree ahead of what feeds it.
+*Mended:* the step is cut to end at the moment, and the sine is taken as it is at the
+time the circuit says it has got to.
+*Rule:* an instrument reads the clock of what it measures at the moment it reads.
+Entry 23 is the same rule from the other side.
+
+**29. The corner of a filter was half a per cent low.** Where a curve passes "3 dB down"
+was found on a straight line between the two points on either side of it, a tenth of a
+decade apart. At a corner the curve bends.
+*Found by* the same test, which knew the answer to four digits.
+*Mended:* a curve through three points.
+*Rule:* a test that knows the answer exactly is worth more than one that knows it "to a
+few per cent": it found two faults that a loose one would have let through.
+
+**30. The words of the new circuit had five holes in them.** "which takes          far
+more than a pin of a board gives": the words were written over six lines of the source,
+and five of the lines had lost the mark that joins a line to the next, so the indentation
+of the source stood in the middle of the sentence. Every test was green: nothing was cut
+off, nothing lay over anything, every letter had a font.
+*Found by* looking at the first picture of the circuit in 3D, where its words stand
+beside it.
+*Mended:* the words; and two tests. What is drawn is read for a run of spaces in the
+middle of a sentence, on every page, lesson and circuit. And the source itself is read,
+every string of every file as the compiler reads it, for what is only said in a state
+that no test brings about.
+*Rule:* a kind of fault that was seen once is given to a test at once, before the next
+thing is done. And where a test can read the source as well as the screen, it reads both:
+the screen shows what is drawn today, the source what can ever be drawn.
+
+**31. A figure taken at the end of a frame says nothing of a circuit that switches
+fast, and it is not even a fair sample.** The panel of the running motor said "Voltage
+33.4 mV". Across a motor on pulses there are 6 V while the transistor is on, a third of a
+volt the wrong way while the current of the winding goes round through the diode, and
+what the motor generates in the rest: the figure was one of these in one frame and another
+in the next, sixty times a second, and had been so for every part of every circuit that
+switches fast since 0.1.0. It was worse than chance. The solver has most to do just after
+something switches, so most of the time on the wall is spent there, and that is where the
+end of a frame finds the circuit: a voltmeter put across that motor showed a third of a
+volt the wrong way, steadily, while the motor ran on 4.7 V.
+*Found by* looking at the picture of the panel, and asking how a motor could run on 33 mV.
+*Mended:* the solver keeps, for every node and for two gauges on every part, what was
+read summed over time and its square summed over time (`kislap_sim::Gauge`). From those
+the application knows how far a part was spread within each frame, and holds that
+against how far the ends of the frames lie apart (`reading.rs`). A part that does as much
+within the frames as between them is read as a meter reads it: its mean, or its RMS where
+it swings about nothing, written anew five times a second, and the panel says which
+("Voltage, mean"). A part that can be followed is shown as it is. The voltmeter and the
+ammeter of the circuit show the mean. The cards under the figures work with the same
+figures, and a transistor that is somewhere else in every frame is no longer said to be
+"Off" and "Fully on" by turns.
+*Rule:* a look is a sample (entry 23), and a sample taken when the work is done is taken
+where the work is hardest. What is told of something faster than the looks is summed
+where it happens, by the clock of what it measures.
+
+**32. The winding of the motor rang with the few picofarads of the transistor.** Each
+time the current of the winding was used up, winding and transistor swung against each
+other three hundred thousand times a second for a hundred rounds. The scope showed a
+wave after every pulse that no motor makes, the solver took nine hundred steps for every
+pulse, and the circuit ran at a fifth of the speed it said.
+*Found by* the picture of the scope, and then by running the circuit twice, the second
+time with steps a twentieth as long: the same wave to the hundredth of a volt. So it was
+the circuit as it was put to the solver, and not the solver.
+*Mended:* the iron of the armature. What changes very fast does not go through a winding
+as through a coil: the iron takes it up as a resistance does. With that beside the
+winding the swing is over within a round, and the solver takes a quarter of the steps.
+*Rule:* a part with nothing in it to lose energy will ring with whatever it is joined
+to. Every real part loses some: when a model rings and the bench does not, look for the
+loss that was left out. And before blaming the solver, run it finer: what stays the same
+is the model.
+
+**33. Readings were still written as values in five more places.** The leakage of a
+diode was "4 µA" in one look and "4.00 µA" in the next; the sentences of the regulators,
+the 555 and the other parts of several devices wrote what they measured as if it were
+printed on them; so did the box that comes up when the pointer rests on a part, and the
+meters on the drawing. Entry 26 had mended the one line the test complained of.
+*Found by* reading the lines of the test that are "worth a look" and fail nothing: the
+diode's stood among them.
+*Mended:* every place where a figure of the running circuit is written was read through,
+and each figure is now said to be a reading or a value by whoever writes it.
+*Rule:* when one of a kind is found, look for the kind. And what a test only notes is
+read by somebody, or it is noted for nobody.
+
+**34. Two readings a whole period apart differed by "-7.45 nV".** Between the two
+cursors of the oscilloscope, on a wave that was where it had been a period before. A
+trace is kept in numbers of seven digits, and the difference of two of them is whatever
+their last digits happen to be.
+*Found by* looking at the first picture of the cursors.
+*Mended:* a difference smaller than the trace is kept to is nothing.
+*Rule:* a difference of two figures is no better than the figures. It is written with
+the digits they have, not with the digits the subtraction gives.
+
+**35. A wire ran through the name of a part, in four circuits.** In the new circuit the
+value of the generator, "square 500 Hz 5 Vpp", stood across the wire that comes down
+from the battery. Where names touch on a crowded drawing had been left, in the test of
+the look, as something "for whoever draws the circuit to see to", and noted. The
+circuits that come with Kislap are drawn by Kislap. A test for exactly that found three
+more, which had been there since 0.1.1: the infrared sensor in two circuits, with a wire
+leaving each of its four legs and its name beside it either way, and the transformer of
+the supply from the wall.
+*Found by* looking at the picture of the new circuit; the other three by the test that
+was then written.
+*Mended:* the battery of the new circuit stands further off. The names of a part with
+legs on both sides may now go under it or over it, between its legs, where neither side
+is clear; that mended the other three, and does the same in a circuit somebody draws.
+*Rule:* "somebody should see to it" names nobody. Where the somebody is this project,
+the note is a test. (Entry 33 is the same rule: what is only noted is read by nobody.)
+
+**36. A lesson that was played in a hurry pressed the cross of its own bar.** The bar
+with the words of a lesson goes out of the way of what a step lights and presses, from
+the foot of the window to its head, and takes a quarter of a second over it. A lesson at
+its own pace has a hand that takes most of a second to get anywhere. A run that checks
+the lessons plays them in a hurry, and its hand is there in a tenth: now and then it
+pressed while the bar was passing over the very button, and the press went to the bar,
+to its cross, which puts the lesson away. "9 of its 13 steps were seen", once in three
+runs of all the lessons in a row, and never when the lesson was played by itself.
+*Found by* the whole check, the third time it was run that evening. It did not happen
+again when it was tried, alone or with the lessons before it: what found it was reading
+how a lesson can end before its end, of which there are four ways, and only one that a
+lesson can take by itself.
+*Mended:* a hand that is where it is going waits until the bar has gone from there and
+stands still.
+*Rule:* two things that move, each right by itself, are tried at the speed of the
+faster one. And a test that fails once in three is not "flaky": something in it is
+sometimes true (entry 23 said so of a test by the clock, and this is a second time).
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
