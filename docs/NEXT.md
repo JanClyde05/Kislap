@@ -149,6 +149,11 @@ Four files hold the answer, and this section only points into them:
    of its own at script.google.com, with the ID of the sheet in `SHEET_ID`, and the club's
    script is put back and left alone. He does that, tries the address in a browser, and
    puts it in `club.json`.
+   **Done the same day:** the script runs in a project of its own, reads the tab "Form
+   Responses 1" by its columns "School / Personal Email" and "Student ID Number" (28
+   entries), and answers anyone without a sign-in; `club.json` names it (`aa80bcc`).
+   Tried from here with addresses that are not on the list, through GitHub as Kislap
+   goes: `false`. A member's own address is his to try.
 
 ## One Kislap, a home page, and the Store (the second message of 8 December 2026)
 
