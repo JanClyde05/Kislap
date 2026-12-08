@@ -25,6 +25,10 @@ with the antenna of a ship's radar), 43 practice problems, each with a lesson th
 one like it out, and 18 real things to design in 87 stages. `docs/LESSONS.md` says how each
 kind is checked, how one is added, and what is planned next.
 
+![The lesson that designs the antenna of a ship's radar: how far it can see over the curve of the sea](docs/pictures/0.1.6/radar-horizon.png)
+
+![The same lesson: the width of the beam comes from the length of the antenna](docs/pictures/0.1.6/radar-beam.png)
+
 **Version 0.1.5, also of 8 December 2026.** There is one Kislap, and everybody may have it. It
 opens on a **home page**: what it is, who made it, and every way in. What the first Kislap
 that was handed out (0.1.0) had is open to all, with its faults mended. What was made since
