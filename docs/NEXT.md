@@ -124,9 +124,10 @@ students hold.
       is no longer solved for with the rest, and what a sketch does to an open pin no
       longer sends the solver back to short steps. And the step after the first step that
       follows a sudden change is not judged by an estimate that sets out from the jump.
-      The answers are the same to the last figure. Measured in the application: the
-      circuit of two motors went from a twentieth of the speed of a watch to an eighth
-      while its pulses run, and from six tenths to the speed of a watch otherwise.
+      Leaving out what hangs changes no figure at all; not judging that one step changes
+      the sixth. Measured in the application: the circuit of two motors went from a
+      twentieth of the speed of a watch to an eighth while its pulses run, and from six
+      tenths to the speed of a watch otherwise.
 
 ### What these lines still leave open, said plainly
 
