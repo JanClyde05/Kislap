@@ -1166,7 +1166,8 @@ pub const DRIVER_OPEN: f64 = 1e7;
 /// off there, and the diodes. It is small, and it is what says where an end is when
 /// nothing drives it: without it, the moment the current of a winding is used up and its
 /// two diodes let go at once has no answer the solver can find, and it steps a tenth of
-/// a picosecond at a time for ever.
+/// a picosecond at a time for ever. It is there for the solver, which finds where the end
+/// is and does not hold its steps to what a hundred picofarads do on the way.
 pub const DRIVER_FARADS: f64 = 100e-12;
 /// What the application sets on a driver: whether its heat has shut it down.
 pub const DRIVER_SET_HOT: usize = 0;
@@ -2002,6 +2003,13 @@ impl Recipe<'_> {
     fn resistor(&mut self, ohms: f64, a: At, b: At) -> usize {
         self.add(DeviceKind::Resistor { ohms }, &[a, b])
     }
+
+    /// A capacitance that is there for the solver: see `kislap_sim::Device::stray`.
+    fn stray(&mut self, farads: f64, a: At, b: At) -> usize {
+        let device = self.add(DeviceKind::Capacitor { farads }, &[a, b]);
+        self.circuit.devices[device].stray = true;
+        device
+    }
 }
 
 /// What a thyristor that is off still lets through, Ω.
@@ -2434,7 +2442,7 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
             }
             // And what each end has to ground beside them: see `DRIVER_FARADS`.
             for &(pin, ..) in &ends {
-                r.add(DeviceKind::Capacitor { farads: DRIVER_FARADS }, &[pin, ground]);
+                r.stray(DRIVER_FARADS, pin, ground);
             }
             // The regulator of the board, which makes the 5 V of the logic.
             if spec.logic == Logic::Board {
@@ -2520,7 +2528,7 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
             for end in [first, second] {
                 r.add(DeviceKind::Diode(catch), &[ground, end]);
                 r.add(DeviceKind::Diode(catch), &[end, plus]);
-                r.add(DeviceKind::Capacitor { farads: DRIVER_FARADS }, &[end, ground]);
+                r.stray(DRIVER_FARADS, end, ground);
             }
             // What its electronics take at rest, and what its signal wire takes: next to
             // nothing, so that a pin of 3.3 V or of 5 V drives it alike.

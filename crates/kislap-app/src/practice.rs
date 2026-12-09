@@ -1999,7 +1999,7 @@ mod tests {
             .filter(|issue| matches!(issue, Issue::OpenPin { .. } | Issue::NoGround { .. }))
             .collect();
         assert!(open.is_empty(), "{}: {open:?}", problem.id);
-        let mut sim = Simulator::new(&netlist.circuit, SimOptions::default()).unwrap();
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions::checked()).unwrap();
         sim.run_until(0.05, 2_000_000)
             .unwrap_or_else(|error| panic!("{}: {error}", problem.id));
         let part = |name: &str| {

@@ -1280,8 +1280,8 @@ fn robot() -> Doc {
          drives backwards; the serial monitor says which. Their grounds are joined: a pin \
          that says high says it against its own ground. Select a motor and put a load on its \
          shaft, and watch what the L298N then takes. Two bridges switched five hundred times \
-         a second are much to work out: while the pulses run, the clock at the top goes \
-         slower than a watch.",
+         a second are much to work out: on a small computer the clock at the top may go a \
+         little slower than a watch while the pulses run.",
         2e-3,
         1.0,
     );
@@ -2548,7 +2548,7 @@ mod tests {
             }
             let options = SimOptions {
                 dt_max: doc.timebase / 25.0,
-                ..SimOptions::default()
+                ..SimOptions::checked()
             };
             let mut sim = Simulator::new(&netlist.circuit, options).unwrap();
             sim.run_until(doc.timebase * 20.0, 2_000_000)
@@ -2558,22 +2558,28 @@ mod tests {
     }
 
     /// What each circuit that comes with Kislap asks of the solver for a second of its
-    /// own time: how often it has to solve its equations, times the square of how many
-    /// unknowns it solves them for, which is what one solving costs. It is counted, not
-    /// timed, so it is the same on every computer and whatever else the computer is
-    /// doing. A circuit with a board once had forty unknowns that were the pins of the
-    /// board that nothing was joined to (`docs/LEARNED.md`, 48). This holds every circuit
-    /// to what it asks now, with room, and says so for each when it is asked to
-    /// (`cargo test ... -- --nocapture`).
+    /// own time: how often it has to solve its equations, times how many unknowns it
+    /// solves them for. That is what a solving costs, near enough, since the solver works
+    /// with what is in a row of its matrix and not with the nothing: three or four entries
+    /// for each unknown, however many unknowns there are. It is counted, not timed, so it
+    /// is the same on every computer and whatever else the computer is doing.
+    ///
+    /// Three circuits did not keep up with a watch on the computer Kislap is made on, and
+    /// this is what was wrong with each (`docs/LEARNED.md`, 51 to 58). Two bridges and a
+    /// board asked for 406 thousand solvings of 32 unknowns; they ask for 138 thousand.
+    /// Two transistors that make a tone asked for 2.3 million of 11, and ask for 0.7
+    /// million. A motor on pulses asked for 687 thousand of 9, and asks for 363 thousand.
+    /// This holds every circuit to what it asks now, with room, and says so for each when
+    /// it is asked to (`cargo test ... -- --nocapture`).
     #[test]
     fn no_example_asks_more_of_the_solver_than_it_did() {
-        let mut most = (0.0f64, "");
+        let mut asked: Vec<(f64, &str)> = Vec::new();
         for example in &EXAMPLES {
             let doc = (example.build)();
             let mut bench = crate::live::Bench::new(&doc);
-            // Five screens of its oscilloscope, after five to settle in. The heaviest of
-            // them is weighed while its pulses run: two bridges switched 490 times a
-            // second, from the third second of its program on.
+            // Five screens of its oscilloscope, after five to settle in. The two bridges
+            // are weighed while their pulses run: switched 490 times a second, from the
+            // third second of the program on.
             let span = (50.0 * doc.timebase).min(0.1);
             let warm = if example.id == "robot" { 3.1 } else { span };
             bench.run(warm);
@@ -2584,25 +2590,39 @@ mod tests {
             let solved = (after.newton_iterations - before.newton_iterations).max(after.steps - before.steps) as f64 / span;
             // A circuit that is too quick to watch is shown slowed down: what it asks
             // for a second of the watch is what counts.
-            let work = solved * (few * few) as f64 * doc.speed;
+            let work = solved * few as f64 * doc.speed;
             println!(
                 "{:12} {all:3} unknowns, {few:3} solved for; {:9.0} steps and {solved:9.0} solvings a second of its own, at {:.0e} of the speed of a watch: {work:.2e}",
                 example.id,
                 (after.steps - before.steps) as f64 / span,
                 doc.speed
             );
-            if work > most.0 {
-                most = (work, example.id);
-            }
+            asked.push((work, example.id));
             // A board has a source for each pin: the open ones are not solved for.
             if doc.parts.iter().any(|part| matches!(part.kind, PartKind::Board { .. })) {
                 assert!(all - few >= 16, "{}: {all} unknowns, and {few} of them solved for", example.id);
             }
+            // The order of the pivots is found when a circuit begins and when what
+            // conducts in it has changed, not at every solving: a hundredth of them at
+            // the most, and that only where transistors switch.
+            assert!(
+                (after.orderings - before.orderings) as f64 <= 0.01 * (after.newton_iterations - before.newton_iterations) as f64 + 2.0,
+                "{}: an order of the pivots was looked for {} times in {} solvings",
+                example.id,
+                after.orderings - before.orderings,
+                after.newton_iterations - before.newton_iterations
+            );
         }
-        // It was 1.7e9 for the two motors and their board, before the open pins of the
-        // board were left out and the step after a jump was let be.
-        assert_eq!(most.1, "robot", "the heaviest circuit is another one now: {most:?}");
-        assert!(most.0 < 6.5e8, "{} asks {:.2e} of the solver for a second of its time", most.1, most.0);
+        let of = |id: &str| asked.iter().find(|(_, name)| *name == id).map_or(0.0, |(work, _)| *work);
+        // The three that were slow, each held to a third more than it asks now: the tone
+        // 7.6 million (it was 26), the two bridges 4.4 (13), the motor 3.3 (6.2).
+        assert!(of("tone") < 1.0e7, "the tone asks {:.2e}", of("tone"));
+        assert!(of("robot") < 6.0e6, "the two bridges ask {:.2e}", of("robot"));
+        assert!(of("motor") < 4.4e6, "the motor asks {:.2e}", of("motor"));
+        // And nothing else asks as much as they do.
+        asked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let heaviest: Vec<&str> = asked.iter().take(3).map(|(_, id)| *id).collect();
+        assert_eq!(heaviest, ["tone", "robot", "motor"], "{:?}", &asked[..5]);
     }
 
     #[test]
@@ -2614,7 +2634,7 @@ mod tests {
         for dt_max in [doc.timebase / 25.0, doc.timebase / 100.0, 1e-3] {
             let options = SimOptions {
                 dt_max,
-                ..SimOptions::default()
+                ..SimOptions::checked()
             };
             let mut sim = Simulator::new(&netlist.circuit, options).unwrap();
             sim.run_until(40.0, 50_000_000)
@@ -2637,7 +2657,7 @@ mod tests {
             &netlist.circuit,
             SimOptions {
                 dt_max: doc.timebase / 25.0,
-                ..SimOptions::default()
+                ..SimOptions::checked()
             },
         )
         .unwrap();
@@ -2693,7 +2713,7 @@ mod tests {
             &netlist.circuit,
             SimOptions {
                 dt_max: doc.timebase / 25.0,
-                ..SimOptions::default()
+                ..SimOptions::checked()
             },
         )
         .unwrap();
@@ -2721,7 +2741,7 @@ mod tests {
             &netlist.circuit,
             SimOptions {
                 dt_max: doc.timebase / 25.0,
-                ..SimOptions::default()
+                ..SimOptions::checked()
             },
         )
         .unwrap();

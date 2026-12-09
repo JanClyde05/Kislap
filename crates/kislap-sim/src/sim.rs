@@ -8,9 +8,25 @@
 //!
 //! The step size follows a local error estimate and moves on a power-of-two grid so that
 //! factorisations are reused. Nonlinear devices are solved with Newton's method.
+//!
+//! What a circuit costs is how often its equations are solved and what one solving costs,
+//! and each of these has what keeps it small:
+//!
+//! - the equations are written for the unknowns that are solved for alone, and solved with
+//!   the entries of the matrix that can be something ([`crate::linalg`]);
+//! - a solving sets out from where the unknowns were heading (`Simulator::foresee`);
+//! - a junction that conducts and is asked for less is brought to where it passes what it
+//!   is asked for, and not down a thermal voltage at each try
+//!   ([`crate::device::settle_junction`]);
+//! - a solving that comes no nearer is given up at once and tried with a shorter step, and
+//!   the step is not made longer again at once after that (`STILL_TRIES`, `HOLD_MOST`);
+//! - a step is judged by what the things that store have done in it, and not by what is
+//!   too small to see: a small capacitance by its charge (`SimOptions::lte_abs_q`), a
+//!   coil against the largest current it has carried, a capacitance that is there for the
+//!   solver not at all ([`crate::device::Device::stray`]).
 
 use crate::device::{
-    limit_junction, Circuit, DeviceKind, Extra, GMIN, OPAMP_CAP, OPAMP_CLAMP,
+    limit_junction, settle_junction, Circuit, DeviceKind, Extra, GMIN, OPAMP_CAP, OPAMP_CLAMP,
 };
 use crate::linalg::LuSolver;
 
@@ -22,6 +38,14 @@ const LTE_CONSTANT: f64 = (-3.0 * GAMMA * GAMMA + 4.0 * GAMMA - 2.0) / (12.0 * (
 /// largest step.
 const RESTART_LEVEL: u32 = 7;
 const MAX_PINS: usize = 5;
+
+/// How many tries of Newton's method in a row may bring a solving no nearer before it is
+/// given up, where the step can still be cut. A solving that stands still at the sixth try
+/// stands still at the sixtieth, and a shorter step is what gets past it.
+const STILL_TRIES: u32 = 6;
+/// The most calm steps that are asked for before a step may grow again, after solvings
+/// that did not settle.
+const HOLD_MOST: u32 = 16;
 
 #[derive(Clone, Copy, Debug)]
 pub struct SimOptions {
@@ -41,7 +65,29 @@ pub struct SimOptions {
     pub lte_abs_v: f64,
     /// Local truncation error: absolute tolerance for inductor currents, A.
     pub lte_abs_i: f64,
+    /// Local truncation error: the charge a capacitance may be out by, C. A voltage across
+    /// a small capacitance is allowed this much charge where that is more than
+    /// `lte_abs_v`: ten picocoulombs are a tenth of a volt on a hundred picofarads, and
+    /// nothing on a hundred nanofarads. What the junctions of a transistor hold is judged
+    /// by it, and so a step is not cut to a nanosecond to follow them through an edge that
+    /// nobody is looking at: when somebody is, the timebase sets the step.
+    pub lte_abs_q: f64,
     pub max_newton: u32,
+    /// Whether every matrix is looked through, before it is solved, for an entry where the
+    /// shape of the equations has nothing (see [`crate::linalg`]). It costs as much again
+    /// as the solving, and is for tests: there it is what says that a device writes only
+    /// where it was said to.
+    pub checked: bool,
+}
+
+impl SimOptions {
+    /// The usual options, with every matrix looked through: what a test asks for.
+    pub fn checked() -> Self {
+        Self {
+            checked: true,
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for SimOptions {
@@ -55,7 +101,9 @@ impl Default for SimOptions {
             lte_rel: 1e-3,
             lte_abs_v: 1e-4,
             lte_abs_i: 1e-6,
+            lte_abs_q: 1e-11,
             max_newton: 60,
+            checked: cfg!(test),
         }
     }
 }
@@ -89,6 +137,10 @@ pub struct SimStats {
     pub factorizations: u64,
     /// Steps accepted at the smallest step size without Newton convergence.
     pub nonconverged: u64,
+    /// How often an order of the pivots was looked for (see [`crate::linalg`]): once for
+    /// each matrix of a circuit that stays as it is, and again whenever its numbers have
+    /// changed so much that the order found before no longer holds.
+    pub orderings: u64,
 }
 
 /// One energy-storing element: `x` is a capacitor voltage or an inductor current, `dx` its time
@@ -101,6 +153,8 @@ struct StateElem {
     dxg: f64,
     x1: f64,
     dx1: f64,
+    /// The largest `x` has been, either way.
+    peak: f64,
 }
 
 /// A source with one end on a node that nothing else is joined to. It passes no current,
@@ -127,6 +181,8 @@ struct DevRt {
     st: [StateElem; 2],
     /// Junction voltages of the previous Newton iteration, for limiting.
     vlim: [f64; 2],
+    /// Of a diode: the current and the slope it had there.
+    memo: [f64; 2],
     /// Current flowing into the device at each pin, A.
     pin_i: [f64; MAX_PINS],
     /// Power turned into heat, W.
@@ -223,20 +279,33 @@ pub struct Simulator {
     cache: Vec<LinearCache>,
     cache_cursor: usize,
     lu: LuSolver,
-    /// The unknowns that are solved for together, in the order the vectors have them: all
-    /// of them, but for the two of every source that hangs.
-    solved: Vec<usize>,
+    /// How many of the unknowns are solved for together: all of them, but for the two of
+    /// every source that hangs. They stand first in every vector, in the order the
+    /// circuit gave them, and the equations are written for them alone: a matrix has
+    /// this many rows. The others follow, and are set from what was solved.
+    few: usize,
+    /// Where in the vectors each node of the circuit stands.
+    node_at: Vec<usize>,
     hanging: Vec<Hanging>,
     /// Which devices those are.
     hangs: Vec<bool>,
-    /// The equations of the unknowns that are solved for, where some are not.
-    few_a: Vec<f64>,
-    few_rhs: Vec<f64>,
-    few_x: Vec<f64>,
+    /// Which devices are there for the solver and not for the circuit
+    /// ([`crate::device::Device::stray`]).
+    strays: Vec<bool>,
     stats: SimStats,
     last_step: f64,
     /// Whether the step before this one was the first after a sudden change.
     after_restart: bool,
+    /// What the unknowns were a step ago and at the middle of that step, and how long it
+    /// was: the curve through them is where a solving sets out from.
+    before: Vec<f64>,
+    mid: Vec<f64>,
+    step_before: f64,
+    /// How many calm steps are asked for before the step may grow: two, and more after a
+    /// solving that did not settle.
+    hold: u32,
+    /// Whether the step before this one made the step longer.
+    grew: bool,
     /// A moment no step may pass, set from outside.
     stop: Option<f64>,
     /// The voltage of every node summed over time since the start, V·s, and its square
@@ -286,18 +355,6 @@ fn current(rhs: &mut [f64], from: usize, to: usize, i: f64) {
     rhs[to] += i;
 }
 
-/// The rows and the columns of the unknowns that are solved for, out of the matrix of all
-/// of them.
-fn few_of(all: &[f64], n: usize, solved: &[usize], few: &mut [f64]) {
-    let count = solved.len();
-    for (row, &from) in solved.iter().enumerate() {
-        let line = &all[from * n..(from + 1) * n];
-        for (slot, &column) in few[row * count..(row + 1) * count].iter_mut().zip(solved) {
-            *slot = line[column];
-        }
-    }
-}
-
 /// Puts the free end of every source that hangs where its source holds it, and the
 /// current of that source at nothing.
 fn hang(hanging: &[Hanging], kinds: &[DeviceKind], rt: &[DevRt], t: f64, x: &mut [f64]) {
@@ -305,6 +362,53 @@ fn hang(hanging: &[Hanging], kinds: &[DeviceKind], rt: &[DevRt], t: f64, x: &mut
         let volts = kinds[source.device].waveform().map_or(0.0, |wave| wave.value(t));
         x[source.free] = x[source.held] + source.sign * volts;
         x[rt[source.device].extra] = 0.0;
+    }
+}
+
+fn mark(shape: &mut [bool], n: usize, rows: &[usize], columns: &[usize]) {
+    for &row in rows {
+        for &column in columns {
+            shape[row * n + column] = true;
+        }
+    }
+}
+
+/// Where in the equations a device can write, whatever its values and whatever the
+/// circuit does: the entries [`stamp_linear`] and [`stamp_nonlinear`] add to. The solver
+/// works with these entries alone. An entry written and not named here would be left out
+/// of every sum without a word: `SimOptions::checked` is what looks for one.
+fn mark_shape(kind: &DeviceKind, rt: &DevRt, shape: &mut [bool], n: usize) {
+    let p = &rt.n;
+    match kind {
+        DeviceKind::Resistor { .. } | DeviceKind::Capacitor { .. } | DeviceKind::Switch { .. } | DeviceKind::Diode(_) => {
+            mark(shape, n, &p[..2], &p[..2]);
+        }
+        DeviceKind::Inductor { .. } | DeviceKind::VoltageSource { .. } => {
+            mark(shape, n, &[p[0], p[1], rt.extra], &[rt.extra]);
+            mark(shape, n, &[rt.extra], &p[..2]);
+        }
+        DeviceKind::CurrentSource { .. } => {}
+        DeviceKind::Potentiometer { .. } => {
+            mark(shape, n, &[p[0], p[2]], &[p[0], p[2]]);
+            mark(shape, n, &[p[1], p[2]], &[p[1], p[2]]);
+        }
+        DeviceKind::Bjt(_) | DeviceKind::Mosfet(_) => mark(shape, n, &p[..3], &p[..3]),
+        DeviceKind::OpAmp(_) => {
+            let (inp, inn, out, vcc, vee, node) = (p[0], p[1], p[2], p[3], p[4], rt.extra);
+            mark(shape, n, &[inp, inn], &[inp, inn]);
+            mark(shape, n, &[node], &[inp, inn, vcc, vee, node]);
+            mark(shape, n, &[out, vcc, vee], &[node, out]);
+            mark(shape, n, &[vcc, vee], &[vcc, vee]);
+        }
+        DeviceKind::Opto(_) => {
+            mark(shape, n, &p[..2], &p[..2]);
+            mark(shape, n, &p[2..4], &p[..4]);
+        }
+        DeviceKind::Regulator(_) => mark(shape, n, &p[..3], &p[..4]),
+        DeviceKind::Coupling { .. } => {
+            mark(shape, n, &p[..4], &[rt.extra]);
+            mark(shape, n, &[rt.extra], &p[..4]);
+        }
     }
 }
 
@@ -505,11 +609,15 @@ fn stamp_nonlinear(
     let p = rt.n;
     match *kind {
         DeviceKind::Diode(model) => {
-            let v = x[p[0]] - x[p[1]];
+            let raw = x[p[0]] - x[p[1]];
+            // From the second try on, there is a try before it to go by.
+            let v = if rt.memo[1] > 0.0 { model.settle(raw, rt.vlim[0], rt.memo) } else { raw };
             let (i, g) = model.eval(v);
+            rt.vlim[0] = v;
+            rt.memo = [i, g];
             conductance(a, n, p[0], p[1], g);
             current(rhs, p[0], p[1], i - g * v);
-            false
+            v != raw
         }
         DeviceKind::Bjt(model) => {
             let sign = if model.npn { 1.0 } else { -1.0 };
@@ -517,8 +625,8 @@ fn stamp_nonlinear(
             let vbe_raw = sign * (x[b] - x[e]);
             let vbc_raw = sign * (x[b] - x[c]);
             let critical = model.critical_voltage();
-            let vbe = limit_junction(vbe_raw, rt.vlim[0], critical);
-            let vbc = limit_junction(vbc_raw, rt.vlim[1], critical);
+            let vbe = settle_junction(limit_junction(vbe_raw, rt.vlim[0], critical), rt.vlim[0]);
+            let vbc = settle_junction(limit_junction(vbc_raw, rt.vlim[1], critical), rt.vlim[1]);
             let limited = (vbe - vbe_raw).abs() > 1e-9 || (vbc - vbc_raw).abs() > 1e-9;
             rt.vlim = [vbe, vbc];
 
@@ -565,8 +673,11 @@ fn stamp_nonlinear(
         }
         DeviceKind::Opto(model) => {
             let (anode, cathode, collector, emitter) = (p[0], p[1], p[2], p[3]);
-            let v = x[anode] - x[cathode];
+            let lit_raw = x[anode] - x[cathode];
+            let v = if rt.memo[1] > 0.0 { model.led.settle(lit_raw, rt.vlim[1], rt.memo) } else { lit_raw };
             let (i, g) = model.led.eval(v);
+            rt.vlim[1] = v;
+            rt.memo = [i, g];
             conductance(a, n, anode, cathode, g);
             current(rhs, anode, cathode, i - g * v);
             // The transistor passes what the light makes, and less of it as the voltage
@@ -586,6 +697,7 @@ fn stamp_nonlinear(
             let gm = if i > 0.0 { model.transfer * g * passed } else { 0.0 };
             let go = light * slope + crate::device::OPTO_DARK;
             let constant = ic - gm * v - go * vce;
+            let leapt = leapt || v != lit_raw;
             add(a, n, collector, anode, gm);
             add(a, n, collector, cathode, -gm);
             add(a, n, collector, collector, go);
@@ -880,6 +992,7 @@ impl Simulator {
                 extra,
                 st: [StateElem::default(); 2],
                 vlim: [0.0; 2],
+                memo: [0.0; 2],
                 pin_i: [0.0; MAX_PINS],
                 heat: 0.0,
                 charge: [0.0; MAX_PINS],
@@ -916,8 +1029,50 @@ impl Simulator {
                 is_solved[rt.extra] = false;
             }
         }
-        let solved: Vec<usize> = (0..n).filter(|&unknown| is_solved[unknown]).collect();
-        let few = solved.len();
+        // The unknowns that are solved for stand first, in the order they had, and the
+        // others after them: the equations are then a matrix of that many rows, with
+        // nothing to pick out of a larger one before every sum.
+        let few = is_solved.iter().filter(|&&solved| solved).count();
+        let mut place = vec![0usize; n];
+        let (mut front, mut back) = (0, few);
+        for (unknown, &solved) in is_solved.iter().enumerate() {
+            let slot = if solved { &mut front } else { &mut back };
+            place[unknown] = *slot;
+            *slot += 1;
+        }
+        for rt in &mut rt {
+            for pin in &mut rt.n {
+                *pin = place[*pin];
+            }
+            if rt.extra != usize::MAX {
+                rt.extra = place[rt.extra];
+            }
+        }
+        for source in &mut hanging {
+            source.free = place[source.free];
+            source.held = place[source.held];
+        }
+        let mut moved = vec![false; n];
+        for (unknown, &current) in is_current.iter().enumerate() {
+            moved[place[unknown]] = current;
+        }
+        let is_current = moved;
+        let node_at = place[..node_count].to_vec();
+
+        // The shape of the equations: where the devices that have a part in them write.
+        // The row of ground is the one that says that ground is at nought.
+        let mut shape = vec![false; few * few];
+        for ((kind, rt), &hangs) in kinds.iter().zip(&rt).zip(&hangs) {
+            if !hangs {
+                mark_shape(kind, rt, &mut shape, few);
+            }
+        }
+        shape[..few].fill(false);
+        let solver = || {
+            let mut lu = LuSolver::with_shape(few, shape.clone());
+            lu.set_checked(opts.checked);
+            lu
+        };
 
         let has_nonlinear = kinds.iter().any(DeviceKind::is_nonlinear);
         let cache = (0..4)
@@ -925,12 +1080,13 @@ impl Simulator {
                 alpha_bits: 0,
                 version: 0,
                 valid: false,
-                matrix: vec![0.0; n * n],
-                lu: LuSolver::new(few),
+                matrix: vec![0.0; few * few],
+                lu: solver(),
                 factored: false,
                 regular: false,
             })
             .collect();
+        let lu = solver();
 
         let mut simulator = Self {
             kinds,
@@ -951,21 +1107,25 @@ impl Simulator {
             xg: vec![0.0; n],
             iter: vec![0.0; n],
             next: vec![0.0; n],
-            a: vec![0.0; n * n],
+            a: vec![0.0; few * few],
             rhs: vec![0.0; n],
             rhs_lin: vec![0.0; n],
             cache,
             cache_cursor: 0,
-            lu: LuSolver::new(few),
-            solved,
+            lu,
+            few,
+            node_at,
             hanging,
             hangs,
-            few_a: vec![0.0; few * few],
-            few_rhs: vec![0.0; few],
-            few_x: vec![0.0; few],
+            strays: circuit.devices.iter().map(|device| device.stray).collect(),
             stats: SimStats::default(),
             last_step: 0.0,
             after_restart: false,
+            before: vec![0.0; n],
+            mid: vec![0.0; n],
+            step_before: 0.0,
+            hold: 2,
+            grew: false,
             stop: None,
             flux: vec![[0.0; 2]; node_count],
             gauges: Vec::new(),
@@ -1000,7 +1160,7 @@ impl Simulator {
     }
 
     fn reads(&self, gauge: &Gauge) -> f64 {
-        let volts = |node: usize| self.x.get(node).copied().unwrap_or(0.0);
+        let volts = |node: usize| self.node_at.get(node).map_or(0.0, |&at| self.x[at]);
         match gauge {
             Gauge::Between(plus, minus) => volts(*plus) - volts(*minus),
             Gauge::Into(pins) => pins
@@ -1034,7 +1194,7 @@ impl Simulator {
     /// How many unknowns the circuit has, and how many of them are solved for together:
     /// fewer, where sources hang on nothing.
     pub fn unknowns(&self) -> (usize, usize) {
-        (self.n, self.solved.len())
+        (self.n, self.few)
     }
 
     pub fn device_count(&self) -> usize {
@@ -1047,7 +1207,7 @@ impl Simulator {
 
     /// Voltage of a node against ground, V.
     pub fn node_voltage(&self, node: usize) -> f64 {
-        self.x[node]
+        self.x[self.node_at[node]]
     }
 
     /// Current flowing into the device at one of its pins, A.
@@ -1071,7 +1231,10 @@ impl Simulator {
     }
 
     pub fn stats(&self) -> SimStats {
-        self.stats
+        SimStats {
+            orderings: self.lu.orders() + self.cache.iter().map(|entry| entry.lu.orders()).sum::<u64>(),
+            ..self.stats
+        }
     }
 
     /// The size of the last accepted step, s.
@@ -1162,18 +1325,22 @@ impl Simulator {
         let index = self.cache_cursor;
         self.cache_cursor = (self.cache_cursor + 1) % self.cache.len();
 
-        let n = self.n;
+        // A source that hangs has no part in the equations: both of its unknowns are
+        // set from what was solved.
+        let few = self.few;
         let entry = &mut self.cache[index];
         entry.matrix.fill(0.0);
-        for (kind, rt) in self.kinds.iter().zip(&self.rt) {
-            stamp_linear(kind, rt, alpha, &mut entry.matrix, n);
-        }
-        for unknown in 1..n {
-            if !self.is_current[unknown] {
-                entry.matrix[unknown * n + unknown] += GMIN;
+        for ((kind, rt), &hangs) in self.kinds.iter().zip(&self.rt).zip(&self.hangs) {
+            if !hangs {
+                stamp_linear(kind, rt, alpha, &mut entry.matrix, few);
             }
         }
-        for column in 0..n {
+        for unknown in 1..few {
+            if !self.is_current[unknown] {
+                entry.matrix[unknown * few + unknown] += GMIN;
+            }
+        }
+        for column in 0..few {
             entry.matrix[column] = 0.0;
         }
         entry.matrix[0] = 1.0;
@@ -1188,106 +1355,93 @@ impl Simulator {
     /// Solves the circuit equations at time `t` for one stage. The result is left in
     /// `self.next`; the return value says whether Newton's method converged.
     fn solve_stage(&mut self, t: f64, coef: &Coef, from_intermediate: bool) -> Result<bool, SimError> {
-        let n = self.n;
+        let few = self.few;
         let cache_index = self.linear_cache(coef.alpha);
 
         self.rhs_lin.fill(0.0);
-        for (kind, rt) in self.kinds.iter().zip(&self.rt) {
-            stamp_rhs(kind, rt, t, coef, &mut self.rhs_lin);
+        for ((kind, rt), &hangs) in self.kinds.iter().zip(&self.rt).zip(&self.hangs) {
+            if !hangs {
+                stamp_rhs(kind, rt, t, coef, &mut self.rhs_lin);
+            }
         }
         self.rhs_lin[0] = 0.0;
 
-        // Where no source hangs, every unknown is solved for, and nothing is picked out.
-        let whole = self.solved.len() == n;
         if !self.has_nonlinear {
             let entry = &mut self.cache[cache_index];
             if !entry.factored {
-                entry.regular = if whole {
-                    entry.lu.factor(&entry.matrix)
-                } else {
-                    few_of(&entry.matrix, n, &self.solved, &mut self.few_a);
-                    entry.lu.factor(&self.few_a)
-                };
+                entry.regular = entry.lu.factor(&entry.matrix);
                 entry.factored = true;
                 self.stats.factorizations += 1;
             }
             if !entry.regular {
                 return Err(SimError::Singular { time: t });
             }
-            if whole {
-                entry.lu.solve(&self.rhs_lin, &mut self.next);
-            } else {
-                for (slot, &unknown) in self.few_rhs.iter_mut().zip(&self.solved) {
-                    *slot = self.rhs_lin[unknown];
-                }
-                entry.lu.solve(&self.few_rhs, &mut self.few_x);
-                for (&value, &unknown) in self.few_x.iter().zip(&self.solved) {
-                    self.next[unknown] = value;
-                }
-                hang(&self.hanging, &self.kinds, &self.rt, t, &mut self.next);
-            }
+            entry.lu.solve(&self.rhs_lin[..few], &mut self.next[..few]);
+            hang(&self.hanging, &self.kinds, &self.rt, t, &mut self.next);
             return Ok(self.next.iter().all(|value| value.is_finite()));
         }
 
-        let start = if from_intermediate { &self.xg } else { &self.x };
-        self.iter.copy_from_slice(start);
+        self.foresee(t, from_intermediate);
         for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
             rt.vlim = limit_reference(kind, rt, &self.iter);
+            rt.memo = [0.0; 2];
         }
 
+        // Whether a shorter step can still be asked for, should this one not be solved.
+        let can_cut = self.level < self.max_level;
+        // The nearest a try has come to changing nothing, and the tries since.
+        let (mut nearest, mut tries_since) = (f64::INFINITY, 0u32);
+        let mut settled = false;
         for iteration in 0..self.opts.max_newton {
             self.a.copy_from_slice(&self.cache[cache_index].matrix);
             self.rhs.copy_from_slice(&self.rhs_lin);
             let mut limited = false;
             for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
                 if kind.is_nonlinear() {
-                    limited |= stamp_nonlinear(kind, rt, &self.iter, &mut self.a, &mut self.rhs, n);
+                    limited |= stamp_nonlinear(kind, rt, &self.iter, &mut self.a, &mut self.rhs, few);
                 }
             }
-            pin_ground(&mut self.a, &mut self.rhs, n);
+            pin_ground(&mut self.a, &mut self.rhs, few);
 
             self.stats.newton_iterations += 1;
             self.stats.factorizations += 1;
-            if whole {
-                if !self.lu.factor(&self.a) {
-                    return Err(SimError::Singular { time: t });
-                }
-                self.lu.solve(&self.rhs, &mut self.next);
-            } else {
-                few_of(&self.a, n, &self.solved, &mut self.few_a);
-                if !self.lu.factor(&self.few_a) {
-                    return Err(SimError::Singular { time: t });
-                }
-                for (slot, &unknown) in self.few_rhs.iter_mut().zip(&self.solved) {
-                    *slot = self.rhs[unknown];
-                }
-                self.lu.solve(&self.few_rhs, &mut self.few_x);
-                for (&value, &unknown) in self.few_x.iter().zip(&self.solved) {
-                    self.next[unknown] = value;
-                }
-                hang(&self.hanging, &self.kinds, &self.rt, t, &mut self.next);
+            if !self.lu.factor(&self.a) {
+                return Err(SimError::Singular { time: t });
             }
-            if !self.next.iter().all(|value| value.is_finite()) {
-                self.next.copy_from_slice(&self.iter);
-                return Ok(false);
+            self.lu.solve(&self.rhs[..few], &mut self.next[..few]);
+            if !self.next[..few].iter().all(|value| value.is_finite()) {
+                break;
             }
 
-            let mut converged = !limited;
-            for unknown in 1..n {
-                let new = self.next[unknown];
-                let old = self.iter[unknown];
+            // How much this try changed, against what counts as no change: the unknown
+            // that moved the most, in units of what it may move by.
+            let mut moved = 0.0f64;
+            for unknown in 1..few {
+                let (new, old) = (self.next[unknown], self.iter[unknown]);
                 let floor = if self.is_current[unknown] {
                     self.opts.abstol
                 } else {
                     self.opts.vntol
                 };
-                if (new - old).abs() > self.opts.reltol * new.abs().max(old.abs()) + floor {
-                    converged = false;
+                moved = moved.max((new - old).abs() / (self.opts.reltol * new.abs().max(old.abs()) + floor));
+            }
+            if !limited && moved <= 1.0 {
+                settled = true;
+                break;
+            }
+
+            // A solving that comes no nearer is on its way round and round. Where a
+            // shorter step can be asked for, that is asked for now, and not after sixty
+            // tries: two transistors that change places took a million solvings for
+            // every second of a circuit for nothing but this.
+            if moved < 0.5 * nearest {
+                nearest = moved;
+                tries_since = 0;
+            } else {
+                tries_since += 1;
+                if can_cut && tries_since >= STILL_TRIES {
                     break;
                 }
-            }
-            if converged {
-                return Ok(true);
             }
 
             // When the plain iteration keeps circling, shorten its steps.
@@ -1298,12 +1452,71 @@ impl Simulator {
             } else {
                 1.0
             };
-            for (value, new) in self.iter.iter_mut().zip(&self.next) {
+            for (value, new) in self.iter[..few].iter_mut().zip(&self.next[..few]) {
                 *value += relax * (new - *value);
             }
         }
-        self.next.copy_from_slice(&self.iter);
-        Ok(false)
+        if !settled {
+            self.next[..few].copy_from_slice(&self.iter[..few]);
+        }
+        // What hangs is not asked while the rest is looked for, and is set once it is found.
+        hang(&self.hanging, &self.kinds, &self.rt, t, &mut self.next);
+        Ok(settled)
+    }
+
+    /// Where a solving sets out from: `iter` is set to where the unknowns were heading.
+    ///
+    /// Newton's method finds the answer in fewer tries the nearer it sets out, and the
+    /// nearest that is known before any try is where the circuit was going: the curve
+    /// through the last three moments the unknowns are known at, carried on to the moment
+    /// this solving stands at. Along the smooth stretch of a waveform that is right to
+    /// within what counts as an answer, and one try confirms it. It is a guess and
+    /// nothing more: whatever it is, the tries that follow it end where the equations say.
+    fn foresee(&mut self, t: f64, from_intermediate: bool) {
+        let start = if from_intermediate { &self.xg } else { &self.x };
+        self.iter.copy_from_slice(start);
+        // Nothing to go by before the first step, and nothing that holds across a
+        // sudden change.
+        if self.step_before <= 0.0 || self.restart || self.after_restart {
+            return;
+        }
+        // Three moments, counted from now, and what the unknowns were at each. Of the
+        // first stage: a step ago, the middle of that step, and now. Of the second: the
+        // middle of the step before, now, and the first stage of this step.
+        let ahead = t - self.time;
+        let back = -(1.0 - GAMMA) * self.step_before;
+        let (moments, at): ([f64; 3], [&[f64]; 3]) = if from_intermediate {
+            ([back, 0.0, GAMMA * ahead], [&self.mid, &self.x, &self.xg])
+        } else {
+            ([-self.step_before, back, 0.0], [&self.before, &self.mid, &self.x])
+        };
+        let [a, b, c] = moments;
+        let weights = [
+            (ahead - b) * (ahead - c) / ((a - b) * (a - c)),
+            (ahead - a) * (ahead - c) / ((b - a) * (b - c)),
+            (ahead - a) * (ahead - b) / ((c - a) * (c - b)),
+        ];
+        if weights.iter().all(|weight| weight.is_finite() && weight.abs() < 12.0) {
+            for (index, guess) in self.iter.iter_mut().enumerate() {
+                *guess = weights[0] * at[0][index] + weights[1] * at[1][index] + weights[2] * at[2][index];
+            }
+        } else {
+            // This step is much longer than the one before it, and a curve carried that
+            // far says more about its own bend than about the circuit: the straight line
+            // through the two moments that are furthest apart, if that is not as far.
+            let (from, to, stretch) = if from_intermediate {
+                (at[1], at[2], (ahead - c) / (c - b))
+            } else {
+                (at[0], at[2], (ahead - c) / (c - a))
+            };
+            if !(stretch.is_finite() && stretch <= 2.0) {
+                return;
+            }
+            for ((guess, &before), &now) in self.iter.iter_mut().zip(from).zip(to) {
+                *guess = now + (now - before) * stretch;
+            }
+        }
+        self.iter[0] = 0.0;
     }
 
     /// Advances the simulation by one time step and returns its size.
@@ -1342,8 +1555,7 @@ impl Simulator {
                 other => other?,
             };
             if !converged && !at_floor {
-                self.level = (self.level + 2).min(self.max_level);
-                self.stats.rejected += 1;
+                self.unsettled();
                 continue;
             }
             let mut forced = !converged;
@@ -1367,8 +1579,7 @@ impl Simulator {
                 other => other?,
             };
             if !converged && !at_floor {
-                self.level = (self.level + 2).min(self.max_level);
-                self.stats.rejected += 1;
+                self.unsettled();
                 continue;
             }
             forced |= !converged;
@@ -1376,28 +1587,48 @@ impl Simulator {
                 return Err(SimError::Singular { time: self.time });
             }
 
+            // How far out the step is, by what each thing that stores has done in it.
             let mut error_ratio: f64 = 0.0;
-            for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
+            for ((kind, rt), &stray) in self.kinds.iter().zip(self.rt.iter_mut()).zip(&self.strays) {
                 let count = kind.state_count();
                 if count == 0 {
                     continue;
                 }
                 let is_current = matches!(kind, DeviceKind::Inductor { .. });
-                let floor = if is_current {
-                    self.opts.lte_abs_i
-                } else {
-                    self.opts.lte_abs_v
+                // The capacitance behind each voltage that is stored, where it is one.
+                let farads = match kind {
+                    DeviceKind::Capacitor { farads } => [*farads, 0.0],
+                    DeviceKind::Bjt(model) => [model.cbe, model.cbc],
+                    DeviceKind::Mosfet(model) => [model.cgs, model.cgd],
+                    _ => [0.0, 0.0],
                 };
                 let values = state_values(kind, rt, &self.next);
-                for (state, value) in rt.st.iter_mut().zip(values).take(count) {
+                for ((state, value), farads) in rt.st.iter_mut().zip(values).zip(farads).take(count) {
                     state.x1 = value;
                     state.dx1 = coef.alpha * value + coef.history(state);
+                    // What is there for the solver and not for the circuit is solved for
+                    // with the rest, and is not what a step is judged by.
+                    if stray {
+                        continue;
+                    }
                     let error = 2.0
                         * LTE_CONSTANT
                         * h
                         * (state.dx / GAMMA - state.dxg / (GAMMA * (1.0 - GAMMA))
                             + state.dx1 / (1.0 - GAMMA));
-                    let tolerance = self.opts.lte_rel * state.x.abs().max(value.abs()) + floor;
+                    let size = state.x.abs().max(value.abs());
+                    let tolerance = if is_current {
+                        // A current is judged against the largest the coil has carried. A
+                        // winding that is switched carries its current and then none, many
+                        // times a second: held to a thousandth of what is left of it, the
+                        // solver followed the last microampere out of a motor at steps of
+                        // a tenth of a microsecond.
+                        self.opts.lte_rel * size.max(state.peak) + self.opts.lte_abs_i
+                    } else if farads > 0.0 {
+                        self.opts.lte_rel * size + self.opts.lte_abs_v.max(self.opts.lte_abs_q / farads)
+                    } else {
+                        self.opts.lte_rel * size + self.opts.lte_abs_v
+                    };
                     error_ratio = error_ratio.max(error.abs() / tolerance);
                 }
             }
@@ -1408,7 +1639,8 @@ impl Simulator {
             // not the slope behind it. Judged by that, a bridge that switches a motor sent
             // the solver down to steps of a nanosecond after every edge, to follow a
             // hundred picofarads that had long settled.
-            if !euler && !self.after_restart && error_ratio > 1.0 && !at_floor {
+            let judged = !euler && !self.after_restart;
+            if judged && error_ratio > 1.0 && !at_floor {
                 let shrink = (error_ratio.cbrt().log2().ceil() as u32).clamp(1, 4);
                 self.level = (self.level + shrink).min(self.max_level);
                 self.calm = 0;
@@ -1420,12 +1652,16 @@ impl Simulator {
             if forced {
                 self.stats.nonconverged += 1;
             }
+            self.before.copy_from_slice(&self.x);
+            self.mid.copy_from_slice(&self.xg);
+            self.step_before = h;
             std::mem::swap(&mut self.x, &mut self.next);
             self.time += h;
             for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
                 for state in rt.st.iter_mut().take(kind.state_count()) {
                     state.x = state.x1;
                     state.dx = state.dx1;
+                    state.peak = state.peak.max(state.x.abs());
                 }
                 let (mut pins, heat) = outputs(kind, rt, &self.x);
                 if let DeviceKind::CurrentSource { wave } = kind {
@@ -1441,11 +1677,11 @@ impl Simulator {
                 rt.heat = heat;
             }
             // What the meters read: `next` holds what the nodes were before this step.
-            for node in 0..self.node_count {
-                let (before, now) = (self.next[node], self.x[node]);
+            for (flux, &at) in self.flux.iter_mut().zip(&self.node_at) {
+                let (before, now) = (self.next[at], self.x[at]);
                 // It went from the one to the other along a straight line.
-                self.flux[node][0] += 0.5 * (before + now) * h;
-                self.flux[node][1] += (before * before + before * now + now * now) * h / 3.0;
+                flux[0] += 0.5 * (before + now) * h;
+                flux[1] += (before * before + before * now + now * now) * h / 3.0;
             }
             if !self.gauges.is_empty() {
                 let mut gauges = std::mem::take(&mut self.gauges);
@@ -1460,14 +1696,30 @@ impl Simulator {
             self.stats.steps += 1;
             self.last_step = h;
             self.restart = false;
-
-            // Grow the step once the error has stayed well below the tolerance.
             self.after_restart = euler;
+
+            // A step that was made longer and has been taken: the longer step holds, and
+            // half of what held the growing back is let go.
+            if self.grew {
+                self.hold = (self.hold / 2).max(2);
+            }
+            self.grew = false;
+            // Grow the step once the error has stayed well below the tolerance: after
+            // two calm steps, or as many as solvings that did not settle have asked for.
+            // The error goes with the cube of the length. Where it is so small that a
+            // step twice as long would be calm too, half as many are waited for: that is
+            // what brings the step back up after an edge, one level at each step.
+            let needed = if judged && error_ratio < 0.1 / 8.0 {
+                (self.hold / 2).max(1)
+            } else {
+                self.hold
+            };
             if !clipped && !euler && error_ratio < 0.1 {
                 self.calm += 1;
-                if self.calm >= 2 && self.level > 0 {
+                if self.calm >= needed && self.level > 0 {
                     self.level -= 1;
                     self.calm = 0;
+                    self.grew = true;
                 }
             } else if euler {
                 self.calm = 1;
@@ -1476,6 +1728,19 @@ impl Simulator {
             }
             return Ok(h);
         }
+    }
+
+    /// A step whose equations were not solved is tried again a quarter as long. A solving
+    /// that does not settle says that the circuit is on its way through something the step
+    /// is too long for: two transistors changing places, a diode letting go. It is not
+    /// over at the next step, and so the step is not made longer again at once: the calm
+    /// steps asked for before it may grow are doubled each time, up to `HOLD_MOST`.
+    fn unsettled(&mut self) {
+        self.level = (self.level + 2).min(self.max_level);
+        self.stats.rejected += 1;
+        self.hold = (self.hold * 2).min(HOLD_MOST);
+        self.calm = 0;
+        self.grew = false;
     }
 
     /// Steps until the simulation time reaches `target`, or `max_steps` steps were taken.

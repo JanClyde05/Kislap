@@ -14,7 +14,21 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-09: version 0.1.9.** What drives a motor, and servos. Five drivers stand
+**State on 2026-12-09: version 0.1.10.** What keeps up. Three of the circuits that come
+with Kislap did not keep up with a watch on an ordinary laptop: two motors that an Arduino
+drives through an L298N ran at an eighth of its speed, a tone made by two transistors at a
+fifth, a motor on pulses at eight tenths. The solver now works with what is in its matrix
+and not with the nothing, sets out on each solving from where the circuit was heading, gives
+up at once a solving that stands still, and judges a step by what can be seen and not by a
+hundred picofarads. Counted, the three ask for 0.34, 0.29 and 0.53 of the solvings they
+asked for, and each solving costs less; what every circuit shows is the same to a
+thousandth. Timed on that laptop while it did other work, they run at 0.85 to 1.0, 0.65 to
+0.85 and 1.0 of the speed of a watch. The chip of an Arduino is told of the time when
+something in it is due, and not every microsecond. `docs/NEXT.md` says what of the long
+list is done and what the next pass takes; `docs/LEARNED.md`, 51 to 60, says what this one
+found, and what it tried and threw out.
+
+**Version 0.1.9, also of 9 December 2026.** What drives a motor, and servos. Five drivers stand
 between a board and a motor: the L298N on its red board, the L293D, the TB6612FNG, the
 DRV8833 and the MX1508, each with the figures of its datasheet. A motor behind one turns
 both ways, is braked, and is let go; and what the chip keeps for itself is missing at the
@@ -25,8 +39,7 @@ An Arduino drives two motors, and turns a servo by a knob with the Servo library
 comes; an ESP32 serves a page with a slider that turns one. Two more lessons are spoken:
 the H-bridge, and the servo. And a circuit with a board costs the solver half of what it
 did: the pins of a board that nothing is joined to are no longer worked out with the rest.
-`docs/NEXT.md` says what of the long list is done and what the next pass takes;
-`docs/LEARNED.md`, 37 to 50, says what this one found, and what is still slow.
+`docs/LEARNED.md`, 37 to 50, says what that pass found.
 
 ![Two motors and a board: a program drives them through an L298N, forwards, round and back. The oscilloscope shows the pulses that set their speed, and what the motor makes of them](docs/pictures/0.1.9/robot.png)
 
@@ -438,7 +451,7 @@ tools/check_voice.py listens to them with a speech recogniser and says what it h
 tools/local.py       where the speech programs are on the computer Kislap is made on
 tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
 tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
-tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.9.0.msix
+tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.10.0.msix
 tools/make_store_page.py  one page of everything Partner Center asks for, each text with a button that copies it
 tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
 tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
@@ -553,7 +566,7 @@ kislap --script tests\e2e\interact.script --example led
 
 ```
 cargo build --release -p kislap-app                               the Kislap that is handed out
-python tools\make_msix.py                                         dist\Kislap-1.1.9.0.msix, for the Microsoft Store
+python tools\make_msix.py                                         dist\Kislap-1.1.10.0.msix, for the Microsoft Store
 powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\Kislap-Setup.exe
 powershell -ExecutionPolicy Bypass -File tools\make_site.ps1      fills site\ for Netlify
 ```
@@ -564,7 +577,7 @@ Both scripts that pack ask the program for its version (`kislap --version`) and 
 **The Microsoft Store** signs what it is sent, so nothing is bought and Windows does not
 warn whoever installs it. `tools\make_msix.py` makes the MSIX with the name and the publisher
 that Partner Center shows for Kislap. The Store takes no version that begins with 0, so the
-package of Kislap 0.1.9 is 1.1.9.0. `docs/STORE.md` is the whole of it: what to fill in, the
+package of Kislap 0.1.10 is 1.1.10.0. `docs/STORE.md` is the whole of it: what to fill in, the
 words of the listing, the screenshots (`tools\make_store_pictures.py` takes them), and what
 to write to those who certify it.
 

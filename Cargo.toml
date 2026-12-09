@@ -5,7 +5,7 @@ members = ["crates/kislap-sim", "crates/kislap-avr", "crates/kislap-pic", "crate
 [workspace.package]
 # There is one Kislap. What of it is open to everybody and what is for the members of the
 # Arcade Club is in `crates/kislap-app/src/edition.rs`.
-version = "0.1.9"
+version = "0.1.10"
 # The creator of Kislap. The application shows this name: in its About window, on an empty
 # canvas and in the properties of the executable.
 authors = ["Jan Clyde Talosig"]

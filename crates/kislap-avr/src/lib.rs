@@ -19,8 +19,13 @@ pub use oled::Ssd1306;
 
 /// Cycles a second of an Uno or a Nano: its 16 MHz crystal.
 pub const CLOCK: u64 = 16_000_000;
-/// How many clock cycles pass before the timers are told of them: a microsecond at 16 MHz.
+/// How many clock cycles pass before the timers are told of them, where a chip does not
+/// say how long nothing will happen in it ([`Model::quiet`]): a microsecond at 16 MHz.
 const BATCH: u32 = 16;
+/// And the most that pass where it does say: 64 µs at 16 MHz. Longer would gain nothing,
+/// for the program looks at a timer more often than that, and a timer is told of the time
+/// before anything looks at it.
+const LONGEST: u32 = 1024;
 /// The data space of the largest chip here: registers, input and output, and 2 KB of RAM.
 const DATA_SPACE: usize = 0x900;
 
@@ -54,6 +59,16 @@ pub trait Model: Default {
     fn write(&mut self, address: usize, value: u8, now: u64, displays: &mut [Ssd1306]) -> bool;
     /// Lets clock cycles pass. Returns whether a pin does something else afterwards.
     fn tick(&mut self, spent: u32, now: u64, displays: &mut [Ssd1306]) -> bool;
+    /// How many clock cycles may pass before something happens in the chip by itself that
+    /// cannot wait to be told: a timer raises an interrupt that is switched on, or moves a
+    /// pin it has been given; a conversion or a byte on the bus is over. It is never more
+    /// than is true: an interrupt told late is taken late, and a pulse told late is a
+    /// pulse of the wrong width. What only sets a flag can wait, for the timers are told
+    /// of the time before the program looks at anything of theirs. A chip that does not
+    /// say is told a microsecond at a time, as every chip was.
+    fn quiet(&self, _now: u64) -> u32 {
+        BATCH
+    }
     fn take_pending(&mut self) -> Option<u8>;
     /// Says what a pin sees from outside. Returns whether that is new.
     fn set_input(&mut self, port: usize, bit: u8, high: bool) -> bool;
@@ -116,9 +131,13 @@ pub struct Core<M: Model> {
     fault: Option<String>,
     /// A pin has begun to do something else since this was last cleared.
     changed: bool,
-    /// Clock cycles the timers and the rest have not been told of yet. They are told in
-    /// small batches, and always before the program looks at them.
+    /// Clock cycles the timers and the rest have not been told of yet. They are told when
+    /// something is due to happen in them, and always before the program looks at them.
     owed: u32,
+    /// The clock cycle at which they are next told, whatever the program does.
+    due: u64,
+    /// How often they have been told since the reset.
+    told: u64,
     /// Something may be asking for an interrupt: it is looked into before the next
     /// instruction, and not again until something has changed.
     asking: bool,
@@ -151,6 +170,8 @@ impl<M: Model> Core<M> {
             fault: None,
             changed: false,
             owed: 0,
+            due: 0,
+            told: 0,
             asking: true,
             io: M::default(),
             displays: Vec::new(),
@@ -228,6 +249,8 @@ impl<M: Model> Core<M> {
         self.fault = None;
         self.changed = true;
         self.owed = 0;
+        self.due = 0;
+        self.told = 0;
         self.asking = true;
         let mut kept = M::default();
         std::mem::swap(kept.eeprom(), self.io.eeprom());
@@ -240,6 +263,12 @@ impl<M: Model> Core<M> {
     /// Clock cycles since the reset. Sixteen million are a second.
     pub fn cycles(&self) -> u64 {
         self.cycles
+    }
+
+    /// How often the timers and the rest have been told of the time since the reset: what
+    /// running the chip costs beside its instructions.
+    pub fn tellings(&self) -> u64 {
+        self.told
     }
 
     /// Seconds since the reset, as the chip has lived them.
@@ -380,7 +409,11 @@ impl<M: Model> Core<M> {
         self.changed = false;
         while self.cycles < end && self.fault.is_none() && !self.changed {
             // Asleep, nothing happens until the timers have been told of the time.
-            let mut spent = if self.sleeping { BATCH - self.owed.min(BATCH - 1) } else { self.step() };
+            let mut spent = if self.sleeping {
+                self.due.saturating_sub(self.cycles).clamp(1, end - self.cycles) as u32
+            } else {
+                self.step()
+            };
             if self.hold {
                 self.hold = false;
             } else if self.asking && self.sreg & I != 0 {
@@ -398,7 +431,7 @@ impl<M: Model> Core<M> {
             }
             self.cycles += u64::from(spent);
             self.owed += spent;
-            if self.owed >= BATCH {
+            if self.cycles >= self.due {
                 self.settle();
             }
         }
@@ -406,16 +439,18 @@ impl<M: Model> Core<M> {
         (self.cycles - start, self.changed)
     }
 
-    /// Tells the timers, the converter and the bus of the time that has passed.
+    /// Tells the timers, the converter and the bus of the time that has passed, and asks
+    /// them when they next have to be told.
     fn settle(&mut self) {
-        if self.owed == 0 {
-            return;
+        if self.owed != 0 {
+            let owed = std::mem::take(&mut self.owed);
+            self.told += 1;
+            if self.io.tick(owed, self.cycles, &mut self.displays) {
+                self.changed = true;
+            }
+            self.asking = true;
         }
-        let owed = std::mem::take(&mut self.owed);
-        if self.io.tick(owed, self.cycles, &mut self.displays) {
-            self.changed = true;
-        }
-        self.asking = true;
+        self.due = self.cycles + u64::from(self.io.quiet(self.cycles).clamp(1, LONGEST));
     }
 
     fn read(&mut self, address: u16) -> u8 {
@@ -460,6 +495,9 @@ impl<M: Model> Core<M> {
                     self.changed = true;
                 }
                 self.asking = true;
+                // What was written may have started a timer or moved what it counts to:
+                // when they are next told is asked again after this instruction.
+                self.due = 0;
             }
         }
     }
@@ -469,6 +507,7 @@ impl<M: Model> Core<M> {
     fn settle_before_looking(&mut self) {
         if self.owed != 0 {
             let owed = std::mem::take(&mut self.owed);
+            self.told += 1;
             if self.io.tick(owed, self.cycles, &mut self.displays) {
                 self.changed = true;
             }

@@ -2,7 +2,9 @@
 
 What the Store has of Kislap, how the package is made, and everything Partner Center asks for
 in a submission, ready to paste. Written on 8 December 2026 for version 0.1.5 and brought up to
-0.1.9 the day after: the first that goes in is whichever is sent.
+0.1.9 the day after, which is the version that was sent in, at noon of 9 December. The same
+day it was brought up to 0.1.10, which follows as an update: "Updating what the Store has",
+at the end, is how.
 
 ## What there is
 
@@ -26,13 +28,13 @@ cargo build --release -p kislap-app --target-dir target-next
 python tools\make_msix.py --program target-next\release\kislap.exe
 ```
 
-That writes `dist\Kislap-1.1.9.0.msix` (137 MB: the voice of the lessons is most of
+That writes `dist\Kislap-1.1.10.0.msix` (137 MB: the voice of the lessons is most of
 it). `tools\check.ps1` leaves the right program in `target-next\release` when it is over;
 run it first.
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.9 is the package 1.1.9.0. Kislap says 0.1.9 of itself, in its window and in
+  Kislap 0.1.10 is the package 1.1.10.0. Kislap says 0.1.10 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -105,7 +107,7 @@ it is not a browser. That gives the rating for everybody.
 
 ### Packages
 
-Upload `dist\Kislap-1.1.9.0.msix`. Device family: Windows 10/11 Desktop, which is what the
+Upload `dist\Kislap-1.1.10.0.msix`. Device family: Windows 10/11 Desktop, which is what the
 package names. Partner Center reads the package and compares its identity with the product's;
 if it objects, the three values of the table above are not what the product has.
 
@@ -148,7 +150,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.9, the first in the Microsoft Store. Kislap opens on a home page where a circuit runs and Kisla, the guide, greets you. New: cursors on the oscilloscope, and the frequency response of any circuit at one press; figures that read a fast circuit as a meter does, by its mean or its RMS; a shelf of design lessons, from a need to a working circuit, that begins with the antenna of a ship's radar; lessons on the H-bridge and the servo; 43 practice problems, each with a lesson that works one like it; 18 things to design. For members of the Arcade Club: the ESP32 family with Wi-Fi, web pages, WebSockets and MQTT, and 136 more parts, among them motors that turn as fast as their datasheets say, five drivers that turn them both ways, and four servos that go where a pulse says. Text that was cut off or covered is mended throughout.
+Version 0.1.10. Circuits that switch fast run several times as fast as they did: two motors that an Arduino drives through an L298N, a tone made by two transistors and a motor on pulses were the three that could not keep up with a watch, and on an ordinary laptop they now do, or nearly. What they show is the same. The chip of an Arduino runs quicker too. Before it, version 0.1.9 brought a home page where a circuit runs and Kisla, the guide, greets you; cursors on the oscilloscope, and the frequency response of any circuit at one press; figures that read a fast circuit as a meter does; a shelf of design lessons that begins with the antenna of a ship's radar; lessons on the H-bridge and the servo; 43 practice problems and 18 things to design. For members of the Arcade Club: the ESP32 family with Wi-Fi, web pages, WebSockets and MQTT, and 136 more parts, among them motors, five drivers that turn them both ways, and four servos.
 ```
 
 **Product features** (one a line)
@@ -246,8 +248,25 @@ names the policy and what was seen: mend it, make the package again with a highe
 in again. When it is published, the address of its page goes on the website and into the
 README.
 
-## The next version
+## Updating what the Store has
 
-Change `version` in the workspace's `Cargo.toml`, run `tools\check.ps1`, make the package,
-and start an update in Partner Center: only "Packages" and "What's new in this version" need
-to change. New screenshots are made by `tools\make_store_pictures.py`.
+0.1.9 went in at noon of 9 December 2026. Nothing can be sent after it while it is being
+certified: Partner Center has one submission of a product at a time. When the e-mail says
+that it is published (or that it failed, which is mended the same way):
+
+1. Partner Center, Apps and games, Kislap. Beside the submission that is in the Store
+   there is "Start update". Press it. The new submission begins as a copy of the last, so
+   everything that was typed is still there.
+2. "Packages": take the old package out (the three dots at the end of its line, Remove)
+   and put `dist\Kislap-1.1.10.0.msix` in. The version of a package must be higher than
+   the one before, which it is.
+3. "Store listings", English (United States): replace what stands under "What's new in
+   this version" with the text of that name above. Save.
+4. "Submit to the Store".
+
+`python tools\make_store_page.py` makes `dist\store-submission.html` again, with the new
+text and the new path behind their buttons.
+
+For the version after that: change `version` in the workspace's `Cargo.toml`, run
+`tools\check.ps1`, make the package, and do the four steps. New screenshots are made by
+`tools\make_store_pictures.py`, and are needed only when what they show has changed.

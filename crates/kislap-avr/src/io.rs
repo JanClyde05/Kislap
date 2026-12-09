@@ -168,6 +168,43 @@ impl Timer {
         }
     }
 
+    /// How many clock cycles pass before the timer does something that cannot wait to be
+    /// told: raises an interrupt that is switched on, or moves a pin it has been given. It
+    /// is the time to the next of its numbers, its top or nought, whichever of them it is
+    /// that matters: never later than the thing itself.
+    pub(crate) fn quiet(&self, which: Which) -> u32 {
+        let divider = self.divider(which);
+        // Stopped, or nothing it does is felt outside it. Its flags are set when it is next
+        // told of the time, and that is before the program looks at them.
+        if divider == 0 || (self.mask & 7 == 0 && self.a & 0xF0 == 0) {
+            return u32::MAX;
+        }
+        let (count, top) = self.shape(which);
+        let at = u32::from(self.count);
+        let top = u32::from(top);
+        // The counts until it next stands on a number that is ahead of it the way it goes.
+        let ahead = |upwards: bool| {
+            self.ocr
+                .iter()
+                .map(|&number| u32::from(number))
+                .filter(|&number| if upwards { number > at && number <= top } else { number < at })
+                .map(|number| number.abs_diff(at))
+                .min()
+                .unwrap_or(u32::MAX)
+        };
+        let counts = if count == Count::Phase && self.down {
+            // Down to a number, or to nought, where it turns and says that it has.
+            ahead(false).min(at.max(1))
+        } else if count == Count::Phase {
+            // Up to a number, or to the top, where it turns.
+            ahead(true).min(top.saturating_sub(at).max(1))
+        } else {
+            // Up to a number, or over the top to nought.
+            ahead(true).min(top.saturating_sub(at) + 1)
+        };
+        counts.saturating_mul(divider).saturating_sub(self.left).max(1)
+    }
+
     /// The interrupt that waits, by its place among the timer's three, and its flag taken.
     pub(crate) fn take(&mut self) -> Option<u8> {
         let waiting = self.flags & self.mask;
@@ -354,6 +391,10 @@ impl crate::Model for Io {
 
     fn take_pending(&mut self) -> Option<u8> {
         Io::take_pending(self)
+    }
+
+    fn quiet(&self, now: u64) -> u32 {
+        Io::quiet(self, now)
     }
 
     fn set_input(&mut self, port: usize, bit: u8, high: bool) -> bool {
@@ -733,6 +774,28 @@ impl Io {
         (changed && self.pins_changed()) || look
     }
 
+    /// How many clock cycles may pass before something here has to be told of the time,
+    /// whatever the program does: see [`crate::Model::quiet`].
+    pub fn quiet(&self, now: u64) -> u32 {
+        let mut quiet = self
+            .timer0
+            .quiet(Which::Zero)
+            .min(self.timer1.quiet(Which::One))
+            .min(self.timer2.quiet(Which::Two));
+        // A conversion and a byte on the two-wire bus are over at a moment that is known.
+        for due in [self.adc_due, self.wire_due] {
+            if due != 0 {
+                quiet = quiet.min(due.saturating_sub(now).clamp(1, u64::from(u32::MAX)) as u32);
+            }
+        }
+        // A byte on its way out of the serial peripheral interface moves two pins at every
+        // beat of its clock, and stops to look at a third: a microsecond at a time, as before.
+        if self.spi_start != 0 {
+            quiet = quiet.min(crate::BATCH);
+        }
+        quiet
+    }
+
     /// The byte on its way out of the serial peripheral interface: where its clock and its
     /// data are by now, and what has come in. Returns whether either pin has changed, and
     /// whether whoever runs the chip must be given the time to say what the data-in pin sees.
@@ -851,5 +914,102 @@ impl Io {
             return Some(24);
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Numbers that come out the same every time.
+    struct Lots(u64);
+
+    impl Lots {
+        fn below(&mut self, count: u32) -> u32 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            ((self.0 >> 20) % u64::from(count)) as u32
+        }
+    }
+
+    /// A timer that is told of the time only when it says something is due must not say
+    /// so later than the thing happens: an interrupt would be taken late, a pulse would be
+    /// the wrong width. Ten thousand timers, of all three kinds, in every way of counting,
+    /// with their numbers, their count and their direction drawn by lot: each is run one
+    /// clock cycle at a time until a flag goes up or an output moves, and that is never
+    /// sooner than it said. Nor does it say sooner than it must where that can be told:
+    /// what it says is the first thing it does in more than half of them.
+    #[test]
+    fn a_timer_says_no_later_than_it_is_when_it_next_does_something() {
+        let mut lots = Lots(0x9E37_79B9_7F4A_7C15);
+        let (mut happened, mut exact) = (0u32, 0u32);
+        for round in 0..10_000 {
+            let which = [Which::Zero, Which::One, Which::Two][lots.below(3) as usize];
+            let wide = which == Which::One;
+            let span = if wide { 0x400 } else { 0x100 };
+            let mut timer = Timer {
+                // What it does with its outputs and the low two bits of how it counts; the
+                // other bits of how it counts, and a clock that runs.
+                a: (lots.below(16) << 4 | lots.below(4)) as u8,
+                b: (lots.below(4) << 3 | 1 + lots.below(5)) as u8,
+                count: lots.below(span) as u16,
+                ocr: [lots.below(span) as u16, lots.below(span) as u16],
+                icr: lots.below(span) as u16,
+                mask: 7,
+                ..Timer::default()
+            };
+            timer.down = lots.below(2) == 1;
+            let divider = timer.divider(which);
+            timer.left = lots.below(divider);
+            let said = timer.quiet(which);
+            assert!(said >= 1, "round {round}: a timer that says nothing is due at all");
+            let outputs = timer.out;
+            let mut cycles = 0u32;
+            while cycles < 300_000 {
+                timer.tick(1, which);
+                cycles += 1;
+                if timer.flags != 0 || timer.out != outputs {
+                    break;
+                }
+            }
+            if timer.flags != 0 || timer.out != outputs {
+                happened += 1;
+                assert!(
+                    said <= cycles,
+                    "round {round}: it said {said} cycles, and after {cycles} it had done something: a {:02X}, b {:02X}",
+                    timer.a,
+                    timer.b
+                );
+                exact += u32::from(said == cycles);
+            }
+        }
+        assert!(happened > 9_000, "{happened} of the timers did something");
+        assert!(2 * exact > happened, "{exact} of {happened} said the very cycle");
+    }
+
+    /// One that is known by heart: timer 0 as an Arduino sets it, a count for every 64
+    /// clock cycles, with pin 6 given to it and 128 for its number. From nought the pin
+    /// moves after 128 counts, and from there again when the timer goes over its top.
+    #[test]
+    fn a_timer_with_a_pin_says_when_the_pin_moves() {
+        let mut timer = Timer {
+            a: 0x83,
+            b: 0x03,
+            ocr: [128, 0],
+            // As it is after it has gone over its top: the pin is high until the number.
+            out: [true, false],
+            ..Timer::default()
+        };
+        assert_eq!(timer.quiet(Which::Zero), 128 * 64);
+        assert!(!timer.tick(128 * 64 - 1, Which::Zero), "it moved a cycle early");
+        assert_eq!(timer.quiet(Which::Zero), 1);
+        assert!(timer.tick(1, Which::Zero), "it did not move when it said it would");
+        assert_eq!(timer.quiet(Which::Zero), 128 * 64);
+        // With no pin and no interrupt nothing of it is felt, and it has all the time there is.
+        timer.a = 0x03;
+        assert_eq!(timer.quiet(Which::Zero), u32::MAX);
+        timer.mask = 1;
+        assert_eq!(timer.quiet(Which::Zero), 128 * 64);
     }
 }

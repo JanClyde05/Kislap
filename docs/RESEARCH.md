@@ -627,3 +627,61 @@ application to it.
   position makes, and drives its motor for that long, once for every pulse it is sent. So
   the motor is driven fifty times a second, for longer the further the horn has to go, and
   not at all inside its dead band. Without pulses nothing drives it, and it is limp.
+
+## 10. What the solver and the chip were measured against, for 0.1.10 (9 December 2026)
+
+Nothing was looked up on the network for this pass: it was measured. What it leans on is
+the common ground of circuit simulators, set down here from memory of the books and the
+programs, so that whoever doubts a choice knows what to read. None of these was read
+again for the pass, and none of their code is in Kislap.
+
+### 10.1 Where the time went, before anything was changed
+
+Taken with a clock round each part of a solving, on the two motors and their board (32
+unknowns, 406 thousand solvings for a second of the circuit):
+
+| Of one solving, in millionths of a second | before | after |
+|---|---|---|
+| Factoring the matrix | 5.6 | 0.9 |
+| Working out the diodes and stamping them | 1.8 to 2.2 | not timed again after the diode was made quicker |
+| Substituting back, and what hangs on open pins | 1.5 | 0.7 |
+| Copying the matrix | 0.3 | 0.3 |
+
+And of the tone from two transistors, 2.34 million solvings a second: 52 in a hundred
+were tries of solvings that never settled.
+
+### 10.2 What was taken from where
+
+- **The order of the pivots.** Markowitz's rule (1957): of the entries that may be a
+  pivot, take the one for which the product of the other entries in its row and in its
+  column is least. SPICE has used it since SPICE2, in Kundert's Sparse, with a pivot
+  that must be a set share of the largest in its column (a thousandth there; a tenth
+  here, and a thousandth for an order to be kept). KLU does the same work another way,
+  and is what newer simulators use.
+- **The Wright omega function** for a diode with its resistance in series, which the
+  model has had since 0.1.0. The iteration of Fritsch, Shafer and Crowley (1973) takes
+  the fourth power of what is amiss at each step; Corless and Jeffrey, and Lawrence,
+  Corless and Jeffrey (Algorithm 917), give the first values. Kislap fits its own
+  polynomial between -2 and 6 and is held to the slow way to thirteen figures.
+- **Limiting a junction on the way up** is Nagel's `pnjlim` of SPICE2, which Kislap has
+  had. The same on the way down (`settle_junction`) is the same formula read the other
+  way: the tangent gives a current, and the next try stands where the junction passes
+  it. SPICE does not do that below a change of two thermal voltages.
+- **A reference that is the largest a signal has been**, for the relative part of a
+  tolerance, is what Spectre calls `relref=alllocal`. Kislap uses it for the current of
+  a coil alone.
+- **A floor on charge** for the error of a capacitor is SPICE's `chgtol`. SPICE sets it
+  at a hundredth of a picocoulomb; Kislap at ten, which is the choice of a program for
+  watching and not for designing an amplifier at 100 MHz. `SimOptions::lte_abs_q` is
+  where it is changed.
+- **Setting out from where the unknowns were heading** is the predictor every simulator
+  with a variable step has; a parabola through three moments is the simplest that is
+  right to the second order.
+
+### 10.3 The chip
+
+An ATmega328P at 16 MHz, running the sketch `blink`, by the time the processor worked on
+an i5-8250U: 2.8 times as fast as the real chip before, 3.1 after. For each clock cycle
+it carries out 0.77 instructions, and looked at a timer 0.035 times; it was told of the
+time 0.088 times and is told 0.036 times. An instruction takes 28 thousand-millionths of
+a second with nothing else going on, which is what is left to mend.

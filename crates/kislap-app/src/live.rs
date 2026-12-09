@@ -1602,6 +1602,9 @@ impl Worker {
         };
         let options = SimOptions {
             dt_max: self.dt_max,
+            // In a test every matrix is looked through for an entry that a part writes
+            // where it was not said to: see `kislap_sim::linalg`.
+            checked: cfg!(test),
             ..SimOptions::default()
         };
         match Simulator::new(circuit, options) {

@@ -7,17 +7,19 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 9 December 2026** Kislap is 0.1.9: one program for everybody, which opens on a home
+**On 9 December 2026** Kislap is 0.1.10: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
-(<https://github.com/JanClyde05/Kislap>) and packed for the Microsoft Store
-(`docs/STORE.md`). The five sections after this one say what was asked and what was done:
-first 0.1.9 (what drives a motor both ways, and servos: the second pass through the long
-list), then 0.1.8 (motors, the cursors of the oscilloscope, the frequency response: the
-first pass, which he asked to have finished before anything is sent in), then 0.1.7 (the
-name of a member, a home page that is alive, copy and paste, and what of this list a first
-release needs), then 0.1.6 (a whole test, more lessons, and what was learnt), then 0.1.5.
+(<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
+at noon of that day and waits for its certification; 0.1.10 is packed to follow it as an
+update (`docs/STORE.md`). The six sections after this one say what was asked and what was
+done: first 0.1.10 (what keeps up: the solver and the chip of a board, the third pass
+through the long list), then 0.1.9 (what drives a motor both ways, and servos), then 0.1.8
+(motors, the cursors of the oscilloscope, the frequency response: the first pass, which he
+asked to have finished before anything is sent in), then 0.1.7 (the name of a member, a
+home page that is alive, copy and paste, and what of this list a first release needs),
+then 0.1.6 (a whole test, more lessons, and what was learnt), then 0.1.5.
 The program he runs (`target/release/kislap.exe`), the installer and the website are
-still 0.1.0; the one to try is `dist/try/kislap.exe`.
+still 0.1.0; the one to try is in `dist/try`.
 `CONTEXT.md` is the working notes: it is kept beside the project and is not on GitHub.
 
 Everything on the list of 6 December is done (2026-12-07). The program in `target/release/kislap.exe`, the
@@ -35,6 +37,93 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.10: what keeps up (the ninth message, of 9 December 2026)
+
+What he asked, in his words, with the submission to the Store on his screen: "ok while
+waiting for this, lets continue the work for this app." The work is the long list, and
+its next pass was written down at the end of 0.1.9. This one took the two lines of it
+that were about what Kislap already has and does badly: three circuits that did not keep
+up with a watch, and a chip that takes a third of a second for every second of a board.
+What is new to see is nothing; what is new is that it runs.
+
+### Done, each tried by a test
+
+- [x] **S1: a solver that works with what is in its matrix** (`linalg.rs`, `sim.rs`). The
+      matrix of a circuit is mostly nothing, and it was factored as if it were full. The
+      solver is now told where a matrix can have something (the wiring), finds an order of
+      its pivots that keeps the nothing (Markowitz's rule, with a pivot that must be a
+      tenth of the largest in its column), and keeps that order for as long as the
+      numbers allow. The equations are written for the unknowns that are solved for
+      alone: what hangs on a pin of a board that nothing is joined to stands behind them
+      and is set afterwards, with no matrix to copy and pick out of. Factoring 32
+      unknowns takes 0.9 millionths of a second where it took 5.6. In a test every matrix
+      is looked through for an entry that a part wrote where it did not say it would.
+- [x] **S1: fewer solvings** (`sim.rs`, `device.rs`). A solving sets out from where the
+      unknowns were heading. A junction that conducts and is asked for less is brought to
+      where it passes what it is asked for, and not down a thermal voltage at each try. A
+      solving that comes no nearer in six tries is given up and tried with a shorter step,
+      and the step is held down while solvings fail. A step is brought back up one level
+      at each calm step where its error would allow two. A diode is worked out in two
+      steps and not in a loop (the Wright omega function, to thirteen figures).
+- [x] **S1: a step is judged by what can be seen** (`sim.rs`, `units.rs`). A small
+      capacitance is allowed ten picocoulombs, a coil is judged against the largest
+      current it has carried, and the hundred picofarads that a driver and a servo have
+      for the solver's sake (0.1.9) are solved for and not judged.
+- [x] **What that comes to**, counted, for a second of each circuit: the two motors and
+      their board ask for 139 thousand solvings where they asked for 406 thousand; the
+      tone from two transistors for 0.69 million where it asked for 2.34 million; the motor
+      on pulses for 363 thousand where it asked for 687 thousand. Ten more circuits ask
+      for about a half to nine tenths of what they did (the blinker, the timer, the
+      amplifier, the radio, the rectifier, the dimmer, the supply, the ATtiny, the
+      circuit that rings, the knob), and the rest for what they did. Over all 47 circuits
+      and every node of each, what is shown moved by less than a thousandth of the node's
+      effective value.
+- [x] **C3, its first half: the chip is told of the time when something is due**
+      (`kislap-avr`: `lib.rs`, `io.rs`). The timers of an ATmega328P say how long nothing
+      will happen in them, and are told then and before the program looks at them: 0.57
+      million times a second while a sketch waits, where it was 1.4 million. A pin a
+      timer moves now moves at the instruction it is due at, not at the next microsecond.
+- [x] **The words of the circuit** (`examples.rs`): "Two motors and a board" no longer
+      says that its clock goes slower than a watch, but that it may on a small computer.
+
+### How fast it is now, and under what that was taken
+
+On the computer Kislap is made on (a laptop with an i5-8250U), in the application,
+**while that computer ran two other Kislaps and a browser**: the two motors and their
+board at 0.85 to 1.0 of the speed of a watch while their pulses run (it was 0.13); the tone
+from two transistors at 0.65 to 0.85 (it was 0.2); the motor on pulses at 1.0 (it was
+0.8). Without a window, the same three run at 0.8 to 0.9, 1.2 and 2.8 of the speed of a
+watch (they ran at 0.16, 0.23 and 1.05). The chip of a board runs 3.1 times as fast as a
+real one, by the time the processor worked for it (it ran 2.8 times as fast). These are to
+be taken again on a computer that does nothing else. What does not depend on the computer
+is the counts above, and a test holds each circuit to them
+(`no_example_asks_more_of_the_solver_than_it_did`).
+
+### What these lines still leave open, said plainly
+
+- **S1**: the tone still asks for 0.69 million solvings a second, because every time its
+  two transistors change places they do so in less than a nanosecond, and that is
+  followed. A transistor with the time its charge takes to cross the base would change
+  places in a few nanoseconds, as a real one does; it is not in. On a computer slower
+  than this one the tone and the two motors do not keep up. And the largest current a
+  coil has carried is never forgotten: after the rush of a motor that starts, what it
+  carries later is held to a thousandth of the rush and not of itself. What the
+  oscilloscope shows is stepped at a 25th of a division all the same.
+- **C3**: the chip still reads and takes apart every instruction each time it runs it,
+  and that is most of what it costs now. A table made when a program is loaded is the
+  second half. The ATtiny85 and the PICs are told of the time as before.
+- **Everything else of the pass that was planned** is as it was: M6 (the supply of a
+  board), M4 (steppers, with the ULN2003), the relay and MOSFET modules, L1 (lessons),
+  U2 (net labels), G8 (the voice made smaller), M5, A1 to A3.
+
+### The next pass, in the order it will be taken
+
+M6 (the supply of a board: what its regulator gives, a motor on the battery of the chip,
+the brown-out), the second half of C3, M4 (steppers, with the ULN2003 of M2), the relay
+and MOSFET modules of M2, L1 (the lessons for the club's parts and for the ESP32), U2
+(net labels), G8 (the voice made smaller: it is 140 MB of the 169), M5 (brushless motors
+and what controls them), then A1 to A3 (the four-wire bus, nRF24L01+, LoRa).
 
 ## Version 0.1.9: what drives a motor, and servos (the eighth message, of 9 December 2026)
 
@@ -169,6 +258,20 @@ students hold.
 5. If he likes, try the package before it is sent in (`docs/STORE.md`, "What is not
    checked here": Developer Mode).
 6. Send it in: `docs/STORE.md`, section by section.
+
+**What became of these, the same day.** 2, 3 and 6 are done; 1 held; 4 and 5 are as they
+were. The script of the list is at its third version. The second tells a member's name:
+the first version went on answering until "New version" was chosen in the window of the
+deployment, and that field cannot be changed before the pencil is pressed. The third reads
+another sheet. The tester's row was typed into the sheet the registration website writes
+to, and the list went on saying no: `SHEET_ID` named an earlier sheet of the same form,
+with the same fourteen members in it, to which nobody is added any more. He copied the
+ID of the right one out of its address. The Kislap that was sent in then signed in with
+the tester's address against the real list and was greeted as "Store Tester". Partner
+Center took the package with the warning it gives every desktop program ("runFullTrust
+requires approval"), which the reason under "Submission options" answers, and the
+submission went to certification at noon. `tools/make_store_page.py` makes the page he
+worked from: every text and every path of `docs/STORE.md` with a button that copies it.
 
 ### The next pass, in the order it will be taken
 
@@ -781,9 +884,10 @@ page where one joins is the `join` of `club.json`, which he fills in when there 
 - [x] One Kislap goes in, 0.1.5, as the package 1.1.5.0 (the Store takes no version that
       begins with 0). The plan of a public 0.1.1 with a flight for the club is dropped: the
       sign-in does what the flight would have done, and the list stays the club's own.
-- [ ] He opens the club's list (`tools/club/README.md`), then sends the package in
-      (`docs/STORE.md`). It was not installed on this computer first: that needs a
-      certificate that Windows trusts, or Developer Mode.
+- [x] He opened the club's list and sent the package in, on 9 December 2026 at noon:
+      Kislap 0.1.9 as the package 1.1.9.0 (`docs/STORE.md`; the section of 0.1.9 at the
+      head has what happened on the way). It was not installed on this computer first:
+      that needs a certificate that Windows trusts, or Developer Mode.
 
 ### The stages that follow (the ledger of parts is `docs/PARTS.md`, section 12)
 

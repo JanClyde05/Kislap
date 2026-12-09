@@ -1092,3 +1092,258 @@ fn a_small_capacitor_behind_a_switch_does_not_send_the_solver_down_to_nanosecond
     assert!(after.steps - before.steps < 45, "{} steps after the switch closed", after.steps - before.steps);
     assert_eq!(after.rejected, before.rejected);
 }
+
+// What keeps the solver quick. Each of these counts what a circuit asks of it. Each count
+// was also taken with the thing the test is about left out, and that number stands beside
+// the bound: the day it comes back, the test says what was lost.
+
+/// A sine through a diode into a capacitor and a load: the half-wave rectifier again.
+fn rectifier() -> Simulator {
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Sine {
+                offset: 0.0,
+                amplitude: 10.0,
+                freq: 50.0,
+                phase_deg: 0.0,
+            },
+            series_ohms: 0.0,
+        },
+        &[input, GND],
+    );
+    circuit.add(DeviceKind::Diode(DiodeModel::rectifier()), &[input, output]);
+    circuit.add(DeviceKind::Capacitor { farads: 10e-6 }, &[output, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[output, GND]);
+    Simulator::new(&circuit, options(1e-4)).unwrap()
+}
+
+/// Newton's method sets out from where the unknowns were heading, and along the smooth
+/// stretch of a waveform one try confirms what was foreseen: little more than one solving
+/// for each of the two stages of a step. Setting out from where the unknowns stood, it
+/// took 4.33 solvings a step here; it takes 2.29.
+#[test]
+fn a_solving_sets_out_from_where_the_circuit_was_heading() {
+    let mut sim = rectifier();
+    sim.run_until(0.1, 1_000_000).unwrap();
+    let stats = sim.stats();
+    let each = stats.newton_iterations as f64 / stats.steps as f64;
+    assert!(each < 3.0, "{each:.2} solvings a step: {stats:?}");
+    assert_eq!(stats.nonconverged, 0, "{stats:?}");
+}
+
+/// The order of the pivots is the wiring of the circuit and what conducts in it. A
+/// rectifier is solved two thousand times in five of its periods, its diode on and off in
+/// each of them, and the order is looked for once.
+#[test]
+fn an_order_of_the_pivots_is_found_once_for_a_circuit_that_stays_as_it_is() {
+    let mut sim = rectifier();
+    sim.run_until(0.1, 1_000_000).unwrap();
+    let stats = sim.stats();
+    assert!(stats.factorizations > 2000, "{stats:?}");
+    assert!(stats.orderings <= 3, "{stats:?}");
+}
+
+/// A current through something that conducts, which then falls to a thousandth: how many
+/// tries the first step after that takes.
+fn tries_when_asked_for_less(part: DeviceKind, pins: [usize; 3]) -> u64 {
+    let mut circuit = Circuit::new();
+    let node = circuit.node();
+    let amps = |value: f64| DeviceKind::CurrentSource { wave: Waveform::Dc(value) };
+    // The source drives its current from ground into the node.
+    let source = circuit.add(amps(0.5), &[GND, node]);
+    circuit.add(DeviceKind::Resistor { ohms: 1e6 }, &[node, GND]);
+    let nodes: Vec<usize> = pins.iter().take(part.pin_count()).map(|&pin| if pin == 1 { node } else { GND }).collect();
+    circuit.add(part, &nodes);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(2e-3, 10_000).unwrap();
+    let before = sim.stats();
+    let high = sim.node_voltage(node);
+    sim.update_device(source, amps(0.5e-3)).unwrap();
+    sim.step().unwrap();
+    let after = sim.stats();
+    assert_eq!(after.rejected, before.rejected, "the step after the change was thrown away");
+    assert_eq!(after.nonconverged, 0);
+    let fell = high - sim.node_voltage(node);
+    assert!(fell.abs() > 0.1, "the voltage across it fell by {fell} V only");
+    after.newton_iterations - before.newton_iterations
+}
+
+/// A junction that conducts far more than the circuit now gives it is brought to where it
+/// passes what it is given, and not down a thermal voltage at each try. Forwards through
+/// a diode, backwards through a zener diode past its breakdown, and through a transistor
+/// with its collector on its base: the two stages of the step took 10, 8 and 12 tries
+/// between them; they take 4, 4 and 5.
+#[test]
+fn a_junction_asked_for_far_less_comes_down_in_a_few_tries() {
+    let diode = tries_when_asked_for_less(DeviceKind::Diode(DiodeModel::signal()), [1, 0, 0]);
+    let zener = tries_when_asked_for_less(DeviceKind::Diode(DiodeModel::zener(5.1)), [0, 1, 0]);
+    let transistor = tries_when_asked_for_less(DeviceKind::Bjt(BjtModel::npn_small_signal()), [1, 1, 0]);
+    assert!(diode <= 6 && zener <= 6 && transistor <= 7, "diode {diode}, zener {zener}, transistor {transistor}");
+}
+
+/// Two transistors that change places: the multivibrator of the test further up.
+fn multivibrator(dt_max: f64) -> (Simulator, usize) {
+    let (vcc, rb, c) = (9.0, 47_000.0, 10e-9);
+    let mut circuit = Circuit::new();
+    let supply = circuit.node();
+    let c1 = circuit.node();
+    let b1 = circuit.node();
+    let c2 = circuit.node();
+    let b2 = circuit.node();
+    circuit.add(dc_source(vcc), &[supply, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[supply, c1]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[supply, c2]);
+    circuit.add(DeviceKind::Resistor { ohms: rb }, &[supply, b1]);
+    circuit.add(DeviceKind::Resistor { ohms: rb }, &[supply, b2]);
+    circuit.add(DeviceKind::Capacitor { farads: c }, &[c1, b2]);
+    circuit.add(DeviceKind::Capacitor { farads: c }, &[c2, b1]);
+    let model = BjtModel::npn_small_signal();
+    let other = BjtModel {
+        is: model.is * 1.05,
+        ..model
+    };
+    circuit.add(DeviceKind::Bjt(model), &[c1, b1, GND]);
+    circuit.add(DeviceKind::Bjt(other), &[c2, b2, GND]);
+    (Simulator::new(&circuit, options(dt_max)).unwrap(), c1)
+}
+
+/// Each time the two change places the circuit runs away with itself, in less than a
+/// nanosecond, and no step longer than that can be solved. What that costs is the
+/// solvings that are thrown away on the way down to such a step and the steps on the way
+/// back up. With a solving that stands still given up at once, the step held down while
+/// solvings fail, the unknowns foreseen and the step grown a level at each calm step, a
+/// change takes 306 solvings in 77 steps. It took 1035 in 113; with only the solving that
+/// stands still left to run its sixty tries, 703.
+#[test]
+fn two_transistors_that_change_places_are_not_a_thousand_solvings_each_time() {
+    let (mut sim, c1) = multivibrator(2e-5);
+    sim.run_until(4e-3, 10_000_000).unwrap();
+    let before = sim.stats();
+    let mut changes = 0;
+    let mut was_high = sim.node_voltage(c1) > 4.5;
+    while sim.time() < 24e-3 {
+        sim.step().unwrap();
+        let high = sim.node_voltage(c1) > 4.5;
+        if high != was_high {
+            changes += 1;
+        }
+        was_high = high;
+    }
+    let after = sim.stats();
+    assert!(changes >= 50, "{changes} changes in 20 ms");
+    let each = (after.newton_iterations - before.newton_iterations) as f64 / f64::from(changes);
+    assert!(each < 400.0, "{each:.0} solvings each time the two change places: {after:?}");
+    assert_eq!(after.nonconverged, 0, "{after:?}");
+}
+
+/// A winding that is switched off, with a diode for its current, and what its end has to
+/// ground: a hundred picofarads, as a stray or as a capacitor of the circuit. Returns the
+/// steps from the moment the switch opens, and where the end of the winding stands.
+fn steps_after_a_winding_lets_go(stray: bool, options: SimOptions) -> (u64, f64) {
+    let mut circuit = Circuit::new();
+    let supply = circuit.node();
+    let end = circuit.node();
+    circuit.add(dc_source(7.4), &[supply, GND]);
+    circuit.add(
+        DeviceKind::Inductor {
+            henries: 1.6e-3,
+            series_ohms: 4.0,
+        },
+        &[supply, end],
+    );
+    let switch = |closed: bool| DeviceKind::Switch {
+        closed,
+        on_ohms: 0.5,
+        off_ohms: 1e7,
+    };
+    let low = circuit.add(switch(true), &[end, GND]);
+    // The diode that takes the current of the winding back to the supply.
+    circuit.add(DeviceKind::Diode(DiodeModel::rectifier()), &[end, supply]);
+    if stray {
+        circuit.add_stray(100e-12, &[end, GND]);
+    } else {
+        circuit.add(DeviceKind::Capacitor { farads: 100e-12 }, &[end, GND]);
+    }
+    let mut sim = Simulator::new(&circuit, options).unwrap();
+    sim.run_until(4e-3, 100_000).unwrap();
+    let before = sim.stats();
+    sim.update_device(low, switch(false)).unwrap();
+    sim.run_until(8e-3, 1_000_000).unwrap();
+    let after = sim.stats();
+    assert_eq!(after.nonconverged, 0, "{after:?}");
+    (after.steps - before.steps, sim.node_voltage(end))
+}
+
+/// The current of a winding that is switched off goes round through its diode until it
+/// is used up, and then the diode lets go: the end of the winding swings from the supply
+/// to wherever a hundred picofarads and ten megohms leave it, and the last of the current
+/// rings with them. None of it is anything to look at, and a solver that follows it is at
+/// steps of a tenth of a microsecond for a thousand of them.
+///
+/// Three things keep it from that, and each has its count here. The current of a coil is
+/// judged against the largest it has carried: against what is left of it, the 59 steps
+/// are 1186. A capacitance that is there for the solver is not what a step is judged by:
+/// as a capacitor of the circuit the same hundred picofarads make them 93. And a small
+/// capacitance is judged by its charge: held to a tenth of a millivolt, they are 813.
+#[test]
+fn what_a_winding_leaves_behind_when_it_lets_go_is_not_followed() {
+    let usual = options(8e-5);
+    let (stray, stray_volts) = steps_after_a_winding_lets_go(true, usual);
+    let (plain, plain_volts) = steps_after_a_winding_lets_go(false, usual);
+    let to_the_millivolt = SimOptions { lte_abs_q: 0.0, ..usual };
+    let (held, held_volts) = steps_after_a_winding_lets_go(false, to_the_millivolt);
+    assert!(stray < 80, "{stray} steps with a stray capacitance");
+    // Back up one level at each calm step: two at each made these 143.
+    assert!(plain > stray && plain < 125, "{plain} steps with a capacitor, {stray} with a stray");
+    assert!(held > 400, "{held} steps with the capacitor held to a tenth of a millivolt");
+    // Where it ends is the same, however it was followed there.
+    for volts in [stray_volts, plain_volts, held_volts] {
+        assert_close(volts, 7.4, 1e-6, "the end of the winding when all is still");
+    }
+}
+
+/// A square wave through a resistor into a capacitor: how many steps ten of its periods
+/// take, and what the capacitor has just before an edge.
+fn steps_of_a_square_wave(ohms: f64, farads: f64, options: SimOptions) -> (u64, f64) {
+    let mut circuit = Circuit::new();
+    let input = circuit.node();
+    let output = circuit.node();
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Square {
+                offset: 2.5,
+                amplitude: 2.5,
+                freq: 10_000.0,
+                duty: 0.5,
+            },
+            series_ohms: 0.0,
+        },
+        &[input, GND],
+    );
+    circuit.add(DeviceKind::Resistor { ohms }, &[input, output]);
+    circuit.add(DeviceKind::Capacitor { farads }, &[output, GND]);
+    let mut sim = Simulator::new(&circuit, options).unwrap();
+    sim.run_until(1.049e-3, 1_000_000).unwrap();
+    (sim.stats().steps, sim.node_voltage(output))
+}
+
+/// Ten picocoulombs are a volt on ten picofarads and a tenth of a millivolt on a hundred
+/// nanofarads. Both of these have a time constant of a microsecond. The small one is
+/// followed with half the steps, and ends where it should all the same; the large one is
+/// followed as it always was.
+#[test]
+fn a_small_capacitance_is_judged_by_its_charge() {
+    let usual = options(2e-6);
+    let to_the_millivolt = SimOptions { lte_abs_q: 0.0, ..usual };
+    let small = steps_of_a_square_wave(100e3, 10e-12, usual);
+    let small_held = steps_of_a_square_wave(100e3, 10e-12, to_the_millivolt);
+    let large = steps_of_a_square_wave(10.0, 100e-9, usual);
+    let large_held = steps_of_a_square_wave(10.0, 100e-9, to_the_millivolt);
+    assert!(small.0 * 10 < small_held.0 * 7, "{} steps for ten picofarads, {} held to a tenth of a millivolt", small.0, small_held.0);
+    assert_eq!(large.0, large_held.0, "a hundred nanofarads are followed as they were");
+    assert_close(small.1, 5.0, 1e-6, "ten picofarads after half a period");
+    assert_close(large.1, 5.0, 1e-6, "a hundred nanofarads after half a period");
+}

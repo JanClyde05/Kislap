@@ -636,6 +636,128 @@ words of the circuit say that its clock goes slower than a watch.
 *Rule:* (kept from 0.1.8) what cannot be mended in the pass is said where the user
 meets it, not only in a file he does not read.
 
+### 0.1.10, 9 December 2026
+
+**51. The solver worked through the nothing in its matrix, and passing over the nothing did
+not mend it.** A solving of 32 unknowns took 14 millionths of a second, and 6.4 of them
+went into factoring a matrix of which nine tenths is nothing. The first mend left the
+plain way of factoring as it was and passed over the rows and the entries that were
+nothing: the answers were the same to the last figure, and the factoring took 5.6. The
+nothing does not stay nothing: taking the largest entry of a column for the pivot, whatever
+row it stands in, fills the rows below with entries that were not there.
+*Found by* timing the factoring alone, before and after, and not by the count of sums the
+change was meant to save.
+*Mended:* the solver is told once where a matrix can have something, which is the wiring
+of the circuit, and looks for an order of the pivots that keeps the nothing where it is:
+of the entries large enough for their column, the one with the fewest others in its row
+and its column (Markowitz, as every circuit simulator since SPICE). The order is kept
+and used for every matrix after it, and looked for again only when a pivot is no longer
+large enough, which a rectifier needs once in two thousand solvings. The factoring takes
+0.9 millionths of a second. `SimOptions::checked` has every matrix of every test looked
+through for an entry that a part wrote where it was not said to.
+*Rule:* time the step in between. A change that should help and is measured to help by a
+tenth has not found what was wrong.
+
+**52. Newton's method set out from where the unknowns stood, not from where they were
+going.** Along the smooth stretch of a waveform every stage of every step took two tries:
+one to find the answer and one to see that it was found.
+*Mended:* a solving sets out from the curve through the last three moments the unknowns
+are known at (`Simulator::foresee`). A rectifier takes 2.3 solvings a step where it took
+4.3; what the circuits show is the same to two parts in a hundred thousand.
+
+**53. A junction came down a thermal voltage at each try.** The step after a bridge
+switches took 16 to 18 tries, and so did the step in which two transistors change places.
+Written down try by try, the unknown that moved most moved by 0.02585 V each time: the
+tangent of an exponential says by how much a voltage should fall, and an exponential
+falls by a factor of e for each of those. A third of a volt is twelve tries.
+*Found by* writing down, for every try, which unknown moved most and by how much. The
+figure that came back twelve times running was the thermal voltage.
+*Mended:* what the tangent says truly is the current. A junction that conducts and is
+asked for less is looked at next where it passes that current (`settle_junction`,
+`DiodeModel::settle`): a diode forwards and through its breakdown, the light of an
+optocoupler, both junctions of a transistor. 10, 8 and 12 tries are 4, 4 and 5.
+*Rule:* when a count is odd, write down what it is a count of, one by one.
+
+**54. A solving that stood still was given sixty tries, and the step was made longer
+again at once.** Two transistors that change places run away with themselves in less than
+a nanosecond, and no step longer than that can be solved while they do. Half of the 2.3
+million solvings a second of the tone were tries of solvings that never settled, and
+each time two short steps had been taken the step was doubled and failed again.
+*Mended:* a solving that comes no nearer in six tries is given up where the step can
+still be cut; after a solving that did not settle, the calm steps asked for before the
+step may grow are doubled, up to sixteen, and halved again each time a longer step is
+taken; and where the error of a step is so small that one twice as long would be calm
+too, one calm step is enough. A change of the two transistors takes 306 solvings where
+it took 1035.
+
+**55. Steps were held to what nobody looks at.** After the current of a winding is used
+up its diode lets go, and the end of the winding swings to wherever a hundred picofarads
+leave it. Three things had the solver follow that at steps of a tenth of a microsecond.
+The hundred picofarads were judged like a capacitor of the circuit, and they are there
+for the solver (entry 37). Every small capacitance was held to a tenth of a millivolt,
+the junctions of a transistor among them. And the current of the winding was judged
+against what was left of it: a thousandth of nothing, so a millionth of an ampere.
+*Mended:* a part says which of its capacitances are there for the solver, and those are
+solved for and not judged (`Device::stray`); a capacitance is allowed ten picocoulombs
+(`lte_abs_q`), which is a tenth of a volt on a hundred picofarads and nothing on a
+hundred nanofarads; a coil is judged against the largest current it has carried. A test
+has a winding let go with each of the three left out: 59 steps are 93, 813 and 1186.
+*Rule:* a tolerance that is a share of what is there says nothing when nothing is there.
+
+**56. A measure that was not looked at before it was trusted, twice.** The changes above
+were tried one by one, and each was to be thrown out if what the circuits show moved. The
+first measure took the nodes the probes of a circuit stand on: the probes of the two
+motors stand in the middle of a wire, where the measure found no node, and so it said
+"nothing moved" of the circuit all of this was for. The second took every node, and set a
+change against the node's own mean: the mean of a node on the mains is nought, and a
+change of five thousandths of what it swings by read as 110 %.
+*Found by* a figure too good to be true, and then by one too bad.
+*Mended:* every node, its mean and its effective value, each change set against the
+effective value. By that, what the 47 circuits show moved by less than a thousandth.
+*Rule:* before a measure is trusted, look at what it is a measure of in one case by hand.
+
+**57. What was tried and not kept, with what it did.** Fewer tries for a solving (10 or
+15) doubled the cost of the two motors while junctions still came down a thermal voltage
+at a time, and gained nothing once they did not. Shortening Newton's steps from the
+eighth try left steps unsolved. A step cut to an eighth or a sixteenth where a solving
+failed gained nothing. A first step after a change four times as long (a 32nd of the
+largest) moved the sine an ESP32 makes from pulses by a third. A step grown by as many
+levels as its error allowed moved the blinker by a fortieth. Trusting the estimate of
+the error four times as far changed nothing, because steps come in powers of two.
+*Rule:* (kept) what is thrown out is written down with its figure, so that it is not
+tried again from the beginning.
+
+**58. The chip was told of every microsecond.** The timers, the converter and the two
+buses of an Arduino were asked in turn every sixteen clock cycles whether anything had
+happened: 1.4 million times a second, for an interrupt that comes a thousand times.
+*Mended:* the chip says how long nothing will happen in it (`Model::quiet`): to the next
+time a timer raises an interrupt that is switched on or moves a pin it was given. It is
+told then, and before the program looks at it, which is 0.57 million times a second
+while a sketch waits in `delay`. Ten thousand timers drawn by lot never say later than
+the thing happens. By the time the processor worked, the chip runs 3.1 times as fast as
+a real one where it ran 2.8.
+*Not mended:* most of what is left is the instructions themselves, each read and taken
+apart again every time it is run (28 thousand-millionths of a second each on this
+computer). A table made once when a program is loaded is the next thing to try; putting
+the flags of a sum together in one go was tried, measured, and gained nothing.
+
+**59. Speeds measured while the computer was at other work.** The owner had two Kislaps
+running circuits while these were taken, and the same test gave 1.9 and 2.9 times the
+speed of a chip a minute apart.
+*Mended:* what is compared is counted where it can be (solvings, steps, how often the
+chip is told), and timed by the time the processor worked for the program where it
+cannot, three times over, the least of them taken. What is said of a speed says under
+what it was taken.
+*Rule:* (from 0.1.8, and wider) nothing is timed while the computer does something
+else, and where that cannot be helped, the clock on the wall is not what is read.
+
+**60. A file written back with other line ends is a file wholly changed.** `sim.rs` ends
+its lines as Windows does, and was read, mended and written back with plain ones: git
+showed 3231 lines changed for four hundred.
+*Found by* `git diff --stat`, before anything was committed.
+*Mended:* a file is written back with the line ends it has in git (`git ls-files
+--eol`), and the count of changed lines is looked at after every large edit.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.

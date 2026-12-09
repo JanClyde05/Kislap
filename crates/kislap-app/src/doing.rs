@@ -580,7 +580,7 @@ mod tests {
             assert!(open.is_empty(), "the rig is not wired as meant: {open:?}");
             let options = SimOptions {
                 dt_max: seconds / 400.0,
-                ..SimOptions::default()
+                ..SimOptions::checked()
             };
             let mut sim = Simulator::new(&netlist.circuit, options).unwrap();
             sim.run_until(seconds, 4_000_000).unwrap();
@@ -688,7 +688,7 @@ mod tests {
                         rig.tie(&[pins[1], load[1], ground[0]]);
                         let netlist = Netlist::build(&rig.doc);
                         let node = netlist.node_at(pins[0]).unwrap();
-                        let options = SimOptions { dt_max: 1.0 / (freq * 60.0), ..SimOptions::default() };
+                        let options = SimOptions { dt_max: 1.0 / (freq * 60.0), ..SimOptions::checked() };
                         let mut sim = Simulator::new(&netlist.circuit, options).unwrap();
                         let (mut low, mut high) = (0.0f64, 0.0f64);
                         while sim.time() < 2.0 / freq {

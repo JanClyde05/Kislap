@@ -306,6 +306,42 @@ impl DiodeModel {
         (current, slope)
     }
 
+    /// The terminal voltage at which it passes `amps` forwards: [`DiodeModel::eval`] turned
+    /// round, for a current above nought.
+    pub fn volts_at(&self, amps: f64) -> f64 {
+        let nvt = self.n * VT;
+        let rs = self.rs.max(1e-3);
+        nvt * (amps / self.is).ln_1p() + rs * amps
+    }
+
+    /// Where it is to be looked at for the next try of Newton's method, when the try before
+    /// looked at it at `old` and found the current and the slope of `memo` there, and the
+    /// equations now put `raw` across it. That is `raw`, but for a diode that conducts and
+    /// is asked for less: see [`settle_junction`]. It holds on the way through its
+    /// breakdown as it does forwards.
+    pub fn settle(&self, raw: f64, old: f64, memo: [f64; 2]) -> f64 {
+        let breaks = |volts: f64| self.bv.is_finite() && volts < -0.5 * self.bv;
+        if breaks(raw) != breaks(old) {
+            return raw;
+        }
+        // How far along the branch it is on each stands, and what it passes there.
+        let (was, now, passes) = if breaks(old) {
+            (-old - self.bv, -raw - self.bv, -memo[0] - 2.0 * self.is)
+        } else {
+            (old, raw, memo[0])
+        };
+        if now < was && was > 0.0 {
+            let amps = passes - memo[1] * (was - now);
+            if amps > 0.0 {
+                let there = self.volts_at(amps);
+                if now - there > 1e-4 {
+                    return if breaks(old) { -there - self.bv } else { there };
+                }
+            }
+        }
+        raw
+    }
+
     /// Terminal current and small-signal conductance at terminal voltage `v`.
     pub fn eval(&self, v: f64) -> (f64, f64) {
         let (current, slope) = if self.bv.is_finite() && v < -0.5 * self.bv {
@@ -320,35 +356,48 @@ impl DiodeModel {
 }
 
 /// Solves `w + ln(w) = argument` for `w > 0`.
+///
+/// A diode is looked at with this at every try of every solving, sixteen times over for a
+/// driver of two motors, so it is found in two steps and not in a loop: a first value that
+/// is right to a few parts in ten thousand, and one step of the iteration of Fritsch,
+/// Shafer and Crowley, which takes the fourth power of what is still amiss. The first
+/// value is the series of the answer in `exp(argument)` where that is small, a polynomial
+/// fitted to the answer between -2 and 6, and the answer's own expansion for a large
+/// argument above that. It is right to a few parts in a thousand million million
+/// everywhere, which a test holds it to against the slow way.
 fn wright_omega(argument: f64) -> f64 {
     if argument < -700.0 {
         return 0.0;
     }
-    if argument < 1.0 {
-        // In terms of u = ln(w): u + exp(u) = argument. Convex and increasing, so Newton's
-        // method from u = argument approaches the root from one side.
-        let mut u = argument;
-        for _ in 0..40 {
-            let exp_u = u.exp();
-            let step = (u + exp_u - argument) / (1.0 + exp_u);
-            u -= step;
-            if step.abs() <= 1e-14 * u.abs().max(1.0) {
-                break;
-            }
+    let first = if argument < -2.0 {
+        // w = W(z) for z = exp(argument), and W(z) = z - z² + 3/2 z³ - 8/3 z⁴ + ...
+        let z = argument.exp();
+        if argument < -20.0 {
+            return z * (1.0 - z);
         }
-        u.exp()
+        z * (1.0 - z * (1.0 - z * (1.5 - z * (8.0 / 3.0 - z * (125.0 / 24.0 - z * 10.8)))))
+    } else if argument < 6.0 {
+        const FITTED: [f64; 9] = [
+            1.557152769407189,
+            2.436443064237936,
+            0.7445396670878963,
+            -0.33076308446198577,
+            0.07662388612151673,
+            0.08403946624914567,
+            -0.09307094865308876,
+            -0.0013420999946630614,
+            0.023101042343094954,
+        ];
+        let t = (argument - 2.0) * 0.25;
+        FITTED.iter().rev().fold(0.0, |sum, coefficient| sum * t + coefficient)
     } else {
-        // Concave and increasing in w; the start value lies below the root.
-        let mut w = argument - argument.ln();
-        for _ in 0..40 {
-            let step = (w + w.ln() - argument) / (1.0 + 1.0 / w);
-            w -= step;
-            if step.abs() <= 1e-14 * w {
-                break;
-            }
-        }
-        w
-    }
+        let log = argument.ln();
+        argument - log + log / argument + log * (log - 2.0) / (2.0 * argument * argument)
+    };
+    let amiss = argument - first - first.ln();
+    let above = first + 1.0;
+    let twice = 2.0 * above * (above + amiss * (2.0 / 3.0));
+    first * (1.0 + amiss / above * (twice - amiss) / (twice - 2.0 * amiss))
 }
 
 /// Bipolar transistor, Ebers-Moll transport model with fixed junction capacitances.
@@ -449,6 +498,26 @@ pub fn limit_junction(new: f64, old: f64, critical: f64) -> f64 {
     } else {
         new
     }
+}
+
+/// The same on the way down. A junction that conducts far more than the circuit can give it
+/// is brought down a thermal voltage at each try, which is twelve tries for a third of a
+/// volt: the tangent of an exponential says by how much the voltage should fall, and the
+/// current falls by a factor of e for each of those. What the tangent does say truly is
+/// the current. So the next try stands where the junction passes that current, which is
+/// what `limit_junction` does for a voltage that rises. A voltage that falls by more than
+/// the tangent has current for is the junction letting go, and is taken as it is.
+pub fn settle_junction(new: f64, old: f64) -> f64 {
+    if new < old && old > 0.0 {
+        let argument = 1.0 + (new - old) / VT;
+        if argument > 0.0 {
+            let there = old + VT * argument.ln();
+            if new - there > 1e-4 {
+                return there;
+            }
+        }
+    }
+    new
 }
 
 /// MOSFET, square-law (level 1) model with the body tied to the source.
@@ -866,6 +935,13 @@ impl DeviceKind {
 pub struct Device {
     pub kind: DeviceKind,
     pub nodes: Vec<usize>,
+    /// Whether it is there for the solver and not for the circuit: a stray capacitance
+    /// that only says where a node stands when nothing holds it, such as the ends of a
+    /// winding inside a driver whose switches are all open. It is solved for with the
+    /// rest. What it does in a step is not what the step is judged by: the hundred
+    /// picofarads on an output swing through volts in a few nanoseconds when the diodes
+    /// let go, and a solver that follows them there follows nothing anybody looks at.
+    pub stray: bool,
 }
 
 /// A circuit as the solver sees it: numbered nodes, node 0 being ground, and devices between
@@ -901,8 +977,16 @@ impl Circuit {
         self.devices.push(Device {
             kind,
             nodes: nodes.to_vec(),
+            stray: false,
         });
         self.devices.len() - 1
+    }
+
+    /// Adds a stray capacitance (see [`Device::stray`]) and returns its index.
+    pub fn add_stray(&mut self, farads: f64, nodes: &[usize]) -> usize {
+        let index = self.add(DeviceKind::Capacitor { farads }, nodes);
+        self.devices[index].stray = true;
+        index
     }
 }
 
@@ -977,6 +1061,63 @@ mod tests {
                 assert!((said - own).abs() <= 1e-4 * own.abs() + 1e-8, "own by {which}: {said} against {own}");
             }
             assert!(at.pass >= 0.0 && at.pass <= model.limit && at.own >= 0.0);
+        }
+    }
+
+    /// The slow way: Newton's method on `w + ln(w) = argument` until nothing changes.
+    fn wright_omega_by_tries(argument: f64) -> f64 {
+        if argument < 1.0 {
+            let mut u = argument;
+            for _ in 0..80 {
+                let exp_u = u.exp();
+                let step = (u + exp_u - argument) / (1.0 + exp_u);
+                u -= step;
+                if step.abs() <= 1e-15 * u.abs().max(1.0) {
+                    break;
+                }
+            }
+            u.exp()
+        } else {
+            let mut w = argument - argument.ln();
+            for _ in 0..80 {
+                let step = (w + w.ln() - argument) / (1.0 + 1.0 / w);
+                w -= step;
+                if step.abs() <= 1e-15 * w {
+                    break;
+                }
+            }
+            w
+        }
+    }
+
+    #[test]
+    fn the_quick_way_to_a_diode_is_the_slow_way_to_thirteen_figures() {
+        // From a diode that is far off to one that carries a thousand amperes, in steps
+        // fine enough to stand on both sides of every place where the way changes.
+        let mut worst: (f64, f64) = (0.0, 0.0);
+        let mut argument = -690.0;
+        while argument < 1e6 {
+            let quick = wright_omega(argument);
+            let slow = wright_omega_by_tries(argument);
+            let off = ((quick - slow) / slow).abs();
+            if off > worst.0 {
+                worst = (off, argument);
+            }
+            assert!(quick > 0.0 && quick.is_finite(), "at {argument}: {quick}");
+            argument += if argument.abs() < 30.0 { 0.00173 } else { 0.0931 * argument.abs().max(1.0) / 30.0 };
+        }
+        for edge in [-20.0, -2.0, 6.0] {
+            for side in [-1e-9, 0.0, 1e-9] {
+                let quick = wright_omega(edge + side);
+                let slow = wright_omega_by_tries(edge + side);
+                worst.0 = worst.0.max(((quick - slow) / slow).abs());
+            }
+        }
+        assert!(worst.0 < 1e-13, "{:e} off at {}", worst.0, worst.1);
+        // And what solves it does: w + ln(w) is the argument again.
+        for argument in [-15.0, -3.0, -1.0, 0.0, 1.0, 2.5, 5.9, 6.1, 40.0, 3000.0] {
+            let w = wright_omega(argument);
+            assert!((w + w.ln() - argument).abs() < 1e-12 * argument.abs().max(1.0), "at {argument}: {w}");
         }
     }
 

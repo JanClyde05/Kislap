@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **419 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **433 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -91,10 +91,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **Windows other than the one it is built on.** Every size and three scales of screen are
   drawn; another version of Windows or another graphics driver is not.
 - **Whether a circuit keeps up with the clock.** What each circuit that comes with Kislap
-  asks of the solver is counted and held to what it was (`examples.rs`), because a count
-  is the same on every computer. How long that takes on a given computer is not tested:
-  a test by the clock on the wall fails when the computer is busy. Three of them do not
-  keep up on the computer Kislap is made on (`docs/LEARNED.md`, 50).
+  asks of the solver is counted and held to what it was (`examples.rs`), and so is how
+  often the chip of a board is told of the time (`kislap-avr`), because a count is the
+  same on every computer. How long that takes on a given computer is not tested: a test
+  by the clock on the wall fails when the computer is busy. On the computer Kislap is
+  made on, with other programs running, two of them were a little short of a watch
+  when they were last timed (`docs/NEXT.md`, 0.1.10; `docs/LEARNED.md`, 51 to 59).
 
 ## Never run by the check
 
@@ -516,7 +518,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-avr: the ATmega328P and the ATtiny85
 
-1 tests.
+3 tests.
+
+**io**
+
+- a timer says no later than it is when it next does something · _units_
+- a timer with a pin says when the pin moves · _units_
 
 **oled**
 
@@ -524,7 +531,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-avr, tests/firmware.rs: real Arduino programs run on the chip
 
-5 tests.
+6 tests.
 
 **(the file itself)**
 
@@ -533,6 +540,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a voltage is read written out and made into a pulse width · _units_
 - blink blinks once a second · _units_
 - the chip runs faster than a real one · _units_
+- the timers are told when something is due and not every microsecond · _units_
 
 ### kislap-avr, tests/tiny.rs: the ATtiny85 and how it is programmed
 
@@ -684,7 +692,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-sim: the circuit simulator
 
-53 tests.
+64 tests.
 
 **device**
 
@@ -692,13 +700,18 @@ Said plainly, so that nobody takes a green check for more than it is.
 - diode matches the shockley equation with series resistance · _units_
 - led forward voltage is as asked · _units_
 - square wave corners are found · _units_
+- the quick way to a diode is the slow way to thirteen figures · _units_
 - the slopes of a regulator are those of its currents · _units_
 - zener conducts in reverse near its voltage · _units_
 
 **linalg**
 
+- a matrix as a circuit makes it is solved whatever its size · _units_
+- an order does not depend on the matrix being given with its nothing · _units_
+- an order is kept while the numbers allow it and found again when they do not · _units_
 - reports a singular matrix · _units_
 - solves a system that needs pivoting · _units_
+- something outside the shape is found where it is looked for · _units_
 
 **signal**
 
@@ -714,6 +727,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - a coupling steps the voltage down and the current up · _units_
 - a gauge reads the mean and the root of the mean square · _units_
+- a junction asked for far less comes down in a few tries · _units_
 - a negative regulator is the same turned round · _units_
 - a phototransistor given more light than its resistor lets through settles · _units_
 - a reflective sensor passes current as light comes back · _units_
@@ -721,8 +735,10 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a regulator is switched by its enable leg · _units_
 - a regulator without headroom drops out and one overloaded limits · _units_
 - a shorted battery delivers its short circuit current · _units_
+- a small capacitance is judged by its charge · _units_
 - a small capacitor behind a switch does not send the solver down to nanoseconds · _units_
 - a small regulator that is short of headroom settles too · _units_
+- a solving sets out from where the circuit was heading · _units_
 - a source that hangs is left out of the equations · _units_
 - a step is cut to end where it is told to stop · _units_
 - a transformer with its core passes no steady current across · _units_
@@ -730,6 +746,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - amplifier slews at its rated speed · _units_
 - an adjustable regulator is set by two resistors · _units_
 - an adjustable regulator settles with headroom and without · _units_
+- an order of the pivots is found once for a circuit that stays as it is · _units_
 - astable multivibrator oscillates at the textbook period · _units_
 - contradicting ideal sources are reported · _units_
 - diode and resistor operating point · _units_
@@ -746,7 +763,9 @@ Said plainly, so that nobody takes a green check for more than it is.
 - series rlc rings at its natural frequency · _units_
 - square wave into rc matches the analytic curve · _units_
 - thermal voltage is room temperature · _units_
+- two transistors that change places are not a thousand solvings each time · _units_
 - voltage divider · _units_
+- what a winding leaves behind when it lets go is not followed · _units_
 
 **units**
 

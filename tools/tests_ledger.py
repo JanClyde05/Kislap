@@ -151,10 +151,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **Windows other than the one it is built on.** Every size and three scales of screen are
   drawn; another version of Windows or another graphics driver is not.
 - **Whether a circuit keeps up with the clock.** What each circuit that comes with Kislap
-  asks of the solver is counted and held to what it was (`examples.rs`), because a count
-  is the same on every computer. How long that takes on a given computer is not tested:
-  a test by the clock on the wall fails when the computer is busy. Three of them do not
-  keep up on the computer Kislap is made on (`docs/LEARNED.md`, 50).
+  asks of the solver is counted and held to what it was (`examples.rs`), and so is how
+  often the chip of a board is told of the time (`kislap-avr`), because a count is the
+  same on every computer. How long that takes on a given computer is not tested: a test
+  by the clock on the wall fails when the computer is busy. On the computer Kislap is
+  made on, with other programs running, two of them were a little short of a watch
+  when they were last timed (`docs/NEXT.md`, 0.1.10; `docs/LEARNED.md`, 51 to 59).
 """
 
 

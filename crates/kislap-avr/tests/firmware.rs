@@ -183,3 +183,19 @@ fn the_chip_runs_faster_than_a_real_one() {
     let took = started.elapsed().as_secs_f64();
     println!("bare loop: 4 s of the chip in {took:.3} s, {:.1} times real time", 4.0 / took);
 }
+
+/// The timers are told of the time when something in them is due, and before anything
+/// looks at them. They were told of every microsecond: 1.4 million times a second, and
+/// each of those is the three timers, the converter and the two buses asked in turn. What
+/// is left are the two looks `delay` takes at timer 0 each time it goes round, and the
+/// interrupt a thousand times a second that `millis` counts by.
+#[test]
+fn the_timers_are_told_when_something_is_due_and_not_every_microsecond() {
+    let mut chip = flashed("blink");
+    run(&mut chip, 1.0);
+    assert!(chip.tellings() < 800_000, "told {} times in a second", chip.tellings());
+    // And `millis` counts the seconds all the same: the light changes when two are over.
+    let seen = watch(&mut chip, 13, 1.1);
+    let last = seen.last().expect("the light did not change in the second after").0;
+    assert!((last - 2.0).abs() < 0.003, "{seen:?}");
+}

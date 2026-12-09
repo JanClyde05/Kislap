@@ -905,7 +905,7 @@ mod tests {
         assert_eq!(netlist.circuit.node_count, 3);
         assert_eq!(netlist.circuit.devices.len(), 3);
 
-        let mut sim = Simulator::new(&netlist.circuit, SimOptions::default()).unwrap();
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions::checked()).unwrap();
         sim.run_until(1e-3, 1000).unwrap();
         let currents = netlist.segment_currents(|device, pin| sim.pin_current(device, pin));
         // About (9 V - 1.9 V) / 471.5 Ω.
@@ -979,7 +979,7 @@ mod tests {
         doc.add_wire(P::new(0, -2), P::new(12, -2));
         doc.add_wire(P::new(0, 2), P::new(12, 2));
         let netlist = Netlist::build(&doc);
-        let mut sim = Simulator::new(&netlist.circuit, SimOptions::default()).unwrap();
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions::checked()).unwrap();
         sim.run_until(1e-3, 1000).unwrap();
         let currents = netlist.segment_currents(|device, pin| sim.pin_current(device, pin));
         let flow = |from: P, to: P| -> f64 {
@@ -1027,7 +1027,7 @@ mod tests {
         let start = |make| {
             let netlist = Netlist::build(&loop_with(battery.clone(), 10.0, capacitor(make)));
             assert!(netlist.issues.is_empty(), "{:?}", netlist.issues);
-            let mut sim = Simulator::new(&netlist.circuit, SimOptions { dt_max: 1e-7, ..SimOptions::default() }).unwrap();
+            let mut sim = Simulator::new(&netlist.circuit, SimOptions { dt_max: 1e-7, ..SimOptions::checked() }).unwrap();
             sim.run_until(1e-6, 1000).unwrap();
             (sim.node_voltage(netlist.node_at(P::new(8, -2)).unwrap()), netlist.circuit.devices.len())
         };
@@ -1041,7 +1041,7 @@ mod tests {
         assert!(tantalum < can && tantalum > ideal, "{tantalum}");
         // The current of the part is the current of the capacitor inside it.
         let netlist = Netlist::build(&loop_with(battery.clone(), 10.0, capacitor(CapKind::Electrolytic)));
-        let mut sim = Simulator::new(&netlist.circuit, SimOptions { dt_max: 1e-7, ..SimOptions::default() }).unwrap();
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions { dt_max: 1e-7, ..SimOptions::checked() }).unwrap();
         sim.run_until(1e-6, 1000).unwrap();
         let currents = netlist.segment_currents(|device, pin| sim.pin_current(device, pin));
         for (segment, current) in netlist.segments.iter().zip(&currents) {
@@ -1055,7 +1055,7 @@ mod tests {
         let bead = PartKind::Inductor { henries: CoilKind::bead_henries(80.0), ohms: 0.15, make: CoilKind::Bead };
         // DC: all but nothing is lost across it.
         let netlist = Netlist::build(&loop_with(PartKind::Battery { volts: 5.0, ohms: 0.0 }, 100.0, bead.clone()));
-        let mut sim = Simulator::new(&netlist.circuit, SimOptions::default()).unwrap();
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions::checked()).unwrap();
         sim.run_until(1e-3, 10_000).unwrap();
         let across = sim.node_voltage(netlist.node_at(P::new(8, -2)).unwrap());
         assert!(across.abs() < 0.02, "{across} V across a bead at DC");
@@ -1072,7 +1072,7 @@ mod tests {
             depth: 0.6,
         };
         let netlist = Netlist::build(&loop_with(radio, 0.001, bead));
-        let mut sim = Simulator::new(&netlist.circuit, SimOptions { dt_max: 1e-10, ..SimOptions::default() }).unwrap();
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions { dt_max: 1e-10, ..SimOptions::checked() }).unwrap();
         let node = netlist.node_at(P::new(8, -2)).unwrap();
         let mut peak = 0.0f64;
         while sim.time() < 60e-9 {
@@ -1130,7 +1130,7 @@ mod tests {
             );
         }
         let netlist = Netlist::build(&doc);
-        let mut sim = Simulator::new(&netlist.circuit, SimOptions::default()).unwrap();
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions::checked()).unwrap();
         sim.run_until(2e-3, 100_000).expect("the islands do not stop it");
         let currents = netlist.segment_currents(|device, pin| sim.pin_current(device, pin));
         assert!(currents.iter().any(|current| (current.abs() - 0.0151).abs() < 0.0005), "{currents:?}");
