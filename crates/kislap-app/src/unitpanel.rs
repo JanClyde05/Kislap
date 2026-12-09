@@ -707,6 +707,227 @@ impl App {
                     }
                 });
             }
+            Model::RelayBoard { low } => {
+                let (rated, ohms) = (units::RELAY_BOARD_VOLTS, units::RELAY_BOARD_OHMS);
+                let input = def.pins()[units::RELAY_BOARD_SIGNAL].name;
+                card(ui, "Why a pin needs help", |ui| {
+                    formula(ui, vec![sub("I", "coil"), t("="), frac(vec![sub("V", "coil")], vec![sub("R", "coil")])]);
+                    note(
+                        ui,
+                        format!(
+                            "{} / {} = {}, and a pin gives 20 mA. So the pin switches a transistor, and the transistor switches the coil: the transistor passes a hundred times what goes into its base. All of that is on this board.",
+                            v(rated),
+                            format_si(ohms, "Ω"),
+                            a(rated / ohms)
+                        ),
+                    );
+                    if let Some(through) = live.map(|live| f64::from(live.unit[1])).filter(|through| *through > 1e-3) {
+                        note(ui, format!("Now: {} in its coil.", read_a(through)));
+                    }
+                });
+                if low {
+                    card(ui, "Switched by a low level, across a gap of light", |ui| {
+                        formula(ui, vec![sub("I", "IN"), t("="), frac(vec![sub("V", "CC"), t("−"), t("3.1 V"), t("−"), sub("V", "IN")], vec![t("1 kΩ")])]);
+                        note(
+                            ui,
+                            "From VCC the current goes through a small light inside the optocoupler, through a light one can see, through 1 kΩ and into the pin: so it flows when the pin is low. The light inside falls on a transistor that passes the current on to the one that switches the coil. With IN at 3.3 V only 1.7 V are left across the two lights, which is not enough to light them: a pin of 3.3 V switches this board off as well as on.",
+                        );
+                        if let (Some(plus), Some(signal)) = (volts(units::RELAY_BOARD_PLUS), volts(units::RELAY_BOARD_SIGNAL)) {
+                            note(ui, format!("Now: {} between VCC and IN.", read_v(plus - signal)));
+                        }
+                    });
+                } else {
+                    card(ui, "What the pin has to give", |ui| {
+                        formula(ui, vec![sub("I", "S"), t("="), frac(vec![sub("V", "S"), t("−"), t("0.7 V")], vec![t("1 kΩ")])]);
+                        note(
+                            ui,
+                            "The base of the transistor is behind 1 kΩ: from a pin of 5 V it takes 4.3 mA, from one of 3.3 V it takes 2.6 mA, and either is enough to switch the 71 mA of the coil fully on.",
+                        );
+                        if let (Some(signal), Some(ground)) = (volts(units::RELAY_BOARD_SIGNAL), volts(units::RELAY_BOARD_GROUND)) {
+                            note(ui, format!("Now: {} on S.", read_v(signal - ground)));
+                        }
+                    });
+                }
+                card(ui, "The diode across the coil", |ui| {
+                    formula(ui, vec![t("V = L ×"), frac(vec![t("ΔI")], vec![t("Δt")])]);
+                    note(
+                        ui,
+                        "A coil does not let its current stop. Switched off, it would drive its own end up by hundreds of volts and end the transistor. The diode across it, its bar towards the plus, gives the current a way round until it has died away. On a bare relay that diode is yours to add; here it is on the board.",
+                    );
+                });
+                card(ui, "Two circuits that never touch", |ui| {
+                    note(
+                        ui,
+                        "COM rests on NC, and is on NO while the relay is pulled in. Nothing of the side that switches reaches the side that is switched: 5 V from a board switch a lamp on the mains, a pump, a door lock. A lamp between NO and its supply is on while the relay is; between NC and its supply, it is on while the relay is not.",
+                    );
+                });
+                card(ui, "In a sketch", |ui| {
+                    note(
+                        ui,
+                        if low {
+                            format!("pinMode(pin, OUTPUT), then digitalWrite(pin, LOW) switches it on and HIGH switches it off: the other way round from a light. Write HIGH before pinMode, or the relay clicks once as the board starts. A pin that is still an input leaves {input} open, and the relay stays off.")
+                        } else {
+                            format!("pinMode(pin, OUTPUT), then digitalWrite(pin, HIGH) switches it on and LOW switches it off. A pin that is still an input leaves {input} open, and the relay stays off.")
+                        },
+                    );
+                });
+            }
+            Model::FetBoard { fet } => {
+                let spec = fet.spec();
+                let shown = live.map(|live| live.unit);
+                card(ui, "A switch that asks for a voltage", |ui| {
+                    formula(ui, vec![sub("R", "on"), t("≈"), frac(vec![t("1")], vec![t("k × ("), sub("V", "GS"), t("−"), sub("V", "th"), t(")")])]);
+                    note(
+                        ui,
+                        format!(
+                            "A MOSFET takes no current at its gate once it is switched: it is the voltage there that opens it, and the further above its threshold of about {}, the further. Its sheet gives {} at {}. With 5 V it is {}, and with 3.3 V it is {}.",
+                            v(spec.threshold),
+                            format_si(spec.on_ohms, "Ω"),
+                            v(spec.on_gate),
+                            fet.ohms_at(5.0).map_or("off".to_owned(), |ohms| format_si(ohms, "Ω")),
+                            fet.ohms_at(3.3).map_or("off".to_owned(), |ohms| format_si(ohms, "Ω"))
+                        ),
+                    );
+                    if let (Some(signal), Some(ground)) = (volts(units::FET_SIGNAL), volts(units::FET_SUPPLY_GROUND)) {
+                        note(ui, format!("Now: {} at its input.", read_v(signal - ground)));
+                    }
+                });
+                card(ui, "What it keeps is heat", |ui| {
+                    formula(ui, vec![t("P ="), sup("I", "2"), t("×"), sub("R", "on")]);
+                    note(
+                        ui,
+                        format!(
+                            "The current of the load passes through that resistance. Fully on, at {}, it turns {} into heat. Half open it turns many times that, and it has nothing to cool it but the air: it warms by {:.0} degrees for every watt.",
+                            a(1.0),
+                            format_si(spec.on_ohms, "W"),
+                            spec.kelvin_per_watt
+                        ),
+                    );
+                    if let Some(shown) = shown.filter(|shown| shown[units::FET_AMPS] > 1e-3) {
+                        note(
+                            ui,
+                            format!(
+                                "Now, while it is on: {} through it, and it keeps {}.",
+                                read_a(f64::from(shown[units::FET_AMPS])),
+                                read_v(f64::from(shown[units::FET_KEEPS]))
+                            ),
+                        );
+                    }
+                });
+                card(ui, "How much, by pulses", |ui| {
+                    formula(ui, vec![t("on ="), frac(vec![t("number")], vec![t("255")]), t("of the time")]);
+                    note(
+                        ui,
+                        "analogWrite(pin, number) switches it on and off 490 or 980 times a second, on for that share of the time. A strip of lights is then as bright as the share, and a motor runs as if on that share of its supply.",
+                    );
+                    if let Some(shown) = shown.filter(|shown| shown[units::FET_ROUND] > 0.0) {
+                        note(
+                            ui,
+                            format!("Now: on {:.0} % of the time, {:.0} times a second.", 100.0 * shown[units::FET_SHARE], 1.0 / shown[units::FET_ROUND]),
+                        );
+                    }
+                });
+                card(ui, "Wiring it", |ui| {
+                    note(
+                        ui,
+                        "The supply of the load goes to the two screws at the top and the bottom, the load between the two on the right. The ground of the board that tells it what to do is joined to its ground, or its \"high\" means nothing here. For a motor, a relay or a valve, add a diode across the load, its bar towards the plus: there is none on this board.",
+                    );
+                });
+            }
+            Model::Sinks { board } => {
+                card(ui, "A pin says, the chip carries", |ui| {
+                    formula(ui, vec![sub("I", "in"), t("="), frac(vec![sub("V", "pin"), t("−"), t("1.4 V")], vec![t("2.7 kΩ")])]);
+                    note(
+                        ui,
+                        "Behind each input are 2.7 kΩ and two transistors, the first feeding the second. A pin of 5 V gives 1.3 mA, one of 3.3 V gives 0.7 mA, and the pair passes up to half an ampere for it.",
+                    );
+                });
+                card(ui, "It switches to ground", |ui| {
+                    formula(ui, vec![sub("V", "load"), t("="), sub("V", "supply"), t("−"), t("1 V")]);
+                    note(
+                        ui,
+                        if board {
+                            "Each coil of the motor has one end on the red wire, which is the supply, and the other on a switch of the chip that joins it to ground. The two transistors of a switch keep about a volt, so a coil made for 5 V gets 4 V on a 5 V supply."
+                        } else {
+                            "What is switched has one end on the plus of its supply and the other on an output: the chip joins that output to ground. The two transistors of a switch keep about a volt, so a load on 5 V gets 4 V."
+                        },
+                    );
+                    let count = if board { units::SINKS_ON_BOARD } else { units::SINKS };
+                    let total: f64 = (0..count).filter_map(|which| amps(units::sink_pins(board, which).1)).filter(|sinks| *sinks > 1e-4).sum();
+                    if total > 1e-4 {
+                        note(ui, format!("Now: {} into its outputs in all.", read_a(total)));
+                    }
+                });
+                card(ui, "The kick of a coil", |ui| {
+                    note(
+                        ui,
+                        if board {
+                            "A coil that is switched off drives its end up to keep its current going. A diode in the chip, from each output up to the supply, lets that current run out. The board has them joined to the supply already."
+                        } else {
+                            "A coil that is switched off drives its end up to keep its current going. A diode in the chip, from each output up to COM, lets that current run out, if COM is joined to the plus of the supply of the coils. Left open, COM protects nothing."
+                        },
+                    );
+                });
+            }
+            Model::Stepper { volts: rated, ohms, steps, ratio, .. } => {
+                let whole = steps * ratio;
+                let shown = live.map(|live| live.unit);
+                card(ui, "It counts steps, not turns", |ui| {
+                    formula(ui, vec![t("steps ="), t("turns ×"), t(&format!("{whole:.0}"))]);
+                    note(
+                        ui,
+                        format!(
+                            "The motor inside makes {steps:.0} steps a turn, and its gears turn the shaft {ratio:.2} times slower: {whole:.1} steps for one turn of the shaft, {:.3}° each. It is sold as 2048, which is {:.1}° too many in every turn. A sketch that counts its steps knows where the shaft is without measuring it, as long as no step was lost.",
+                            360.0 / whole,
+                            360.0 * (2048.0 / whole - 1.0)
+                        ),
+                    );
+                    if let Some(shown) = shown.filter(|shown| shown[units::STEPPER_TURNS] != 0.0) {
+                        note(ui, format!("Now: {:.3} turns since the circuit was started.", shown[units::STEPPER_TURNS]));
+                    }
+                });
+                card(ui, "The order of its coils is the way it turns", |ui| {
+                    note(
+                        ui,
+                        "Its coils pull the rotor to four places in turn: A, B, C, D turns it one way, D, C, B, A the other. With two neighbours on at a time (AB, BC, CD, DA) it pulls harder, and that is how a sketch usually steps it. A and C are the two halves of one winding and pull against each other, and so do B and D: switched on together they pull nowhere. That is what happens when the four pins are given to the library in the wrong order.",
+                    );
+                });
+                card(ui, "How fast it can be stepped", |ui| {
+                    formula(ui, vec![t("turns a minute ="), frac(vec![t("steps a second × 60")], vec![t(&format!("{whole:.0}"))])]);
+                    note(
+                        ui,
+                        "A step takes the rotor a few thousandths of a second: it has weight, and its coils take time to come up to their current. Stepped faster than it can go, it does not go slower: it falls out of step and stands still, buzzing. With nothing on its shaft it starts at up to some 650 steps a second, about 19 turns a minute, and at less with a load.",
+                    );
+                    if let Some(shown) = shown.filter(|shown| shown[units::STEPPER_ASKED].abs() > 0.2) {
+                        note(
+                            ui,
+                            format!(
+                                "Now: asked for {:.1} turns a minute, and doing {:.1}.",
+                                shown[units::STEPPER_ASKED].abs(),
+                                shown[units::STEPPER_PACE].abs()
+                            ),
+                        );
+                    }
+                });
+                card(ui, "It takes its current standing still", |ui| {
+                    formula(ui, vec![t("I ="), t("2 ×"), frac(vec![sub("V", "coil")], vec![sub("R", "coil")])]);
+                    note(
+                        ui,
+                        format!(
+                            "A motor with brushes takes less as it runs. This one takes the same whether it turns or holds: two coils of {} on {} are {} with their whole voltage, and a little less behind its board. To let it rest, a sketch switches all four pins low: it then holds nothing, and only its gears keep the shaft where it is.",
+                            format_si(ohms, "Ω"),
+                            v(rated),
+                            a(2.0 * rated / ohms)
+                        ),
+                    );
+                });
+                card(ui, "In a sketch", |ui| {
+                    note(
+                        ui,
+                        "#include <Stepper.h>, then Stepper motor(2048, 8, 10, 9, 11) for IN1 to IN4 on pins 8 to 11: the two in the middle change places, because the library switches its first and third pin together, and those have to be neighbours A and B. setSpeed(10) is ten turns a minute; step(2048) makes one turn and returns when it is made, step(-2048) the same backwards.",
+                    );
+                });
+            }
         }
     }
 }

@@ -10,9 +10,9 @@ lesson is added, change them here in the same commit.
 |---|---|---|
 | Lessons to watch | **153**, in 1373 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
 | Practice problems | **43**, each with a worked lesson of its own (they are among the 153) | `crates/kislap-app/src/practice.rs` |
-| Applications | **18** real things to design, in 87 stages | `crates/kislap-app/src/apply.rs` |
+| Applications | **21** real things to design, in 104 stages | `crates/kislap-app/src/apply.rs` |
 | Exercises of the radio bench | 7 | `crates/kislap-app/src/radio.rs` |
-| Circuits that run | 47 (25 for everybody, 22 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
+| Circuits that run | 50 (25 for everybody, 25 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
 
 The owner asked for five hundred lessons. There are 153. This file says honestly how far
 that is, and gives the list of the 382 that would make it 535, chapter by chapter of

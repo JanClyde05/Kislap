@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **461 tests** in 12 programs of tests. 35 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **471 tests** in 12 programs of tests. 35 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -129,7 +129,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-273 tests.
+282 tests.
 
 **about**
 
@@ -238,6 +238,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **examples**
 
+- a relay a mosfet and a stepper do in their circuits what they are there for · _units_
 - every example is on one shelf of the menu · _units_
 - every example is wired completely and simulates · _units_
 - no circuit goes wrong in a good while · _units_
@@ -519,21 +520,29 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a fuse is a little resistance until it goes · _units_
 - a jfet follows shockley · _units_
 - a lamp rushes when cold and settles when hot · _units_
+- a mosfet on its board that is given pulses says how it divides its time · _units_
 - a motor on pulses does not ring after each of them · _units_
 - a motor runs at the figures it is sold with · _units_
+- a relay on its board is switched by a pin and each kind by its own level · _units_
 - a relay pulls in changes over and lets go · _units_
 - a servo against its stop takes all it can · _units_
 - a servo goes where its pulses say · _units_
 - a servo without stops turns as fast as its pulses are far from the middle · _units_
+- a stepper makes one step for every change of its coils and 2038 of them are a turn · _units_
+- a stepper that is asked for more than it can follow stands still and says so · _units_
+- a stepper whose pins are in the wrong order goes nowhere · _units_
 - a thyristor stays on after its gate has gone if enough flows · _units_
 - a transformer a bridge and a capacitor make a supply · _units_
 - a transformer gives its voltage at its full load and more without · _units_
 - a triac fired through a diac dims a lamp · _units_
+- a uln2003 switches to ground what a pin asks for and keeps a volt · _units_
 - an optocoupler carries a signal between two circuits that do not touch · _units_
 - every regulator holds its voltage and falls out without headroom · _units_
 - every unit is something the solver takes · _units_
 - pulses on a driver set the speed · _units_
 - the catalogue is whole · _units_
+- the diodes of a uln2003 take the kick of a coil · _units_
+- the irf520 on its board is half open from a pin and the d4184 is a switch · _units_
 - the lessons say of a driver and a servo what they do · _units_
 
 **variety**
@@ -571,7 +580,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-avr: the ATmega328P and the ATtiny85
 
-8 tests.
+9 tests.
 
 **io**
 
@@ -585,6 +594,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 **(the file itself)**
 
 - a word that is written anew is read anew · _units_
+- every program that comes with kislap is on the lists · _units_
 - the table runs every program for half a second as reading each word does · _units_
 - the table runs every program instruction by instruction as reading each word does · _units_
 - what an instruction costs · _never run: see above_

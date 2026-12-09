@@ -1157,6 +1157,176 @@ pub const APPLICATIONS: &[Application] = &[
             .watch("supply-kinds"),
         ],
     },
+    Application {
+        id: "lamp-switch",
+        title: "Switch a lamp from a board",
+        brief: "A board runs on 5 V and a pin of it gives 20 mA. Switch a lamp that has a supply of its own on and off from a program, so that nothing of the lamp's circuit ever touches the board. The same switch then works a pump, a door lock or a lamp on the mains.",
+        hero: Hero::Part(|| PartKind::unit("KY-019")),
+        stages: &[
+            stage(
+                "Two circuits that must not touch",
+                "There is a circuit that decides, with 5 V and milliamperes, and a circuit that works, with its own voltage and amperes. A relay joins them without a wire in common: a coil on the one side throws a contact on the other.",
+                "Compare what the lamp takes with what a pin may give.",
+                &["the lamp: 6 V × 0.3 A = 1.8 W", "a pin: 5 V × 20 mA = 0.1 W"],
+                &[(B, "3.7")],
+            )
+            .watch("switch-kinds")
+            .open("relay"),
+            stage(
+                "What the coil asks for",
+                "The coil of the small blue relay is 70 Ω of wire, made for 5 V. It pulls its contact over from three quarters of that, and holds on down to a few tenths. Its current is three times what a pin gives.",
+                "Ohm's law on the coil, and three quarters of its voltage for pulling in.",
+                &["I_coil = {5 V|70 Ω} = 71 mA", "pulls in from 0.75 × 5 V = 3.75 V: not on 3.3 V"],
+                &[(B, "4.19")],
+            )
+            .open("relay"),
+            stage(
+                "A transistor between the pin and the coil",
+                "The pin switches a transistor, and the transistor switches the coil. As a switch a transistor is driven hard: the pin gives its base several times what the coil's current asks of it.",
+                "The base current through the resistor, and the gain the coil then asks for.",
+                &["I_B = {5 V − 0.7 V|1 kΩ} = 4.3 mA", "gain asked for: {71 mA|4.3 mA} = 17, and it has 200", "from a 3.3 V pin: {3.3 V − 0.7 V|1 kΩ} = 2.6 mA, still enough"],
+                &[(B, "4.16")],
+            )
+            .watch("q-switch")
+            .solve("bjt-switch"),
+            stage(
+                "The kick of the coil",
+                "A coil does not let its current stop. When the transistor opens, the coil drives its own end up by hundreds of volts to keep the current going, and that ends the transistor. A diode across the coil, its bar towards the plus, lets the current run round until it has died away.",
+                "The voltage of a coil is its inductance times how fast its current changes: cut off at once, that is as large as it gets.",
+                &["V = L × {ΔI|Δt}", "a 1N4007: 1000 V backwards, 1 A forwards"],
+                &[(B, "2.13")],
+            )
+            .watch("inductor")
+            .open("relay"),
+            stage(
+                "A gap of light, for a pin that must stay safe",
+                "Some relay boards put an optocoupler in front of the transistor: the pin lights a small lamp inside a chip, and the light switches what follows. Such a board is switched on by a low level, because its lamp hangs from the supply down to the pin.",
+                "The current flows when the pin is low enough for the two lights and the resistor in its way.",
+                &["I_IN = {5 V − 3.1 V − V_IN|1 kΩ}", "IN at 0 V: 1.9 mA, on", "IN at 3.3 V: nothing, off"],
+                &[(B, "17.14")],
+            )
+            .watch("pins"),
+            stage(
+                "The finished switch",
+                "All of it is sold on one small board with three pins: the transistor, its resistor, the diode and a light. A press of the button switches the pin over, the board gives the coil its current from the 5 V pin, and the lamp comes on from a battery that shares no wire with it.",
+                "Add up what the 5 V pin has to give, and hold the contact to what is printed on the relay.",
+                &["each relay that is on: 71 mA + 3 mA for its light", "four of them: 4 × 74 mA = 296 mA, of the 500 mA a USB plug gives", "the contact: 10 A at 250 V AC"],
+                &[(B, "3.8")],
+            )
+            .open("relay-board"),
+        ],
+    },
+    Application {
+        id: "dimmer-12v",
+        title: "Dim a 12 V strip of lights",
+        brief: "A strip of lights takes 1.5 A at 12 V. Make it as bright as a knob says, from a board whose pins give 5 V and 20 mA, and keep what switches it cool enough to touch.",
+        hero: Hero::Part(|| PartKind::unit("IRF520 module")),
+        stages: &[
+            stage(
+                "Brightness is a share of the time",
+                "Lights that are switched on and off faster than the eye follows look as bright as the share of the time they are on. A program sets that share with one line, and nothing is lost in a resistor.",
+                "The average is the supply times the share of the time it is on.",
+                &["V_average = 12 V × {128|255} = 6 V", "490 times a second: too fast to see"],
+                &[(F, "7-4")],
+            )
+            .watch("pwm-adc")
+            .open("knob"),
+            stage(
+                "A switch that asks for a voltage",
+                "A MOSFET takes no current at its gate to stay on: it is the voltage there that opens it. The further that voltage is above its threshold, the smaller the resistance it is.",
+                "Its resistance follows from how far the gate is above the threshold.",
+                &["R_on = {1|k × (V_GS − V_th)}", "below V_th: off"],
+                &[(B, "6.8")],
+            )
+            .watch("fet-kinds")
+            .solve("mos-switch"),
+            stage(
+                "Read the sheet at the voltage you have",
+                "The red board with the IRF520 is sold for this. Its sheet says 0.27 Ω, and says it for 10 V at the gate. A pin gives 5 V: then it is three and a half times that resistance, and it passes about one ampere at the most, however little stands in its way.",
+                "Scale the resistance of the sheet by how far each gate voltage is above the threshold of 3 V.",
+                &["at 10 V: 0.27 Ω", "at 5 V: 0.27 Ω × {10 V − 3 V|5 V − 3 V} = 0.95 Ω", "the most it passes at 5 V: 1.06 A, and 1.5 A are wanted"],
+                &[(B, "6.10")],
+            )
+            .open("fet-board"),
+            stage(
+                "What it keeps is heat",
+                "What a switch keeps of the voltage, times the current, is heat in the switch. A transistor on a board has only the air to cool it: every watt makes it some 60 degrees warmer.",
+                "Heat is the current squared times the resistance, and the rise is so many kelvins a watt.",
+                &["IRF520 at 5 V, 0.9 A: 1.2 V × 0.9 A = 1.1 W", "1.1 W × 62 K/W = 68 K above the room", "two AOD4184A, 1.5 A: (1.5 A)^2 × 4.25 mΩ = 10 mW"],
+                &[(B, "12.7")],
+            )
+            .watch("heat")
+            .open("fet-board"),
+            stage(
+                "The finished dimmer",
+                "Take a MOSFET that is made for the levels of logic: the board with the D4184 is fully on from 3.3 V. The supply of the strip goes to its screws, the strip between the two on the right, the ground of the board to its ground, and a knob on A0 sets the share.",
+                "One line reads the knob and sets the share; check what the switch then keeps.",
+                &["analogWrite(9, analogRead(A0) / 4)", "V_DS = 1.5 A × 4.25 mΩ = 6 mV"],
+                &[(B, "7.15")],
+            )
+            .open("fet-board"),
+        ],
+    },
+    Application {
+        id: "blind",
+        title: "A blind that opens half way",
+        brief: "Turn the rod of a window blind to any place between shut and open from a program, and know where it is without a sensor. The rod takes three and a half turns from one end to the other, and wants 15 mN·m to turn.",
+        hero: Hero::Part(|| PartKind::unit("28BYJ-48")),
+        stages: &[
+            stage(
+                "A motor that counts",
+                "A motor with brushes runs for as long as it has current, and nobody knows how far it got. A stepper moves one step for every change of its coils: a program that counts its steps knows where the shaft is.",
+                "Turns times steps a turn is the count from one end to the other.",
+                &["3.5 turns × 2038 steps = 7133 steps", "one step: {360°|2038} = 0.18°"],
+                &[(B, "13.7")],
+            )
+            .watch("first-sketch")
+            .open("stepper"),
+            stage(
+                "Four coils, switched in turn",
+                "Its coils pull the rotor to four places, one after the other. Two neighbours on at a time pull harder than one. The order is the way it turns, and two coils that are opposite each other pull nowhere: that is what four pins in the wrong order do.",
+                "Write the four patterns down, and read them backwards for the other way.",
+                &["AB → BC → CD → DA: one way", "DA → CD → BC → AB: the other", "A with C, B with D: nowhere"],
+                &[(B, "2.5")],
+            )
+            .watch("inductor")
+            .open("stepper"),
+            stage(
+                "What switches a coil",
+                "A coil of 50 Ω on 5 V takes five times what a pin gives. A ULN2003 has seven switches for it, each two transistors of which the first feeds the second, and a diode for the kick of each coil. Such a pair keeps about a volt for itself.",
+                "Ohm's law on a coil, with the volt the switch keeps taken off the supply.",
+                &["I_coil = {5 V|50 Ω} = 100 mA", "behind the ULN2003: {5 V − 1 V|50 Ω} = 80 mA", "two coils on: 160 mA, turning or standing"],
+                &[(B, "4.12")],
+            )
+            .watch("q-switch")
+            .open("stepper"),
+            stage(
+                "How fast it may be asked to go",
+                "A step takes the rotor a few thousandths of a second. Stepped faster than it can follow, it does not go slower: it stands still and buzzes, and the count is wrong from then on. So the pace is chosen well inside what it can do.",
+                "Turns a minute from steps a second, and the time the whole way takes.",
+                &["turns a minute = {steps a second × 60|2038}", "it starts at up to 650 steps a second: 19 turns a minute", "chosen: 8 turns a minute, 272 steps a second", "3.5 turns take {3.5|8} min = 26 s"],
+                &[(B, "3.7")],
+            )
+            .open("stepper"),
+            stage(
+                "Will it turn the rod?",
+                "Its sheet promises 34 mN·m at a crawl, on its full 5 V. Behind its board it has a fifth less current, and the faster it steps the less it pulls. What the rod wants has to be well under what is left.",
+                "What it pulls over what is wanted is the margin: under two, take a slower pace or a larger motor.",
+                &["wanted: 15 mN·m", "its sheet, at a crawl: 34 mN·m", "margin: {34 mN·m|15 mN·m} = 2.3"],
+                &[(B, "3.8")],
+            )
+            .open("stepper")
+            .lacking("The circuit has no rod on it. Select the motor and put a load on its shaft: at a quarter of what it holds it still makes its turn at twelve turns a minute, and at half it stands still."),
+            stage(
+                "The finished blind",
+                "The program keeps one number: where the rod is, in steps. To open half way it steps the difference, and then lets all four coils go: the gears hold the rod, and the motor takes nothing while it waits.",
+                "The place asked for, in steps, less the place it is at.",
+                &["half open: 0.5 × 7133 = 3566 steps", "motor.step(3566 − where)", "at rest, all four pins low: 0 mA"],
+                &[(B, "4.16")],
+            )
+            .open("stepper"),
+        ],
+    },
 ];
 
 /// A chapter of a book: its number as the book writes it, its title, and its sections by
@@ -1901,7 +2071,7 @@ mod tests {
         }
         println!("{used} of the {all} sections of the three books are put to use");
         assert_eq!(all, 683, "the three books have another number of sections than is written in docs/NEXT.md");
-        assert!(used >= 115, "{used} sections are put to use, and there were 115");
+        assert!(used >= 121, "{used} sections are put to use, and there were 121");
     }
 
     #[test]

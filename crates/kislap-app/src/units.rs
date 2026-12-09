@@ -45,6 +45,15 @@ pub enum Family {
     /// A motor with its gears, its driver and something that knows where its horn is, all
     /// in one case: it goes where the width of a pulse says, and stays there.
     Servo,
+    /// A relay on a small board, with the transistor that switches its coil for a pin.
+    RelayBoard,
+    /// A MOSFET on a small board, which switches a load to ground for a pin.
+    FetBoard,
+    /// Seven switches to ground in one chip, each with its diode: the ULN2003A, and the
+    /// small board that is sold with a stepper.
+    Sinks,
+    /// A motor that turns a step for every change of which of its coils carry current.
+    Stepper,
 }
 
 /// What a part number does, with its numbers.
@@ -138,6 +147,132 @@ pub enum Model {
         most: f64,
         endless: bool,
     },
+    /// The blue relay of five volts on its small board: the transistor that switches its
+    /// coil, the diode across the coil, and a light. `low` is the kind that is switched
+    /// on by a low level, through an optocoupler; the other is switched on by a high one.
+    RelayBoard { low: bool },
+    /// A MOSFET on its small board, between a load and ground: which one says the rest
+    /// ([`Fets::spec`]).
+    FetBoard { fet: Fets },
+    /// A ULN2003A: seven transistor pairs that each switch a load to ground, with a
+    /// diode from each output to a pin they share. `board` is the small board that comes
+    /// with a 28BYJ-48: four of the seven, a light for each, and the supply of the motor.
+    Sinks { board: bool },
+    /// A stepper with four coils that share one wire, by the figures it is sold with:
+    /// each coil has `ohms` and is made for `volts`; the motor inside makes `steps` whole
+    /// steps a turn, and its gears turn the shaft that comes out `ratio` times slower.
+    /// `torque` is what that shaft holds against with two coils on their voltage, N·m.
+    Stepper {
+        volts: f64,
+        ohms: f64,
+        steps: f64,
+        ratio: f64,
+        torque: f64,
+    },
+}
+
+/// A MOSFET that is sold on a small board to switch a load.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Fets {
+    /// The IRF520 on its red board. It is made for ten volts at its gate, and a pin
+    /// gives it five, or three.
+    Irf520,
+    /// Two AOD4184A side by side, on the small board sold as a switch for 15 A: fully
+    /// on from three volts.
+    D4184,
+}
+
+/// A MOSFET on its board in figures, from the datasheet of the transistor and from the
+/// board as it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FetSpec {
+    /// The gate voltage from which it begins to conduct, and its resistance when it is
+    /// fully on, at the gate voltage its sheet gives that for.
+    pub threshold: f64,
+    pub on_ohms: f64,
+    pub on_gate: f64,
+    /// The most it stands across it, V, and the most it carries for long on this board, A.
+    pub volts: f64,
+    pub amps: f64,
+    /// What holds its gate down while nothing drives it, Ω.
+    pub pull: f64,
+    /// Whether the board has a light on its input, through 1 kΩ.
+    pub light: bool,
+    /// How many kelvins it warms for each watt, on this board, with no heat sink.
+    pub kelvin_per_watt: f64,
+}
+
+impl Fets {
+    pub fn spec(self) -> FetSpec {
+        match self {
+            // Vishay's sheet: 2 to 4 V of threshold, 0.27 Ω at 10 V, 100 V, 9.2 A, and
+            // 62 K/W from its junction to the air. The board holds its gate down with
+            // 1 kΩ and has a light on the same pin.
+            Fets::Irf520 => FetSpec {
+                threshold: 3.0,
+                on_ohms: 0.27,
+                on_gate: 10.0,
+                volts: 100.0,
+                amps: 9.2,
+                pull: 1000.0,
+                light: true,
+                kelvin_per_watt: 62.0,
+            },
+            // Alpha and Omega's sheet for the AOD4184A: about 2 V of threshold, 8.5 mΩ
+            // at 4.5 V, 40 V. Two of them side by side are half that, and the board is
+            // sold for 15 A without a heat sink.
+            Fets::D4184 => FetSpec {
+                threshold: 2.0,
+                on_ohms: 0.004_25,
+                on_gate: 4.5,
+                volts: 40.0,
+                amps: 15.0,
+                pull: 10_000.0,
+                light: false,
+                kelvin_per_watt: 30.0,
+            },
+        }
+    }
+
+    /// What a gate at this voltage makes of it: its resistance while it is on, Ω. Below
+    /// its threshold it is off.
+    pub fn ohms_at(self, gate: f64) -> Option<f64> {
+        let spec = self.spec();
+        let over = gate - spec.threshold;
+        (over > 0.0).then(|| spec.on_ohms * (spec.on_gate - spec.threshold) / over)
+    }
+
+    /// The most it passes with its gate at this voltage, however little stands in its
+    /// way, A: beyond that it is no switch but a tap, and keeps the rest for itself.
+    pub fn most_at(self, gate: f64) -> f64 {
+        let spec = self.spec();
+        let over = (gate - spec.threshold).max(0.0);
+        0.5 * over * over / (spec.on_ohms * (spec.on_gate - spec.threshold))
+    }
+}
+
+/// A stepper as it is reckoned with beside the solver ([`UnitDef::stepper`]). What its
+/// sheet does not give (the inductance of a coil, the inertia of the motor inside, what
+/// rubs) is chosen so that it does what its sheet says it does: see `docs/RESEARCH.md`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StepperSpec {
+    pub ohms: f64,
+    pub henries: f64,
+    /// How many times the pattern of its coils repeats in one turn of the motor inside.
+    pub pairs: f64,
+    /// Newton metres of the motor inside for each ampere in one coil.
+    pub constant: f64,
+    /// The inertia of the motor inside, kg·m², what slows it in proportion to its speed,
+    /// N·m·s, and what rubs whichever way it turns, N·m.
+    pub inertia: f64,
+    pub drag: f64,
+    pub rub: f64,
+    /// Its gears: so many turns of the motor inside to one of the shaft, and how much of
+    /// the torque gets through them.
+    pub ratio: f64,
+    pub passes: f64,
+    /// What the shaft that comes out holds against with two coils on their voltage, N·m.
+    pub holds: f64,
 }
 
 /// A motor as the solver has it, worked out from the figures it is sold with
@@ -523,6 +658,9 @@ pub enum Pack {
     Micro,
     /// A servo of the standard size, black, four times as heavy.
     Standard,
+    /// A round can of 28 mm with its gears under a blue cap, the shaft out of the cap
+    /// off its middle, and five wires: the 28BYJ-48.
+    StepCan,
 }
 
 /// One part number.
@@ -608,6 +746,16 @@ const fn enabled(volts: f64, dropout: f64, limit: f64, own: f64, most: f64) -> M
         negative: false,
         adjustable: false,
         enable: true,
+    }
+}
+
+const fn stepper(volts: f64, ohms: f64, steps: f64, ratio: f64, torque: f64) -> Model {
+    Model::Stepper {
+        volts,
+        ohms,
+        steps,
+        ratio,
+        torque,
     }
 }
 
@@ -909,6 +1057,55 @@ pub static UNITS: &[UnitDef] = &[
         Pack::Micro,
         "A servo that turns without end, for a wheel: a pulse of 1500 µs stops it, a longer one turns it one way and a shorter one the other, up to 110 turns a minute.",
     ),
+    // ---- Relays on their boards. The relay is Songle's SRD-05VDC-SL-C on both. The KY-019
+    // is as it is drawn for the kit of 37 sensors; the other as the boards with an
+    // optocoupler are drawn (`docs/RESEARCH.md`, 11.1).
+    unit(
+        "KY-019",
+        Model::RelayBoard { low: false },
+        Pack::Breakout,
+        "The relay board of the kit of 37 sensors: S high switches it on. Its transistor takes 4 mA from the pin and gives the coil its 70; the diode across the coil and a light are on the board. It wants 5 V: on 3.3 V the coil does not pull in.",
+    ),
+    unit(
+        "Relay module, active low",
+        Model::RelayBoard { low: true },
+        Pack::Breakout,
+        "The blue board with an optocoupler: IN low switches it on, and IN high, or left open, lets it go. It takes 2 mA out of the pin that pulls it low. A pin of 3.3 V lets it go as well as one of 5 V does; its supply has to be 5 V all the same.",
+    ),
+    // ---- MOSFETs on their boards (`docs/RESEARCH.md`, 11.2).
+    unit(
+        "IRF520 module",
+        Model::FetBoard { fet: Fets::Irf520 },
+        Pack::Breakout,
+        "The red board with an IRF520: SIG high joins V- to ground. The IRF520 is made for 10 V at its gate. With 5 V there it is a resistor of about an ohm and passes one ampere at the most; with 3.3 V it hardly opens. Enough for a strip of lights or a small pump on a 5 V board, and the wrong part for an ESP32.",
+    ),
+    unit(
+        "D4184 module",
+        Model::FetBoard { fet: Fets::D4184 },
+        Pack::Breakout,
+        "Two AOD4184A side by side: four thousandths of an ohm with 3.3 V or 5 V at its input, for loads of 5 to 36 V and up to 15 A. What the board with the IRF520 is taken for.",
+    ),
+    // ---- The ULN2003A, by Texas Instruments' sheet, and the board it is sold on with a
+    // stepper (`docs/RESEARCH.md`, 11.3).
+    unit(
+        "ULN2003A",
+        Model::Sinks { board: false },
+        Pack::Dip16,
+        "Seven switches to ground in one chip, each for half an ampere and 50 V, each driven straight from a pin: its 2.7 kΩ is inside. Each keeps about a volt for itself. COM goes to the supply of what is switched, and the diodes inside then take the kick of a coil.",
+    ),
+    unit(
+        "ULN2003 board",
+        Model::Sinks { board: true },
+        Pack::Breakout,
+        "The small board that comes with a 28BYJ-48: four of the seven switches of a ULN2003A, a light for each, and the supply of the motor on its red wire.",
+    ),
+    // ---- Steppers. Kiatronics' sheet for the 28BYJ-48 of 5 V (`docs/RESEARCH.md`, 11.4).
+    unit(
+        "28BYJ-48",
+        stepper(5.0, 50.0, 32.0, 63.683_95, 0.060),
+        Pack::StepCan,
+        "The small stepper of every kit: four coils of 50 Ω for 5 V, 32 steps a turn inside and gears of 63.68 to one. That is 2038 steps for a turn of its shaft, not quite the 2048 it is sold with. It starts at up to 19 turns a minute, and stands still and buzzes when it is asked for more.",
+    ),
 ];
 
 /// What stands for a number that this version does not know: a part of a later one.
@@ -1047,6 +1244,54 @@ static PINS_MX1508: [PinDef; 10] = [
     pin(0, -5, "+"),
     pin(0, 5, "-"),
 ];
+/// A relay on its board: what a board tells it and its supply on the left, its contact on
+/// the right. The two kinds have their pins in the same places, so that one takes the
+/// place of the other without a wire being moved.
+static PINS_RELAY_HIGH: [PinDef; 6] = [pin(-4, -1, "S"), pin(-4, 0, "+"), pin(-4, 1, "-"), pin(4, 0, "COM"), pin(4, -1, "NO"), pin(4, 1, "NC")];
+static PINS_RELAY_LOW: [PinDef; 6] = [pin(-4, -1, "IN"), pin(-4, 0, "VCC"), pin(-4, 1, "GND"), pin(4, 0, "COM"), pin(4, -1, "NO"), pin(4, 1, "NC")];
+/// A MOSFET on its board: what a board tells it on the left, the supply of the load above
+/// and below, the load on the right. Both grounds are the same copper.
+static PINS_FET_IRF: [PinDef; 6] = [pin(-4, -1, "SIG"), pin(-4, 1, "GND"), pin(0, -3, "VIN"), pin(0, 3, "GND"), pin(4, -1, "V+"), pin(4, 1, "V-")];
+static PINS_FET_D4184: [PinDef; 6] = [pin(-4, -1, "PWM"), pin(-4, 1, "GND"), pin(0, -3, "DC+"), pin(0, 3, "DC-"), pin(4, -1, "OUT+"), pin(4, 1, "OUT-")];
+/// The sixteen legs of a ULN2003A in the order they are numbered: its seven inputs down
+/// the left, ground, the pin its diodes share, and its seven outputs up the right, each
+/// opposite its input.
+static PINS_SINKS: [PinDef; 16] = [
+    pin(-4, -3, "1B"),
+    pin(-4, -2, "2B"),
+    pin(-4, -1, "3B"),
+    pin(-4, 0, "4B"),
+    pin(-4, 1, "5B"),
+    pin(-4, 2, "6B"),
+    pin(-4, 3, "7B"),
+    pin(0, 5, "E"),
+    pin(0, -5, "COM"),
+    pin(4, 3, "7C"),
+    pin(4, 2, "6C"),
+    pin(4, 1, "5C"),
+    pin(4, 0, "4C"),
+    pin(4, -1, "3C"),
+    pin(4, -2, "2C"),
+    pin(4, -3, "1C"),
+];
+/// The board of a stepper: its four inputs on the left, the five wires of the motor on
+/// the right in the order of its plug, its supply above and ground below.
+static PINS_SINK_BOARD: [PinDef; 11] = [
+    pin(-4, -2, "IN1"),
+    pin(-4, -1, "IN2"),
+    pin(-4, 0, "IN3"),
+    pin(-4, 1, "IN4"),
+    pin(4, -2, "A"),
+    pin(4, -1, "B"),
+    pin(4, 0, "C"),
+    pin(4, 1, "D"),
+    pin(4, 2, "RED"),
+    pin(0, -4, "+"),
+    pin(0, 4, "-"),
+];
+/// The five wires of a 28BYJ-48 in the order of its plug: blue, pink, yellow, orange,
+/// and the red one that all four coils share. They face the pins of its board.
+static PINS_STEPPER: [PinDef; 5] = [pin(-3, -2, "A"), pin(-3, -1, "B"), pin(-3, 0, "C"), pin(-3, 1, "D"), pin(-3, 2, "RED")];
 
 // Which pin is which, by name, for what wires the parts and what reads them.
 pub const REG_IN: usize = 0;
@@ -1172,6 +1417,88 @@ pub const DRIVER_FARADS: f64 = 100e-12;
 /// What the application sets on a driver: whether its heat has shut it down.
 pub const DRIVER_SET_HOT: usize = 0;
 
+/// The pins of a relay on its board.
+pub const RELAY_BOARD_SIGNAL: usize = 0;
+pub const RELAY_BOARD_PLUS: usize = 1;
+pub const RELAY_BOARD_GROUND: usize = 2;
+pub const RELAY_BOARD_COM: usize = 3;
+pub const RELAY_BOARD_NO: usize = 4;
+pub const RELAY_BOARD_NC: usize = 5;
+/// What it shows beside what a relay shows: whether its light is on, and whether its
+/// input asks for it.
+pub const RELAY_BOARD_LIGHT: usize = 2;
+pub const RELAY_BOARD_ASKED: usize = 3;
+/// The relay on those boards: Songle's SRD-05VDC-SL-C.
+pub const RELAY_BOARD_VOLTS: f64 = 5.0;
+pub const RELAY_BOARD_OHMS: f64 = 70.0;
+/// The pins of a MOSFET on its board.
+pub const FET_SIGNAL: usize = 0;
+pub const FET_GROUND: usize = 1;
+pub const FET_SUPPLY: usize = 2;
+pub const FET_SUPPLY_GROUND: usize = 3;
+pub const FET_PLUS: usize = 4;
+pub const FET_MINUS: usize = 5;
+/// Which of its devices the MOSFET is, and what the board shows: whether it is on; how
+/// much of the time it is on and how long a round takes, where it is given pulses; and
+/// what it passed and what it kept for itself when it was last on, A and V.
+pub const FET_SWITCH: usize = 2;
+pub const FET_ON: usize = 0;
+pub const FET_SHARE: usize = 1;
+pub const FET_ROUND: usize = 2;
+pub const FET_AMPS: usize = 3;
+pub const FET_KEEPS: usize = 4;
+/// The pins of a ULN2003A that are not an input or an output, and those of its board.
+pub const SINKS_GROUND: usize = 7;
+pub const SINKS_COM: usize = 8;
+pub const SINK_BOARD_RED: usize = 8;
+pub const SINK_BOARD_PLUS: usize = 9;
+pub const SINK_BOARD_GROUND: usize = 10;
+/// How many switches a ULN2003A has, and how many of them its board uses.
+pub const SINKS: usize = 7;
+pub const SINKS_ON_BOARD: usize = 4;
+
+/// The input and the output of one switch of a ULN2003A, or of its board, by its
+/// number from nought.
+pub const fn sink_pins(board: bool, which: usize) -> (usize, usize) {
+    if board {
+        (which, SINKS_ON_BOARD + which)
+    } else {
+        (which, 15 - which)
+    }
+}
+
+/// Which of the devices of a ULN2003A, or of its board, the switch of one of its outputs
+/// is, by its number from nought: `build` makes so many devices for each.
+pub const fn sink_switch(board: bool, which: usize) -> usize {
+    which * if board { 9 } else { 7 }
+}
+
+/// From what voltage at its input a switch of a ULN2003A is on, and below what it is
+/// off again, V. Its sheet promises 200 mA with 2.4 V there; it begins at about 1.4.
+pub const SINK_ON: f64 = 1.75;
+pub const SINK_OFF: f64 = 1.35;
+
+/// The wire of a stepper that its coils share.
+pub const STEPPER_COM: usize = 4;
+/// What a stepper shows: where its shaft is, in radians; how fast it turns and how fast
+/// its coils ask it to, in turns a minute; which coils carry current, a bit for each;
+/// what it does (below); how many turns it has made since the circuit was started; the
+/// load on its shaft; and whether a hand holds it.
+pub const STEPPER_ANGLE: usize = 0;
+pub const STEPPER_PACE: usize = 1;
+pub const STEPPER_ASKED: usize = 2;
+pub const STEPPER_COILS: usize = 3;
+pub const STEPPER_DOES: usize = 4;
+pub const STEPPER_TURNS: usize = 5;
+pub const STEPPER_LOAD: usize = 6;
+pub const STEPPER_HELD: usize = 7;
+/// What a stepper does: nothing, because no coil carries current; it holds where it
+/// is; it turns as it is asked; it is asked for more than it can follow.
+pub const STEPPER_LIMP: f32 = 0.0;
+pub const STEPPER_HOLDS: f32 = 1.0;
+pub const STEPPER_FOLLOWS: f32 = 2.0;
+pub const STEPPER_FALLS_BEHIND: f32 = 3.0;
+
 // The pins of a servo.
 pub const SERVO_SIGNAL: usize = 0;
 pub const SERVO_PLUS: usize = 1;
@@ -1240,6 +1567,10 @@ impl UnitDef {
             Model::Motor { .. } => Family::Motor,
             Model::Driver { .. } => Family::Driver,
             Model::Servo { .. } => Family::Servo,
+            Model::RelayBoard { .. } => Family::RelayBoard,
+            Model::FetBoard { .. } => Family::FetBoard,
+            Model::Sinks { .. } => Family::Sinks,
+            Model::Stepper { .. } => Family::Stepper,
         }
     }
 
@@ -1271,6 +1602,13 @@ impl UnitDef {
             Model::Driver { chip: Bridges::Drv8833 } => &PINS_DRV8833,
             Model::Driver { chip: Bridges::Mx1508 } => &PINS_MX1508,
             Model::Servo { .. } => &PINS_SERVO,
+            Model::RelayBoard { low: false } => &PINS_RELAY_HIGH,
+            Model::RelayBoard { low: true } => &PINS_RELAY_LOW,
+            Model::FetBoard { fet: Fets::Irf520 } => &PINS_FET_IRF,
+            Model::FetBoard { fet: Fets::D4184 } => &PINS_FET_D4184,
+            Model::Sinks { board: false } => &PINS_SINKS,
+            Model::Sinks { board: true } => &PINS_SINK_BOARD,
+            Model::Stepper { .. } => &PINS_STEPPER,
         }
     }
 
@@ -1302,6 +1640,11 @@ impl UnitDef {
             Model::Driver { .. } => "Motor driver",
             Model::Servo { endless: true, .. } => "Servo that turns without end",
             Model::Servo { .. } => "Servo",
+            Model::RelayBoard { .. } => "Relay module",
+            Model::FetBoard { .. } => "MOSFET module",
+            Model::Sinks { board: false } => "Darlington array",
+            Model::Sinks { board: true } => "Stepper driver board",
+            Model::Stepper { .. } => "Stepper motor",
         }
     }
 
@@ -1331,6 +1674,12 @@ impl UnitDef {
             Model::Driver { .. } => "Stands between a board and two motors. A pin of a board only says which way and how fast; the four switches of each bridge pass the current, from a supply of the motors' own, either way round.",
             Model::Servo { endless: true, .. } => "A servo with its stops taken out: it turns for as long as it is told to. The width of a pulse, fifty times a second, says how fast and which way; 1500 µs stops it.",
             Model::Servo { .. } => "A motor, its gears, its driver and something that knows where its horn is, in one case. The width of a pulse, fifty times a second, says where the horn is to be: it goes there, and pushes back when it is moved away.",
+            Model::RelayBoard { low: false } => "A relay with what it needs to be switched by a pin: a transistor for the current of its coil, a diode for the kick of the coil, and a light. A high level on S pulls it in. What it switches never touches the board that tells it to.",
+            Model::RelayBoard { low: true } => "A relay with what it needs to be switched by a pin, and an optocoupler between the pin and the rest. A low level on IN pulls it in. What it switches never touches the board that tells it to.",
+            Model::FetBoard { .. } => "A MOSFET between a load and ground, on a board with screws for the wires. A pin says on or off, or pulses for how much; the current of the load, from a supply of its own, goes through the MOSFET and never through the pin.",
+            Model::Sinks { board: false } => "Seven transistor switches in one chip. A high level on an input joins its output to ground: lamps, relays and the coils of a stepper are switched so, each from the plus of its own supply.",
+            Model::Sinks { board: true } => "Stands between four pins of a board and the four coils of a stepper: a pin says which coil, a switch of the chip passes its current to ground, and a light shows it.",
+            Model::Stepper { .. } => "A motor that does not run but steps. Four coils pull its rotor from one place to the next as they are switched in turn, so a program that counts its steps knows where the shaft is without measuring it. Switched too fast, it cannot follow and stands still.",
         }
     }
 
@@ -1348,6 +1697,10 @@ impl UnitDef {
             Family::Motor => "M",
             Family::Driver => "U",
             Family::Servo => "SV",
+            Family::RelayBoard => "K",
+            Family::FetBoard => "Q",
+            Family::Sinks => "U",
+            Family::Stepper => "M",
         }
     }
 
@@ -1388,6 +1741,11 @@ impl UnitDef {
             Family::Motor => [-1.1, -1.1, 1.1, 1.1],
             Family::Driver => [-4.0, -4.0, 4.0, 4.0],
             Family::Servo => [-2.0, -1.6, 2.2, 1.6],
+            Family::RelayBoard => [-3.0, -2.0, 3.0, 2.0],
+            Family::FetBoard => [-3.0, -2.0, 3.0, 2.0],
+            Family::Sinks if matches!(self.model, Model::Sinks { board: true }) => [-3.0, -3.0, 3.0, 3.0],
+            Family::Sinks => [-3.0, -4.0, 3.0, 4.0],
+            Family::Stepper => [-2.0, -2.7, 3.4, 2.7],
         }
     }
 
@@ -1413,6 +1771,9 @@ impl UnitDef {
             // A case of plastic the size of a thumb, and one four times that.
             Pack::Micro => 45.0,
             Pack::Standard => 22.0,
+            // A can of steel of 28 mm: it is some thirty kelvins warmer than the air with
+            // two of its coils on for good, which is what its sheet allows it.
+            Pack::StepCan => 45.0,
         };
         let spec = |kelvin_per_watt: f64, rated_c: f64, fail_c: f64| {
             Some(Thermal {
@@ -1443,6 +1804,13 @@ impl UnitDef {
             Model::Driver { chip } => spec(chip.spec().kelvin_per_watt, 125.0, f64::INFINITY),
             // Held against a stop or a hand it burns, as its motor does.
             Model::Servo { .. } => spec(pack, 75.0, 140.0),
+            // The coil of its relay is what warms: a third of a watt, for as long as it is on.
+            Model::RelayBoard { .. } => spec(60.0, 85.0, 155.0),
+            // Its MOSFET, with nothing to cool it but the air.
+            Model::FetBoard { fet } => spec(fet.spec().kelvin_per_watt, 125.0, 190.0),
+            Model::Sinks { .. } => spec(70.0, 85.0, 160.0),
+            // It is made to stand still with its coils on: it gets warm, and no more.
+            Model::Stepper { .. } => spec(pack, 80.0, 140.0),
         }
     }
 
@@ -1453,8 +1821,37 @@ impl UnitDef {
     /// warms it by nothing. Held still it is hot within a few seconds.
     pub fn warms_in(&self) -> f32 {
         match self.model {
-            Model::Motor { .. } | Model::Servo { .. } => 5.0,
+            Model::Motor { .. } | Model::Servo { .. } | Model::Stepper { .. } => 5.0,
             _ => 0.9,
+        }
+    }
+
+    /// A stepper as it is reckoned with beside the solver, from the figures it is sold
+    /// with. What its sheet does not give is chosen so that it does what the sheet says:
+    /// `docs/RESEARCH.md`, 11.4, has how.
+    pub fn stepper(&self) -> StepperSpec {
+        let (volts, ohms, steps, ratio, torque) = match self.model {
+            Model::Stepper { volts, ohms, steps, ratio, torque } => (volts, ohms, steps, ratio, torque),
+            _ => (5.0, 50.0, 32.0, 63.683_95, 0.060),
+        };
+        // How much of the torque of the motor inside its gears pass on.
+        let passes = 0.6;
+        // Two coils at a right angle pull together as the square root of two of one.
+        let constant = torque / (passes * ratio * std::f64::consts::SQRT_2 * volts / ohms);
+        StepperSpec {
+            ohms,
+            // A coil comes up to its current in about a thousandth of a second.
+            henries: 0.9e-3 * ohms,
+            pairs: 0.25 * steps,
+            constant,
+            inertia: 1.7e-8,
+            // What its own coils do to it as it turns: they generate, and what they
+            // generate drives a current through their own resistance that holds it back.
+            drag: constant * constant / ohms,
+            rub: 1.6e-4,
+            ratio,
+            passes,
+            holds: torque,
         }
     }
 
@@ -1591,6 +1988,12 @@ impl UnitDef {
             Model::Driver { chip: Bridges::Drv8833 } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
             Model::Driver { chip: Bridges::Mx1508 } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]],
             Model::Servo { .. } => &[&[0, 1, 2]],
+            // What switches it, and what it switches: the two never touch.
+            Model::RelayBoard { .. } => &[&[0, 1, 2], &[3, 4, 5]],
+            Model::FetBoard { .. } => &[&[0, 1, 2, 3, 4, 5]],
+            Model::Sinks { board: false } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]],
+            Model::Sinks { board: true } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
+            Model::Stepper { .. } => &[&[0, 1, 2, 3, 4]],
         }
     }
 
@@ -1603,6 +2006,10 @@ impl UnitDef {
             Model::Motion { .. } => Some(MOTION_GND),
             Model::Driver { chip } => Some(chip.pins().ground),
             Model::Servo { .. } => Some(SERVO_GND),
+            Model::RelayBoard { .. } => Some(RELAY_BOARD_GROUND),
+            Model::FetBoard { .. } => Some(FET_SUPPLY_GROUND),
+            Model::Sinks { board: false } => Some(SINKS_GROUND),
+            Model::Sinks { board: true } => Some(SINK_BOARD_GROUND),
             _ => None,
         }
     }
@@ -1611,7 +2018,14 @@ impl UnitDef {
     pub fn open_matters(&self) -> bool {
         !matches!(
             self.model,
-            Model::Timer { .. } | Model::Relay { .. } | Model::Transformer { tapped: true, .. } | Model::Motion { .. } | Model::Driver { .. }
+            Model::Timer { .. }
+                | Model::Relay { .. }
+                | Model::Transformer { tapped: true, .. }
+                | Model::Motion { .. }
+                | Model::Driver { .. }
+                | Model::RelayBoard { .. }
+                | Model::FetBoard { .. }
+                | Model::Sinks { .. }
         )
     }
 
@@ -1946,6 +2360,122 @@ impl UnitDef {
                 }
                 facts
             }
+            Model::RelayBoard { low } => vec![
+                (
+                    "Supply",
+                    v(RELAY_BOARD_VOLTS),
+                    "Between its plus and its minus. The coil needs three quarters of that to pull in: on 3.3 V it stays where it is.",
+                ),
+                (
+                    "Coil",
+                    format!("{}, {}", format_si(RELAY_BOARD_OHMS, "Ω"), a(RELAY_BOARD_VOLTS / RELAY_BOARD_OHMS)),
+                    "What the board takes from its supply while the relay is pulled in, and a few milliamperes more for its light. More than a pin gives, which is what the transistor on the board is for.",
+                ),
+                if low {
+                    (
+                        "Switched on by",
+                        "IN low".to_owned(),
+                        "IN below about 1.5 V. Some 2 mA then flow from the supply through the optocoupler and its light into the pin that holds IN low. IN high, or joined to nothing, lets the relay go.",
+                    )
+                } else {
+                    (
+                        "Switched on by",
+                        "S high".to_owned(),
+                        "S above about 1 V. The transistor takes 4 mA from a pin of 5 V and 2.6 mA from one of 3.3 V, through the 1 kΩ on the board. S low, or joined to nothing, lets the relay go.",
+                    )
+                },
+                ("Contact", "10 A, 250 V AC".to_owned(), "The most the contact switches. COM rests on NC, and is on NO while the relay is pulled in."),
+                ("Changes over in", "8 ms".to_owned(), "And lets go in 4. It clicks each time: a relay switches a lamp on and off, it does not dim it."),
+            ],
+            Model::FetBoard { fet } => {
+                let spec = fet.spec();
+                let at = |gate: f64| match fet.ohms_at(gate) {
+                    Some(ohms) => format!("{}, up to {}", format_si(ohms, "Ω"), a(fet.most_at(gate))),
+                    None => "off".to_owned(),
+                };
+                vec![
+                    (
+                        "Load",
+                        format!("up to {}, {}", v(spec.volts), a(spec.amps)),
+                        "The most it stands across it while it is off, and the most it carries for long while it is fully on.",
+                    ),
+                    (
+                        "Fully on",
+                        format!("{} at {}", format_si(spec.on_ohms, "Ω"), v(spec.on_gate)),
+                        "Its resistance with the gate voltage its sheet gives it for. With less at its gate it is more, and it turns more into heat.",
+                    ),
+                    ("From 5 V", at(5.0), "What a pin of a 5 V board makes of it: its resistance, and the current beyond which it is no switch any more and keeps the rest of the voltage for itself."),
+                    ("From 3.3 V", at(3.3), "What a pin of an ESP32 makes of it: its resistance, and the most it then passes."),
+                    (
+                        "Opens from",
+                        format!("about {}", v(spec.threshold)),
+                        "Its threshold: below it nothing passes. It differs from one piece to the next by a volt either way.",
+                    ),
+                    (
+                        "Switches",
+                        "the load's minus".to_owned(),
+                        "The load goes between the two screws on the right. The upper one is joined to the plus of the supply; the lower one is what the MOSFET joins to ground.",
+                    ),
+                    (
+                        "No diode",
+                        "add one for a coil".to_owned(),
+                        "There is none on the board for the kick of a motor, a relay or a valve. Put a diode across such a load, its bar towards the plus.",
+                    ),
+                ]
+            }
+            Model::Sinks { board } => {
+                let mut facts = vec![
+                    ("Each output", "500 mA, 50 V".to_owned(), "The most one of its switches carries, and the most it stands while it is off."),
+                    (
+                        "Keeps",
+                        "about 1 V".to_owned(),
+                        "Two transistors, one driving the other, never come nearer to ground than that: 0.9 V at 100 mA and 1.2 V at 350 mA. What it switches gets its supply less this.",
+                    ),
+                    (
+                        "Input",
+                        "2.7 kΩ inside".to_owned(),
+                        "A pin drives it with no resistor between them: 0.9 mA at 3.85 V. It is on from about 2.4 V, so 3.3 V and 5 V both do.",
+                    ),
+                    (
+                        "Diodes",
+                        if board { "to the supply".to_owned() } else { "to COM".to_owned() },
+                        "From each output to one shared pin. With that pin on the supply of what is switched, the current of a coil that is switched off runs out through its diode.",
+                    ),
+                ];
+                if board {
+                    facts.push(("Supply", "5 to 12 V".to_owned(), "Of the motor, between + and -. It goes on to the red wire of the motor."));
+                    facts.push(("Lights", "A to D".to_owned(), "One for each coil, on while its switch passes current: the order they go round in is the way the motor turns."));
+                }
+                facts
+            }
+            Model::Stepper { volts, ohms, steps, ratio, .. } => vec![
+                (
+                    "Coils",
+                    format!("4 × {}, for {}", format_si(ohms, "Ω"), v(volts)),
+                    "Four coils, each from the red wire to one of the others. A coil is on when its wire is switched to ground while the red one is on the plus.",
+                ),
+                (
+                    "Each coil takes",
+                    a(volts / ohms),
+                    "With its whole voltage across it. On its board the switch keeps about a volt, and it takes a fifth less. Two coils are on at a time, as it is usually driven.",
+                ),
+                (
+                    "Steps",
+                    format!("{:.0} a turn of its shaft", steps * ratio),
+                    "32 whole steps a turn of the motor inside, times its gears. It is sold as 2048: after 2048 steps the shaft is nearly two degrees past a whole turn.",
+                ),
+                ("Gears", format!("{ratio:.2} to 1"), "So many turns of the motor inside for one of the shaft that comes out. They are what makes so small a motor pull."),
+                (
+                    "Pulls with",
+                    "34 mN·m or more".to_owned(),
+                    "What its sheet promises at a slow pace, on its voltage: 350 grams hung a centimetre from the middle of its shaft. The faster it steps, the less.",
+                ),
+                (
+                    "Starts at up to",
+                    "about 19 rpm".to_owned(),
+                    "From rest, with nothing on its shaft: some 650 whole steps a second. This figure is typical, and not from its sheet, which says only that it starts at 300 or more. Asked for more at once, it does not start at all.",
+                ),
+            ],
         }
     }
 }
@@ -2535,6 +3065,180 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
             r.resistor(volts / quiet, plus, ground);
             r.resistor(100e3, Pin(SERVO_SIGNAL), ground);
         }
+        Model::RelayBoard { low } => {
+            let (signal, plus, ground) = (Pin(RELAY_BOARD_SIGNAL), Pin(RELAY_BOARD_PLUS), Pin(RELAY_BOARD_GROUND));
+            // The relay first, device for device as a relay is built, so that what looks
+            // after its armature finds it: its coil between the supply and the collector
+            // of the transistor, and its two contacts.
+            let collector = r.inner();
+            r.add(
+                DeviceKind::Inductor {
+                    henries: RELAY_BOARD_OHMS * 2e-3,
+                    series_ohms: RELAY_BOARD_OHMS,
+                },
+                &[plus, collector],
+            );
+            let contact = |closed: bool| DeviceKind::Switch {
+                closed,
+                on_ohms: CONTACT_SHUT,
+                off_ohms: CONTACT_OPEN,
+            };
+            r.add(contact(false), &[Pin(RELAY_BOARD_COM), Pin(RELAY_BOARD_NO)]);
+            r.add(contact(true), &[Pin(RELAY_BOARD_COM), Pin(RELAY_BOARD_NC)]);
+            // The diode across the coil, its bar towards the plus: a 1N4007.
+            r.add(DeviceKind::Diode(bridge_diode(1.0, 1000.0)), &[collector, plus]);
+            // The transistor that switches the coil, an S8050: its base through 1 kΩ.
+            let base = r.inner();
+            r.add(
+                DeviceKind::Bjt(BjtModel {
+                    npn: true,
+                    is: 4e-14,
+                    bf: 200.0,
+                    br: 4.0,
+                    cbe: 40e-12,
+                    cbc: 9e-12,
+                }),
+                &[collector, base, ground],
+            );
+            if low {
+                // From the supply through the light of the optocoupler, a light one can
+                // see and 1 kΩ to IN: a low IN draws current through all three. The
+                // transistor of the optocoupler then feeds the base, which a resistor
+                // otherwise holds down.
+                let (first, second, fed) = (r.inner(), r.inner(), r.inner());
+                r.add(
+                    DeviceKind::Opto(OptoModel {
+                        led: DiodeModel::led(1.2),
+                        transfer: 1.0,
+                    }),
+                    &[plus, first, plus, fed],
+                );
+                r.add(DeviceKind::Diode(DiodeModel::led(1.9)), &[first, second]);
+                r.resistor(1000.0, second, signal);
+                r.resistor(1000.0, fed, base);
+                r.resistor(10_000.0, base, ground);
+                // An IN that nothing drives is where its resistor leaves it: at the supply.
+                r.resistor(1e6, signal, plus);
+            } else {
+                r.resistor(1000.0, signal, base);
+                // What an S that nothing drives is held down by: next to nothing, and it
+                // keeps the base from floating.
+                r.resistor(1e6, signal, ground);
+                // Its light, across the coil through 1 kΩ: on while the relay is.
+                let lamp = r.inner();
+                r.resistor(1000.0, plus, lamp);
+                r.add(DeviceKind::Diode(DiodeModel::led(1.9)), &[lamp, collector]);
+            }
+        }
+        Model::FetBoard { fet } => {
+            let spec = fet.spec();
+            let (signal, ground, supply, supply_ground, plus, minus) = (Pin(FET_SIGNAL), Pin(FET_GROUND), Pin(FET_SUPPLY), Pin(FET_SUPPLY_GROUND), Pin(FET_PLUS), Pin(FET_MINUS));
+            // The same copper: the two grounds, and the plus of the supply and of the load.
+            r.resistor(0.01, ground, supply_ground);
+            r.resistor(0.01, supply, plus);
+            // The MOSFET, from the minus of the load to ground.
+            r.add(
+                DeviceKind::Mosfet(MosModel {
+                    n_channel: true,
+                    vth: spec.threshold,
+                    kp: 1.0 / (spec.on_ohms * (spec.on_gate - spec.threshold)),
+                    lambda: 0.02,
+                    cgs: 1200e-12,
+                    cgd: 150e-12,
+                }),
+                &[minus, signal, supply_ground],
+            );
+            // The diode it has inside, which also stands for what it does when more is
+            // put across it than it stands: it gives way at that voltage.
+            r.add(
+                DeviceKind::Diode(DiodeModel {
+                    is: 1e-11,
+                    n: 1.1,
+                    rs: 0.02,
+                    bv: spec.volts,
+                }),
+                &[supply_ground, minus],
+            );
+            // What holds its gate down while nothing drives it, and its light.
+            r.resistor(spec.pull, signal, ground);
+            if spec.light {
+                let lamp = r.inner();
+                r.resistor(1000.0, signal, lamp);
+                r.add(DeviceKind::Diode(DiodeModel::led(1.9)), &[lamp, ground]);
+            }
+        }
+        Model::Sinks { board } => {
+            let (ground, shared) = if board { (Pin(SINK_BOARD_GROUND), Pin(SINK_BOARD_PLUS)) } else { (Pin(SINKS_GROUND), Pin(SINKS_COM)) };
+            // Each of its switches is two transistors, the first feeding the second. To
+            // the solver it is a switch that `unitlive.rs` closes when its input is up,
+            // with the junction behind it that makes the pair keep its volt (0.9 V at
+            // 100 mA and 1.2 V at 350 mA, by its sheet), the diode from its output up to
+            // the pin they all share, and what its input takes: 2.7 kΩ to the two
+            // junctions of the pair, and the 7.2 kΩ and 3 kΩ beside them.
+            let keeps = DiodeModel {
+                is: 2e-14,
+                n: 1.0,
+                rs: 0.0,
+                bv: f64::INFINITY,
+            };
+            let takes = DiodeModel {
+                is: 1e-14,
+                n: 2.0,
+                rs: 0.0,
+                bv: f64::INFINITY,
+            };
+            let catch = DiodeModel {
+                is: 1e-10,
+                n: 1.9,
+                rs: 1.6,
+                bv: 50.0,
+            };
+            for which in 0..if board { SINKS_ON_BOARD } else { SINKS } {
+                let (input, output) = sink_pins(board, which);
+                let (input, output) = (Pin(input), Pin(output));
+                let (foot, first) = (r.inner(), r.inner());
+                // The switch first: `sink_switch` says which of the devices it is.
+                r.add(
+                    DeviceKind::Switch {
+                        closed: false,
+                        on_ohms: 1.0,
+                        off_ohms: DRIVER_OPEN,
+                    },
+                    &[output, foot],
+                );
+                r.add(DeviceKind::Diode(keeps), &[foot, ground]);
+                r.add(DeviceKind::Diode(catch), &[output, shared]);
+                r.resistor(2700.0, input, first);
+                r.add(DeviceKind::Diode(takes), &[first, ground]);
+                r.resistor(10_200.0, first, ground);
+                r.stray(DRIVER_FARADS, output, ground);
+                // Its light on the board, from the supply through 1 kΩ: on while the
+                // switch is.
+                let lamp = if board { r.inner() } else { shared };
+                if board {
+                    r.resistor(1000.0, shared, lamp);
+                    r.add(DeviceKind::Diode(DiodeModel::led(1.9)), &[lamp, output]);
+                }
+            }
+            if board {
+                // The red wire of the motor is the supply.
+                r.resistor(0.01, shared, Pin(SINK_BOARD_RED));
+            }
+        }
+        Model::Stepper { .. } => {
+            // Its four coils, each from the wire they share. Which of them carry current
+            // is all the solver knows of it: where its rotor is, `unitlive.rs` reckons.
+            let spec = def.stepper();
+            for coil in 0..4 {
+                r.add(
+                    DeviceKind::Inductor {
+                        henries: spec.henries,
+                        series_ohms: spec.ohms,
+                    },
+                    &[Pin(STEPPER_COM), Pin(coil)],
+                );
+            }
+        }
     }
     r.built
 }
@@ -3102,6 +3806,153 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 ))
             } else {
                 works(format!("Holding {stands:.0}°: its pulses are {width:.0} µs, fifty a second. It takes {}.", a(takes)))
+            }
+        }
+        Model::RelayBoard { low } => {
+            let supply = volts(RELAY_BOARD_PLUS) - volts(RELAY_BOARD_GROUND);
+            let signal = volts(RELAY_BOARD_SIGNAL) - volts(RELAY_BOARD_GROUND);
+            let through = amps(RELAY_BOARD_COM).abs();
+            let passes = if through > FLOWS { format!(" {} passes its contact.", a(through)) } else { String::new() };
+            let (input, wanted) = if low { ("IN", "low") } else { ("S", "high") };
+            if supply < 1.0 {
+                return rests(format!(
+                    "No supply: {} between its plus and its minus. It wants {} there, and a pin on {input}.",
+                    v(supply),
+                    made_v(RELAY_BOARD_VOLTS)
+                ));
+            }
+            if live.unit[0] > 0.9 {
+                works(format!(
+                    "Pulled in: {input} is {wanted}, at {}, and COM is joined to NO. Its coil takes {}.{passes}",
+                    v(signal),
+                    a(f64::from(live.unit[1]))
+                ))
+            } else if live.unit[0] > 0.1 {
+                works("Changing over.")
+            } else if live.unit[RELAY_BOARD_ASKED] > 0.5 {
+                wrong(format!(
+                    "{input} is {wanted} and asks for it, but it does not pull in: {} of supply is too little for its coil, which wants {}. The 3.3 V pin of a board will not do.",
+                    v(supply),
+                    made_v(RELAY_BOARD_VOLTS)
+                ))
+            } else if low && supply - signal > 1.0 {
+                // Neither up at the supply nor low enough for the two lights in its way.
+                rests(format!(
+                    "At rest: IN is at {}, which is not low enough. It is switched on from about 1.5 V down. COM is joined to NC.{passes}",
+                    v(signal)
+                ))
+            } else {
+                rests(format!("At rest: {input} is at {}, and it is a {wanted} level there that switches it on. COM is joined to NC.{passes}", v(signal)))
+            }
+        }
+        Model::FetBoard { fet } => {
+            let spec = fet.spec();
+            let gate = volts(FET_SIGNAL) - volts(FET_SUPPLY_GROUND);
+            let supply = volts(FET_SUPPLY) - volts(FET_SUPPLY_GROUND);
+            let (share, round) = (f64::from(live.unit[FET_SHARE]), f64::from(live.unit[FET_ROUND]));
+            // What it passed and what it kept when it was last on: in pulses, what it
+            // does in this moment is another thing sixty times a second.
+            let (through, across) = (f64::from(live.unit[FET_AMPS]), f64::from(live.unit[FET_KEEPS]));
+            let on = live.unit[FET_ON] > 0.5;
+            let pulsed = round > 0.0;
+            let better = match fet {
+                Fets::Irf520 => " An IRF520 is made for 10 V at its gate: take a MOSFET for logic levels (an IRLZ44N), or the board with the D4184.",
+                Fets::D4184 => "",
+            };
+            if !on && !pulsed {
+                return if supply < 0.5 {
+                    rests("Off, and there is no supply for the load: the plus of it goes to the screw at the top, its minus to the one at the bottom.")
+                } else {
+                    rests(format!("Off: {} at its input. It begins to open at about {}.", v(gate.max(0.0)), made_v(spec.threshold)))
+                };
+            }
+            if through < 1e-3 {
+                return rests(if supply < 0.5 {
+                    "On, and nothing flows: there is no supply for the load at the screws at the top and the bottom.".to_owned()
+                } else {
+                    "On, and nothing flows: is there a load between the two screws on the right?".to_owned()
+                });
+            }
+            let heat = format_reading(across * through * if pulsed { share } else { 1.0 }, "W");
+            let pulses = if pulsed {
+                format!(" In pulses: on {:.0} % of the time, {:.0} times a second.", 100.0 * share, 1.0 / round)
+            } else {
+                String::new()
+            };
+            // A switch keeps next to nothing for itself. One that keeps a good part of
+            // the supply is half open, and warms.
+            if across > 0.12 * supply.max(1.0) && across > 0.3 {
+                wrong(format!(
+                    "Half open: it passes {} and keeps {} of the {} for itself, {heat} of heat.{pulses} What is at its input is too little for it.{better}",
+                    a(through),
+                    v(across),
+                    v(supply)
+                ))
+            } else {
+                works(format!("On: {} through the load. The MOSFET keeps {} and turns {heat} into heat.{pulses}", a(through), v(across)))
+            }
+        }
+        Model::Sinks { board } => {
+            let ground = if board { SINK_BOARD_GROUND } else { SINKS_GROUND };
+            let count = if board { SINKS_ON_BOARD } else { SINKS };
+            // A switch is on when its input is up and its output is held near ground.
+            let mut on = 0;
+            let mut total = 0.0;
+            for which in 0..count {
+                let (input, output) = sink_pins(board, which);
+                let sinks = amps(output);
+                if volts(input) - volts(ground) > 1.8 && sinks > 1e-4 {
+                    on += 1;
+                    total += sinks;
+                }
+            }
+            let asked = (0..count).filter(|which| volts(sink_pins(board, *which).0) - volts(ground) > 1.8).count();
+            if board && volts(SINK_BOARD_PLUS) - volts(ground) < 1.0 {
+                return rests("No supply: the plus of the motor's supply goes to +, its minus to -, and the minus of the board that drives it to - as well.");
+            }
+            match (on, asked) {
+                (0, 0) => rests("All its inputs are low: none of its switches is on."),
+                (0, _) => rests("An input is high, and nothing flows: what it switches wants its other end on the plus of a supply, and that supply's minus on the ground of this chip."),
+                (1, _) => works(format!("One of its switches is on and passes {}. It keeps about a volt of the supply for itself.", a(total))),
+                _ => works(format!("{on} of its switches are on and pass {} in all. Each keeps about a volt of the supply for itself.", a(total))),
+            }
+        }
+        Model::Stepper { steps, ratio, .. } => {
+            let does = live.unit[STEPPER_DOES];
+            let (pace, asked) = (f64::from(live.unit[STEPPER_PACE]), f64::from(live.unit[STEPPER_ASKED]));
+            let turns = f64::from(live.unit[STEPPER_TURNS]);
+            let takes: f64 = (0..4).map(|coil| amps(coil).abs()).sum();
+            let coils = live.unit[STEPPER_COILS] as u8;
+            let on = coils.count_ones();
+            // How many whole steps a second that pace is.
+            let per_second = |rpm: f64| rpm.abs() / 60.0 * steps * ratio;
+            if live.unit[STEPPER_HELD] > 0.5 && does != STEPPER_LIMP {
+                return wrong(format!("Held: its coils pull, the hand holds, and it stays where it is. It takes {}, as it does whenever its coils are on.", a(takes)));
+            }
+            if does == STEPPER_FALLS_BEHIND {
+                wrong(format!(
+                    "It cannot follow: its coils are switched {:.0} times a second, which asks for {:.1} turns a minute, and it stands and buzzes. Step it more slowly, or take some of the load off its shaft: with nothing on it, it starts at up to about 650 steps a second.",
+                    per_second(asked),
+                    asked.abs()
+                ))
+            } else if does == STEPPER_FOLLOWS {
+                works(format!(
+                    "Stepping at {:.1} turns a minute, {:.0} steps a second, {}. It has made {:.2} turns, and takes {}.",
+                    pace.abs(),
+                    per_second(pace),
+                    if pace > 0.0 { "one way" } else { "the other way" },
+                    turns.abs(),
+                    a(takes)
+                ))
+            } else if does == STEPPER_HOLDS {
+                works(format!(
+                    "Holding where it is with {} on: it takes {}, standing still as much as turning. It has made {:.2} turns.",
+                    if on == 1 { "one coil".to_owned() } else { format!("{on} coils") },
+                    a(takes),
+                    turns.abs()
+                ))
+            } else {
+                rests("No coil carries current: it holds nothing, and only its gears keep it where it is. Its red wire wants the plus of its supply, and each of the others is switched to ground in turn.")
             }
         }
     }
@@ -4683,5 +5534,408 @@ mod tests {
         let (low, high) = rest.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), volts| (low.min(*volts), high.max(*volts)));
         assert!(rest.len() > 150 && high - low < 0.15, "after the pulse it goes on between {low} and {high} V for {} µs", rest.len());
         assert!(low > 1.0 && high < 4.0, "running on, it leaves {low} to {high} V at its lower end");
+    }
+
+    /// A pin of a board, as the solver has it: so many volts behind 25 Ω, against a ground.
+    fn pin_at(rig: &mut Rig, volts: f64, ground: P) -> (PartId, P) {
+        let (id, pin) = rig.put(PartKind::Battery { volts, ohms: 25.0 });
+        rig.tie(&[pin[1], ground]);
+        (id, pin[0])
+    }
+
+    /// A relay on its board, on `supply` volts, its input on a pin at `signal` volts or
+    /// joined to nothing, and a lamp circuit of its own on its contact: what is at NO and
+    /// at NC, what its input takes, what the board takes, what it says and its armature.
+    fn relay_board(number: &str, supply: f64, signal: Option<f64>) -> (f64, f64, f64, f64, Mood, f32) {
+        let mut rig = Rig::new(2e-3);
+        let (plus, ground) = rig.supply(supply);
+        let (part, k) = rig.unit(number);
+        rig.tie(&[plus, k[RELAY_BOARD_PLUS]]);
+        rig.tie(&[ground, k[RELAY_BOARD_GROUND]]);
+        if let Some(volts) = signal {
+            let (_, pin) = pin_at(&mut rig, volts, ground);
+            rig.tie(&[pin, k[RELAY_BOARD_SIGNAL]]);
+        }
+        // What it switches has a supply of its own, which shares nothing with the board.
+        let (_, lamp) = rig.put(PartKind::Battery { volts: 9.0, ohms: 0.5 });
+        let (_, apart) = rig.put(PartKind::Ground);
+        let (made, broken) = (rig.resistor(900.0), rig.resistor(450.0));
+        rig.tie(&[lamp[1], apart[0], made[1], broken[1]]);
+        rig.tie(&[lamp[0], k[RELAY_BOARD_COM]]);
+        rig.tie(&[k[RELAY_BOARD_NO], made[0]]);
+        rig.tie(&[k[RELAY_BOARD_NC], broken[0]]);
+        let mut bench = rig.bench();
+        bench.run(60e-3);
+        assert_eq!(bench.unsettled(), 0, "{number}");
+        let live = live_of(&bench, part, &k);
+        (
+            bench.volts(made[0]),
+            bench.volts(broken[0]),
+            bench.amps(part, RELAY_BOARD_SIGNAL),
+            bench.amps(part, RELAY_BOARD_PLUS),
+            mood(def(number), &live),
+            live.unit[0],
+        )
+    }
+
+    #[test]
+    fn a_relay_on_its_board_is_switched_by_a_pin_and_each_kind_by_its_own_level() {
+        // The KY-019: a high level pulls it in, from a pin of 5 V and from one of 3.3 V.
+        for pin in [5.0, 3.3] {
+            let (made, broken, takes, board, how, armature) = relay_board("KY-019", 5.0, Some(pin));
+            assert!(made > 8.9 && broken < 0.01 && armature == 1.0, "S at {pin} V: {made} V at NO, {broken} V at NC");
+            assert_eq!(how, Mood::Works);
+            // The pin gives what 1 kΩ lets into a base, and the board takes the coil's
+            // 70 mA and a little for its light.
+            let wanted = (pin - 0.7) / 1000.0;
+            assert!((takes / wanted - 1.0).abs() < 0.12, "S at {pin} V takes {takes} A, and {wanted} A were reckoned");
+            assert!((0.066..0.078).contains(&board), "the board takes {board} A");
+        }
+        for pin in [Some(0.0), None] {
+            let (made, broken, takes, board, how, armature) = relay_board("KY-019", 5.0, pin);
+            assert!(made < 0.01 && broken > 8.9 && armature == 0.0, "S at {pin:?}: {made} V at NO, {broken} V at NC");
+            assert_eq!(how, Mood::Rests);
+            assert!(takes.abs() < 1e-5 && board < 1e-4, "at rest it takes {takes} A from the pin and {board} A in all");
+        }
+        // On 3.3 V its coil does not pull in, and it says why.
+        let (made, _, _, _, how, armature) = relay_board("KY-019", 3.3, Some(3.3));
+        assert!(made < 0.01 && armature == 0.0);
+        assert_eq!(how, Mood::Wrong);
+
+        // The one with an optocoupler: a low level pulls it in, and the pin takes in the
+        // two milliamperes that come through its lights.
+        let (made, broken, takes, board, how, armature) = relay_board("Relay module, active low", 5.0, Some(0.0));
+        assert!(made > 8.9 && broken < 0.01 && armature == 1.0, "IN low: {made} V at NO, {broken} V at NC");
+        assert_eq!(how, Mood::Works);
+        assert!((-2.4e-3..-1.3e-3).contains(&takes), "IN low takes {takes} A");
+        assert!((0.068..0.082).contains(&board), "the board takes {board} A");
+        // High lets it go: at 5 V, at the 3.3 V of a smaller board, and joined to nothing.
+        for pin in [Some(5.0), Some(3.3), None] {
+            let (made, broken, takes, _, how, armature) = relay_board("Relay module, active low", 5.0, pin);
+            assert!(made < 0.01 && broken > 8.9 && armature == 0.0, "IN at {pin:?}: {made} V at NO, {broken} V at NC");
+            assert_eq!(how, Mood::Rests, "IN at {pin:?}");
+            assert!(takes.abs() < 2e-5, "IN at {pin:?} takes {takes} A");
+        }
+    }
+
+    /// A MOSFET on its board with `ohms` as its load on `supply` volts, its input on a
+    /// pin at `gate` volts: the current of the load, what the MOSFET keeps, what it says.
+    fn fet_board(number: &str, supply: f64, ohms: f64, gate: f64) -> (f64, f64, Mood, String) {
+        let mut rig = Rig::new(1e-3);
+        let (plus, ground) = rig.supply(supply);
+        let (part, q) = rig.unit(number);
+        let load = rig.resistor(ohms);
+        let (_, pin) = pin_at(&mut rig, gate, ground);
+        rig.tie(&[plus, q[FET_SUPPLY]]);
+        rig.tie(&[ground, q[FET_SUPPLY_GROUND]]);
+        rig.tie(&[q[FET_PLUS], load[0]]);
+        rig.tie(&[load[1], q[FET_MINUS]]);
+        rig.tie(&[pin, q[FET_SIGNAL]]);
+        let mut bench = rig.bench();
+        bench.run(20e-3);
+        assert_eq!(bench.unsettled(), 0, "{number}");
+        let live = live_of(&bench, part, &q);
+        let said = doing(def(number), &live).expect("it says something");
+        (bench.amps(part, FET_MINUS), bench.volts(q[FET_MINUS]) - bench.volts(ground), said.mood, said.says)
+    }
+
+    #[test]
+    fn the_irf520_on_its_board_is_half_open_from_a_pin_and_the_d4184_is_a_switch() {
+        // An ampere of load on 12 V. With the 10 V it is made for, the IRF520 is a switch.
+        let (through, keeps, how, says) = fet_board("IRF520 module", 12.0, 12.0, 10.0);
+        assert!((0.96..0.98).contains(&through) && (0.25..0.31).contains(&keeps), "{through} A, {keeps} V");
+        assert_eq!(how, Mood::Works, "{says}");
+        // With the 5 V of a pin it keeps more than a volt, and says that it is half open.
+        let (through, keeps, how, says) = fet_board("IRF520 module", 12.0, 12.0, 5.0);
+        assert!((0.80..0.93).contains(&through) && (1.0..2.2).contains(&keeps), "{through} A, {keeps} V");
+        assert_eq!(how, Mood::Wrong, "{says}");
+        assert!(says.contains("Half open") && says.contains("10 V"), "{says}");
+        // A small load it switches well enough from 5 V.
+        let (through, keeps, how, says) = fet_board("IRF520 module", 12.0, 120.0, 5.0);
+        assert!((through - 0.1).abs() < 0.002 && keeps < 0.15, "{through} A, {keeps} V");
+        assert_eq!(how, Mood::Works, "{says}");
+        // With the 3.3 V of an ESP32 it hardly opens at all.
+        let (through, _, how, says) = fet_board("IRF520 module", 12.0, 12.0, 3.3);
+        assert!(through < 0.05, "{through} A with 3.3 V at its gate");
+        assert_eq!(how, Mood::Wrong, "{says}");
+        let (through, _, how, _) = fet_board("IRF520 module", 12.0, 12.0, 0.0);
+        assert!(through.abs() < 1e-4);
+        assert_eq!(how, Mood::Rests);
+        // The D4184 is a switch from 3.3 V and from 5 V: a few thousandths of a volt.
+        for gate in [3.3, 5.0] {
+            let (through, keeps, how, says) = fet_board("D4184 module", 12.0, 12.0, gate);
+            assert!((through - 1.0).abs() < 0.01 && keeps < 0.02, "{gate} V at its input: {through} A, {keeps} V");
+            assert_eq!(how, Mood::Works, "{says}");
+        }
+        // What the panel reckons for a gate voltage is what the solver does with it.
+        assert!((Fets::Irf520.ohms_at(5.0).unwrap() - 0.945).abs() < 0.001 && (Fets::Irf520.most_at(5.0) - 1.058).abs() < 0.001);
+        assert!(Fets::Irf520.ohms_at(2.9).is_none());
+    }
+
+    #[test]
+    fn a_mosfet_on_its_board_that_is_given_pulses_says_how_it_divides_its_time() {
+        // A quarter of the time on, five hundred times a second.
+        let mut rig = Rig::new(1e-3);
+        let (plus, ground) = rig.supply(12.0);
+        let (part, q) = rig.unit("D4184 module");
+        let load = rig.resistor(24.0);
+        let (_, pulses) = rig.put(PartKind::FunctionGen {
+            shape: WaveShape::Square,
+            amplitude: 2.5,
+            offset: 2.5,
+            freq: 500.0,
+            duty: 0.25,
+            ohms: 25.0,
+            tone: 1000.0,
+            depth: 0.5,
+        });
+        rig.tie(&[plus, q[FET_SUPPLY]]);
+        rig.tie(&[ground, q[FET_SUPPLY_GROUND], pulses[1]]);
+        rig.tie(&[q[FET_PLUS], load[0]]);
+        rig.tie(&[load[1], q[FET_MINUS]]);
+        rig.tie(&[pulses[0], q[FET_SIGNAL]]);
+        let mut bench = rig.bench();
+        bench.run(30e-3);
+        assert_eq!(bench.unsettled(), 0);
+        let shown = bench.shown(part);
+        assert!((shown[FET_SHARE] - 0.25).abs() < 0.011 && (shown[FET_ROUND] - 2e-3).abs() < 2e-5, "{shown:?}");
+        assert!((shown[FET_AMPS] - 0.5).abs() < 0.01, "while it is on it passes {} A", shown[FET_AMPS]);
+        let said = doing(def("D4184 module"), &live_of(&bench, part, &q)).unwrap();
+        assert_eq!(said.mood, Mood::Works);
+        assert!(said.says.contains("on 25 % of the time, 500 times a second"), "{}", said.says);
+    }
+
+    #[test]
+    fn a_uln2003_switches_to_ground_what_a_pin_asks_for_and_keeps_a_volt() {
+        // One of its switches, with 50 Ω from a supply of 5 V at its output.
+        let run = |pin: f64| {
+            let mut rig = Rig::new(1e-3);
+            let (plus, ground) = rig.supply(5.0);
+            let (part, u) = rig.unit("ULN2003A");
+            let load = rig.resistor(50.0);
+            let (_, signal) = pin_at(&mut rig, pin, ground);
+            let (input, output) = sink_pins(false, 2);
+            rig.tie(&[ground, u[SINKS_GROUND]]);
+            rig.tie(&[plus, u[SINKS_COM], load[0]]);
+            rig.tie(&[load[1], u[output]]);
+            rig.tie(&[signal, u[input]]);
+            let mut bench = rig.bench();
+            bench.run(10e-3);
+            assert_eq!(bench.unsettled(), 0);
+            let live = live_of(&bench, part, &u);
+            (bench.volts(u[output]), bench.amps(part, output), bench.amps(part, input), mood(def("ULN2003A"), &live))
+        };
+        for pin in [5.0, 3.3] {
+            let (keeps, sinks, takes, how) = run(pin);
+            assert!((0.75..1.15).contains(&keeps), "a pin of {pin} V: it keeps {keeps} V");
+            assert!((sinks - (5.0 - keeps) / 50.0).abs() < 1e-3, "it sinks {sinks} A");
+            // Its sheet: 0.93 mA into an input at 3.85 V, through the 2.7 kΩ inside.
+            let wanted = (pin - 1.4) / 2700.0;
+            assert!((takes / wanted - 1.0).abs() < 0.15, "a pin of {pin} V gives {takes} A, and {wanted} A were reckoned");
+            assert_eq!(how, Mood::Works);
+        }
+        let (keeps, sinks, _, how) = run(0.0);
+        assert!(keeps > 4.99 && sinks.abs() < 1e-5, "off: {keeps} V and {sinks} A");
+        assert_eq!(how, Mood::Rests);
+    }
+
+    #[test]
+    fn the_diodes_of_a_uln2003_take_the_kick_of_a_coil() {
+        // A coil of a stepper at one output, switched on and off: with COM on the supply
+        // the output rises a diode above it and no further; with COM open it leaps.
+        let run = |guarded: bool| {
+            let mut rig = Rig::new(2e-3);
+            let (plus, ground) = rig.supply(5.0);
+            let (_, u) = rig.unit("ULN2003A");
+            let (_, coil) = rig.put(PartKind::Inductor { henries: 45e-3, ohms: 50.0, make: Default::default() });
+            let (_, drive) = rig.put(PartKind::FunctionGen {
+                shape: WaveShape::Square,
+                amplitude: 2.5,
+                offset: 2.5,
+                freq: 50.0,
+                duty: 0.5,
+                ohms: 25.0,
+                tone: 1000.0,
+                depth: 0.5,
+            });
+            let (input, output) = sink_pins(false, 0);
+            rig.tie(&[ground, u[SINKS_GROUND], drive[1]]);
+            rig.tie(&[plus, coil[0]]);
+            rig.tie(&[coil[1], u[output]]);
+            rig.tie(&[drive[0], u[input]]);
+            if guarded {
+                rig.tie(&[plus, u[SINKS_COM]]);
+            }
+            let mut bench = rig.bench();
+            let mut highest = 0.0f64;
+            bench.watch(60e-3, 3000, |bench| highest = highest.max(bench.volts(u[output])));
+            highest
+        };
+        let guarded = run(true);
+        assert!((5.3..7.5).contains(&guarded), "with COM on the supply the output goes up to {guarded} V");
+        let open = run(false);
+        assert!(open > 25.0, "with COM open it goes up to {open} V only");
+    }
+
+    /// A 28BYJ-48 on its board, on 5 V, with a pin of a board at each input.
+    struct Stepping {
+        bench: Bench,
+        motor: PartId,
+        wires: Vec<P>,
+        pins: [PartId; 4],
+        high: [bool; 4],
+    }
+
+    impl Stepping {
+        fn new() -> Self {
+            let mut rig = Rig::new(2e-3);
+            let (plus, ground) = rig.supply(5.0);
+            let (_, board) = rig.unit("ULN2003 board");
+            let (motor, wires) = rig.unit("28BYJ-48");
+            rig.tie(&[plus, board[SINK_BOARD_PLUS]]);
+            rig.tie(&[ground, board[SINK_BOARD_GROUND]]);
+            let mut pins = Vec::new();
+            for coil in 0..4 {
+                let (input, output) = sink_pins(true, coil);
+                let (pin, at) = pin_at(&mut rig, 0.0, ground);
+                rig.tie(&[at, board[input]]);
+                rig.tie(&[board[output], wires[coil]]);
+                pins.push(pin);
+            }
+            rig.tie(&[board[SINK_BOARD_RED], wires[STEPPER_COM]]);
+            Self {
+                bench: rig.bench(),
+                motor,
+                wires,
+                pins: [pins[0], pins[1], pins[2], pins[3]],
+                high: [false; 4],
+            }
+        }
+
+        /// Sets the four inputs, and lets so much time pass.
+        fn hold(&mut self, high: [bool; 4], seconds: f64) {
+            for coil in 0..4 {
+                if high[coil] != self.high[coil] {
+                    self.bench.change(self.pins[coil], &PartKind::Battery { volts: if high[coil] { 5.0 } else { 0.0 }, ohms: 25.0 });
+                }
+            }
+            self.high = high;
+            self.bench.run(seconds);
+        }
+
+        /// So many steps at so many a second, two neighbouring coils on at a time, as the
+        /// Stepper library steps it: forwards, or backwards for a negative count.
+        fn step(&mut self, count: i32, rate: f64) {
+            for step in 0..count.abs() {
+                let at = (if count > 0 { step + 1 } else { -(step + 1) }).rem_euclid(4) as usize;
+                let mut high = [false; 4];
+                high[at] = true;
+                high[(at + 1) % 4] = true;
+                self.hold(high, 1.0 / rate);
+            }
+        }
+
+        fn shown(&self) -> crate::unitlive::Shown {
+            self.bench.shown(self.motor)
+        }
+
+        fn says(&self) -> Doing {
+            doing(def("28BYJ-48"), &live_of(&self.bench, self.motor, &self.wires)).expect("it says something")
+        }
+    }
+
+    #[test]
+    fn a_stepper_makes_one_step_for_every_change_of_its_coils_and_2038_of_them_are_a_turn() {
+        let per_turn = 32.0 * 63.683_95;
+        let mut rig = Stepping::new();
+        // No coil on: it holds nothing, and says so.
+        rig.hold([false; 4], 20e-3);
+        assert_eq!((rig.shown()[STEPPER_DOES], rig.says().mood), (STEPPER_LIMP, Mood::Rests));
+        // Two coils on: it holds, and each takes what 50 Ω take of 5 V less the volt its
+        // switch keeps.
+        rig.hold([true, true, false, false], 0.1);
+        let shown = rig.shown();
+        assert_eq!((shown[STEPPER_DOES], shown[STEPPER_COILS]), (STEPPER_HOLDS, 3.0), "{shown:?}");
+        for coil in 0..2 {
+            let takes = rig.bench.amps(rig.motor, coil).abs();
+            assert!((0.074..0.088).contains(&takes), "coil {coil} takes {takes} A");
+        }
+        assert_eq!(rig.says().mood, Mood::Works);
+        let heat = rig.bench.heat(rig.motor);
+        assert!((0.55..0.75).contains(&heat), "holding, it turns {heat} W into heat");
+        // A hundred steps a second, 204 of them: a tenth of a turn, to within a step.
+        let before = f64::from(rig.shown()[STEPPER_TURNS]);
+        rig.step(204, 100.0);
+        let made = (f64::from(rig.shown()[STEPPER_TURNS]) - before) * per_turn;
+        assert!((made - 204.0).abs() < 1.0, "204 steps were asked for, and {made} were made");
+        let shown = rig.shown();
+        assert_eq!(shown[STEPPER_DOES], STEPPER_FOLLOWS, "{shown:?}");
+        let pace = 100.0 * 60.0 / per_turn;
+        assert!((f64::from(shown[STEPPER_PACE]) - pace).abs() < 0.2 && (f64::from(shown[STEPPER_ASKED]) - pace).abs() < 0.2, "{shown:?} for {pace} turns a minute");
+        assert_eq!(rig.says().mood, Mood::Works);
+        // And back again, to where it was.
+        rig.step(-204, 100.0);
+        let back = (f64::from(rig.shown()[STEPPER_TURNS]) - before) * per_turn;
+        assert!(back.abs() < 1.0, "back where it began, less {back} steps");
+        assert!(rig.shown()[STEPPER_PACE] < 0.0);
+        assert_eq!(rig.bench.unsettled(), 0);
+    }
+
+    #[test]
+    fn a_stepper_that_is_asked_for_more_than_it_can_follow_stands_still_and_says_so() {
+        let per_turn = 32.0 * 63.683_95;
+        // Fifteen turns a minute, which every sketch asks of it: 512 steps a second.
+        let mut rig = Stepping::new();
+        rig.hold([true, true, false, false], 0.1);
+        rig.step(512, 512.0);
+        let made = f64::from(rig.shown()[STEPPER_TURNS]) * per_turn;
+        assert!((made - 512.0).abs() < 2.0, "at 512 steps a second it made {made} of 512");
+        assert_eq!(rig.shown()[STEPPER_DOES], STEPPER_FOLLOWS);
+        // Twice that, from rest: it does not start.
+        let mut rig = Stepping::new();
+        rig.hold([true, true, false, false], 0.1);
+        rig.step(1024, 1024.0);
+        let made = f64::from(rig.shown()[STEPPER_TURNS]) * per_turn;
+        assert!(made.abs() < 60.0, "at 1024 steps a second it made {made} steps");
+        assert_eq!(rig.shown()[STEPPER_DOES], STEPPER_FALLS_BEHIND, "{:?}", rig.shown());
+        let said = rig.says();
+        assert_eq!(said.mood, Mood::Wrong);
+        assert!(said.says.contains("cannot follow"), "{}", said.says);
+        // With a load on its shaft it follows a slow pace and not a quick one.
+        let mut rig = Stepping::new();
+        rig.bench.set_unit(rig.motor, &[0.4, 0.0]);
+        rig.hold([true, true, false, false], 0.1);
+        rig.step(100, 100.0);
+        let slow = f64::from(rig.shown()[STEPPER_TURNS]) * per_turn;
+        assert!((slow - 100.0).abs() < 2.0, "loaded, at 100 steps a second, it made {slow} of 100");
+        rig.step(256, 512.0);
+        let quick = f64::from(rig.shown()[STEPPER_TURNS]) * per_turn - slow;
+        assert!(quick.abs() < 40.0, "loaded, at 512 steps a second, it made {quick} of 256");
+        // A hand on its shaft: it stays where it is, whatever its coils do.
+        let mut rig = Stepping::new();
+        rig.bench.set_unit(rig.motor, &[0.0, 1.0]);
+        rig.hold([true, true, false, false], 0.05);
+        rig.step(50, 100.0);
+        assert_eq!(rig.shown()[STEPPER_TURNS], 0.0);
+        assert_eq!(rig.says().mood, Mood::Wrong);
+    }
+
+    #[test]
+    fn a_stepper_whose_pins_are_in_the_wrong_order_goes_nowhere() {
+        // Pins 8, 9, 10, 11 given to the library as they stand: it switches its first and
+        // third together, and those are the two halves of one winding.
+        let per_turn = 32.0 * 63.683_95;
+        let mut rig = Stepping::new();
+        let wrong = [[true, false, true, false], [false, true, true, false], [false, true, false, true], [true, false, false, true]];
+        for step in 0..200 {
+            rig.hold(wrong[step % 4], 1.0 / 100.0);
+        }
+        let made = f64::from(rig.shown()[STEPPER_TURNS]) * per_turn;
+        assert!(made.abs() < 12.0, "of 200 steps in the wrong order it made {made}");
+        // In the right order, the same pins and the same pace take it round.
+        let mut rig = Stepping::new();
+        rig.step(200, 100.0);
+        let made = f64::from(rig.shown()[STEPPER_TURNS]) * per_turn;
+        assert!((made - 200.0).abs() < 1.5, "of 200 steps in the right order it made {made}");
     }
 }

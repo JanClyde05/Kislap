@@ -851,7 +851,7 @@ impl App {
                 }
                 // A motor: what is on its shaft in per cent of what stalls it, and whether
                 // a hand holds it, as `load:40` and `held:1`.
-                crate::units::Model::Motor { .. } | crate::units::Model::Servo { .. } => {
+                crate::units::Model::Motor { .. } | crate::units::Model::Servo { .. } | crate::units::Model::Stepper { .. } => {
                     let amount: f64 = amount.parse().ok()?;
                     set.resize(2, 0.0);
                     match what {
@@ -1822,7 +1822,7 @@ impl App {
                     // Its panel and its picture say that it has shut down.
                     live.unit[7] = f32::from(u8::from(state.shut));
                 }
-                Model::Relay { .. } => {
+                Model::Relay { .. } | Model::RelayBoard { .. } => {
                     live.lever += (shown[0] - live.lever) * ease(0.02);
                     // The click of its armature arriving, either way.
                     if (before[0] - shown[0]).abs() > 0.25 && shown[0] != 0.5 && advanced {
@@ -3883,6 +3883,7 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::unit("LM393"), "Comparator"),
                 (PartKind::unit("NE555"), "555 timer"),
                 (PartKind::unit("PC817"), "Optocoupler"),
+                (PartKind::unit("ULN2003A"), "ULN2003A"),
             ],
         ),
         (
@@ -3978,6 +3979,8 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::unit("DRV8833"), "DRV8833 driver"),
                 (PartKind::unit("MX1508"), "MX1508 driver"),
                 (PartKind::unit("SG90"), "Servo"),
+                (PartKind::unit("28BYJ-48"), "Stepper"),
+                (PartKind::unit("ULN2003 board"), "Stepper driver"),
             ],
         ),
         (
@@ -3986,6 +3989,8 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::Switch { closed: false }, "Switch"),
                 (PartKind::PushButton { pressed: false }, "Push button"),
                 (PartKind::unit("SRD-05VDC-SL-C"), "Relay"),
+                (PartKind::unit("KY-019"), "Relay module"),
+                (PartKind::unit("IRF520 module"), "MOSFET module"),
                 (PartKind::unit("6V 0.3A"), "Lamp"),
                 (PartKind::Voltmeter, "Voltmeter"),
                 (PartKind::Ammeter, "Ammeter"),

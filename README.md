@@ -14,7 +14,29 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-10: version 0.1.12.** What a fault costs, and a chip that runs faster.
+**State on 2026-12-10: version 0.1.13.** What switches and what steps: seven parts more
+for the members of the Arcade Club. A relay on its board, in the two kinds that are sold
+(the KY-019, which a high level switches, and the one with an optocoupler, which a low
+level switches); a MOSFET on its board, also in two (the IRF520, which the 5 V of a pin
+only half open, and says so, and two AOD4184A, which are a switch from 3.3 V); the
+ULN2003A, as a chip and on the board that comes with a stepper; and the 28BYJ-48, a motor
+that makes one step for every change of its coils, pulls less the faster it is stepped,
+and stands still and buzzes when it is asked for more than it can follow. Each is made of
+the devices of the solver where that is what teaches (what a pin has to give a relay
+board comes out of its transistor, and is not written in), and reckoned beside the solver
+where that is what a real one does (where the rotor of the stepper is). Three circuits to
+open, a sketch more (`stepper`, with Arduino's own Stepper library), and three things to
+design that end in those circuits: a lamp switched from a board, a strip of lights dimmed,
+a blind that opens half way. `docs/RESEARCH.md`, 11, has the sheets and what was fitted;
+`docs/NEXT.md` what is still open; `docs/LEARNED.md`, 78 to 83, what went wrong on the way.
+
+![A stepper on its board: the program counts 2038 steps, the lights of the board go round, and the shaft makes its turn](docs/pictures/0.1.13/stepper.png)
+
+![A relay module switches a lamp that has a battery of its own, at the press of a button on the board](docs/pictures/0.1.13/relay-board.png)
+
+![A MOSFET module dims a 12 V lamp with the pulses of pin 9: its panel says what it keeps](docs/pictures/0.1.13/fet-board.png)
+
+**Version 0.1.12, also of 10 December 2026.** What a fault costs, and a chip that runs faster.
 A circuit that is not saved is no longer lost when Kislap or the computer goes down without
 a word: while it has changes that are not saved a copy of it is kept beside the settings, a
 few times a minute, and the next start opens it on the bench and says so. Saving, opening
@@ -122,7 +144,7 @@ every test and says what no test checks, and `docs/LEARNED.md` has the faults th
 which had been there while every test was green, with the rule taken from each. There are
 now 151 lessons on 12 shelves (the new shelf, *Design it: from a need to a circuit*, begins
 with the antenna of a ship's radar), 43 practice problems, each with a lesson that works
-one like it out, and 18 real things to design in 87 stages. `docs/LESSONS.md` says how each
+one like it out, and 21 real things to design in 104 stages. `docs/LESSONS.md` says how each
 kind is checked, how one is added, and what is planned next.
 
 ![The lesson that designs the antenna of a ship's radar: how far it can see over the curve of the sea](docs/pictures/0.1.6/radar-horizon.png)
@@ -587,7 +609,7 @@ with the words it should say.
 powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 45 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  432 tests, seven minutes
+cargo test --release --workspace                                  442 tests, seven minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
                                                                   29 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
@@ -665,7 +687,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.12 is 1.1.12.0.
+the package of Kislap 0.1.13 is 1.1.13.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,
@@ -745,8 +767,11 @@ of the Store carries that file beside `LICENSE`:
 - The Rust crates Kislap is built on (`Cargo.lock` names them) are under MIT, Apache-2.0,
   Zlib, BSD, ISC, Boost and Unicode licences, all of which allow this. None is under a GPL.
 - The programs built in for the Arduino boards (`assets/firmware`) are Kislap's own
-  sketches, compiled with the Arduino core for AVR (LGPL 2.1) and, where there is a
-  display, Adafruit's GFX and SSD1306 libraries (BSD). `assets/firmware/isp/isp.ino` is
+  sketches, compiled with the Arduino core for AVR (LGPL 2.1); where there is a display,
+  with Adafruit's GFX and SSD1306 libraries (BSD); where a servo turns or a motor steps,
+  with Arduino's Servo library and its Stepper library 1.1.3 (LGPL 2.1), which
+  `tools/make_firmware.py` fetches from Arduino's own repository as it is and changes
+  nothing of. `assets/firmware/isp/isp.ino` is
   ArduinoISP by Randall Bohn (BSD). The sketches for the ESP32 boards are compiled against
   Kislap's own core (`assets/esp/core`), with the C library of Espressif's compiler.
 - The libraries for the ESP32 boards that come with Kislap (`assets/esp/libraries`) are

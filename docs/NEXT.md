@@ -7,14 +7,16 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 10 December 2026** Kislap is 0.1.12: one program for everybody, which opens on a home
+**On 10 December 2026** Kislap is 0.1.13: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.12 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). The eight sections after this
-one say what was asked and what was done: first 0.1.12 (a circuit that is not saved kept
-against a fault, a start that died told to the next one, the chip of a board a third
-faster, and what is still open), then 0.1.11 (a scan for faults, what Kislap
+at noon of 9 December and waits for its certification; 0.1.13 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). The nine sections after this
+one say what was asked and what was done: first 0.1.13 (relays and MOSFETs on their
+boards, the ULN2003A, a stepper, and three things to design that end in a circuit; it is
+the first part of "the still not done section", and says what follows), then 0.1.12 (a
+circuit that is not saved kept against a fault, a start that died told to the next one,
+the chip of a board a third faster), then 0.1.11 (a scan for faults, what Kislap
 takes of a computer, the folders sorted and a place for the Store), then 0.1.10 (what keeps
 up: the solver and the chip of a board, the third pass through the long list), then 0.1.9
 (what drives a motor both ways, and servos), then 0.1.8 (motors, the cursors of the
@@ -49,6 +51,121 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.13: what switches and what steps (the twelfth message, of 10 December 2026)
+
+What he asked, in his words, when 0.1.12 was told to him: "dont stop until you finish the
+still not done section. and include those app lessons. specially the application types
+which tackles an application problem where it introduces concepts and solving along the
+way until you finally build the finish one." What was still not done stood at the foot of
+0.1.12. This is the first part of it: M4 (steppers, with the ULN2003) and the relay and
+MOSFET modules of M2, each with a thing to design that ends in the circuit. The rest
+follows in the versions after this one, in the order at the foot of this section. He did
+not say A, B or C for the voice (G8): it is as it was.
+
+### Done, each tried by a test
+
+- [x] **Relays on their boards** (`units.rs`, `Model::RelayBoard`): the KY-019 and the
+      one with an optocoupler. To the solver each is the relay there was, a transistor,
+      the diode across the coil, a light and their resistors, and for the second an
+      optocoupler: what a pin gives (4.3 mA from 5 V, 2.6 mA from 3.3 V; 1.9 mA taken in
+      by the pin that holds IN low), what the board takes (74 mA), and that a supply of
+      3.3 V does not pull the coil in, come out of those. The armature is looked after as
+      a relay's is. A test holds all of it, for a pin of 5 V, of 3.3 V, low, and joined to
+      nothing.
+- [x] **MOSFETs on their boards** (`Model::FetBoard`, `Fets`): the IRF520 and two
+      AOD4184A. With 10 V at its gate the IRF520 keeps 0.28 V of an ampere; with the 5 V
+      of a pin it keeps a volt and a half and says "Half open", with what to take in its
+      place; with 3.3 V it passes 24 mA. The D4184 keeps a few thousandths of a volt from
+      3.3 V. Given pulses, each tells how much of the time it is on and how often, and
+      what it passed while it was on.
+- [x] **The ULN2003A, and its board** (`Model::Sinks`): seven switches to ground, four on
+      the board with a light for each. A switch keeps 0.86 V at 100 mA; an input takes
+      what 2.7 kΩ and two junctions take; with COM on the supply the kick of a coil rises
+      a diode above it, and with COM open it leaps past 25 V. To the solver a switch is a
+      switch, thrown beside it (`docs/LEARNED.md`, 79).
+- [x] **The 28BYJ-48** (`Model::Stepper`, and `Stepper` in `unitlive.rs`): four coils in
+      the solver, and beside it the rotor: the coils that carry current pull it towards a
+      place, and it follows as its weight, what rubs, what its own coils do to it and
+      what is on its shaft let it. 204 steps at a hundred a second are 204 steps, there
+      and back to where it began; 512 a second it follows; 1024 a second from rest it does
+      not, and says "It cannot follow"; with four tenths of what it holds on its shaft it
+      follows a hundred a second and not 512; held by a hand it stays; with its pins in
+      the wrong order it goes nowhere. `docs/RESEARCH.md`, 11.4, says what of it is from
+      its sheet and what was fitted, and to what.
+- [x] **Three circuits** (`examples.rs`): "A board and a relay" (the sketch `button`
+      clicks a KY-019, which lights a lamp on four cells of its own), "A MOSFET and a
+      lamp" (the sketch `fade`, an IRF520 board and a 12 V lamp), "A stepper, step by
+      step" (the new sketch `stepper`: a turn, a rest with all coils off, the turn back).
+      A test runs each for what it is there for (`docs/LEARNED.md`, 78).
+- [x] **Three things to design that end in a circuit** (`apply.rs`): a lamp switched from
+      a board (six stages: two circuits that must not touch, the coil, the transistor,
+      the kick, the optocoupler, the finished switch), a strip of lights dimmed (five:
+      the share of the time, the gate, the sheet read at 5 V, the heat, the finished
+      dimmer), a blind that opens half way (six: counting steps, the order of the coils,
+      what switches a coil, the pace, the torque, the finished blind). 21 things to
+      design in 104 stages now, and 121 of the 683 sections of the three books put to use.
+- [x] **The sketch `stepper`** is compiled with Arduino's own Stepper library, which the
+      Arduino IDE 2 does not come with: `tools/make_firmware.py` fetches it into
+      `tools/arduino-libraries` (not kept in git) and points the compiler there, so that
+      nothing is installed into anybody's own Arduino folder. The chip's table is held to
+      this program too: fifteen now, and a test says so when a sixteenth is added and
+      not listed.
+
+### How heavy the new circuits are
+
+Counted, not timed (`no_example_asks_more_of_the_solver_than_it_did`): the stepper asks
+92 740 solvings of 32 unknowns for a second, which is 3.0 million; the MOSFET and its
+lamp 1.4 million; the relay 0.12 million. The three heaviest are still the tone (7.6),
+the two bridges (4.4) and the motor on pulses (3.3). In a window, with the computer in
+use, the stepper made 4.02 s of its own time in 4 s of the watch.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check: 471 tests, of which 468 were seen to
+  pass and three are never run, each with its reason; every lesson by itself and all of
+  them in a row; 165 places with everything in them pressed (eight more than before:
+  the new circuits and what their parts bring up); 2576 files with nonsense in them
+  opened and run; 29 tests in a real window; a real browser; the script of the club; the
+  Kislap that is handed out compiled without a warning, and a circuit built in it. All
+  twelve steps are well. One of them was not at first: a test in a real window counts
+  the tiles and the circuits a member has, and still said 83 and 47 where there are 88
+  and 50. The count was put right and that step run again, with the one that looks for
+  every test in what was printed.
+- **The compiler's own second look** (clippy), on the tests too: 99 remarks of style, none
+  of them a fault. Four are in what this pass wrote: two of the same kind in the cards
+  of the panel, two in its tests.
+- **By eye**: each of the three circuits in its window, with its part selected, running;
+  the relay after a press of the button; each new symbol close up (the first drawing of
+  the MOSFET board was a tangle and was made again; the name on the board of the stepper
+  lay on the mark of its minus and was moved); the three in 3D.
+- **What they do in the application**, read off its state: the relay board takes 4.16 mA
+  at S and 73.7 mA from the 5 V pin, and 0.30 A pass its contact to the lamp; the MOSFET
+  is on 60 % of the time, 490 times a second, passes 0.46 A and keeps 0.55 V; the
+  stepper is at half a turn after two and a half seconds and at 0.80 of a turn after
+  seven, which is a whole turn, a second of rest and a fifth of the way back.
+
+### What these lines still leave open, said plainly
+
+- **The rest of what was not done**, in the order it will be taken: M6 (the supply of a
+  board) with M5 (brushless motors), then U2 (net labels) with A1 to A3 (the four-wire
+  bus, nRF24L01+, LoRa), then L1 (lessons with a voice for the club's parts and for the
+  ESP32) with more things to design. None of those is begun.
+- **These seven parts have no lesson of their own yet.** Each lists the lessons there
+  are about what it is made of. Their own come with L1: the voice takes hours.
+- **The stepper's figures that no sheet gives are fitted** (`docs/RESEARCH.md`, 11.4),
+  and what it generates as it turns is not in its coils.
+- **One relay to a board, one stepper**: the boards of two, four and eight relays, the
+  A4988 with a NEMA 17, and the solid-state relay are not in.
+- **G8** waits for his answer, and **the installer and the website are still 0.1.0**, by
+  his word.
+
+### The next pass, in the order it will be taken
+
+0.1.14: M6 (a board fed from a battery, its regulator, what it takes itself, the
+brown-out that starts it again) and M5 (a brushless motor and what controls it). 0.1.15:
+U2 (net labels) and A1 to A3 (the four-wire bus on the chips, nRF24L01+, LoRa). 0.1.16:
+L1 (lessons with a voice) and things to design for every part that has none.
 
 ## Version 0.1.12: what a fault costs, and a chip that runs faster (the eleventh message; finished on 10 December 2026)
 

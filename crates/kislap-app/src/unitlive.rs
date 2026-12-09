@@ -212,6 +212,271 @@ pub enum Unit {
     Motor(Motor),
     Driver(Box<Driver>),
     Servo(Box<Servo>),
+    RelayBoard(RelayBoard),
+    Fet(Fet),
+    Stepper(Box<Stepper>),
+    Sinks(Sinks),
+}
+
+/// A ULN2003A, or its board. The solver has a switch for each of its outputs, with what
+/// is around it (`units::build`). What is looked after here is which of them are closed:
+/// those whose input is up.
+pub struct Sinks {
+    /// For each of its switches: the solver's node of its input, and the switch.
+    each: Vec<(usize, usize)>,
+    ground: usize,
+    on: Vec<bool>,
+}
+
+impl Sinks {
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let ground = sim.node_voltage(self.ground);
+        for (index, &(input, switch)) in self.each.iter().enumerate() {
+            let at = sim.node_voltage(input) - ground;
+            // On from a little above where it begins to conduct, and off from a little
+            // below: an input on its way from one to the other is what it was.
+            let on = if at > units::SINK_ON {
+                true
+            } else if at < units::SINK_OFF {
+                false
+            } else {
+                self.on[index]
+            };
+            if on != self.on[index] {
+                self.on[index] = on;
+                let _ = sim.update_device(
+                    switch,
+                    DeviceKind::Switch {
+                        closed: on,
+                        on_ohms: 1.0,
+                        off_ohms: units::DRIVER_OPEN,
+                    },
+                );
+            }
+        }
+        None
+    }
+}
+
+/// A relay on its board. The solver has its coil, its contacts, the transistor that
+/// switches the coil and what is around it (`units::build`). What is looked after here is
+/// the armature, as for a relay by itself, and what the board shows: whether its input
+/// asks for it, and its light.
+pub struct RelayBoard {
+    relay: Relay,
+    low: bool,
+    /// The solver's nodes of its input, of its supply and of its ground.
+    signal: usize,
+    plus: usize,
+    ground: usize,
+    asked: bool,
+    light: bool,
+}
+
+impl RelayBoard {
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let ground = sim.node_voltage(self.ground);
+        let (signal, supply) = (sim.node_voltage(self.signal) - ground, sim.node_voltage(self.plus) - ground);
+        // What its input asks for. The kind that is switched by a low level has two lights
+        // between its supply and IN, that of its optocoupler and one that is seen:
+        // current flows from some 3.3 V across them and their resistor.
+        self.asked = if self.low { supply - signal > 3.3 } else { signal > 1.0 && supply > 1.0 };
+        let next = self.relay.watch(sim);
+        // Its light: in the way to IN on the one, across the coil on the other.
+        self.light = if self.low { self.asked } else { self.relay.amps > 0.3 * self.relay.pick };
+        next
+    }
+}
+
+/// A MOSFET on its board. The solver has the transistor and what is around it. What is
+/// kept here is how it divides its time where it is given pulses, and what it passed and
+/// kept when it was last on: a look at it sixty times a second finds it on or off as it
+/// happens.
+pub struct Fet {
+    /// The solver's nodes of its input, of the ground of the load and of the minus of
+    /// the load, and the transistor.
+    signal: usize,
+    ground: usize,
+    minus: usize,
+    switch: usize,
+    threshold: f64,
+    on: bool,
+    since: f64,
+    rounds: Rounds,
+    amps: f64,
+    keeps: f64,
+    /// The most it passed since it last came on, and what it kept then.
+    most: (f64, f64),
+}
+
+impl Fet {
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let ground = sim.node_voltage(self.ground);
+        let gate = sim.node_voltage(self.signal) - ground;
+        // On from a little above its threshold and off from a little below: a gate that
+        // is on its way from one to the other is what it was.
+        let on = if gate > self.threshold + 0.1 {
+            true
+        } else if gate < self.threshold - 0.1 {
+            false
+        } else {
+            self.on
+        };
+        let now = sim.time();
+        if on == self.on {
+            self.rounds.waited(self.since, now);
+        } else {
+            self.rounds.turned(on, now);
+            self.since = now;
+            self.on = on;
+            // What it passed while it was on is told when it goes off: the most of it,
+            // which is where the current had got to, and not what was left of it in the
+            // moment its gate was on the way down.
+            if !on {
+                (self.amps, self.keeps) = self.most;
+            }
+            self.most = (0.0, 0.0);
+        }
+        let pulsed = self.rounds.shown().1 > 0.0;
+        if on {
+            let passes = sim.pin_current(self.switch, 0);
+            if passes > self.most.0 {
+                self.most = (passes, sim.node_voltage(self.minus) - ground);
+            }
+            // Left on, it is told as it is.
+            if !pulsed {
+                (self.amps, self.keeps) = self.most;
+                self.most.0 = 0.0;
+            }
+        } else if !pulsed {
+            (self.amps, self.keeps) = (0.0, 0.0);
+        }
+        None
+    }
+}
+
+/// Over how long the pace of a stepper is taken, s of the circuit.
+const PACE_OVER: f64 = 0.15;
+/// The longest the motor inside a stepper is reckoned on in one piece, s: a hundredth of
+/// the time it takes to swing once about where its coils hold it.
+const STEPPER_PIECE: f64 = 50e-6;
+/// From what current in its coils a stepper is held at all, A.
+const STEPPER_FEELS: f64 = 5e-3;
+
+/// A stepper. The solver has its four coils. Where its rotor is, is reckoned here: the
+/// coils that carry current pull it towards a place, the place moves on when the coils
+/// are switched, and the rotor follows as fast as its weight, what rubs and what is on
+/// its shaft let it. Asked to go faster than that, it falls out of step and stands.
+pub struct Stepper {
+    spec: units::StepperSpec,
+    coils: [usize; 4],
+    /// Where the motor inside is, rad, and how fast it turns, rad/s.
+    place: f64,
+    speed: f64,
+    /// Where it was when the circuit was started, and when it was last looked at.
+    began: f64,
+    turned_before: f64,
+    last: f64,
+    /// Where its coils pull it to, as an angle of their pattern.
+    field: Option<f64>,
+    /// How fast its coils ask it to turn and how fast it does, as the shaft that comes
+    /// out, in turns a minute, over a little while.
+    asked: f64,
+    made: f64,
+    told: [f64; 2],
+    /// The load on its shaft as a share of what it holds with, and whether a hand holds it.
+    load: f64,
+    held: bool,
+    on: u8,
+    does: f32,
+}
+
+impl Stepper {
+    /// The torque of the motor inside that is the whole of what it holds with, N·m.
+    fn holds(&self) -> f64 {
+        self.spec.holds / (self.spec.passes * self.spec.ratio)
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let now = sim.time();
+        let passed = (now - self.last).max(0.0);
+        self.last = now;
+        // What flows in each coil, from the wire they share.
+        let mut amps = [0.0; 4];
+        self.on = 0;
+        for (coil, slot) in amps.iter_mut().enumerate() {
+            *slot = sim.pin_current(self.coils[coil], 0);
+            if slot.abs() > 2.0 * STEPPER_FEELS {
+                self.on |= 1 << coil;
+            }
+        }
+        // The first and the third pull opposite ways, and so do the second and the fourth.
+        let (across, along) = (amps[0] - amps[2], amps[1] - amps[3]);
+        let strength = across.hypot(along);
+        let mut moved = 0.0;
+        if strength > STEPPER_FEELS {
+            let angle = along.atan2(across);
+            if let Some(before) = self.field {
+                moved = (angle - before + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+            }
+            self.field = Some(angle);
+        } else {
+            self.field = None;
+        }
+        let before = self.place;
+        if self.held {
+            self.speed = 0.0;
+        } else if passed > 0.0 {
+            let pieces = ((passed / STEPPER_PIECE).ceil() as usize).clamp(1, 4000);
+            let piece = passed / pieces as f64;
+            let resists = self.spec.rub + self.load * self.holds();
+            for _ in 0..pieces {
+                let turn = self.spec.pairs * self.place;
+                let pull = self.spec.constant * (along * turn.cos() - across * turn.sin()) - self.spec.drag * self.speed;
+                if self.speed == 0.0 && pull.abs() <= resists {
+                    continue;
+                }
+                // What rubs and what is on the shaft push against the way it turns, or
+                // against the way it is pulled while it stands.
+                let against = if self.speed == 0.0 { pull.signum() } else { self.speed.signum() };
+                let speed = self.speed + piece * (pull - against * resists) / self.spec.inertia;
+                // What only resists does not turn it back: it comes to rest.
+                self.speed = if self.speed != 0.0 && speed * self.speed < 0.0 && pull.abs() <= resists { 0.0 } else { speed };
+                self.place += piece * self.speed;
+            }
+        }
+        // Its pace and the pace asked of it, as the shaft that comes out, over a while.
+        if passed > 0.0 {
+            let per_minute = 60.0 / std::f64::consts::TAU / self.spec.ratio;
+            let weight = 1.0 - (-passed / PACE_OVER).exp();
+            self.made += ((self.place - before) / passed * per_minute - self.made) * weight;
+            self.asked += (moved / self.spec.pairs / passed * per_minute - self.asked) * weight;
+        }
+        // What is told is told in tenths of a turn a minute, and another only when it
+        // has moved by most of one: a pace that lies between two is not both in turn.
+        for (told, pace) in self.told.iter_mut().zip([self.made, self.asked]) {
+            if (10.0 * pace - *told).abs() > 0.75 {
+                *told = (10.0 * pace).round();
+            }
+        }
+        let (made, asked) = (0.1 * self.told[0], 0.1 * self.told[1]);
+        self.does = if strength <= STEPPER_FEELS {
+            units::STEPPER_LIMP
+        } else if asked.abs() < 0.25 {
+            units::STEPPER_HOLDS
+        } else if made.abs() >= 0.6 * asked.abs() && made * asked > 0.0 {
+            units::STEPPER_FOLLOWS
+        } else {
+            units::STEPPER_FALLS_BEHIND
+        };
+        None
+    }
+
+    /// Where the shaft that comes out is, rad, and how many turns it has made.
+    fn shaft(&self) -> (f64, f64) {
+        let angle = self.place / self.spec.ratio;
+        (angle.rem_euclid(std::f64::consts::TAU), self.turned_before + (self.place - self.began) / self.spec.ratio / std::f64::consts::TAU)
+    }
 }
 
 /// A driver of motors. The solver has its eight switches, the junctions behind them and
@@ -1101,6 +1366,99 @@ impl Unit {
                     powered: false,
                 }))
             }
+            Model::RelayBoard { low } => {
+                let (Some(coil), Some(make), Some(breaks)) = (device(units::RELAY_COIL), device(units::RELAY_MAKE), device(units::RELAY_BREAK)) else {
+                    return Unit::Still;
+                };
+                let held = was[0] > 0.9;
+                if held {
+                    let _ = sim.update_device(make, contact(true));
+                    let _ = sim.update_device(breaks, contact(false));
+                }
+                let rated = units::RELAY_BOARD_VOLTS / units::RELAY_BOARD_OHMS;
+                Unit::RelayBoard(RelayBoard {
+                    relay: Relay {
+                        coil,
+                        make,
+                        breaks,
+                        pick: 0.75 * rated,
+                        drop: 0.15 * rated,
+                        armature: if held { Armature::Held } else { Armature::Rest },
+                        amps: 0.0,
+                    },
+                    low,
+                    signal: node(units::RELAY_BOARD_SIGNAL),
+                    plus: node(units::RELAY_BOARD_PLUS),
+                    ground: node(units::RELAY_BOARD_GROUND),
+                    asked: false,
+                    light: false,
+                })
+            }
+            Model::FetBoard { fet } => {
+                let Some(switch) = device(units::FET_SWITCH) else {
+                    return Unit::Still;
+                };
+                Unit::Fet(Fet {
+                    signal: node(units::FET_SIGNAL),
+                    ground: node(units::FET_SUPPLY_GROUND),
+                    minus: node(units::FET_MINUS),
+                    switch,
+                    threshold: fet.spec().threshold,
+                    on: false,
+                    since: sim.time(),
+                    rounds: Rounds::after(was[units::FET_SHARE], was[units::FET_ROUND]),
+                    amps: 0.0,
+                    keeps: 0.0,
+                    most: (0.0, 0.0),
+                })
+            }
+            Model::Sinks { board } => {
+                let count = if board { units::SINKS_ON_BOARD } else { units::SINKS };
+                let mut each = Vec::with_capacity(count);
+                for which in 0..count {
+                    let Some(switch) = device(units::sink_switch(board, which)) else {
+                        return Unit::Still;
+                    };
+                    each.push((node(units::sink_pins(board, which).0), switch));
+                }
+                Unit::Sinks(Sinks {
+                    each,
+                    ground: node(if board { units::SINK_BOARD_GROUND } else { units::SINKS_GROUND }),
+                    on: vec![false; count],
+                })
+            }
+            Model::Stepper { .. } => {
+                let mut coils = [0; 4];
+                for (index, slot) in coils.iter_mut().enumerate() {
+                    let Some(coil) = device(index) else {
+                        return Unit::Still;
+                    };
+                    *slot = coil;
+                }
+                let spec = setup.def.stepper();
+                let (load, held) = motor_set(&setup.set);
+                // It stands where it stood, and has made the turns it had made.
+                let stood = f64::from(was[units::STEPPER_ANGLE]);
+                let place = if stood.is_finite() { stood * spec.ratio } else { 0.0 };
+                let turned = f64::from(was[units::STEPPER_TURNS]);
+                Unit::Stepper(Box::new(Stepper {
+                    spec,
+                    coils,
+                    place,
+                    speed: 0.0,
+                    began: place,
+                    turned_before: if turned.is_finite() { turned } else { 0.0 },
+                    last: sim.time(),
+                    field: None,
+                    asked: 0.0,
+                    made: 0.0,
+                    told: [0.0; 2],
+                    load,
+                    held,
+                    on: 0,
+                    does: units::STEPPER_LIMP,
+                }))
+            }
             _ => Unit::Still,
         }
     }
@@ -1113,6 +1471,7 @@ impl Unit {
             Unit::Motor(motor) => (motor.load, motor.held) = motor_set(set),
             Unit::Driver(driver) => driver.hot = set.get(units::DRIVER_SET_HOT).is_some_and(|hot| *hot > 0.5),
             Unit::Servo(servo) => (servo.motor.load, servo.hand) = motor_set(set),
+            Unit::Stepper(stepper) => (stepper.load, stepper.held) = motor_set(set),
             _ => {}
         }
     }
@@ -1139,6 +1498,10 @@ impl Unit {
             Unit::Motor(motor) => motor.watch(sim),
             Unit::Driver(driver) => driver.watch(sim),
             Unit::Servo(servo) => servo.watch(sim),
+            Unit::RelayBoard(board) => board.watch(sim),
+            Unit::Fet(fet) => fet.watch(sim),
+            Unit::Stepper(stepper) => stepper.watch(sim),
+            Unit::Sinks(sinks) => sinks.watch(sim),
         }
     }
 
@@ -1210,6 +1573,37 @@ impl Unit {
                 shown[units::SERVO_STOP] = servo.stop as f32;
                 shown[units::SERVO_HELD] = f32::from(u8::from(servo.hand));
                 shown[units::SERVO_NOW] = servo.pace.share();
+            }
+            Unit::RelayBoard(board) => {
+                shown[0] = match board.relay.armature {
+                    Armature::Rest => 0.0,
+                    Armature::Pulling(_) | Armature::Falling(_) => 0.5,
+                    Armature::Held => 1.0,
+                };
+                shown[1] = board.relay.amps as f32;
+                shown[units::RELAY_BOARD_LIGHT] = f32::from(u8::from(board.light));
+                shown[units::RELAY_BOARD_ASKED] = f32::from(u8::from(board.asked));
+            }
+            Unit::Fet(fet) => {
+                shown[units::FET_ON] = f32::from(u8::from(fet.on));
+                (shown[units::FET_SHARE], shown[units::FET_ROUND]) = fet.rounds.shown();
+                shown[units::FET_AMPS] = fet.amps as f32;
+                shown[units::FET_KEEPS] = fet.keeps as f32;
+            }
+            Unit::Stepper(stepper) => {
+                let (angle, turns) = stepper.shaft();
+                shown[units::STEPPER_ANGLE] = angle as f32;
+                shown[units::STEPPER_PACE] = (0.1 * stepper.told[0]) as f32;
+                shown[units::STEPPER_ASKED] = (0.1 * stepper.told[1]) as f32;
+                shown[units::STEPPER_COILS] = f32::from(stepper.on);
+                shown[units::STEPPER_DOES] = stepper.does;
+                shown[units::STEPPER_TURNS] = turns as f32;
+                shown[units::STEPPER_LOAD] = stepper.load as f32;
+                shown[units::STEPPER_HELD] = f32::from(u8::from(stepper.held));
+            }
+            // Which of its switches are on, a bit for each.
+            Unit::Sinks(sinks) => {
+                shown[0] = sinks.on.iter().enumerate().map(|(index, on)| f32::from(u8::from(*on)) * f32::from(1u8 << index)).sum();
             }
         }
         shown

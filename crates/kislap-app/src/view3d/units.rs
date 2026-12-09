@@ -496,7 +496,107 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
             }
             none((shaft.y + 0.2, half.1 + 1.6))
         }
+        Model::RelayBoard { low } => {
+            // Its board, with what a board tells it in a row along the front and the three
+            // screws of its contact along the back, and on it the blue block of the relay.
+            let names: Vec<&str> = def.pins().iter().map(|pin| pin.name).collect();
+            let colour = if low { [22, 62, 150] } else { [26, 28, 34] };
+            let half = (4.2, 5.6);
+            let (top, lamp) = breakout(b, &pins, &names, half, 3, "", colour);
+            let blue = Material::new([28, 92, 186], 0.38);
+            b.cuboid(Vec3::new(0.0, top + 2.3, -1.1), Vec3::new(3.5, 2.3, 3.2), &blue);
+            let ink = Material::new([236, 240, 248], 0.7);
+            let outer = b.transform();
+            b.set_transform(outer * Mat4::from_translation(Vec3::new(0.0, top + 4.604, -1.1)) * readable(outer));
+            silk::print(b, "SRD-05VDC-SL-C", 0.0, 0.0, -0.5, fit("SRD-05VDC-SL-C", 6.2, 0.5), &ink);
+            silk::print(b, "10A 250VAC", 0.0, 0.0, 0.7, 0.4, &ink);
+            b.set_transform(outer);
+            // The screws of its contact, in a block of blue plastic.
+            b.cuboid(Vec3::new(0.0, top + 0.55, -half.1 + 0.6), Vec3::new(1.6, 0.55, 0.55), &Material::new([40, 110, 200], 0.5));
+            let hue = if low { [0.2, 1.0, 0.45] } else { [1.0, 0.25, 0.2] };
+            (top + 4.7, half.1 + 0.6, Some((Vec3::new(lamp.x, lamp.y, half.1 - 1.6), hue)))
+        }
+        Model::FetBoard { fet } => {
+            use crate::units::Fets;
+            // Its board: the two pins a board tells it by along the front, and the four
+            // screws of the supply and the load along the back.
+            let names: Vec<&str> = def.pins().iter().map(|pin| pin.name).collect();
+            let half = (2.9, 3.4);
+            let (colour, mark) = if fet == Fets::Irf520 { ([150, 28, 30], "") } else { ([22, 62, 150], "") };
+            let (top, lamp) = breakout(b, &pins, &names, half, 4, mark, colour);
+            let steel = Material::metal([186, 190, 198], 0.32);
+            if fet == Fets::Irf520 {
+                // The transistor stands upright: its black body, and the metal tab above it
+                // with its hole.
+                b.cuboid(Vec3::new(0.0, top + 0.9, -0.2), Vec3::new(1.0, 0.9, 0.42), &black_plastic());
+                b.cuboid(Vec3::new(0.0, top + 2.3, -0.5), Vec3::new(1.0, 0.6, 0.12), &steel);
+                let outer = b.transform();
+                b.set_transform(outer * Mat4::from_translation(Vec3::new(0.0, top + 1.0, 0.224)) * Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2));
+                silk::print(b, "IRF520", 0.0, 0.0, 0.0, 0.3, &marking());
+                b.set_transform(outer);
+                (top + 2.9, half.1 + 0.6, Some((lamp, [1.0, 0.25, 0.2])))
+            } else {
+                // Two flat ones side by side, each on its square of copper.
+                for x in [-1.1f32, 1.1] {
+                    b.cuboid(Vec3::new(x, top + 0.04, -0.3), Vec3::new(0.85, 0.04, 0.95), &steel);
+                    b.cuboid(Vec3::new(x, top + 0.26, -0.15), Vec3::new(0.7, 0.2, 0.62), &black_plastic());
+                }
+                none((top + 0.5, half.1 + 0.6))
+            }
+        }
+        Model::Sinks { board: false } => none((dip_wired(b, &pins, def.number), 4.6)),
+        Model::Sinks { board: true } => {
+            // Its board: the four inputs along the front; along the back the plug of the
+            // motor and the two pins of its supply. On it the chip in its socket, a light
+            // for each coil, and the white plug.
+            let names: Vec<&str> = def.pins().iter().map(|pin| pin.name).collect();
+            let half = (4.2, 3.9);
+            let (top, _) = breakout(b, &pins, &names, half, 7, "ULN2003", [16, 104, 70]);
+            b.cuboid(Vec3::new(-0.6, top + 0.36, -0.25), Vec3::new(1.5, 0.36, 0.9), &black_plastic());
+            let white = Material::new([232, 234, 236], 0.55);
+            b.cuboid(Vec3::new(-0.5, top + 0.55, -half.1 + 1.55), Vec3::new(1.45, 0.55, 0.45), &white);
+            for light in 0..4 {
+                b.cuboid(Vec3::new(1.7 + 0.55 * light as f32, top + 0.1, 0.9), Vec3::new(0.16, 0.1, 0.3), &Material::new([214, 60, 52], 0.4));
+            }
+            none((top + 1.2, half.0 + 0.6))
+        }
+        Model::Stepper { .. } => {
+            // A round can standing on the board with its two ears, a cap of blue plastic
+            // where its wires come out, and its shaft up out of the lid, off the middle.
+            // Its five wires go down to their pads in the colours they have.
+            let steel = Material::metal([196, 200, 206], 0.3);
+            let blue = Material::new([40, 96, 200], 0.45);
+            let (centre, radius, tall) = (Vec3::new(1.3, 0.0, 0.0), 2.3, 1.9);
+            b.cylinder(Vec3::new(centre.x, 0.05, centre.z), Vec3::new(centre.x, tall, centre.z), radius, 32, &steel, true, true);
+            for side in [-1.0f32, 1.0] {
+                b.cuboid(Vec3::new(centre.x, tall - 0.06, side * (radius + 0.45)), Vec3::new(0.5, 0.06, 0.5), &steel);
+            }
+            b.cuboid(Vec3::new(centre.x - radius - 0.15, 0.75, 0.0), Vec3::new(0.5, 0.7, 1.2), &blue);
+            let shaft = stepper_shaft();
+            b.cylinder(Vec3::new(shaft.x, tall, shaft.z), Vec3::new(shaft.x, tall + 0.25, shaft.z), 0.62, 18, &steel, false, true);
+            b.cylinder(Vec3::new(shaft.x, tall + 0.25, shaft.z), Vec3::new(shaft.x, shaft.y, shaft.z), 0.2, 12, &Material::metal([212, 196, 120], 0.34), false, true);
+            let wires = [[64, 132, 236], [240, 140, 190], [236, 206, 64], [240, 150, 60], [224, 68, 60]];
+            for (pin, wire) in pins.iter().zip(wires) {
+                pad(b, pin.0, pin.1, 0.34);
+                b.tube(
+                    &[
+                        Vec3::new(pin.0, 0.06, pin.1),
+                        Vec3::new(pin.0 + 0.5, 0.3, pin.1),
+                        Vec3::new(centre.x - radius - 0.9, 0.5, 0.5 * pin.1),
+                        Vec3::new(centre.x - radius - 0.3, 0.8, 0.4 * pin.1),
+                    ],
+                    0.07,
+                    &Material::new(wire, 0.6),
+                );
+            }
+            none((shaft.y + 0.2, radius + 2.6))
+        }
     }
+}
+
+/// Where the shaft of a stepper comes out of its lid, in the coordinates of the part.
+fn stepper_shaft() -> Vec3 {
+    Vec3::new(2.1, 2.75, 0.0)
 }
 
 /// Where the shaft of a servo comes out of the top of its case, in the coordinates of
@@ -531,6 +631,7 @@ pub(super) fn shaft(def: &UnitDef) -> Option<(Vec3, Vec3, Turns)> {
             _ => (Vec3::new(0.0, 0.8, 1.32), Vec3::Z, Turns::Blades),
         }),
         Model::Servo { .. } => Some((servo_shaft(def), Vec3::Y, Turns::Horn)),
+        Model::Stepper { .. } => Some((stepper_shaft(), Vec3::Y, Turns::Blades)),
         _ => None,
     }
 }
@@ -554,5 +655,10 @@ pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
         Model::Motor { .. } => (2.3, 1.9),
         Model::Driver { .. } => (5.2, 5.2),
         Model::Servo { .. } => (3.6, 2.4),
+        Model::RelayBoard { .. } => (4.5, 5.9),
+        Model::FetBoard { .. } => (3.2, 3.7),
+        Model::Sinks { board: false } => (4.3, 4.6),
+        Model::Sinks { board: true } => (4.5, 4.2),
+        Model::Stepper { .. } => (4.3, 3.2),
     }
 }

@@ -792,6 +792,8 @@ impl App {
                         // The horn of a servo points away from the front at 90 degrees, as
                         // the arm of its symbol points up; one that is not run stands there.
                         (crate::units::Model::Servo { .. }, shown) => (-shown.map_or(90.0, |shown| shown[crate::units::SERVO_ANGLE]).to_radians(), 0.0),
+                        // A stepper is never too fast to be seen turning.
+                        (crate::units::Model::Stepper { .. }, Some(shown)) => (shown[crate::units::STEPPER_ANGLE], 0.0),
                         _ => (0.0, 0.0),
                     };
                     turning.push((index, parts::placement(part), at, axis, what, angle, turns));

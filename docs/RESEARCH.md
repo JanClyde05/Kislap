@@ -685,3 +685,108 @@ an i5-8250U: 2.8 times as fast as the real chip before, 3.1 after. For each cloc
 it carries out 0.77 instructions, and looked at a timer 0.035 times; it was told of the
 time 0.088 times and is told 0.036 times. An instruction takes 28 thousand-millionths of
 a second with nothing else going on, which is what is left to mend.
+
+## 11. Looked up on 10 December 2026, for what switches and what steps (0.1.13)
+
+What the relay boards, the MOSFET boards, the ULN2003A and the 28BYJ-48 of `units.rs`
+rest on. What comes from a sheet is said to; what does not, says "fitted" or "typical",
+and how.
+
+### 11.1 Relays on their boards
+
+- **The relay** on both is Songle's SRD-05VDC-SL-C: a coil of 70 Ω for 5 V (71 mA), a
+  contact that changes over, for 10 A at 250 V AC.
+- **The KY-019** of the kit of 37 sensors
+  ([ArduinoModules](https://arduinomodules.info/ky-019-5v-relay-module/)): an S8050
+  between the coil and ground, its base through 1 kΩ from S, a 1N4007 across the coil,
+  and a light. Switched on by a high level.
+- **The boards with an optocoupler**
+  ([One Transistor](https://www.onetransistor.eu/2023/02/drive-relay-module-bus-expander.html)):
+  from the supply through the light of a PC817, a light that is seen and 1 kΩ to IN, and
+  an S8050 that the optocoupler feeds. Switched on by a low level, which has to take in
+  what comes through the two lights: (5 V − 3.1 V) / 1 kΩ, about 2 mA. With IN at 3.3 V
+  only 1.7 V are left across the two lights, which light at 3.1 V together: such a board
+  is switched off by a pin of 3.3 V as well as by one of 5 V. Its coil wants 5 V all the
+  same.
+- In Kislap the coil pulls in from three quarters of its voltage and lets go at 15 %, in
+  8 ms and 4 ms, as the relay by itself does. Those four figures are typical of the
+  SRD-05VDC-SL-C and were not read off its sheet again for this pass.
+
+### 11.2 MOSFETs on their boards
+
+| | IRF520 (Vishay) | AOD4184A (Alpha and Omega) |
+|---|---|---|
+| Begins to conduct | 2 to 4 V; 3 V taken | about 2 V taken |
+| Its resistance, fully on | 0.27 Ω at 10 V | 8.5 mΩ at 4.5 V |
+| Stands | 100 V | 40 V |
+| Carries | 9.2 A | 50 A; the board with two is sold for 15 A |
+| Warms, in free air | 62 K for each watt | typical: 30 K for each watt taken for the two on their board |
+
+- **The board with the IRF520** (HW-042;
+  [ProtoSupplies](https://protosupplies.com/product/irf520-n-ch-mosfet-module/)): SIG to
+  the gate, 1 kΩ from the gate to ground, a light through 1 kΩ on the same pin. Its pin
+  VCC is joined to nothing. It has no diode for a coil.
+- **What a gate voltage makes of it** is reckoned as Kislap reckons every MOSFET: its
+  resistance is the sheet's, times how far the sheet's gate voltage is above the
+  threshold, over how far this one is. For the IRF520 with 5 V that is 0.95 Ω, and 1.06 A
+  at the most before it keeps the rest of the voltage for itself. Curves in sheets show
+  more for a typical piece (some 4 A at 5 V); a piece with a threshold of 4 V shows far
+  less. Kislap's is the same IRF520 as the transistor by itself in its library.
+- **The D4184 board** is two AOD4184A side by side: half the resistance of one. What is
+  on it beside them (10 kΩ to hold the gates down, no light) is typical of the boards
+  sold under that name, and was not read off a drawing. Confirm on the piece.
+
+### 11.3 The ULN2003A
+
+By Texas Instruments' sheet (SLRS027), as it is remembered; the search for this pass gave
+the 2.7 kΩ at each input, 500 mA for each output and "about 1 V" kept, and no more.
+
+| | |
+|---|---|
+| Each output | 500 mA, 50 V |
+| What a pair keeps | 0.9 V at 100 mA, 1.0 V at 200 mA, 1.2 V at 350 mA (typical) |
+| Into an input | 0.93 mA at 3.85 V (typical): 2.7 kΩ to two junctions |
+| On, for 200 mA | from 2.4 V at the input |
+| Its diodes | from each output to COM, 1.7 V at 350 mA |
+
+To the solver each of its switches is a switch with a junction behind it and 1 Ω, which
+gives 0.86 V at 100 mA and 1.14 V at 350 mA; it is closed from 1.75 V at its input and
+opened below 1.35 V. Two transistors for each, as the sheet draws them, were tried first
+and made the solver work twice as hard for the same picture.
+
+### 11.4 The 28BYJ-48
+
+From Kiatronics' sheet for the motor of 5 V
+([Mouser](https://www.mouser.com/datasheet/2/758/stepd-01-data-sheet-1143075.pdf);
+[Seeed](https://www.seeedstudio.com/document/pdf/Stepper%20Motor%20Datasheet.pdf)):
+
+| | |
+|---|---|
+| Coils | four, 50 Ω each (±7 %), with one wire in common |
+| Step | 5.625° / 64 as it is sold: 64 half steps a turn of the motor inside, which are 32 whole steps |
+| Pulls with | 34.3 mN·m or more, at 120 half steps a second |
+| Starts at | 600 half steps a second or more, with nothing on its shaft |
+| Keeps up to | 1000 half steps a second or more |
+| What rubs | 600 to 1200 gf·cm, to turn its shaft by hand |
+| Warms by | less than 40 K, at 120 half steps a second |
+
+- **Its gears** are sold as 64 to 1. Counted tooth by tooth they are 63.68395 to 1
+  ([42 Bots](https://42bots.com/tutorials/28byj-48-stepper-motor-with-uln2003-driver-and-arduino-uno/)):
+  2037.9 whole steps for a turn of the shaft, and not the 2048 of every sketch. Kislap
+  has the gears as counted.
+- **Fitted, because no sheet gives them:** the inductance of a coil (45 mH, so that a
+  coil comes up to its current in about a thousandth of a second), the inertia of the
+  motor inside (1.7 × 10⁻⁸ kg·m²), what rubs there (0.16 mN·m), how much of the torque the
+  gears pass (six tenths), and what the shaft holds with two coils on 5 V (60 mN·m). What
+  slows it in proportion to its speed is not fitted: it is what its own coils do to it
+  as it turns, the square of its torque for each ampere over the resistance of a coil.
+- **What they were fitted to**, with a small model of the motor in Python before a line
+  of Rust was written: that it carries 34.3 mN·m at 120 half steps a second on 5 V (it
+  carries 36); that it starts at 512 whole steps a second, the fifteen turns a minute
+  that every sketch asks of it, and not at much more (it starts at up to 650, which is
+  19 turns a minute; people report 15 to 18); and that it loses no step when it is turned
+  round at any pace up to 400 steps a second. Turned round at once at 500, it loses four,
+  as a real one may.
+- **Not in the model:** what the motor generates as it turns is not put back into its
+  coils (at these speeds it is small beside 4 V), the two halves of a winding do not feel
+  each other, and its gears have no play.

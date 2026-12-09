@@ -194,6 +194,43 @@ families** now.
   BTS7960; a weight on the arm of a servo (it resists as friction does); the DRV8833's
   current limit.
 
+**M4 and the rest of M2, in 0.1.13 (10 December 2026), tried by the tests of `units.rs`,
+by a test that runs each circuit for what it is there for, and by the look of them:**
+what switches a load for a pin, and a motor that steps. Seven part numbers in four
+families of their own: **143 part numbers in 22 families** now.
+- **Relays on their boards**: the **KY-019** of the kit of 37 sensors (a high level on S
+  pulls it in) and the blue board with an **optocoupler** (a low level on IN does, and a
+  pin of 3.3 V lets it go as well as one of 5 V). On each are the relay there was
+  already, the transistor that switches its coil, the diode across the coil and a light,
+  all as devices of the solver: what a pin has to give, what the board takes and that
+  3.3 V of supply do not pull the coil in come out of those, and are not written in.
+- **MOSFETs on their boards**: the red board with the **IRF520**, which is made for 10 V
+  at its gate and is a resistor of an ohm with the 5 V of a pin, and the board with two
+  **AOD4184A** (the "D4184"), which is a switch from 3.3 V. Each says what it keeps and
+  what that is in heat, says so when it is half open, and tells how it divides its time
+  where it is given pulses.
+- **The ULN2003A**, as the chip of sixteen legs and on the **board that comes with a
+  stepper**, with a light for each coil. Seven switches to ground that keep about a volt,
+  with their diodes to one shared pin.
+- **The 28BYJ-48**: four coils of 50 Ω, 32 steps a turn inside and gears of 63.68 to one.
+  Where its rotor is, is reckoned beside the solver from what flows in its coils: it
+  makes a step for every change, pulls less the faster it is stepped, stands still and
+  says so when it is asked for more than it can follow (about 650 steps a second with
+  nothing on its shaft), and goes nowhere when its four pins are given to the library
+  in the wrong order. A load can be put on its shaft, and a hand.
+- In 3D: the two relay boards with the blue block, the red board with its transistor
+  standing and the blue one with two lying flat, the chip, the green board with its
+  lights and its white plug, and the steel can with its blue cap, its five wires in
+  their colours and a pointer on its shaft.
+- A sketch more, `stepper` (the Stepper library of Arduino, compiled as it is), and
+  three circuits to open: a board and a relay, a MOSFET and a lamp, a stepper step by
+  step. Three things to design end in them: a lamp switched from a board, a strip of
+  lights dimmed, a blind that opens half way.
+- Not in yet: relay boards of two, four and eight; the solid-state relay; the A4988 and
+  the NEMA 17; the PCA9685, the L9110S and the BTS7960; what a stepper generates as it
+  turns; lessons with a voice for these parts (they have the lessons there are about
+  what they are made of).
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:
@@ -375,7 +412,7 @@ Digital potentiometers: X9C103, MCP41010.
 | [x] Switch, [x] push button | add: slide SPDT (SS12D00, MSK-12C02), toggle SPST/SPDT/DPDT, rocker, DIP switch 2 to 8 ways, tactile 6x6 and 3x4x2 (the owner has it), micro switch with lever, limit switch, key switch, reed switch, tilt and vibration switch, rotary switch | `S2` |
 | [x] Relay | SRD-05VDC-SL-C (5 V, the blue one), 12 V, 24 V, HK4100F: one contact that changes over | `S2` |
 | [ ] More relays | two contacts (DPDT); reed relay; latching; solid-state SSR-25DA, G3MB-202P | `S2` |
-| [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [x] servos: SG90, MG90S, MG996R and the FS90R that turns without end, `M3`; [ ] the rest | 775, vibration coin, stepper 28BYJ-48 and NEMA 17, brushless with ESC, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
+| [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [x] servos: SG90, MG90S, MG996R and the FS90R that turns without end, `M3`; [x] the stepper 28BYJ-48, `M4`; [ ] the rest | 775, vibration coin, stepper NEMA 17, brushless with ESC, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
 | [x] Buzzers (active, passive, THT, SMD) | add: speaker 8 Ω (0.5 W, 3 W), piezo disc, electret microphone, MEMS microphone, ultrasonic transducer 40 kHz | `S2` |
 | [x] Battery 9 V, 5 V and 3.3 V supplies; [x] sixteen kinds with what each has inside (PP3, AA, AAA, NiMH, CR2032, 18650 and two of them in a holder, LiPo, lead-acid, USB, adapter, bench supply); [x] the mains, 220 V 60 Hz | still to add: capacity that runs down, and: AA / AAA alkaline, NiMH, CR2032, CR123A, 18650 Li-ion, LiPo 1S (3.7 V) with 150 to 5,000 mAh, LiFePO4, 12 V lead-acid 7 Ah, 9 V PP3 alkaline; battery holders; solar cell 5 V / 6 V panels; USB 5 V; bench supply with a current limit; mains 220 V 60 Hz (Philippines) | `S2` |
 | [x] Function generator, [x] radio signal | add: noise, pulse, sweep, an audio file `S5` |
@@ -477,6 +514,9 @@ L293D and its shield, TB6612FNG, DRV8833, MX1508, L9110S, BTS7960 (43 A), **ULN2
 IRF520 `S3`, D4184, laser driver, DFPlayer Mini `S4`, PAM8403, MAX98357A (I2S), ISD1820.
 In since 0.1.9 (`M2`, `M3`): the L298N module, the L293D, the TB6612FNG, the DRV8833, the
 MX1508, and the servos SG90, MG90S, MG996R and FS90R.
+In since 0.1.13 (`M4`, and the rest of `M2`): the relay boards KY-019 and the one with an
+optocoupler, the MOSFET boards with the IRF520 and with two AOD4184A, the ULN2003A and
+its board, and the 28BYJ-48.
 
 ### 8.7 Remembers and keeps time
 microSD module (SPI) `S4`, **DS3231** `S3`, DS1307 `S3`, PCF8563, DS1302, AT24C32/256, W25Q64 module.

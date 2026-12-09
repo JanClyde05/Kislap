@@ -17,6 +17,9 @@ __pycache__/
 # GitHub's command-line tool, fetched from its release page: it makes the repository and
 # the releases. Not part of the project.
 /tools/gh/
+# Libraries of Arduino's own that the sketches in assets/firmware use and the Arduino
+# IDE does not come with: tools/make_firmware.py fetches them.
+/tools/arduino-libraries/
 # The films of the lessons: made by tools/make_films.py, kept on YouTube.
 /videos/
 # What is made to hand out: the installer (tools/make_setup.ps1), the program by itself,

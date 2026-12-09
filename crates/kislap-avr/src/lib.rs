@@ -1611,8 +1611,25 @@ mod tests {
     use super::*;
 
     /// The programs that come with Kislap for the ATmega328P, and for the ATtiny85.
-    const FOR_THE_MEGA: [&str; 11] = ["blink", "button", "fade", "isp", "motors", "nightlight", "obstacle", "oled", "servo-knob", "servo-sweep", "voltmeter"];
+    const FOR_THE_MEGA: [&str; 12] = ["blink", "button", "fade", "isp", "motors", "nightlight", "obstacle", "oled", "servo-knob", "servo-sweep", "stepper", "voltmeter"];
     const FOR_THE_TINY: [&str; 3] = ["tiny-blink", "tiny-breathe", "tiny-button"];
+
+    /// Those two lists are every program there is: one that is added to `assets/firmware`
+    /// is held to the table as the others are, or this says that it is not.
+    #[test]
+    fn every_program_that_comes_with_kislap_is_on_the_lists() {
+        let folder = format!("{}/../../assets/firmware", env!("CARGO_MANIFEST_DIR"));
+        let mut there: Vec<String> = std::fs::read_dir(&folder)
+            .unwrap_or_else(|error| panic!("{folder}: {error}"))
+            .flatten()
+            .filter(|entry| entry.path().is_dir())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        there.sort();
+        let mut listed: Vec<String> = FOR_THE_MEGA.iter().chain(&FOR_THE_TINY).map(|name| (*name).to_owned()).collect();
+        listed.sort();
+        assert_eq!(there, listed);
+    }
 
     /// A chip with one of those programs in it. `plainly`, it reads every word each time
     /// it runs it, as every chip here did until the table was there.

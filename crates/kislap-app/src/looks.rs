@@ -937,7 +937,7 @@ const SMALLEST: Vec2 = Vec2::new(1240.0, 660.0);
 /// sight is not drawn, and what is not drawn cannot be read: in this window nothing is
 /// out of sight, so that all of a panel is looked at and not only its head.
 #[cfg(test)]
-const TALL: Vec2 = Vec2::new(1280.0, 3600.0);
+const TALL: Vec2 = Vec2::new(1280.0, 4400.0);
 
 /// A window as tall as the longest page: the page of lessons with every card of it in
 /// sight. What is not drawn cannot be read, and a page that is only looked at as it

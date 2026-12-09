@@ -1799,6 +1799,7 @@ impl App {
                             let turns = match crate::units::def(number).model {
                                 crate::units::Model::Motor { .. } => Some(("Load on its shaft", "Its shaft")),
                                 crate::units::Model::Servo { .. } => Some(("Load on its horn", "Its horn")),
+                                crate::units::Model::Stepper { .. } => Some(("Load on its shaft", "Its shaft")),
                                 _ => None,
                             };
                             if let Some((load_name, shaft_name)) = turns {

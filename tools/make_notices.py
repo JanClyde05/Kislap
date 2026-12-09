@@ -156,8 +156,9 @@ def notices():
     lines += [
         "",
         "The programs built in for the Arduino boards were compiled with the Arduino core for",
-        "AVR (LGPL 2.1), those that turn a servo with Arduino's Servo library (LGPL 2.1), and",
-        "the sketches for the ESP32 boards against Kislap's own core with the C library of",
+        "AVR (LGPL 2.1), those that turn a servo with Arduino's Servo library (LGPL 2.1), the",
+        "one that steps a motor with Arduino's Stepper library 1.1.3 (LGPL 2.1), and the",
+        "sketches for the ESP32 boards against Kislap's own core with the C library of",
         "Espressif's compiler. Their sources are in the project:",
         "https://github.com/JanClyde05/Kislap",
         "The voice of the lessons was made with Kokoro (Apache 2.0); the speech program is not",

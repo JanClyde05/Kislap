@@ -545,6 +545,171 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
                 theme::glow(sym.painter, sym.p(tip.0, tip.1), 0.3 * zoom, hue, 0.4);
             }
         }
+        Model::RelayBoard { low } => {
+            use crate::units::{RELAY_BOARD_ASKED, RELAY_BOARD_LIGHT};
+            // Its board, with the name of each pin inside; on it the relay as a relay is
+            // drawn, small: its coil, and the arm that the coil throws from NC over to NO.
+            let colour = if style.ghost { theme::with_alpha(theme::PANEL, 0.5) } else if low { Color32::from_rgb(18, 52, 110) } else { Color32::from_rgb(24, 26, 32) };
+            pinned_board(sym, def, colour, lettered, ink);
+            let lever = live.filter(|_| !burnt && !style.ghost).map_or(shown[0].clamp(0.0, 1.0), |live| live.lever.clamp(0.0, 1.0));
+            sym.panel(-1.25, -0.5, -0.45, 0.5, 0.05, fill, sym.stroke);
+            sym.line_with(&[(-1.25, 0.5), (-0.45, -0.5)], thin);
+            let (pivot, reach) = ((0.35, 0.0), 0.95);
+            let tip = (pivot.0 + reach, 0.62 - 1.24 * lever);
+            for y in [-0.72f32, 0.72] {
+                sym.circle(pivot.0 + reach + 0.08, y, 0.1, color);
+            }
+            sym.circle(pivot.0, pivot.1, 0.1, color);
+            sym.line_with(&[pivot, tip], thick);
+            sym.painter.extend(egui::Shape::dashed_line(&[sym.p(-0.45, 0.0), sym.p(0.8, 0.3 - 0.6 * lever)], thin, 0.2 * zoom, 0.14 * zoom));
+            // Its light: on while the relay is, or while its input asks for it.
+            let lit = shown[RELAY_BOARD_LIGHT] > 0.5 || (low && shown[RELAY_BOARD_ASKED] > 0.5);
+            let lamp = sym.p(-0.85, -1.4);
+            let hue = if low { theme::GREEN } else { theme::RED };
+            if lit {
+                theme::glow(sym.painter, lamp, 0.4 * zoom, hue, 0.4);
+            }
+            sym.painter.circle_filled(lamp, 0.13 * zoom, if lit { hue } else { theme::with_alpha(hue, 0.25) });
+        }
+        Model::FetBoard { fet } => {
+            use crate::units::{Fets, FET_ON, FET_ROUND, FET_SHARE};
+            // Its board, and on it a MOSFET as a switch between the lower screw on the
+            // right and ground: closed, and gold, while it is on.
+            let colour = if style.ghost {
+                theme::with_alpha(theme::PANEL, 0.5)
+            } else if fet == Fets::Irf520 {
+                Color32::from_rgb(112, 24, 28)
+            } else {
+                Color32::from_rgb(16, 44, 92)
+            };
+            pinned_board(sym, def, colour, lettered, ink);
+            let on = shown[FET_ON] > 0.5;
+            // In pulses it is as bright as it is on of the time.
+            let lit = if shown[FET_ROUND] > 0.0 { shown[FET_SHARE].clamp(0.2, 1.0) } else { f32::from(u8::from(on)) };
+            let hue = if lit > 0.0 { theme::with_alpha(theme::GOLD, lit) } else { theme::with_alpha(color, 0.75) };
+            // The transistor, small, in the middle of the board: its gate as a plate,
+            // and beside it the channel, gold while it passes current.
+            sym.line_with(&[(-1.0, 0.0), (-0.4, 0.0)], thin);
+            sym.line_with(&[(-0.4, -0.5), (-0.4, 0.5)], Stroke::new(width * 1.5, theme::with_alpha(color, 0.75)));
+            sym.line_with(&[(-0.12, -0.62), (-0.12, 0.62)], Stroke::new(width * 2.0, hue));
+            sym.line_with(&[(-0.12, -0.4), (0.55, -0.4), (0.55, -0.85)], Stroke::new(width * 1.2, hue));
+            sym.line_with(&[(-0.12, 0.4), (0.55, 0.4), (0.55, 0.85)], Stroke::new(width * 1.2, hue));
+            if lit > 0.0 {
+                theme::glow(sym.painter, sym.p(-0.12, 0.0), 0.5 * zoom, theme::GOLD, 0.25 * lit);
+            }
+            // The light of the board with the IRF520: on while its input is high.
+            if fet == Fets::Irf520 {
+                let lamp = sym.p(-1.45, -0.1);
+                if on {
+                    theme::glow(sym.painter, lamp, 0.36 * zoom, theme::RED, 0.4);
+                }
+                sym.painter.circle_filled(lamp, 0.11 * zoom, if on { theme::RED } else { theme::with_alpha(theme::RED, 0.25) });
+            }
+        }
+        Model::Sinks { board } => {
+            use crate::units::{sink_pins, SINKS, SINKS_ON_BOARD};
+            let colour = if style.ghost {
+                theme::with_alpha(theme::PANEL, 0.5)
+            } else if board {
+                Color32::from_rgb(16, 74, 52)
+            } else {
+                Color32::from_rgb(26, 27, 32)
+            };
+            pinned_board(sym, def, colour, lettered, ink);
+            // Beside each output that passes current, a light: on its board there is one.
+            let [_, _, x1, _] = def.body();
+            for which in 0..if board { SINKS_ON_BOARD } else { SINKS } {
+                let (_, output) = sink_pins(board, which);
+                let passes = live.filter(|_| !burnt && !style.ghost).is_some_and(|live| live.amps[output] > 1e-3);
+                let y = def.pins()[output].y as f32;
+                let lamp = sym.p(x1 - 1.75, y);
+                if passes {
+                    theme::glow(sym.painter, lamp, 0.34 * zoom, theme::RED, 0.4);
+                }
+                if board || passes {
+                    sym.painter.circle_filled(lamp, 0.11 * zoom, if passes { theme::RED } else { theme::with_alpha(theme::RED, 0.25) });
+                }
+            }
+            if lettered {
+                // On the board the name stands in a corner, clear of the two pins of its supply.
+                let (name, x, y) = if board { ("ULN2003", -1.7, -2.5) } else { ("ULN2003A", -0.2, 0.0) };
+                sym.label(x, y, Align2::CENTER_CENTER, name, theme::mono(0.4 * zoom), theme::with_alpha(theme::TEXT, 0.6));
+            }
+        }
+        Model::Stepper { .. } => {
+            use crate::units::{STEPPER_ANGLE, STEPPER_COILS, STEPPER_DOES, STEPPER_FALLS_BEHIND, STEPPER_LIMP};
+            // Its can from the front, its five wires in the colours they have, and a hand
+            // on its shaft that stands where the shaft stands.
+            let centre = (1.3, 0.0);
+            let wires = [Color32::from_rgb(64, 132, 236), Color32::from_rgb(240, 140, 190), Color32::from_rgb(236, 206, 64), Color32::from_rgb(240, 150, 60), Color32::from_rgb(224, 68, 60)];
+            let coils = shown[STEPPER_COILS] as u8;
+            for (wire, (pin, hue)) in def.pins().iter().zip(wires).enumerate() {
+                let (x, y) = (pin.x as f32, pin.y as f32);
+                let carries = wire < 4 && coils & (1 << wire) != 0;
+                let hue = if style.ghost { theme::with_alpha(color, 0.5) } else { hue };
+                sym.line_with(&[(x, y), (x + 1.0, y), (centre.0 - 1.55, 0.45 * y)], Stroke::new(width * if carries { 1.7 } else { 1.0 }, hue));
+                if lettered {
+                    sym.label(x + 0.55, y - 0.42, Align2::CENTER_CENTER, pin.name, theme::medium(0.38 * zoom), ink);
+                }
+            }
+            sym.circle(centre.0, centre.1, 2.0, if style.ghost { fill } else { Color32::from_rgb(54, 58, 68) });
+            sym.circle(centre.0, centre.1, 1.45, fill);
+            // The four places its coils pull from, lit while they do.
+            for coil in 0..4u8 {
+                let angle = std::f32::consts::FRAC_PI_2 * f32::from(coil) - std::f32::consts::FRAC_PI_4;
+                let at = sym.p(centre.0 + 1.72 * angle.cos(), centre.1 + 1.72 * angle.sin());
+                let carries = coils & (1 << coil) != 0;
+                if carries {
+                    theme::glow(sym.painter, at, 0.3 * zoom, theme::GOLD, 0.35);
+                }
+                sym.painter.circle_filled(at, 0.11 * zoom, if carries { theme::GOLD } else { theme::with_alpha(theme::TEXT, 0.25) });
+            }
+            let live_now = live.is_some() && !burnt && !style.ghost;
+            let angle = if live_now { shown[STEPPER_ANGLE] } else { 0.0 } - std::f32::consts::FRAC_PI_2;
+            let does = shown[STEPPER_DOES];
+            let hue = if !live_now || does == STEPPER_LIMP {
+                theme::with_alpha(theme::TEXT, 0.85)
+            } else if does == STEPPER_FALLS_BEHIND {
+                theme::ORANGE
+            } else {
+                theme::GOLD
+            };
+            let tip = (centre.0 + 1.2 * angle.cos(), centre.1 + 1.2 * angle.sin());
+            sym.line_with(&[centre, tip], Stroke::new(width * 2.4, hue));
+            sym.painter.circle_filled(sym.p(centre.0, centre.1), 0.16 * zoom, hue);
+        }
+    }
+}
+
+/// A small board with what it is joined by: a line from each pin to the edge of the board,
+/// and the name of the pin inside the edge.
+fn pinned_board(sym: &Sym, def: &UnitDef, colour: Color32, lettered: bool, ink: Color32) {
+    let [x0, y0, x1, y1] = def.body();
+    sym.panel(x0, y0, x1, y1, 0.25, colour, sym.stroke);
+    for pin in def.pins() {
+        let (x, y) = (pin.x as f32, pin.y as f32);
+        let (edge, inward) = if x < x0 {
+            ((x0, y), (1.0, 0.0))
+        } else if x > x1 {
+            ((x1, y), (-1.0, 0.0))
+        } else if y < y0 {
+            ((x, y0), (0.0, 1.0))
+        } else {
+            ((x, y1), (0.0, -1.0))
+        };
+        sym.line(&[(x, y), edge]);
+        if lettered {
+            // A name stands inside the edge its pin is on, as far in as it is long.
+            let reach = if inward.0 != 0.0 { 0.3 + 0.17 * pin.name.chars().count() as f32 } else { 0.5 };
+            sym.label(
+                edge.0 + reach * inward.0,
+                edge.1 + reach * inward.1,
+                Align2::CENTER_CENTER,
+                pin.name,
+                theme::medium(0.42 * sym.view.zoom),
+                ink,
+            );
+        }
     }
 }
 

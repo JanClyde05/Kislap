@@ -943,6 +943,78 @@ was written and before the check was run: a test five versions old reads that ve
 *Rule:* the change of a pass is read as a whole before it is checked. A line too many,
 and a remark that is no longer true, are found there and nowhere else.
 
+### 0.1.13, 10 December 2026
+
+The owner said "dont stop until you finish the still not done section", and asked for the
+things to design that end in a circuit that is built. This pass is the first part of that:
+relays and MOSFETs on their boards, the ULN2003A, and a stepper.
+
+**78. A supply drawn the wrong way round, and every test passed.** The circuit of the
+stepper had the battery of the motor turned over: its plus on the ground of the board of
+the motor. The circuit was wired completely, the solver took it, nothing in it went wrong
+in a good while, and the motor stood still with 4 mA in each coil.
+*Found by* looking: the first picture of it had the scope at minus 4.8 V, and what the
+motor told of itself was eight noughts.
+*Mended:* the battery; and a test now runs each of the three circuits of this pass for
+what it is there for. The stepper makes half a turn in two and a half seconds and a whole
+one in five; a press of the button lights the lamp behind the relay and the next puts it
+out; the MOSFET is on for six tenths of the time.
+*Rule:* a circuit that comes with Kislap has a test of what it is for. "It simulates" is
+true of a circuit that does nothing.
+
+**79. Two transistors for every switch.** The ULN2003A was first built as its sheet
+draws it, two transistors and three resistors for each of its seven switches. The
+circuit of the stepper then asked 6.3 million of the solver for a second, more than two
+bridges and a board, and ran at seven tenths of the speed of a watch.
+*Found by* the test that counts what each circuit asks, which named it the second
+heaviest of fifty, and by the clock of the picture run: two seconds of the circuit in
+three of the watch.
+*Mended:* each switch is a switch, thrown beside the solver when its input is up, with a
+junction and an ohm behind it that make it keep what its sheet says. 3.0 million, and it
+keeps up. The relay boards kept their one transistor: there it is the transistor that
+teaches.
+*Rule:* (to 51) a part is built of devices where the devices are what is to be seen,
+and of switches where it is its table. Count what a new circuit asks before anything else
+is looked at.
+
+**80. A model fitted to one figure.** The stepper was fitted, with a small model in
+Python, to start at the pace people report. Nothing was asked of it but "does it start".
+In Kislap it lost three steps of 204 when it was turned round at a hundred steps a
+second, and twenty-three of 200 from rest at the same pace: with next to nothing to damp
+it, its rotor swings 105 times a second about where its coils hold it, and a hundred
+steps a second push it in time with that.
+*Found by* two tests written for other things, which happened to step it at a hundred.
+*Mended:* what its own coils do to it as it turns was put in (it is not a guess: the
+square of its torque for each ampere, over the resistance of a coil), what rubs was
+raised, and it was fitted again against twelve paces there and back, and against the
+torque of its sheet.
+*Rule:* a model is tried at every pace it will be used at, forwards and back, before it
+is believed at one. What swings has a pace of its own: step it at that one first.
+
+**81. The last look while it was on.** A MOSFET that is given pulses tells what it
+passed while it was on. It told 0.86 mA where half an ampere flowed: the last look at it
+while its gate was still above the threshold was when the gate was on its way down and
+the channel all but shut.
+*Found by* the test of exactly that figure.
+*Mended:* it tells the most it passed since it came on, which is where the current had
+got to.
+*Rule:* what is told of a state is taken where the state is settled, not at its edge.
+
+**82. Rows too long for their panel.** "With 3.3 V at its input" beside "6.3 Ω, 23.8 mA
+at the most" made the table of the board wider than its panel on a screen at one and a
+half times its size, and everything under it was cut at the right. And five tiles more
+made the list of parts longer than the window the tests look at it in.
+*Found by* the tests of the look, both: they were written for this.
+*Mended:* shorter rows ("From 3.3 V", "6.3 Ω, up to 23.8 mA"), and a taller window.
+*Rule:* (what went well, again) the look is tested at every size, and what is added is
+looked at by the same tests as what was there.
+
+**83. A build behind a call that waits half a minute.** A build of three minutes was
+started through the helper that waits thirty seconds for a command. The whole Python
+session was restarted at the limit and lost what it held; the build went on by itself.
+*Rule:* (to 69) a build is always started in the background, with what it says in a
+file, and waited for in pieces.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.

@@ -23,9 +23,9 @@ pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
     (
         "Power, timing and switching",
         Icon::Clock,
-        &["regulator", "supply", "timer", "relay", "threshold", "dimmer"],
+        &["regulator", "supply", "timer", "relay", "relay-board", "fet-board", "threshold", "dimmer"],
     ),
-    ("Things that move", Icon::Motor, &["motor", "bridge", "robot", "servo"]),
+    ("Things that move", Icon::Motor, &["motor", "bridge", "robot", "servo", "stepper"]),
     ("Sensors", Icon::Target, &["night", "thermo", "ir"]),
     (
         "A board and its program",
@@ -41,7 +41,7 @@ pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
     ("Radio", Icon::Antenna, &["radio"]),
 ];
 
-pub const EXAMPLES: [Example; 47] = [
+pub const EXAMPLES: [Example; 50] = [
     Example {
         id: "esp-blink",
         name: "ESP32: a first sketch",
@@ -396,6 +396,27 @@ pub const EXAMPLES: [Example; 47] = [
         gist: "A knob turns a servo: the width of a pulse is an angle.",
         hero: || PartKind::unit("SG90"),
         build: servo,
+    },
+    Example {
+        id: "relay-board",
+        name: "A board and a relay",
+        gist: "A board clicks a relay, and the relay switches a lamp it could never feed.",
+        hero: || PartKind::unit("KY-019"),
+        build: relay_board,
+    },
+    Example {
+        id: "fet-board",
+        name: "A MOSFET and a lamp",
+        gist: "A knob sets pulses, and a MOSFET on its board dims a 12 V lamp with them.",
+        hero: || PartKind::unit("IRF520 module"),
+        build: fet_board,
+    },
+    Example {
+        id: "stepper",
+        name: "A stepper, step by step",
+        gist: "A program counts steps: the shaft makes one turn, and the turn back.",
+        hero: || PartKind::unit("28BYJ-48"),
+        build: stepper,
     },
 ];
 
@@ -1344,6 +1365,126 @@ fn servo() -> Doc {
     b.ground(4, 10);
     b.probe(7, -2, 0);
     b.probe(-6, 5, 1);
+    b.doc
+}
+
+fn relay_board() -> Doc {
+    let mut b = Builder::new(
+        "A board and a relay",
+        "Click SW1. The program switches pin 13 over at every press, and pin 13 is all the \
+         relay module K1 needs: a few milliamperes into S. On the module a transistor gives \
+         the coil its 70 mA from the 5 V pin, a diode takes the kick of the coil, and a light \
+         shows that it is on. The lamp has a battery of its own and shares no wire with the \
+         board: the relay is what joins COM to NO. Select K1 to read what it takes, and put \
+         a probe on S. Swap it for the other kind under \"Which one\", and the same program \
+         switches the lamp the other way round.",
+        0.2,
+        1.0,
+    );
+    b.part(board("button"), 0, 0, 0);
+    b.part(PartKind::PushButton { pressed: false }, 9, 5, 0);
+    b.wire(&[(5, 5), (7, 5)]);
+    b.wire(&[(11, 5), (13, 5), (13, 7)]);
+    b.ground(13, 7);
+    b.ground(0, 8);
+    // The module above the button: S from pin 13, its plus from the 5 V pin over the
+    // top, and its minus to a ground of its own below it.
+    b.part(PartKind::unit("KY-019"), 14, -6, 0);
+    b.wire(&[(5, -6), (7, -6), (7, -7), (10, -7)]);
+    b.wire(&[(2, -10), (2, -12), (9, -12), (9, -6), (10, -6)]);
+    b.wire(&[(10, -5), (10, -3)]);
+    b.ground(10, -3);
+    // What it switches, to the right of it, in a loop of its own.
+    b.part(PartKind::unit("6V 0.3A"), 22, -9, 0);
+    b.part(supply_of("Four AA cells"), 26, -5, 1);
+    b.wire(&[(18, -7), (19, -7), (19, -9), (20, -9)]);
+    b.wire(&[(24, -9), (26, -9), (26, -7)]);
+    b.wire(&[(26, -3), (26, -1), (19, -1), (19, -6), (18, -6)]);
+    b.probe(8, -7, 0);
+    b.probe(19, -8, 1);
+    b.doc
+}
+
+fn fet_board() -> Doc {
+    let mut b = Builder::new(
+        "A MOSFET and a lamp",
+        "Roll the mouse wheel over RV1. A0 measures the knob, and pin 9 goes high for that \
+         share of the time, 490 times a second. The pin only tells: the current of the lamp, \
+         from the 12 V of BT1, goes through the MOSFET on Q1 to ground and never through the \
+         board. The lamp is as bright as the share. Select Q1 and read what it keeps: an \
+         IRF520 is made for 10 V at its gate, and with the 5 V of a pin it is a resistor of \
+         about an ohm. Change LA1 for the brake lamp of a car under \"Which one\", and it \
+         says that it is half open; then change Q1 for the D4184.",
+        1e-3,
+        1.0,
+    );
+    b.part(board("fade"), 0, 0, 0);
+    b.flipped(
+        PartKind::Potentiometer {
+            ohms: 10_000.0,
+            wiper: 0.6,
+        },
+        -9,
+        5,
+        1,
+    );
+    b.wire(&[(-5, 5), (-7, 5)]);
+    supply_over_the_top(&mut b, -9, 3);
+    b.ground(-9, 7);
+    b.ground(0, 8);
+    // The module: its input straight across from pin 9, and its ground beside it.
+    b.part(PartKind::unit("IRF520 module"), 13, -1, 0);
+    b.wire(&[(5, -2), (9, -2)]);
+    b.wire(&[(9, 0), (9, 2)]);
+    b.ground(9, 2);
+    // The lamp between the two screws on the right, and the supply of the lamp round
+    // the outside: its plus to the top of the module, its minus to the bottom.
+    b.part(PartKind::unit("12V 5W"), 20, -1, 1);
+    b.wire(&[(17, -2), (18, -2), (18, -3), (20, -3)]);
+    b.wire(&[(17, 0), (18, 0), (18, 1), (20, 1)]);
+    b.part(supply_of("12 V adapter"), 25, -1, 1);
+    b.wire(&[(25, -3), (25, -6), (13, -6), (13, -4)]);
+    b.wire(&[(25, 1), (25, 5), (13, 5), (13, 2)]);
+    b.ground(19, 5);
+    b.probe(7, -2, 0);
+    b.probe(18, 0, 1);
+    b.doc
+}
+
+fn stepper() -> Doc {
+    let mut b = Builder::new(
+        "A stepper, step by step",
+        "M1 does not run: it steps. The program switches its four coils in turn through the \
+         switches of U1, two neighbours at a time, and every change moves the shaft by a \
+         2038th of a turn. So the program knows where the shaft is by counting: one turn, a \
+         rest with all coils off, and the turn back. The lights of U1 show the coils going \
+         round. Select M1 to read its pace and its turns, put a load on its shaft, or hold \
+         it. Open the sketch and ask for 25 turns a minute in setSpeed: it stands still and \
+         buzzes, because it cannot follow.",
+        2e-3,
+        1.0,
+    );
+    b.part(board("stepper"), 0, 0, 0);
+    b.ground(0, 8);
+    // The board of the motor, upside down so that IN1 to IN4 face pins 8 to 11, and
+    // the motor beside it the same way up, wire for wire.
+    b.flipped(PartKind::unit("ULN2003 board"), 13, -3, 2);
+    for y in [-1, -2, -3, -4] {
+        b.wire(&[(5, y), (9, y)]);
+    }
+    b.flipped(PartKind::unit("28BYJ-48"), 23, -3, 2);
+    for y in [-1, -2, -3, -4, -5] {
+        b.wire(&[(17, y), (20, y)]);
+    }
+    // The supply of the motor: its plus to the foot of the board, its minus to its head
+    // and to the ground of everything.
+    b.part(supply_of("USB port, 5 V"), 30, 0, 3);
+    b.wire(&[(13, 1), (13, 4), (30, 4), (30, 2)]);
+    b.wire(&[(13, -7), (13, -9), (30, -9), (30, -2)]);
+    b.ground(34, -9);
+    b.wire(&[(30, -9), (34, -9)]);
+    b.probe(7, -1, 0);
+    b.probe(18, -1, 1);
     b.doc
 }
 
@@ -2623,6 +2764,64 @@ mod tests {
         asked.sort_by(|a, b| b.0.total_cmp(&a.0));
         let heaviest: Vec<&str> = asked.iter().take(3).map(|(_, id)| *id).collect();
         assert_eq!(heaviest, ["tone", "robot", "motor"], "{:?}", &asked[..5]);
+    }
+
+    /// The three circuits of 0.1.13 do what each is there for. That a circuit is wired
+    /// completely and that the solver takes it says nothing of a supply that is drawn the
+    /// wrong way round: the stepper stood still so, with every other test passing.
+    #[test]
+    fn a_relay_a_mosfet_and_a_stepper_do_in_their_circuits_what_they_are_there_for() {
+        use crate::units::{FET_ROUND, FET_SHARE, LAMP_LIGHT, STEPPER_DOES, STEPPER_FOLLOWS, STEPPER_LIMP, STEPPER_TURNS};
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+
+        // The stepper makes one turn in five seconds, rests with its coils off, and is
+        // on its way back two seconds later.
+        let doc = (find_any("stepper").expect("the circuit").build)();
+        let motor = named(&doc, "M1");
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(2.5);
+        let half = bench.shown(motor);
+        assert!((half[STEPPER_TURNS] - 0.5).abs() < 0.02 && half[STEPPER_DOES] == STEPPER_FOLLOWS, "after 2.5 s: {half:?}");
+        bench.run(3.0);
+        let whole = bench.shown(motor);
+        assert!((whole[STEPPER_TURNS] - 1.0).abs() < 0.003 && whole[STEPPER_DOES] == STEPPER_LIMP, "after 5.5 s: {whole:?}");
+        bench.run(2.5);
+        let back = bench.shown(motor);
+        assert!((0.55..0.75).contains(&back[STEPPER_TURNS]), "after 8 s it is on its way back: {back:?}");
+        assert_eq!(bench.unsettled(), 0);
+
+        // A press of the button pulls the relay in and lights the lamp; the next lets
+        // it go again.
+        let doc = (find_any("relay-board").expect("the circuit").build)();
+        let (button, relay, lamp) = (named(&doc, "SW1"), named(&doc, "K1"), named(&doc, "LA1"));
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(0.5);
+        assert_eq!((bench.shown(relay)[0], bench.shown(lamp)[LAMP_LIGHT]), (0.0, 0.0));
+        for lit in [true, false] {
+            bench.press(button, true);
+            bench.run(0.15);
+            bench.press(button, false);
+            bench.run(0.8);
+            let (armature, light) = (bench.shown(relay)[0], bench.shown(lamp)[LAMP_LIGHT]);
+            if lit {
+                assert!(armature == 1.0 && light > 0.8, "after a press: armature {armature}, light {light}");
+            } else {
+                assert!(armature == 0.0 && light < 0.05, "after the next press: armature {armature}, light {light}");
+            }
+        }
+        assert_eq!(bench.unsettled(), 0);
+
+        // The knob stands at six tenths: the MOSFET is on for six tenths of the time,
+        // 490 times a second, and the lamp glows.
+        let doc = (find_any("fet-board").expect("the circuit").build)();
+        let (fet, lamp) = (named(&doc, "Q1"), named(&doc, "LA1"));
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(1.0);
+        let shown = bench.shown(fet);
+        assert!((shown[FET_SHARE] - 0.6).abs() < 0.02 && (1.0 / shown[FET_ROUND] - 490.0).abs() < 3.0, "{shown:?}");
+        let light = bench.shown(lamp)[LAMP_LIGHT];
+        assert!((0.15..0.8).contains(&light), "the lamp is at {light} of its light");
+        assert_eq!(bench.unsettled(), 0);
     }
 
     /// Every circuit that comes with Kislap, run for a good while: a thousand divisions

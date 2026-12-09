@@ -144,6 +144,10 @@ fn part_of(kind: &PartKind) -> Part {
                 Family::Motor => Part::Coil,
                 Family::Driver => Part::Chip,
                 Family::Servo => Part::Coil,
+                Family::RelayBoard => Part::Switch,
+                Family::FetBoard => Part::Transistor,
+                Family::Sinks => Part::Chip,
+                Family::Stepper => Part::Coil,
             }
         }
     }
