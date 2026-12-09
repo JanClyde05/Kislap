@@ -952,3 +952,143 @@ fn a_gauge_reads_the_mean_and_the_root_of_the_mean_square() {
     // A gauge that was never clipped on reads nothing.
     assert_eq!(sim.gauge(7), (0.0, 0.0));
 }
+
+/// A source with one end on a node that nothing else is joined to is not solved for with
+/// the rest: a board has one for every pin, and most of its pins are left open. Its free
+/// end stands where the source holds it, it passes nothing, and what is changed on it is
+/// felt by nothing else in the circuit.
+#[test]
+fn a_source_that_hangs_is_left_out_of_the_equations() {
+    // A battery and a divider; and three sources that hang: one from ground, as the open
+    // pin of a board does, one from the middle of the divider by its minus, and a wave.
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let middle = circuit.node();
+    let (open, below, waving) = (circuit.node(), circuit.node(), circuit.node());
+    let battery = circuit.add(dc_source(9.0), &[top, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 2000.0 }, &[top, middle]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[middle, GND]);
+    let pin = circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Dc(5.0),
+            series_ohms: 25.0,
+        },
+        &[open, GND],
+    );
+    let hung = circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Dc(1.5),
+            series_ohms: 1.0,
+        },
+        &[middle, below],
+    );
+    let wave = Waveform::Sine {
+        offset: 1.0,
+        amplitude: 2.0,
+        freq: 50.0,
+        phase_deg: 0.0,
+    };
+    circuit.add(DeviceKind::VoltageSource { wave, series_ohms: 50.0 }, &[waving, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    // Ten unknowns: ground, five nodes and the currents of four sources. Six of them are
+    // the three that hang.
+    assert_eq!(sim.unknowns(), (10, 4));
+    sim.run_until(5e-3, 10_000).unwrap();
+    assert_close(sim.node_voltage(middle), 3.0, 1e-8, "the divider");
+    assert_close(sim.pin_current(battery, 0), -3e-3, 1e-6, "what the battery gives");
+    assert_eq!(sim.node_voltage(open), 5.0);
+    assert_close(sim.node_voltage(below), 1.5, 1e-8, "the end that hangs below the middle");
+    assert_close(sim.node_voltage(waving), wave.value(sim.time()), 1e-12, "the wave that hangs");
+    assert_eq!((sim.pin_current(pin, 0), sim.pin_current(hung, 0), sim.heat_power(pin)), (0.0, 0.0, 0.0));
+
+    // What a board does to an open pin: its end is there at once, and the solver is not
+    // sent back to short steps for it.
+    assert_close(sim.last_step(), 1e-4, 1e-9, "the step before");
+    let (steps, rejected) = (sim.stats().steps, sim.stats().rejected);
+    sim.update_device(
+        pin,
+        DeviceKind::VoltageSource {
+            wave: Waveform::Dc(0.0),
+            series_ohms: 25.0,
+        },
+    )
+    .unwrap();
+    assert_eq!(sim.node_voltage(open), 0.0);
+    sim.step().unwrap();
+    assert_close(sim.last_step(), 1e-4, 1e-9, "the step after an open pin has changed");
+    assert_eq!((sim.stats().steps, sim.stats().rejected), (steps + 1, rejected));
+    // A source that something is joined to is felt, and the step after is a short one.
+    sim.update_device(battery, dc_source(6.0)).unwrap();
+    sim.step().unwrap();
+    assert!(sim.last_step() < 2e-6, "a step of {} s after the battery has changed", sim.last_step());
+    sim.run_until(sim.time() + 2e-3, 10_000).unwrap();
+    assert_close(sim.node_voltage(middle), 2.0, 1e-8, "the divider on 6 V");
+    assert_close(sim.node_voltage(below), 0.5, 1e-8, "and the end that hangs from it");
+
+    // With something on its pin a source does not hang: a source and a diode, which makes
+    // the circuit one that is solved by trying, and beside them a pin left open.
+    let mut circuit = Circuit::new();
+    let (anode, open) = (circuit.node(), circuit.node());
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Dc(5.0),
+            series_ohms: 220.0,
+        },
+        &[anode, GND],
+    );
+    circuit.add(DeviceKind::Diode(DiodeModel::signal()), &[anode, GND]);
+    circuit.add(
+        DeviceKind::VoltageSource {
+            wave: Waveform::Dc(3.3),
+            series_ohms: 25.0,
+        },
+        &[open, GND],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    assert_eq!(sim.unknowns(), (5, 3));
+    sim.run_until(2e-3, 10_000).unwrap();
+    assert!(sim.node_voltage(anode) > 0.55 && sim.node_voltage(anode) < 0.8, "the diode has {} V", sim.node_voltage(anode));
+    assert_eq!(sim.node_voltage(open), 3.3);
+}
+
+/// The step after the first step that follows a sudden change is not judged by an
+/// estimate of its error: it sets out from the mean slope across the jump, which says
+/// nothing of what comes after. A small capacitor behind a switch, which has settled long
+/// before that step is over, does not send the solver down to nanoseconds.
+#[test]
+fn a_small_capacitor_behind_a_switch_does_not_send_the_solver_down_to_nanoseconds() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let out = circuit.node();
+    circuit.add(dc_source(7.4), &[top, GND]);
+    let switch = circuit.add(
+        DeviceKind::Switch {
+            closed: false,
+            on_ohms: 0.6,
+            off_ohms: 1e7,
+        },
+        &[top, out],
+    );
+    circuit.add(DeviceKind::Capacitor { farads: 100e-12 }, &[out, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 40.0 }, &[out, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+    sim.run_until(2e-3, 10_000).unwrap();
+    let before = sim.stats();
+    sim.update_device(
+        switch,
+        DeviceKind::Switch {
+            closed: true,
+            on_ohms: 0.6,
+            off_ohms: 1e7,
+        },
+    )
+    .unwrap();
+    sim.run_until(sim.time() + 2e-3, 10_000).unwrap();
+    let after = sim.stats();
+    assert_close(sim.node_voltage(out), 7.4 * 40.0 / 40.6, 1e-6, "what the load gets");
+    // Down to a 128th of the largest step and back up, two steps to a level, and the rest
+    // of two thousandths of a second. Judged, that second step was thrown away twice and
+    // the solver went down eight levels more, to follow what had settled: 52 steps.
+    assert!(after.steps - before.steps < 45, "{} steps after the switch closed", after.steps - before.steps);
+    assert_eq!(after.rejected, before.rejected);
+}

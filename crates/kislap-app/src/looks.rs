@@ -2748,6 +2748,7 @@ mod tests {
         let mut shown = Vec::new();
         let mut instants = Vec::new();
         let mut last = None;
+        let from = stage.app.snap.time;
         let until = Instant::now() + Duration::from_secs(2);
         while Instant::now() < until {
             let began = Instant::now();
@@ -2766,16 +2767,23 @@ mod tests {
             shown.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), read| (low.min(figure(read)), high.max(figure(read))))
         };
         // On for six tenths of the time at 6 V, and running on in the rest: between 4 and
-        // 5.5 V on average, and the same to a few hundredths for as long as it is watched
-        // (to a thousandth on a computer that has nothing else to do; the tests run many
-        // at a time, and the circuit then gets through fewer pulses in the moments a
-        // mean is taken over).
+        // 5.5 V on average, and the same to a few hundredths for as long as it is watched.
+        // A mean is taken over the pulses that fit into four tenths of a second by the
+        // clock. On a computer that has nothing else to do those are two hundred, and the
+        // mean is the same to a thousandth. The tests run many at a time: the circuit then
+        // gets through fewer pulses in those moments, and a mean over so many pulses and a
+        // part of one is off by as much as that part is of them all. So how far the figure
+        // may move is held against how many pulses there were: three over their number,
+        // and no less than a twentieth.
+        let pulses = 500.0 * (stage.app.snap.time - from) * 0.4 / 2.0;
+        assert!(pulses > 4.0, "the circuit got through {pulses} pulses in four tenths of a second: too few to take a mean over");
+        let leeway = |least: f32| least.max(3.0 / pulses as f32);
         let (low, high) = span(&|read| read.volts);
-        assert!(low > 4.0 && high < 5.5 && high - low < 0.05 * high, "across the motor: {low} to {high} V");
+        assert!(low > 4.0 && high < 5.5 && high - low < leeway(0.05) * high, "across the motor: {low} to {high} V, over {pulses:.0} pulses");
         let (low, high) = span(&|read| read.amps);
-        assert!(low > 0.08 && high < 0.3 && high - low < 0.06 * high, "through the motor: {low} to {high} A");
+        assert!(low > 0.08 && high < 0.3 && high - low < leeway(0.06) * high, "through the motor: {low} to {high} A, over {pulses:.0} pulses");
         let (low, high) = span(&|read| read.watts);
-        assert!(low > 0.05 && high - low < 0.06 * high, "its heat: {low} to {high} W");
+        assert!(low > 0.05 && high - low < leeway(0.06) * high, "its heat: {low} to {high} W, over {pulses:.0} pulses");
         // What it is at the end of a frame is never that: it has nearly all of the
         // battery while the transistor is on, what it generates while it runs on, and a
         // third of a volt the wrong way while the current of its winding goes round

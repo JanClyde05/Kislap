@@ -39,8 +39,18 @@ pub fn format_si_digits(value: f64, unit: &str, digits: usize) -> String {
 /// reading can be exactly 9 V for a moment, as the voltage of a battery is whenever
 /// nothing is drawn from it, and is "9.00 V" then: it is told from a value by who asks,
 /// here, and not by its digits as in [`format_si`].
+///
+/// What is read off a leg that nothing is joined to is whatever the solver leaves of
+/// nothing: a few picovolts, one way in this look and the other in the next. Less than a
+/// nanovolt, and less than a picoampere, is read as a meter shows nothing: "0.00 V",
+/// "0.00 mA". That is as wide as the readings it stands among ("4.98 V", "9.50 mA"), so
+/// that a current which comes and goes leaves the line it is written in as long as it was.
 pub fn format_reading(value: f64, unit: &str) -> String {
-    written(value, unit, 3, true)
+    match unit {
+        "V" if value != 0.0 && value.abs() < 1e-9 => "0.00 V".to_owned(),
+        "A" if value != 0.0 && value.abs() < 1e-12 => "0.00 mA".to_owned(),
+        _ => written(value, unit, 3, true),
+    }
 }
 
 /// A share of one as a reading in per cent, with three digits as [`format_reading`]
@@ -209,6 +219,12 @@ mod tests {
         assert_eq!(format_reading(9.0, "V"), "9.00 V");
         assert_eq!(format_reading(0.0, "V"), "0 V");
         assert_eq!(format_reading(250.0, "Ω"), "250 Ω");
+        // What the solver leaves of nothing is nothing, written as wide as a reading;
+        // a nanovolt is a reading.
+        assert_eq!(format_reading(-20.7e-12, "V"), "0.00 V");
+        assert_eq!(format_reading(0.4e-12, "A"), "0.00 mA");
+        assert_eq!(format_reading(2.5e-9, "V"), "2.50 nV");
+        assert_eq!(format_reading(-3.0e-12, "A"), "-3.00 pA");
         assert_eq!(format_percent(0.036), "3.60 %");
         assert_eq!(format_percent(0.36), "36.0 %");
         assert_eq!(format_percent(1.2), "120 %");

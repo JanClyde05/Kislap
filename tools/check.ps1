@@ -1,7 +1,7 @@
 # The regular check of Kislap: one command that tries everything there is a test for, and
 # says at the end what is well and what is not.
 #
-#   tools\check.ps1              everything (about 35 minutes; it opens windows)
+#   tools\check.ps1              everything (about 45 minutes; it opens windows)
 #   tools\check.ps1 -Quick       what needs no window: it builds, and runs the unit tests
 #   tools\check.ps1 -Only lessons,windows     only the steps that are named
 #

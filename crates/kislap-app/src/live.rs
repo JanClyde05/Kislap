@@ -2468,12 +2468,32 @@ impl Bench {
         self.sim().time()
     }
 
-    /// Lets the circuit run for so many seconds of its own time.
+    /// Lets the circuit run for so many seconds of its own time. A circuit that drives
+    /// the solver to its smallest step would never get there: that is said, after two
+    /// minutes of the clock on the wall, in place of a test that hangs for ever.
     pub(crate) fn run(&mut self, seconds: f64) {
         let until = self.time() + seconds;
+        assert!(
+            self.run_within(seconds, 120.0),
+            "the solver is stuck: at {} s of the circuit it takes steps of {:e} s, and will never reach {until} s ({:?})",
+            self.time(),
+            self.sim().last_step(),
+            self.sim().stats()
+        );
+    }
+
+    /// Lets the circuit run for so many seconds of its own time, and gives up after so
+    /// many seconds of the clock on the wall: whether it got there. A circuit that drives
+    /// the solver to its smallest step is then seen, where `run` would never come back.
+    pub(crate) fn run_within(&mut self, seconds: f64, patience: f64) -> bool {
+        let until = self.time() + seconds;
+        let deadline = Instant::now() + Duration::from_secs_f64(patience);
         self.worker.target = until;
-        self.worker.run_to_target(None);
-        assert!(self.worker.error.is_none(), "the simulation stopped: {:?}", self.worker.error);
+        while self.time() < until && Instant::now() < deadline {
+            self.worker.run_to_target(Some(deadline));
+            assert!(self.worker.error.is_none(), "the simulation stopped: {:?}", self.worker.error);
+        }
+        self.time() >= until
     }
 
     /// Lets it run for so many seconds, a little at a time, and calls `see` after each.

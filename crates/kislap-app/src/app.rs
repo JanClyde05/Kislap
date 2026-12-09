@@ -760,7 +760,7 @@ impl App {
                 }
                 // A motor: what is on its shaft in per cent of what stalls it, and whether
                 // a hand holds it, as `load:40` and `held:1`.
-                crate::units::Model::Motor { .. } => {
+                crate::units::Model::Motor { .. } | crate::units::Model::Servo { .. } => {
                     let amount: f64 = amount.parse().ok()?;
                     set.resize(2, 0.0);
                     match what {
@@ -1127,7 +1127,10 @@ impl App {
             let place = self.netlist.units.iter().position(|link| link.part == id);
             let same = place.is_some_and(|place| self.netlist.units[place].def.number == crate::units::def(number).number);
             // And so does a motor whose shaft is loaded or held: it goes on turning.
-            let hand = matches!(crate::units::def(number).model, crate::units::Model::Motion { .. } | crate::units::Model::Motor { .. });
+            let hand = matches!(
+                crate::units::def(number).model,
+                crate::units::Model::Motion { .. } | crate::units::Model::Motor { .. } | crate::units::Model::Servo { .. }
+            );
             if let (true, Some(place), true) = (same, place, hand) {
                 self.sim.send(Command::UnitSet { unit: place, set: set.clone() });
                 self.dirty = true;
@@ -1522,12 +1525,14 @@ impl App {
         // theirs), and what it shows of itself from beside the solver.
         let mut clicks = 0;
         let mut told: Vec<(usize, kislap_sim::DeviceKind)> = Vec::new();
+        // What a unit is told of itself beside its devices: that its heat has shut it down.
+        let mut sets: Vec<(usize, Vec<f64>)> = Vec::new();
         // A part that goes on and off in less of the watcher's time than can be followed:
         // a round of it takes so long in the time of the circuit, s, and nothing where it
         // does not go round.
         let speed = self.doc.speed;
         let quick = |round: f32| round > 0.0 && f64::from(round) < TOO_QUICK * speed;
-        for (link, shown) in self.netlist.units.iter().zip(&snap.units) {
+        for (place, (link, shown)) in self.netlist.units.iter().zip(&snap.units).enumerate() {
             let Some(part) = self.doc.parts.iter().find(|part| part.id == link.part) else {
                 continue;
             };
@@ -1559,7 +1564,7 @@ impl App {
             let mut destroyed: Option<String> = None;
             if let Some(thermal) = link.def.thermal() {
                 let target = AMBIENT_C + live.watts as f64 * thermal.kelvin_per_watt;
-                live.temp += (target as f32 - live.temp) * ease(0.9);
+                live.temp += (target as f32 - live.temp) * ease(link.def.warms_in());
                 live.stressed = f64::from(live.temp.max(state.warmest)) > thermal.rated_c;
                 if live.temp as f64 > thermal.fail_c && !part.burnt {
                     state.overheat += dt;
@@ -1707,6 +1712,58 @@ impl App {
                         state.overheat = (state.overheat - dt).max(0.0);
                     }
                 }
+                Model::Driver { chip } => {
+                    let (spec, at) = (chip.spec(), chip.pins());
+                    // The small light of its board, on while its logic is awake.
+                    live.glow += (shown[crate::units::DRIVER_AWAKE] - live.glow) * ease(0.05);
+                    // More than it stands at the supply of its motors ends it, and so
+                    // does that supply the wrong way round.
+                    let supply = f64::from(live.volts[at.motors] - live.volts[at.ground]);
+                    if (supply > spec.ends || supply < -0.6) && !part.burnt {
+                        state.overheat += dt;
+                        if state.overheat > 0.5 {
+                            destroyed = Some(if supply < 0.0 {
+                                "Its supply was connected the wrong way round.".to_owned()
+                            } else {
+                                format!("{} at a driver that stands {}.", format_si(supply, "V"), format_si(spec.ends, "V"))
+                            });
+                        }
+                    } else {
+                        state.overheat = (state.overheat - dt).max(0.0);
+                    }
+                    // Too much heat does not end it: it lets its motors go, cools, and
+                    // drives them again, for as long as it is asked to.
+                    let hot = live.temp > SHUTS_AT;
+                    let cool = live.temp < STARTS_AGAIN_AT;
+                    let change = (hot && !state.shut) || (cool && state.shut) || (state.shut && state.shut_told != self.generation);
+                    if change {
+                        if cool {
+                            state.shut = false;
+                        } else {
+                            state.shut = true;
+                            state.shut_told = self.generation;
+                        }
+                        sets.push((place, vec![f64::from(u8::from(state.shut))]));
+                    }
+                    live.unit[crate::units::DRIVER_HOT] = f32::from(u8::from(state.shut));
+                }
+                Model::Servo { most, .. } => {
+                    // More than it stands between V+ and GND ends it, and so does its
+                    // supply the wrong way round.
+                    let supply = f64::from(live.volts[crate::units::SERVO_PLUS] - live.volts[crate::units::SERVO_GND]);
+                    if (supply > most || supply < -0.6) && !part.burnt {
+                        state.overheat += dt;
+                        if state.overheat > 0.5 {
+                            destroyed = Some(if supply < 0.0 {
+                                "Its supply was connected the wrong way round.".to_owned()
+                            } else {
+                                format!("{} on a servo made for {} at the most.", format_si(supply, "V"), format_si(most / 1.2, "V"))
+                            });
+                        }
+                    } else if live.temp as f64 <= link.def.thermal().map_or(f64::INFINITY, |thermal| thermal.fail_c) {
+                        state.overheat = (state.overheat - dt).max(0.0);
+                    }
+                }
                 _ => {}
             }
             if let Some(reason) = destroyed {
@@ -1715,6 +1772,9 @@ impl App {
         }
         for (device, kind) in told {
             self.sim.send(Command::Update { device, kind });
+        }
+        for (unit, set) in sets {
+            self.sim.send(Command::UnitSet { unit, set });
         }
         if clicks > 0 && self.running && !self.covered() {
             self.sound(Sound::Switch);
@@ -3686,6 +3746,11 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::unit("130"), "DC motor"),
                 (PartKind::unit("TT 1:48"), "TT gear motor"),
                 (PartKind::unit("N20 1:100"), "N20 gear motor"),
+                (PartKind::unit("L298N module"), "L298N driver"),
+                (PartKind::unit("TB6612FNG"), "TB6612 driver"),
+                (PartKind::unit("DRV8833"), "DRV8833 driver"),
+                (PartKind::unit("MX1508"), "MX1508 driver"),
+                (PartKind::unit("SG90"), "Servo"),
             ],
         ),
         (

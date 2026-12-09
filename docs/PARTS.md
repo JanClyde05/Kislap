@@ -159,6 +159,41 @@ own. With the two motion sensors that came with the ESP32 that is **127 part num
   across the motor.
 - Not in yet: the 775, encoders, and everything else of the line "Motors" in section 6.
 
+**M2 and M3, in 0.1.9 (9 December 2026), tried by the tests of `units.rs` and by the look of
+the circuits that come with them:** what drives a motor both ways, five part numbers in a
+family of their own, and servos, four in another. That is **136 part numbers in 18
+families** now.
+- **Drivers**: the **L298N** on its red board (2 A a bridge on 7 to 35 V, with the
+  regulator that makes its 5 V and the jumpers that hold ENA and ENB high), the **L293D**
+  (0.6 A, its diodes inside), the **TB6612FNG** (1.2 A, MOSFETs, asleep until STBY is high),
+  the **DRV8833** (1.5 A, one supply for everything) and the **MX1508** (the "mini L298N":
+  1.5 A and 0.8 A, its inputs measured against its own supply). Each has the figures of its
+  maker's datasheet (`docs/RESEARCH.md`, 9.1): what it keeps for itself, what a bridge
+  stands, where an input is high and low and what one left alone does, what it takes when
+  it drives nothing, how hot it may get before it switches itself off.
+- To the solver a driver is eight switches with their diodes, so a motor behind it is
+  driven, braked and let go as in the real thing, its current goes back into the supply
+  when it is let go, and pulses on an input set the speed. The table of each chip (which
+  inputs do what) is kept beside the solver. Its panel says what each bridge does and
+  why, and what is missing when nothing turns.
+- **Servos**: the **SG90**, the **MG90S**, the **MG996R** and the **FS90R**, which turns
+  without end (Tower Pro's and Feetech's sheets, `docs/RESEARCH.md`, 9.2). Inside each is
+  the motor of M1 with its gears and four switches, and beside the solver what the chip
+  of every servo does: it measures each pulse, compares it with where the horn is, and
+  drives the motor for as long as the difference asks. 544 µs is 0° and 2400 µs is 180°,
+  as the Servo library sends them. It takes what it takes held still at the start of a
+  move and against a stop, and is limp without pulses.
+- In 3D: the red board with its heat sink and screw terminals, the chip of sixteen legs,
+  three small boards, the blue case of nine grams and the black one of the standard size,
+  each with a horn that turns.
+- A sixteenth kind of supply: two lithium cells in a holder, 7.4 V, which is what a robot
+  kit comes with (`variety.rs`).
+- Four circuits to open: a motor driven both ways by hand, two motors and a board, a
+  knob and a servo, and a page of an ESP32 with a slider that turns a servo.
+- Not in yet: the ULN2003, MOSFET and relay modules, the PCA9685, the L9110S and the
+  BTS7960; a weight on the arm of a servo (it resists as friction does); the DRV8833's
+  current limit.
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:
@@ -340,9 +375,9 @@ Digital potentiometers: X9C103, MCP41010.
 | [x] Switch, [x] push button | add: slide SPDT (SS12D00, MSK-12C02), toggle SPST/SPDT/DPDT, rocker, DIP switch 2 to 8 ways, tactile 6x6 and 3x4x2 (the owner has it), micro switch with lever, limit switch, key switch, reed switch, tilt and vibration switch, rotary switch | `S2` |
 | [x] Relay | SRD-05VDC-SL-C (5 V, the blue one), 12 V, 24 V, HK4100F: one contact that changes over | `S2` |
 | [ ] More relays | two contacts (DPDT); reed relay; latching; solid-state SSR-25DA, G3MB-202P | `S2` |
-| [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [ ] the rest | 775, vibration coin, stepper 28BYJ-48 and NEMA 17, servo SG90, MG90S, MG996R, continuous servo, brushless with ESC, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
+| [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [x] servos: SG90, MG90S, MG996R and the FS90R that turns without end, `M3`; [ ] the rest | 775, vibration coin, stepper 28BYJ-48 and NEMA 17, brushless with ESC, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
 | [x] Buzzers (active, passive, THT, SMD) | add: speaker 8 Ω (0.5 W, 3 W), piezo disc, electret microphone, MEMS microphone, ultrasonic transducer 40 kHz | `S2` |
-| [x] Battery 9 V, 5 V and 3.3 V supplies; [x] fifteen kinds with what each has inside (PP3, AA, AAA, NiMH, CR2032, 18650, LiPo, lead-acid, USB, adapter, bench supply); [x] the mains, 220 V 60 Hz | still to add: capacity that runs down, and: AA / AAA alkaline, NiMH, CR2032, CR123A, 18650 Li-ion, LiPo 1S (3.7 V) with 150 to 5,000 mAh, LiFePO4, 12 V lead-acid 7 Ah, 9 V PP3 alkaline; battery holders; solar cell 5 V / 6 V panels; USB 5 V; bench supply with a current limit; mains 220 V 60 Hz (Philippines) | `S2` |
+| [x] Battery 9 V, 5 V and 3.3 V supplies; [x] sixteen kinds with what each has inside (PP3, AA, AAA, NiMH, CR2032, 18650 and two of them in a holder, LiPo, lead-acid, USB, adapter, bench supply); [x] the mains, 220 V 60 Hz | still to add: capacity that runs down, and: AA / AAA alkaline, NiMH, CR2032, CR123A, 18650 Li-ion, LiPo 1S (3.7 V) with 150 to 5,000 mAh, LiFePO4, 12 V lead-acid 7 Ah, 9 V PP3 alkaline; battery holders; solar cell 5 V / 6 V panels; USB 5 V; bench supply with a current limit; mains 220 V 60 Hz (Philippines) | `S2` |
 | [x] Function generator, [x] radio signal | add: noise, pulse, sweep, an audio file `S5` |
 | [x] Lamps | filament bulbs for 2.5, 6, 12 and 220 V, with the rush of the cold filament | `S2` |
 | [ ] Displays of lights | neon, 7-segment (one digit, four digits, common anode/cathode), 14-segment, dot matrix 8x8, LED bar 10 | `S2` |
@@ -440,6 +475,8 @@ Relay modules 1/2/4/8 channels (with optocoupler, active low) `S3`, SSR module, 
 L293D and its shield, TB6612FNG, DRV8833, MX1508, L9110S, BTS7960 (43 A), **ULN2003 + 28BYJ-48**
 `S3`, A4988, DRV8825, TMC2208, PCA9685 16 servos `S4`, **SG90** `S3`, MG996R, MOSFET module
 IRF520 `S3`, D4184, laser driver, DFPlayer Mini `S4`, PAM8403, MAX98357A (I2S), ISD1820.
+In since 0.1.9 (`M2`, `M3`): the L298N module, the L293D, the TB6612FNG, the DRV8833, the
+MX1508, and the servos SG90, MG90S, MG996R and FS90R.
 
 ### 8.7 Remembers and keeps time
 microSD module (SPI) `S4`, **DS3231** `S3`, DS1307 `S3`, PCF8563, DS1302, AT24C32/256, W25Q64 module.
@@ -633,7 +670,8 @@ reaches for.
 **Already in the ledger, each with its stage:** every motor he named (section 6), every
 driver (8.6), nRF24L01+, LoRa and SDR (section 9), the displays, the sensors of 8.2 to 8.5,
 KiCad's library (section 12). None of them was in the application then except the
-MPU-6050; the motors with brushes came with 0.1.8.
+MPU-6050; the motors with brushes came with 0.1.8, five of the drivers and the servos
+with 0.1.9.
 
 **Was not in the ledger, and is now:**
 

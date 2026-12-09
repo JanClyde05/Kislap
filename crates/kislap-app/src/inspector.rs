@@ -1794,13 +1794,19 @@ impl App {
                                     ui.end_row();
                                 }
                             }
-                            // A motor has something on its shaft, or a hand.
-                            if let crate::units::Model::Motor { .. } = crate::units::def(number).model {
+                            // A motor has something on its shaft, or a hand; and so has
+                            // the horn of a servo.
+                            let turns = match crate::units::def(number).model {
+                                crate::units::Model::Motor { .. } => Some(("Load on its shaft", "Its shaft")),
+                                crate::units::Model::Servo { .. } => Some(("Load on its horn", "Its horn")),
+                                _ => None,
+                            };
+                            if let Some((load_name, shaft_name)) = turns {
                                 set.resize(2, 0.0);
                                 let (load, held) = set.split_at_mut(crate::units::MOTOR_SET_HELD);
-                                percent_slider(ui, &mut edit, "Load on its shaft", &mut load[crate::units::MOTOR_SET_LOAD], 0.0..=100.0);
+                                percent_slider(ui, &mut edit, load_name, &mut load[crate::units::MOTOR_SET_LOAD], 0.0..=100.0);
                                 let mut holds = held[0] > 0.5;
-                                choice(ui, &mut edit, "Its shaft", &mut holds, &[(false, "Free to turn"), (true, "Held still")]);
+                                choice(ui, &mut edit, shaft_name, &mut holds, &[(false, "Free to turn"), (true, "Held still")]);
                                 held[0] = f64::from(u8::from(holds));
                             }
                             // What its datasheet says. Each line says more when it is pointed at.

@@ -210,6 +210,314 @@ pub enum Unit {
     Lamp(Lamp),
     Motion(Box<MotionUnit>),
     Motor(Motor),
+    Driver(Box<Driver>),
+    Servo(Box<Servo>),
+}
+
+/// A driver of motors. The solver has its eight switches, the junctions behind them and
+/// its diodes (`units::build`). What is looked after here is which of the switches are
+/// closed: what its inputs ask for, read as its datasheet reads them.
+pub struct Driver {
+    spec: units::DriverSpec,
+    at: units::DriverPins,
+    /// The solver's nodes of its pins.
+    nodes: Vec<usize>,
+    /// Its switches: for each end of a motor the one to the supply, then the one to ground.
+    switches: [usize; 8],
+    closed: [bool; 8],
+    /// What each of its pins was last understood as: an input between its two levels
+    /// keeps what it had.
+    levels: [bool; crate::symbols::LEGS],
+    awake: bool,
+    /// Its own heat has shut it down: the application says so, which keeps its temperature.
+    hot: bool,
+    /// What each bridge does, and which way it last drove: 1, or -1 the other way.
+    does: [f32; 2],
+    way: [f32; 2],
+    /// When each bridge last began or ceased to drive, and how it divides its time.
+    since: [f64; 2],
+    rounds: [Rounds; 2],
+}
+
+/// A servo. The solver has the motor inside it and the four switches that drive that
+/// motor from the supply (`units::build`). What is looked after here is the rest of it:
+/// what measures the pulses on its signal wire, what knows where the horn is, what decides
+/// from the two which way to drive and for how long, and the stops the horn cannot pass.
+pub struct Servo {
+    motor: Motor,
+    /// The solver's nodes of its three wires.
+    signal: usize,
+    plus: usize,
+    ground: usize,
+    /// The switches from the supply to the first end of its motor, from there to ground,
+    /// and the same two for the second end; and which of them are closed.
+    switches: [usize; 4],
+    closed: [bool; 4],
+    /// How far a pulse may be from where the horn stands before it moves, in all, s.
+    band: f64,
+    endless: bool,
+    /// Whether a hand holds its horn, as its panel sets it.
+    hand: bool,
+    /// Its signal wire: what was on it when it was last looked at, whether that counts as
+    /// high, the most there has been since it went high, and when it went high.
+    level: f64,
+    high: bool,
+    top: f64,
+    rose: Option<f64>,
+    /// The width of the last pulse it took, s, and when that pulse ended.
+    width: f64,
+    heard: Option<f64>,
+    /// Which way that pulse asked it to go (1, -1, or nowhere); which way it drives its
+    /// motor in this moment; and until when.
+    asks: f64,
+    drive: f64,
+    until: f64,
+    /// Where its horn is, in degrees, and which of its stops it stands against (-1, 1).
+    angle: f64,
+    stop: f64,
+    /// How far its horn has turned in all, in degrees, and where that stood at the end
+    /// of the pulse before: from the one to the other is how fast it turns, told as a
+    /// share of what it does with nothing on it.
+    travel: f64,
+    mark: Option<(f64, f64)>,
+    pace: Told,
+    powered: bool,
+}
+
+/// The least a servo works on, V.
+const SERVO_WAKES: f64 = 3.0;
+/// How far its signal wire has to come up from nothing to count as high, and as far down
+/// from where it then stood to count as low again, V. A pin of 3.3 V tells it as well as
+/// one of 5 V; and a pulse with edges that take their time is as wide for it as the same
+/// pulse with sharp ones, for it is measured as far up the one edge as down the other.
+const SERVO_SWING: f64 = 1.5;
+/// For how long it drives its motor for each second its pulse is away from where its
+/// horn stands: two tenths of a millisecond away, which is twenty degrees, and it drives
+/// until the next pulse comes. One that turns without end does so at seven tenths.
+const SERVO_STRETCH: f64 = 100.0;
+const SERVO_STRETCH_ENDLESS: f64 = 28.6;
+/// The longest it drives for one pulse, s: a little past when the next is due.
+const SERVO_DRIVES: f64 = 0.022;
+/// How long after its last pulse it still holds its horn, s. After that it is limp, and
+/// its horn turns for whoever pushes it.
+const SERVO_LISTENS: f64 = 0.06;
+
+impl Servo {
+    /// Closes the switches for driving one way (1), the other (-1), braking with both ends
+    /// of the motor on ground (0), or none at all (limp).
+    fn switch(&mut self, sim: &mut Simulator, drive: f64, limp: bool) {
+        let wanted = if limp {
+            [false; 4]
+        } else if drive > 0.0 {
+            [true, false, false, true]
+        } else if drive < 0.0 {
+            [false, true, true, false]
+        } else {
+            [false, true, false, true]
+        };
+        for (place, closed) in wanted.into_iter().enumerate() {
+            if closed != self.closed[place] {
+                self.closed[place] = closed;
+                let _ = sim.update_device(
+                    self.switches[place],
+                    DeviceKind::Switch {
+                        closed,
+                        on_ohms: 0.01,
+                        off_ohms: units::DRIVER_OPEN,
+                    },
+                );
+            }
+        }
+        self.drive = if limp { 0.0 } else { drive };
+    }
+
+    /// A pulse of this width has just ended, at this moment: where it asks the horn to
+    /// be is held against where the horn is, and the motor is driven for as long as the
+    /// two are apart.
+    fn hears(&mut self, sim: &mut Simulator, width: f64, ended: f64) {
+        // How fast the horn went since the pulse before this one.
+        if let Some((then, stood)) = self.mark {
+            let free = self.motor.free_speed.to_degrees();
+            if ended > then && free > 0.0 {
+                self.pace.hears((self.travel - stood) / (ended - then) / free);
+            }
+        }
+        self.mark = Some((ended, self.travel));
+        self.width = width;
+        self.heard = Some(ended);
+        // One that turns without end takes its middle for where it stands.
+        let stands = if self.endless { units::SERVO_MIDDLE } else { units::servo_pulse(self.angle) };
+        let away = width - stands;
+        if away.abs() > 0.5 * self.band {
+            let stretch = if self.endless { SERVO_STRETCH_ENDLESS } else { SERVO_STRETCH };
+            self.until = ended + (away.abs() * stretch).min(SERVO_DRIVES);
+            self.asks = away.signum();
+        } else {
+            self.asks = 0.0;
+        }
+        self.switch(sim, self.asks, false);
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let now = sim.time();
+        let ground = sim.node_voltage(self.ground);
+        let supply = sim.node_voltage(self.plus) - ground;
+        let level = sim.node_voltage(self.signal) - ground;
+        self.powered = supply >= SERVO_WAKES;
+        // Where between the last look and this one the wire passed a mark: on a straight
+        // line from what it was to what it is.
+        let (before, step) = (self.level, sim.last_step());
+        let passed = |mark: f64| {
+            let share = if (level - before).abs() > 1e-12 { ((mark - before) / (level - before)).clamp(0.0, 1.0) } else { 1.0 };
+            now - step * (1.0 - share)
+        };
+        if !self.high && level > SERVO_SWING {
+            self.high = true;
+            self.top = level;
+            self.rose = Some(passed(SERVO_SWING));
+        } else if self.high && level < self.top - SERVO_SWING {
+            self.high = false;
+            let fell = passed(self.top - SERVO_SWING);
+            if let Some(rose) = self.rose.take() {
+                let width = fell - rose;
+                if self.powered && width >= units::SERVO_PULSE.0 && width <= units::SERVO_PULSE.1 {
+                    self.hears(sim, width, fell);
+                }
+            }
+        } else if self.high {
+            self.top = self.top.max(level);
+        }
+        self.level = level;
+        // The drive of this pulse is over; and without pulses, or without its supply, it
+        // lets its horn go.
+        let listens = self.powered && self.heard.is_some_and(|heard| now - heard < SERVO_LISTENS);
+        if !listens {
+            if self.closed != [false; 4] {
+                self.switch(sim, 0.0, true);
+            }
+            (self.asks, self.mark, self.pace) = (0.0, None, Told::of(0.0));
+        } else if self.drive != 0.0 && now >= self.until - 1e-12 {
+            self.switch(sim, 0.0, false);
+        }
+        // The stops: the horn cannot pass them, and what pushes it against one is held
+        // there. What pushes it away from one finds it free.
+        let through = sim.pin_current(self.motor.winding, 0);
+        let against = self.stop != 0.0 && (through * self.stop > 0.0 || self.motor.now * self.stop > 0.0);
+        self.motor.held = self.hand || against;
+        self.motor.watch(sim);
+        let turned = self.motor.turned.to_degrees();
+        self.travel += turned;
+        self.angle += turned;
+        if self.endless {
+            self.angle = self.angle.rem_euclid(360.0);
+        } else {
+            let (least, most) = (-units::SERVO_BEYOND, 180.0 + units::SERVO_BEYOND);
+            if self.angle <= least {
+                (self.angle, self.stop) = (least, -1.0);
+            } else if self.angle >= most {
+                (self.angle, self.stop) = (most, 1.0);
+            } else {
+                self.stop = 0.0;
+            }
+        }
+        (self.drive != 0.0).then_some(self.until)
+    }
+}
+
+impl Driver {
+    /// What a bridge does with its inputs as they are understood: `first` and `second`
+    /// are its two inputs, `third` what enables it or takes its pulses.
+    fn asked(asks: units::Asks, first: bool, second: bool, third: bool) -> f32 {
+        use units::{Asks, DRIVER_BRAKES, DRIVER_BRAKES_HIGH, DRIVER_OFF, DRIVER_ONE_WAY, DRIVER_OTHER_WAY};
+        match (asks, first, second) {
+            // Each end follows its own input while the bridge is enabled.
+            (Asks::Halves, ..) if !third => DRIVER_OFF,
+            (Asks::Halves, true, true) => DRIVER_BRAKES_HIGH,
+            (Asks::Halves, false, false) => DRIVER_BRAKES,
+            // Both low let go, and both high brake.
+            (Asks::Pulses | Asks::Pairs, false, false) => DRIVER_OFF,
+            (Asks::Pulses | Asks::Pairs, true, true) => DRIVER_BRAKES,
+            // Between its pulses a TB6612FNG brakes.
+            (Asks::Pulses, ..) if !third => DRIVER_BRAKES,
+            (_, true, false) => DRIVER_ONE_WAY,
+            (_, false, true) => DRIVER_OTHER_WAY,
+        }
+    }
+
+    /// Which of the four switches of a bridge are closed for what it does: at its first
+    /// end the one to the supply and the one to ground, then the same at its second.
+    fn closes(does: f32) -> [bool; 4] {
+        if does == units::DRIVER_ONE_WAY {
+            [true, false, false, true]
+        } else if does == units::DRIVER_OTHER_WAY {
+            [false, true, true, false]
+        } else if does == units::DRIVER_BRAKES {
+            [false, true, false, true]
+        } else if does == units::DRIVER_BRAKES_HIGH {
+            [true, false, true, false]
+        } else {
+            [false; 4]
+        }
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let ground = sim.node_voltage(self.nodes[self.at.ground]);
+        let volts = |pin: usize| sim.node_voltage(self.nodes[pin]) - ground;
+        let logic = match (self.spec.logic, self.at.logic) {
+            (units::Logic::Pin | units::Logic::Board, Some(pin)) => volts(pin),
+            _ => volts(self.at.motors),
+        };
+        // Each input, as the chip understands it.
+        let (high, low) = (self.spec.high.at(logic), self.spec.low.at(logic));
+        let inputs = self.at.ins.into_iter().flatten().chain([self.at.wake]).flatten();
+        for pin in inputs {
+            let at = volts(pin);
+            if at > high {
+                self.levels[pin] = true;
+            } else if at < low {
+                self.levels[pin] = false;
+            }
+        }
+        let read = |pin: Option<usize>| pin.is_none_or(|pin| self.levels[pin]);
+        self.awake = logic >= self.spec.wakes && read(self.at.wake);
+        let now = sim.time();
+        for bridge in 0..2 {
+            let [first, second, third] = self.at.ins[bridge];
+            let does = if self.awake && !self.hot {
+                Self::asked(self.spec.asks, read(first), read(second), read(third))
+            } else {
+                units::DRIVER_OFF
+            };
+            let ohms = [self.spec.up[bridge], self.spec.down[bridge]];
+            for (place, closed) in Self::closes(does).into_iter().enumerate() {
+                let which = 4 * bridge + place;
+                if closed != self.closed[which] {
+                    self.closed[which] = closed;
+                    let _ = sim.update_device(
+                        self.switches[which],
+                        DeviceKind::Switch {
+                            closed,
+                            on_ohms: ohms[place % 2],
+                            off_ohms: units::DRIVER_OPEN,
+                        },
+                    );
+                }
+            }
+            // How it divides its time between driving and not, where it is given pulses.
+            let drives = |does: f32| does == units::DRIVER_ONE_WAY || does == units::DRIVER_OTHER_WAY;
+            if drives(does) {
+                self.way[bridge] = if does == units::DRIVER_ONE_WAY { 1.0 } else { -1.0 };
+            }
+            if drives(does) != drives(self.does[bridge]) {
+                self.rounds[bridge].turned(drives(does), now);
+                self.since[bridge] = now;
+            } else {
+                self.rounds[bridge].waited(self.since[bridge], now);
+            }
+            self.does[bridge] = does;
+        }
+        None
+    }
 }
 
 /// A motor with brushes. The solver has its winding and its shaft (`units::build`); what
@@ -240,6 +548,8 @@ pub struct Motor {
     now: f64,
     mean: f64,
     told: Told,
+    /// How far its shaft turned since it was last looked at, in radians.
+    turned: f64,
 }
 
 impl Motor {
@@ -311,7 +621,8 @@ impl Motor {
             None => {}
         }
         self.now = if self.way.is_some() { generated / self.spec.free } else { 0.0 };
-        self.angle = (self.angle + self.now * self.free_speed * passed).rem_euclid(std::f64::consts::TAU);
+        self.turned = self.now * self.free_speed * passed;
+        self.angle = (self.angle + self.turned).rem_euclid(std::f64::consts::TAU);
         // What is told of its speed is what it is over a few turns: driven in pulses it
         // is a little faster and a little slower many times a second.
         self.mean += (self.now - self.mean) * (1.0 - (-passed / MEAN_OVER).exp());
@@ -688,6 +999,7 @@ impl Unit {
                     now: 0.0,
                     mean: f64::from(was[units::MOTOR_SPEED]),
                     told: Told::of(was[units::MOTOR_SPEED]),
+                    turned: 0.0,
                 };
                 // It goes on turning as it turned in the circuit before this one.
                 let turned = f64::from(was[units::MOTOR_NOW]);
@@ -697,6 +1009,97 @@ impl Unit {
                     motor.turn(sim, turned.signum());
                 }
                 Unit::Motor(motor)
+            }
+            Model::Driver { chip } => {
+                let mut switches = [0; 8];
+                for (index, slot) in switches.iter_mut().enumerate() {
+                    let Some(switch) = device(index) else {
+                        return Unit::Still;
+                    };
+                    *slot = switch;
+                }
+                let now = sim.time();
+                let rounds = [0, 1].map(|bridge| Rounds::after(was[units::DRIVER_SHARE[bridge]].abs(), was[units::DRIVER_ROUND[bridge]]));
+                Unit::Driver(Box::new(Driver {
+                    spec: chip.spec(),
+                    at: chip.pins(),
+                    nodes: setup.nodes.clone(),
+                    switches,
+                    closed: [false; 8],
+                    levels: [false; crate::symbols::LEGS],
+                    awake: false,
+                    hot: setup.set.get(units::DRIVER_SET_HOT).is_some_and(|hot| *hot > 0.5),
+                    does: [units::DRIVER_OFF; 2],
+                    way: [0, 1].map(|bridge| if was[units::DRIVER_SHARE[bridge]] < 0.0 { -1.0 } else { 1.0 }),
+                    since: [now; 2],
+                    rounds,
+                }))
+            }
+            Model::Servo { sixty, band, endless, .. } => {
+                let (Some(winding), Some(takes), Some(hold), Some(&shaft), Some(&second)) = (
+                    device(units::MOTOR_WINDING),
+                    device(units::MOTOR_TAKES),
+                    device(units::MOTOR_HOLD),
+                    setup.inner.first(),
+                    setup.inner.get(units::SERVO_SECOND),
+                ) else {
+                    return Unit::Still;
+                };
+                let mut switches = [0; 4];
+                for (index, slot) in switches.iter_mut().enumerate() {
+                    let Some(switch) = device(units::SERVO_SWITCHES + index) else {
+                        return Unit::Still;
+                    };
+                    *slot = switch;
+                }
+                let (load, hand) = motor_set(&setup.set);
+                let stood = f64::from(was[units::SERVO_ANGLE]);
+                Unit::Servo(Box::new(Servo {
+                    motor: Motor {
+                        minus: second,
+                        shaft,
+                        winding,
+                        takes,
+                        hold,
+                        spec: setup.def.motor(),
+                        free_speed: (10.0 / sixty) * std::f64::consts::TAU / 60.0,
+                        load,
+                        held: hand,
+                        way: None,
+                        set: 0.0,
+                        angle: 0.0,
+                        last: sim.time(),
+                        now: 0.0,
+                        mean: 0.0,
+                        told: Told::of(0.0),
+                        turned: 0.0,
+                    },
+                    signal: node(units::SERVO_SIGNAL),
+                    plus: node(units::SERVO_PLUS),
+                    ground: node(units::SERVO_GND),
+                    switches,
+                    closed: [false; 4],
+                    band,
+                    endless,
+                    hand,
+                    level: 0.0,
+                    high: false,
+                    top: 0.0,
+                    rose: None,
+                    width: 0.0,
+                    heard: None,
+                    asks: 0.0,
+                    drive: 0.0,
+                    until: 0.0,
+                    // It stands where it stood. One that is new stands in its middle,
+                    // as it comes out of its bag.
+                    angle: if setup.was.is_some() && stood.is_finite() { stood } else { 90.0 },
+                    stop: 0.0,
+                    travel: 0.0,
+                    mark: None,
+                    pace: Told::of(0.0),
+                    powered: false,
+                }))
             }
             _ => Unit::Still,
         }
@@ -708,6 +1111,8 @@ impl Unit {
             Unit::Motion(unit) => unit.sensor.set_motion(motion_of(set)),
             // What it then does about it, it does when it is next looked at.
             Unit::Motor(motor) => (motor.load, motor.held) = motor_set(set),
+            Unit::Driver(driver) => driver.hot = set.get(units::DRIVER_SET_HOT).is_some_and(|hot| *hot > 0.5),
+            Unit::Servo(servo) => (servo.motor.load, servo.hand) = motor_set(set),
             _ => {}
         }
     }
@@ -732,6 +1137,8 @@ impl Unit {
             }
             Unit::Motion(unit) => unit.watch(sim),
             Unit::Motor(motor) => motor.watch(sim),
+            Unit::Driver(driver) => driver.watch(sim),
+            Unit::Servo(servo) => servo.watch(sim),
         }
     }
 
@@ -783,6 +1190,26 @@ impl Unit {
                 shown[units::MOTOR_ANGLE] = motor.angle as f32;
                 shown[units::MOTOR_NOW] = motor.now as f32;
                 shown[units::MOTOR_LOAD] = motor.load as f32;
+            }
+            Unit::Driver(driver) => {
+                for bridge in 0..2 {
+                    shown[units::DRIVER_DOES[bridge]] = driver.does[bridge];
+                    let (share, round) = driver.rounds[bridge].shown();
+                    shown[units::DRIVER_SHARE[bridge]] = share * driver.way[bridge];
+                    shown[units::DRIVER_ROUND[bridge]] = round;
+                }
+                shown[units::DRIVER_AWAKE] = f32::from(u8::from(driver.awake));
+                shown[units::DRIVER_HOT] = f32::from(u8::from(driver.hot));
+            }
+            Unit::Servo(servo) => {
+                shown[units::SERVO_ANGLE] = servo.angle as f32;
+                shown[units::SERVO_ASKED] = units::servo_degrees(servo.width) as f32;
+                shown[units::SERVO_PULSES] = f32::from(u8::from(servo.powered && servo.heard.is_some_and(|heard| servo.motor.last - heard < SERVO_LISTENS)));
+                shown[units::SERVO_WIDTH] = (1e6 * servo.width) as f32;
+                shown[units::SERVO_DRIVEN] = servo.asks as f32;
+                shown[units::SERVO_STOP] = servo.stop as f32;
+                shown[units::SERVO_HELD] = f32::from(u8::from(servo.hand));
+                shown[units::SERVO_NOW] = servo.pace.share();
             }
         }
         shown

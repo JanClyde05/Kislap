@@ -559,3 +559,71 @@ What `docs/NEXT.md` ("One Kislap, a home page, and the Store") rests on.
 - A packaged desktop program writes what it keeps in `%APPDATA%` to a place of its own
   under `%LOCALAPPDATA%\Packages`, which goes when it is uninstalled. Not tried here: the
   package was not installed.
+
+## 9. Looked up on 9 December 2026, for what drives a motor and for servos (0.1.9)
+
+What stage M2 and M3 of `docs/NEXT.md` rest on. Every figure below is in `units.rs`
+(`Bridges::spec`, and the lines of the servos in `UNITS`), and a test holds the
+application to it.
+
+### 9.1 Five drivers, each from the datasheet of its maker
+| | L298N (ST) | L293D (ST, TI) | TB6612FNG (Toshiba) | DRV8833 (TI) | MX1508 (Mixic) |
+|---|---|---|---|---|---|
+| Transistors | bipolar | bipolar | MOSFET | MOSFET | MOSFET |
+| Towards the supply | 1.35 V at 1 A, 2.0 V at 2 A | 1.4 V at 0.6 A | 0.5 Ω for the two together | 0.2 Ω | 0.36 Ω for the two (first bridge), 0.47 Ω (second) |
+| Towards ground | 1.2 V at 1 A, 1.7 V at 2 A | 1.2 V at 0.6 A | | 0.16 Ω | |
+| Each bridge | 2 A | 0.6 A, 1.2 A for a moment | 1.2 A, 3.2 A for a moment | 1.5 A, 2 A for a moment | 1.5 A and 0.8 A |
+| Supply of the motors | to 46 V (the board: 35 V) | 4.5 to 36 V | 2.5 to 13.5 V | 2.7 to 10.8 V | 2 to 9.6 V |
+| Logic | 4.5 to 7 V | 4.5 V and more | 2.7 to 5.5 V | from the motors' supply | 1.8 to 5 V, on the board the motors' supply |
+| An input is high above | 2.3 V | 2.3 V | 0.7 of its supply | 2.0 V | 0.6 of its supply |
+| and low below | 1.5 V | 1.5 V | 0.3 of its supply | 0.7 V | 0.6 V |
+| An input left alone | drifts high | drifts high | 200 kΩ down | 150 kΩ down | 15 kΩ down |
+| Diodes for the windings | none in the chip: eight on the board | inside, 1.3 V | the MOSFETs' own | the MOSFETs' own | the MOSFETs' own |
+| Too hot | switches off | switches off | 175 °C | 160 °C | 150 °C, back at 130 °C |
+
+- The L298N's figures are "typical"; its largest are 1.7 V and 1.6 V at 1 A, 3.2 V in all,
+  and 4.9 V in all at 2 A. At the 0.16 A of a yellow gear motor Kislap's keeps 1.5 V, which
+  is what people measure with one. A 6 V motor behind it on 6 V gets 4.5 V then, and 3.5 V
+  at 1 A. That is the first thing every robot kit teaches, and nothing in the kit says so.
+- The red board has a 78M05 that makes the 5 V of the chip's logic from the motors'
+  supply, and gives it out at a pin. It needs 7 V or more for that: on four AA cells the
+  chip's logic is below what ST promises, and the board works or does not, from one to the
+  next. In Kislap it does not, and says why.
+- The MX1508 is sold as a "mini L298N". It has nothing of the L298N in it: MOSFETs, two
+  bridges that are not alike (the first for the wheels of a toy car, the second for its
+  steering), and inputs that are measured against its own supply. On a 2S battery (7.4 V) a
+  pin of 3.3 V is not promised to be high.
+- What a bridge does between two pulses decides how the speed follows them. One that
+  brakes there (TB6612FNG, with the pulses on PWM) gives a motor six tenths of its speed
+  for six tenths of the time. One that lets go there (the pulses on EN of an L298N or an
+  L293D) leaves a motor with little on its shaft most of its speed: between the pulses
+  nothing slows it but its load. Texas Instruments calls the two "slow decay" and "fast
+  decay" (the DRV8833's sheet, under "Bridge Control and Decay Modes").
+
+### 9.2 Servos
+| | SG90 | MG90S | MG996R | FS90R |
+|---|---|---|---|---|
+| Figures at | 4.8 V | 4.8 V | 6 V | 4.8 V |
+| Sixty degrees in | 0.1 s | 0.1 s | 0.14 s | (110 turns a minute) |
+| Held still | 1.8 kg·cm, about 0.65 A | 1.8 kg·cm, about 0.7 A | 11 kg·cm, 2.5 A | 1.3 kg·cm, about 0.55 A |
+| Moving, free | about 0.1 A | about 0.12 A | 0.5 A | about 0.1 A |
+| At rest | 6 to 10 mA | 6 to 10 mA | 10 mA | 5 mA |
+| Follows to within | 10 µs | 5 µs | 5 µs | stands still within 90 µs of 1500 µs |
+
+- The sheets of Tower Pro give the torque and the speed. The currents are what people
+  measure, and they differ from one servo to the next by a third: Kislap says "about".
+- Every sheet of the SG90 says "1 ms to 2 ms for 180 degrees", and no SG90 does that. They
+  turn about 180 degrees for 500 to 2400 µs. The Servo library of the Arduino sends 544 µs
+  for `write(0)` and 2400 µs for `write(180)`, which was chosen to suit them: Kislap's
+  servos stand at 0 and at 180 degrees for exactly those two, so that what a sketch writes
+  is what it gets. Their stops are five degrees further out.
+- The figures of a servo are the figures of a motor: its voltage, its speed with nothing
+  on its horn, what it takes then and what it takes held, its torque held. Put into the
+  motor of M1 as they are, the motor inside comes out with three quarters of its torque
+  reaching the horn, for all four of them. That is what gears of that kind lose, which
+  says the figures hang together.
+- How a servo decides is the old chip all of them are built round (NJM2611, KC5188,
+  AA51880): it stretches the difference between the pulse it is sent and the pulse its own
+  position makes, and drives its motor for that long, once for every pulse it is sent. So
+  the motor is driven fifty times a second, for longer the further the horn has to go, and
+  not at all inside its dead band. Without pulses nothing drives it, and it is limp.

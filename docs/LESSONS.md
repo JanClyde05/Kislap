@@ -1,20 +1,21 @@
 # Lessons: what there is, how one is made, and the way to five hundred
 
-Written on 8 December 2026, with Kislap 0.1.6. The numbers in this file are counted from the
-source by the tests: when a lesson is added, change them here in the same commit.
+Written on 8 December 2026, with Kislap 0.1.6, and counted again on 9 December 2026, with
+Kislap 0.1.9. The numbers in this file are counted from the source by the tests: when a
+lesson is added, change them here in the same commit.
 
 ## What there is
 
 | | how many | where |
 |---|---|---|
-| Lessons to watch | **151**, in 1353 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
-| Practice problems | **43**, each with a worked lesson of its own (they are among the 151) | `crates/kislap-app/src/practice.rs` |
+| Lessons to watch | **153**, in 1373 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
+| Practice problems | **43**, each with a worked lesson of its own (they are among the 153) | `crates/kislap-app/src/practice.rs` |
 | Applications | **18** real things to design, in 87 stages | `crates/kislap-app/src/apply.rs` |
 | Exercises of the radio bench | 7 | `crates/kislap-app/src/radio.rs` |
-| Circuits that run | 43 (25 for everybody, 18 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
+| Circuits that run | 47 (25 for everybody, 22 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
 
-The owner asked for five hundred lessons. There are 151. This file says honestly how far
-that is, and gives the list of the 374 that would make it 525, chapter by chapter of
+The owner asked for five hundred lessons. There are 153. This file says honestly how far
+that is, and gives the list of the 382 that would make it 535, chapter by chapter of
 the three books, so that whoever writes the next one knows which.
 
 The shelves of the Watch page:
@@ -23,7 +24,7 @@ The shelves of the Watch page:
 |---|---|
 | Start here | 6 |
 | The basics, with pictures | 8 |
-| Parts: which one, and how to use it | 28 |
+| Parts: which one, and how to use it | 30 |
 | Build a module, step by step | 5 |
 | Boards and chips: programs that run | 17 |
 | The oscilloscope and the meters | 3 |
@@ -160,17 +161,18 @@ they count twice towards what there is to learn from and once towards the lesson
 | The ESP32 family (11 circuits of the club) | nothing yet | 12: what an ESP32 is; a first sketch; its two buttons; a page it serves; a live page: WebSockets; boards on one Wi-Fi; board to board: ESP-NOW; the hour from the network; a display on two pins; two boards and a broker: MQTT; a motion sensor; a sine from pulses |  | spoken lessons for the club's circuits |
 | The parts of 0.1.5 (regulators, timers, relays, comparators, bridges, transformers, fuses, JFETs, thyristors) | nothing yet | 12: the three-legged regulator; the 555; the relay and its diode; the comparator; the bridge rectifier; the transformer; the fuse; the JFET; the thyristor and the TRIAC; a supply from the wall, part by part; a lamp dimmer, part by part; a comparator that decides, part by part |  | spoken lessons for the club's circuits |
 | More modules to build | night-light, thermometer, ir-module, tone | 10: a touch switch; a water-level alarm; a battery tester; a continuity tester; a clap switch; a simple intercom; a fan that follows the heat; a line-following sensor; a servo tester; a tone decoder |  |  |
+| What moves (motors, drivers and servos of 0.1.8 and 0.1.9; steppers and brushless motors to come) | h-bridge, servo | 8: a motor and the figures it is sold with; a motor on pulses, and the diode beside it; a robot's two motors, part by part; a knob and a servo, part by part; the stepper motor; the brushless motor and its controller; a supply for motors, and why a board resets; relay and MOSFET modules |  | spoken lessons for the club's circuits; the stepper and the brushless motor themselves |
 
-34 lessons to write.
+42 lessons to write.
 
 ### The sum
 
 | | lessons |
 |---|---|
-| There are now | 151 |
-| To write, at the board and in the application | 238 |
+| There are now | 153 |
+| To write, at the board and in the application | 246 |
 | To write, as worked problems | 136 |
-| **Then** | **525** |
+| **Then** | **535** |
 
 ## What the program needs first
 

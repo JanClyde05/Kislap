@@ -39,6 +39,9 @@ pub const SKETCHES: &[Sketch] = &[
     sketch!("nightlight", "Night light", "A light sensor on A0 fades the light on pin 9 up as it gets dark."),
     sketch!("obstacle", "Obstacle counter", "Counts what passes an infrared sensor on pin 2, on the display."),
     sketch!("isp", "ArduinoISP", "Makes the board a programmer: with it, the board writes sketches into other chips over pins 10 to 13."),
+    sketch!("motors", "Two motors", "Two motors on an L298N go forwards, turn on the spot and go backwards: ENA, IN1 and IN2 on pins 9, 8 and 7, ENB, IN3 and IN4 on pins 3, 5 and 4."),
+    sketch!("servo-knob", "Knob and servo", "The voltage on A0 sets the angle of a servo on pin 9."),
+    sketch!("servo-sweep", "Sweep", "A servo on pin 9 goes from 0 to 180 degrees and back, a degree at a time."),
 ];
 
 /// Sketches for an ATtiny85, compiled for its own clock at 8 MHz.
@@ -150,6 +153,13 @@ pub const ESP_SKETCHES: &[EspSketch] = &[
         says: "The board serves a page (port 80) and keeps a WebSocket open to it (port 81): the slider of the page dims the LED on GPIO 7, and the knob on GPIO 3 and the BOOT button move the page, as they happen. Press \"Open its page\" under its radio, below. The library is WebSockets by Markus Sattler, which comes with Kislap.",
         files: &[esp_file!("esp-socket", "esp-socket.ino")],
         images: &[esp_image!("esp-socket", Esp32S3, "esp32s3"), esp_image!("esp-socket", Esp32C3, "esp32c3"), esp_image!("esp-socket", Esp32, "esp32")],
+    },
+    EspSketch {
+        name: "esp-servo",
+        title: "A page that turns a servo",
+        says: "The board serves a page with a slider, and sends a servo on GPIO 4 to the angle the slider is at: fifty pulses a second, made by the chip itself with ledcAttach and ledcWrite, with no library. Press \"Open its page\" under its radio, below.",
+        files: &[esp_file!("esp-servo", "esp-servo.ino")],
+        images: &[esp_image!("esp-servo", Esp32S3, "esp32s3"), esp_image!("esp-servo", Esp32C3, "esp32c3"), esp_image!("esp-servo", Esp32, "esp32")],
     },
     EspSketch {
         name: "esp-mirror",

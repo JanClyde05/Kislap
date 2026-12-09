@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **406 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **419 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -16,7 +16,7 @@ whether any slipped out (`python tools\tests_ledger.py --check target-next\check
 | units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
-| presses | everything there is to press, pressed, in every place: some 11 000 presses in 148 places | a quarter of an hour |
+| presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
 | browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in; no long dash | a few minutes |
 | every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
@@ -57,6 +57,8 @@ enough for all of them at once.
 - Every step of every lesson has a recording of exactly its words.
 - What the README and `docs/LESSONS.md` say there is of lessons, problems and things to
   design is counted against what there is.
+- What a lesson says a driver keeps and a servo takes is read off its sheet and measured
+  on the part (`units.rs`).
 
 ## What no test checks
 
@@ -88,6 +90,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **The installer and the Store package.** They are built by scripts and looked at by hand.
 - **Windows other than the one it is built on.** Every size and three scales of screen are
   drawn; another version of Windows or another graphics driver is not.
+- **Whether a circuit keeps up with the clock.** What each circuit that comes with Kislap
+  asks of the solver is counted and held to what it was (`examples.rs`), because a count
+  is the same on every computer. How long that takes on a given computer is not tested:
+  a test by the clock on the wall fails when the computer is busy. Three of them do not
+  keep up on the computer Kislap is made on (`docs/LEARNED.md`, 50).
 
 ## Never run by the check
 
@@ -97,7 +104,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-241 tests.
+252 tests.
 
 **about**
 
@@ -185,6 +192,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a motion sensor is asked with nothing but wire and a light says when it is tilted · _units_
 - a page and a board speak over a websocket as things happen · _units_
 - a page in the browser switches the led of the board · _units_
+- a page turns a servo · _units_
 - a pin that is pulsed draws a sine wave behind a resistor and a capacitor · _units_
 - a program named by hand draws on the display · _never run: see above_
 - a program on this computer switches the lamp through the broker · _units_
@@ -207,6 +215,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - every example is on one shelf of the menu · _units_
 - every example is wired completely and simulates · _units_
+- no example asks more of the solver than it did · _units_
 - the blinker blinks · _units_
 - the blinker keeps blinking · _units_
 - the inverting amplifier inverts and amplifies · _units_
@@ -448,12 +457,19 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a comparator says which is higher and an open collector needs its resistor · _units_
 - a darlington switches an ampere from a pin · _units_
 - a dimmer says the same of itself at every look · _units_
+- a driver keeps what its datasheet says · _units_
+- a driver says what it lacks · _units_
+- a driver that is too hot lets go · _units_
+- a driver turns a motor both ways brakes it and lets it go · _units_
 - a fuse is a little resistance until it goes · _units_
 - a jfet follows shockley · _units_
 - a lamp rushes when cold and settles when hot · _units_
 - a motor on pulses does not ring after each of them · _units_
 - a motor runs at the figures it is sold with · _units_
 - a relay pulls in changes over and lets go · _units_
+- a servo against its stop takes all it can · _units_
+- a servo goes where its pulses say · _units_
+- a servo without stops turns as fast as its pulses are far from the middle · _units_
 - a thyristor stays on after its gate has gone if enough flows · _units_
 - a transformer a bridge and a capacitor make a supply · _units_
 - a transformer gives its voltage at its full load and more without · _units_
@@ -461,7 +477,9 @@ Said plainly, so that nobody takes a green check for more than it is.
 - an optocoupler carries a signal between two circuits that do not touch · _units_
 - every regulator holds its voltage and falls out without headroom · _units_
 - every unit is something the solver takes · _units_
+- pulses on a driver set the speed · _units_
 - the catalogue is whole · _units_
+- the lessons say of a driver and a servo what they do · _units_
 
 **variety**
 
@@ -666,7 +684,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-sim: the circuit simulator
 
-51 tests.
+53 tests.
 
 **device**
 
@@ -703,7 +721,9 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a regulator is switched by its enable leg · _units_
 - a regulator without headroom drops out and one overloaded limits · _units_
 - a shorted battery delivers its short circuit current · _units_
+- a small capacitor behind a switch does not send the solver down to nanoseconds · _units_
 - a small regulator that is short of headroom settles too · _units_
+- a source that hangs is left out of the equations · _units_
 - a step is cut to end where it is told to stop · _units_
 - a transformer with its core passes no steady current across · _units_
 - amplifier output stops short of the rail · _units_

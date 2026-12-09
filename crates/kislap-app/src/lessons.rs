@@ -545,6 +545,48 @@ const T_FET: Table = Table {
         &["V_GS(th)", "where it only begins to open", "1 to 2 V"],
     ],
 };
+const K_BRIDGE: &[Kind] = &[
+    Kind { glyph: Glyph::Text("1"), name: "One way", says: "the upper switch on the\nleft and the lower one\non the right" },
+    Kind { glyph: Glyph::Text("2"), name: "The other way", says: "the other two: the\ncurrent goes back\nthrough the motor" },
+    Kind { glyph: Glyph::Text("3"), name: "Brake", says: "both lower ones: the\ntwo ends of the motor\nare joined" },
+    Kind { glyph: Glyph::Text("4"), name: "Let go", says: "all four open:\nit runs out" },
+];
+const T_DRIVERS: Table = Table {
+    title: "Two bridges in a chip, and what each keeps for itself",
+    heads: &["driver", "each motor", "keeps"],
+    rows: &[
+        &["L298N", "2 A", "2.6 V at 1 A"],
+        &["L293D", "0.6 A", "2.6 V at 0.6 A"],
+        &["TB6612FNG", "1.2 A", "0.5 V at 1 A"],
+        &["DRV8833", "1.5 A", "0.36 V at 1 A"],
+    ],
+};
+pub(crate) const W_BRIDGE: &[&str] = &[
+    "V_battery = 7.4 V",
+    "V_driver = 1.5 V",
+    "V_motor = 7.4 V − 1.5 V = 5.9 V",
+];
+const K_SERVO: &[Kind] = &[
+    Kind { glyph: Glyph::Text("M"), name: "A motor", says: "small and fast, with\ngears that make it\nslow and strong" },
+    Kind { glyph: Glyph::Text("°"), name: "A sense of place", says: "a knob on the same\nshaft tells where\nthe horn is" },
+    Kind { glyph: Glyph::Text("IC"), name: "A driver", says: "a chip that turns the\nmotor until the\ntwo agree" },
+];
+const K_SERVO_WIRES: &[Kind] = &[
+    Kind { glyph: Glyph::Text("S"), name: "Orange", says: "the signal: to a pin\nof the board" },
+    Kind { glyph: Glyph::Text("−"), name: "Brown", says: "ground: to its supply\nand to the board" },
+    Kind { glyph: Glyph::Text("+"), name: "Red", says: "its supply: 5 or 6 V,\nand not from the board" },
+];
+const F_SERVO: Formula = Formula {
+    name: "The pulse for an angle",
+    pieces: &["t", " = ", "544 µs", " + ", "{angle|180°}", " × ", "1856 µs"],
+    points: &[(2, "the pulse for 0°: the shortest"), (6, "from 0° to 180°: 2400 µs − 544 µs")],
+    with: &["t = 544 µs + {90°|180°} × 1856 µs = 1472 µs"],
+};
+pub(crate) const W_SERVO_HELD: &[&str] = &[
+    "I_turning = 100 mA",
+    "I_held = 650 mA",
+    "P_held = 4.8 V × 0.65 A = 3.1 W",
+];
 const K_FET_DRIVE: &[Kind] = &[
     Kind { glyph: Glyph::Text("N"), name: "N-channel", says: "between the load and\nground: the usual choice" },
     Kind { glyph: Glyph::Text("5 V"), name: "Logic level", says: "fully on at the voltage\nyour pin gives" },
@@ -1812,6 +1854,46 @@ pub const TOURS: &[Tour] = &[
             draw(Figure::Formula(&F_FET_HEAT), 1, "How hot does it get? Current squared, times the on resistance. Take 5 A."),
             draw(Figure::Formula(&F_FET_HEAT), 2, "0.55 W. Warm, and no heat sink is needed. A transistor doing the same job would waste five times as much."),
             step("Practice has it, as A MOSFET as a switch.", "", "top"),
+        ],
+    },
+    Tour {
+        id: "h-bridge",
+        title: "A motor that turns both ways: the H-bridge",
+        gist: "Four switches, what a driver chip keeps for itself, and speed by pulses.",
+        course: Course::Parts,
+        cover: (Figure::Table(&T_DRIVERS), 3),
+        start: Start::Example("knob"),
+        steps: &[
+            draw(Figure::Kinds(K_BRIDGE), 0, "A motor turns the other way when its two wires change places. Four switches do that with no hand: one from each end of the motor up to the supply, and one from each end down to ground."),
+            draw(Figure::Kinds(K_BRIDGE), 0, "Close the upper one on the left and the lower one on the right, and the current goes through the motor one way."),
+            draw(Figure::Kinds(K_BRIDGE), 1, "Close the other two instead, and it goes back through the motor. Drawn on paper, the four switches and the motor make the letter H. That is why this is called an H-bridge."),
+            draw(Figure::Kinds(K_BRIDGE), 2, "Close both lower switches, and the two ends of the motor are joined. A motor that turns is a generator, and joined so, it brakes itself."),
+            draw(Figure::Kinds(K_BRIDGE), 3, "Open all four, and the motor runs out by itself. The two on one side are never closed together: that would join the supply to ground."),
+            draw(Figure::Table(&T_DRIVERS), 1, "A driver is two such bridges in one chip, with inputs that a pin of a board can work. The two oldest are built from ordinary transistors, and those keep 2 V and more for themselves."),
+            draw(Figure::Table(&T_DRIVERS), 3, "The newer ones are built from MOSFETs. All that is in the way of the current is half an ohm, or less. The motor gets nearly all of the battery, and the chip stays cool."),
+            draw(Figure::Working(W_BRIDGE), 3, "So the sum for a driver is a subtraction. With a small motor, the red board of every robot kit keeps 1.5 V. Of a battery of 7.4 V the motor gets 5.9 V. A motor made for 6 V wants that battery, and not one of 6 V."),
+            draw(Figure::Pwm, 3, "For the speed, a board switches the bridge on and off, some hundreds of times a second. The longer it is on each time, the faster the motor turns. In a sketch that is analogWrite."),
+            step("This circuit does that to a light: turned up, the knob makes the pulses of the yellow trace wider. A board that drives two motors so is under Examples, with the circuits of the Arcade Club.", "set RV1=0.85", "scope"),
+        ],
+    },
+    Tour {
+        id: "servo",
+        title: "A servo: an angle in the width of a pulse",
+        gist: "Three wires, fifty pulses a second, and why it wants a supply of its own.",
+        course: Course::Parts,
+        cover: (Figure::Formula(&F_SERVO), 3),
+        start: Start::Example("knob"),
+        steps: &[
+            draw(Figure::Kinds(K_SERVO), 2, "A servo is three things in one small case. A motor with gears. A knob on the same shaft, which tells where the horn is. And a chip that drives the motor until the horn is where it was told to be."),
+            draw(Figure::Kinds(K_SERVO_WIRES), 2, "It has three wires. Orange is the signal: that one goes to a pin of the board. Brown is ground. And red is its supply, 5 or 6 V."),
+            draw(Figure::Formula(&F_SERVO), 0, "On the signal wire it is told one thing only: an angle. Fifty times a second the pin goes high for a moment, and how long that moment is, is the angle."),
+            draw(Figure::Formula(&F_SERVO), 1, "The shortest pulse, 544 µs, is one end: 0 degrees."),
+            draw(Figure::Formula(&F_SERVO), 2, "And 1856 µs more is the other end, 180 degrees. That is about 10 µs for every degree."),
+            draw(Figure::Formula(&F_SERVO), 3, "For the middle, 90 degrees, that makes 1472 µs. A sketch never works this out. It says write 90, and the Servo library makes the pulses."),
+            draw(Figure::Working(W_SERVO_HELD), 1, "While it turns freely, a small servo takes about 100 mA."),
+            draw(Figure::Working(W_SERVO_HELD), 3, "Held, by a load or against its own stop, it takes 650 mA, and turns 3.1 W into heat. It hums, and in time it burns. Never ask a servo for an angle it cannot reach."),
+            draw(Figure::Kinds(K_SERVO_WIRES), 2, "That current is also why a servo has a supply of its own. Taken from the 5 V pin of a board, it pulls the board down with it at every move. Give it its own cells, and join the two grounds."),
+            step("Here a knob sets how bright a light is. The same knob turning a servo is under Examples, with the circuits of the Arcade Club: A knob and a servo.", "set RV1=0.85", "part:RV1"),
         ],
     },
     Tour {

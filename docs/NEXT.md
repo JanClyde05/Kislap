@@ -7,16 +7,17 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 9 December 2026** Kislap is 0.1.8: one program for everybody, which opens on a home
+**On 9 December 2026** Kislap is 0.1.9: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>) and packed for the Microsoft Store
-(`docs/STORE.md`). The four sections after this one say what was asked and what was done:
-first 0.1.8 (motors, the cursors of the oscilloscope, the frequency response: the first
-pass through the long list, which he asked to have finished before anything is sent in),
-then 0.1.7 (the name of a member, a home page that is alive, copy and paste, and what of
-this list a first release needs), then 0.1.6 (a whole test, more lessons, and what was
-learnt), then 0.1.5. The program he
-runs (`target/release/kislap.exe`), the installer and the website are still 0.1.0.
+(`docs/STORE.md`). The five sections after this one say what was asked and what was done:
+first 0.1.9 (what drives a motor both ways, and servos: the second pass through the long
+list), then 0.1.8 (motors, the cursors of the oscilloscope, the frequency response: the
+first pass, which he asked to have finished before anything is sent in), then 0.1.7 (the
+name of a member, a home page that is alive, copy and paste, and what of this list a first
+release needs), then 0.1.6 (a whole test, more lessons, and what was learnt), then 0.1.5.
+The program he runs (`target/release/kislap.exe`), the installer and the website are
+still 0.1.0; the one to try is `dist/try/kislap.exe`.
 `CONTEXT.md` is the working notes: it is kept beside the project and is not on GitHub.
 
 Everything on the list of 6 December is done (2026-12-07). The program in `target/release/kislap.exe`, the
@@ -34,6 +35,148 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.9: what drives a motor, and servos (the eighth message, of 9 December 2026)
+
+What he asked, in his words: "finish the unfinished, finish the Next. also can you make a
+more detailed info on what I should do here on the For you part." The second was answered
+where he asked it, and is kept under "What only he can do" below. The first is the long
+list again. One pass does not finish it and the next will not either: what is still open
+is said plainly at the end of this section, as before. This pass took M2 and M3, because
+a motor without what drives it is half a thing, and a servo is the first motor most
+students hold.
+
+### Done, each tried by a test
+
+- [x] **M2, its bridges: five drivers** (`units.rs`, `unitlive.rs`, `unitsym.rs`,
+      `unitpanel.rs`, `view3d/units.rs`; the figures are in `docs/RESEARCH.md`, 9.1). The
+      L298N on its red board, the L293D, the TB6612FNG, the DRV8833 and the MX1508. Each
+      has the figures of its maker's datasheet: what its transistors keep for themselves
+      (2.6 V at 1 A for the L298N; half an ohm or less for the three built of MOSFETs),
+      what a bridge stands, the voltages it runs on, where an input is high and low and
+      what one left alone does, what it takes when it drives nothing, how hot it may get.
+      To the solver a driver is eight switches with their diodes. So a motor behind it is
+      driven, braked (both its ends on one rail) and let go (its current goes back into
+      the supply through the diodes) as in the real thing, and pulses on an input set the
+      speed, with nothing stepped by hand. Beside the solver: the table of each chip (an
+      enable and two inputs; a pin for pulses, two inputs and STBY; two inputs to a
+      bridge), an input between low and high keeps what it understood, and a chip that is
+      too hot switches itself off and comes back when it has cooled. The red board has the
+      regulator that makes its 5 V, which needs 7 V, and the jumpers that hold ENA and ENB
+      high. The panel says what each bridge does and why, what is missing when nothing
+      turns (no supply, asleep, its logic too low, a pin of 3.3 V that an MX1508 on 7.4 V
+      does not take for high), and what the chip does between two pulses: the L298N and
+      the L293D let go, the others brake. Tried: what each keeps against its datasheet, at
+      the current the datasheet gives; both ways, braked and let go, with a TT motor on
+      each; what each says it lacks; pulses against speed for both kinds; too hot.
+- [x] **M3: servos** (the same files; `docs/RESEARCH.md`, 9.2). The SG90, the MG90S, the
+      MG996R, and the FS90R that turns without end. Each is given by what it is sold
+      with: its voltage, the time it takes for sixty degrees, what it takes moving, held
+      and at rest, its torque held, how closely it follows a pulse. Inside is the motor
+      of M1 with its gears behind four switches, and beside the solver what the chip of
+      every servo does: it measures the width of each pulse, compares it with where the
+      horn is, and drives the motor for a time that grows with the difference, once for
+      every pulse. So it moves at the speed it is sold with, takes what it takes held
+      still at the start of a move and against a stop, stands still inside its dead band,
+      and is limp without pulses. 544 µs is 0° and 2400 µs is 180°, as the Servo library
+      of the Arduino sends them; its stops are five degrees further out. A load on its
+      horn and a hand that holds it are set in its panel. Its symbol has a dial and a
+      horn that turns; in 3D the blue case of nine grams and the black one of the
+      standard size, each with its horn. Tried: where it stands for a pulse, to within
+      what it follows; sixty degrees in the time it is sold with; its three currents;
+      both stops; limp; a hand on it; a pin of 3.3 V; the FS90R's speed against the
+      width of its pulses.
+- [x] **Sketches for them, with the libraries unchanged** (`assets/firmware/motors`,
+      `servo-knob` and `servo-sweep`; `assets/esp/sketches/esp-servo`). On the Arduino the
+      Servo library that comes with its IDE runs as it is, on timer 1, and `analogWrite`
+      gives the pulses of a bridge. The sketch for the ESP32 makes its pulses with LEDC at
+      50 Hz and 14 bits, which is what `ESP32Servo` does underneath, and serves a page with
+      a slider.
+- [x] **Four circuits to open, on a shelf of their own: "Things that move"**
+      (`examples.rs`). A motor turned both ways by hand, with two switches and an L298N;
+      two motors and a board, which go forwards, turn and go back; a knob and a servo;
+      and, with the ESP32 family, a page with a slider that turns a servo. The motor on
+      pulses of 0.1.8 stands on the same shelf. There are 47 circuits now, on ten shelves.
+- [x] **L1, its first two lessons** (`lessons.rs`, on the shelf of parts, spoken): "A motor
+      that turns both ways: the H-bridge" and "A servo: an angle in the width of a pulse".
+      Both can be watched by everybody: they begin on a circuit of 0.1.0 and say where the
+      club has the real thing. A test reads the figures off their sheets and measures a
+      driver and a servo against them. 153 lessons.
+- [x] **A sixteenth kind of supply** (`variety.rs`): two lithium cells in a holder, 7.4 V,
+      which is what a robot kit comes with. A 9 V block sags to 8.4 V and gets hot with two
+      motors on it, in Kislap as on a table.
+- [x] **Faults found on the way** (`docs/LEARNED.md`, 37 to 50): at the moment two diodes
+      of a bridge let go together the solver had no answer, and tried for ever (each
+      output has its hundred picofarads now, and every test of a circuit gives up after
+      two minutes and says where it stood); the rush of every start made a motor "96 °C"
+      a second later; a reading of nothing was "-20.7 pV" in the box under the pointer; a
+      value too long for its column pushed a whole panel out of sight; the width of a
+      pulse was read off the wrong end of a step, so that a servo stood at 89.6°; the
+      panel of the L298N said that half the pulses are half the speed, which they are not
+      for a bridge that lets go between them; a name was written across the leg of its
+      own part; a test of steadiness failed when the computer was busy; the lesson about
+      the H-bridge said 1.6 V where the circuit shows 1.5 V; the last step of both
+      lessons lit the bar while it spoke of a motor; and the circuit of two motors ran at
+      a twentieth of the speed of a watch while its pulses ran (the next line).
+- [x] **Circuits with a board cost the solver half of what they did** (`kislap-sim`,
+      `sim.rs`; `docs/LEARNED.md`, 48 and 49). A board is a source in the solver for each
+      of its pins, and most pins of a board are joined to nothing: a source that hangs so
+      is no longer solved for with the rest, and what a sketch does to an open pin no
+      longer sends the solver back to short steps. And the step after the first step that
+      follows a sudden change is not judged by an estimate that sets out from the jump.
+      The answers are the same to the last figure. Measured in the application: the
+      circuit of two motors went from a twentieth of the speed of a watch to an eighth
+      while its pulses run, and from six tenths to the speed of a watch otherwise.
+
+### What these lines still leave open, said plainly
+
+- **M2**: the ULN2003, a MOSFET module and a relay module are not in. The ULN2003 comes
+  with the stepper (M4). The DRV8833 does not limit its current, and the red board has
+  no resistors to sense it with. The heat of a driver is one figure for the chip, not one
+  for each bridge.
+- **M3**: `ESP32Servo` itself and the PCA9685 are not in. What is set on a horn resists
+  as friction does; a weight on an arm, which pulls one way, waits for the workshop (W).
+  A servo here does not jitter and does not overshoot.
+- **M6**: that a servo or a motor on the 5 V pin of a board pulls the board down is said
+  in words, in its panel and in the lesson, and is not simulated: a board in Kislap is
+  fed by nothing that can sag. It is the first thing of the next pass.
+- **L1**: two lessons of the eight that `docs/LESSONS.md` has under "What moves", and
+  none yet for the ESP32, the regulators, the 555 or the relay. Somebody who is not a
+  member can watch the two and cannot open the circuits they end on.
+- **How fast it runs**: "Two motors and a board" runs at an eighth of the speed of a
+  watch while its pulses run (on the computer Kislap is made on), and says so in its
+  words. Two more do not keep up there: the tone from two transistors, at a fifth since
+  0.1.0, and the motor on pulses of 0.1.8, at eight tenths. The other forty-four do. A
+  test counts what each asks of the solver and holds it to that
+  (`no_example_asks_more_of_the_solver_than_it_did`); none times it, because a test by
+  the clock fails on a busy computer. Two things would mend it, and neither is small: a
+  solver that keeps the pattern of its matrix from one sum to the next and does not work
+  through the nothing in it (S1), and the chip of a board run from one of its events to
+  the next, not sixteen cycles at a time: it takes half a second for every second of the
+  circuit by itself (C3, new).
+
+### What only he can do, as it was said to him on 9 December
+
+1. Leave the club's own script alone ("Untitled project", with `syncForm` in it). It
+   was put back and is the club's.
+2. In the project "Kislap club list": Deploy, Manage deployments, the pencil, Version:
+   New version, Deploy. Then open the address that ends in `Qy08Wzi_kQ/exec` with
+   `?id=` and his own address after it: the answer has to hold `"name"`.
+3. A row for whoever tries Kislap at the Store, in the tab "Form Responses 1": the address
+   `store.tester@kislap.example`, first name `Store`, last name `Tester`.
+4. `CONTEXT.md`: keep it beside the project, as it is, or say that it may be published.
+5. If he likes, try the package before it is sent in (`docs/STORE.md`, "What is not
+   checked here": Developer Mode).
+6. Send it in: `docs/STORE.md`, section by section.
+
+### The next pass, in the order it will be taken
+
+M6 (the supply of a board: what its regulator gives, a motor on the battery of the chip,
+the brown-out), S1 and C3 (a solver and a chip that keep up with a bridge on pulses), M4
+(steppers, with the ULN2003 of M2), the relay and MOSFET modules of M2, L1 (the lessons
+for the club's parts and for the ESP32), U2 (net labels), G8 (the voice made smaller: it
+is 140 MB of the 169), M5 (brushless motors and what controls them), then A1 to A3 (the
+four-wire bus, nRF24L01+, LoRa).
 
 ## Version 0.1.8: things that move, and two instruments (the seventh message of 8 December 2026, finished on the 9th)
 
@@ -653,13 +796,16 @@ something that works and is tried by a test.
       TT gear motor, the N20 by its ratios. The shaft turns in 3D at the speed that was
       reckoned. Tried against the two figures every such motor is sold with: speed with no
       load, current when stalled.
-- [ ] M2. What drives them, each a unit from its datasheet: L298N and L293D (what their
-      transistors drop), TB6612FNG, DRV8833 and MX1508 (MOSFETs: what little they drop),
-      ULN2003, a MOSFET module, a relay module. With the libraries students use, unchanged.
-- [ ] M3. Servos: SG90, MG90S, MG996R, and the one that turns without end. The pulse of 500
-      to 2400 µs sets the angle; the horn moves at the speed of its datasheet and draws its
-      stall current when held. `Servo` (AVR) and `ESP32Servo` unchanged; PCA9685 on the
-      two-wire bus.
+- [x] M2, its bridges (0.1.9; the section at the head has what was done and how). What
+      drives them, each a unit from its datasheet: L298N and L293D (what their transistors
+      drop), TB6612FNG, DRV8833 and MX1508 (MOSFETs: what little they drop). With
+      `analogWrite`, unchanged.
+- [ ] M2, the rest: the ULN2003 (with M4), a MOSFET module, a relay module.
+- [x] M3 (0.1.9). Servos: SG90, MG90S, MG996R, and the one that turns without end. The
+      pulse of 544 to 2400 µs sets the angle; the horn moves at the speed of its datasheet
+      and draws its stall current when held. `Servo` (AVR) unchanged.
+- [ ] M3, the rest: `ESP32Servo` unchanged (the sketch that comes with Kislap makes its
+      pulses with LEDC itself), and the PCA9685 on the two-wire bus.
 - [ ] M4. Steppers: 28BYJ-48 with its ULN2003 board (4096 half steps to a turn), NEMA 17
       with A4988 and DRV8825 (STEP and DIR, microsteps, the current limit, steps lost when
       asked for too much). `Stepper` and `AccelStepper` unchanged. His `stepperKeyLCD.c`
@@ -976,9 +1122,14 @@ dependency.
 - [ ] C1 Uno, Pro Mini (the same ATmega328P on other boards), then the Mega 2560.
 - [ ] C2 PICs with a clock of their own: 16F628A, 12F675, 16F887; then RC mode from the
       datasheet's table (`docs/RESEARCH.md`, 4.9).
+- [ ] C3 the chip of a board run from one of its events to the next (its timers, its
+      converter, its buses), not sixteen cycles at a time: it costs half a second of the
+      computer for each second of the circuit (0.1.9 measured it).
 
 ### S. The simulator
-- [ ] S1 a sparse solver beside the dense one, chosen by the size of the circuit.
+- [ ] S1 a sparse solver beside the dense one, chosen by the size of the circuit. (0.1.9
+      took out of the sums what the open pins of a board put in; what is left for a bridge
+      on pulses is said in the section of 0.1.9.)
 - [x] S2 frequency response (a Bode plot; 0.1.8: `response.rs`) · [ ] S3 a spectrum on the scope (FFT).
 - [ ] S4 a sweep of a value, and Monte Carlo over the tolerances that are already there.
 - [ ] S5 a second opinion in the tests (ngspice) · [ ] S6 a coil that saturates, a battery

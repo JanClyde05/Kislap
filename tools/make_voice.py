@@ -114,6 +114,7 @@ SPOKEN = [
     # "A M" it says the word "a". Written so, it says the two letters every time.
     (r"\bAM\b", "eigh em"),
     (r"\bAC\b", "eigh see"),
+    (r"\bMOSFETs\b", "moss fets"),
     (r"\bMOSFET\b", "moss fet"),
     (r"\bDC\b", "D C"),
     (r"\bdBm\b", "d B m"),

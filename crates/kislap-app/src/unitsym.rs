@@ -412,6 +412,139 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
                 }
             }
         }
+        Model::Driver { chip } => {
+            use crate::units::{Bridges, DRIVER_AWAKE, DRIVER_BRAKES, DRIVER_BRAKES_HIGH, DRIVER_DOES, DRIVER_HOT, DRIVER_ONE_WAY, DRIVER_OTHER_WAY, DRIVER_ROUND, DRIVER_SHARE};
+            // A board with the name of each pin inside it. Beside the two ends of each
+            // motor, an arrow from the end that is on the supply to the one on ground.
+            let [x0, y0, x1, y1] = def.body();
+            let board = match chip {
+                _ if style.ghost => theme::with_alpha(theme::PANEL, 0.5),
+                Bridges::L298N | Bridges::Mx1508 => Color32::from_rgb(112, 24, 28),
+                Bridges::L293D => Color32::from_rgb(26, 27, 32),
+                Bridges::Tb6612 => Color32::from_rgb(16, 44, 92),
+                Bridges::Drv8833 => Color32::from_rgb(62, 30, 96),
+            };
+            sym.panel(x0, y0, x1, y1, 0.25, board, sym.stroke);
+            for pin in def.pins() {
+                let (x, y) = (pin.x as f32, pin.y as f32);
+                let (edge, inward) = if x < x0 {
+                    ((x0, y), (1.0, 0.0))
+                } else if x > x1 {
+                    ((x1, y), (-1.0, 0.0))
+                } else if y < y0 {
+                    ((x, y0), (0.0, 1.0))
+                } else {
+                    ((x, y1), (0.0, -1.0))
+                };
+                sym.line(&[(x, y), edge]);
+                if lettered {
+                    let reach = if inward.0 != 0.0 { 0.86 } else { 0.5 };
+                    sym.label(edge.0 + reach * inward.0, edge.1 + reach * inward.1, Align2::CENTER_CENTER, pin.name, theme::medium(0.42 * zoom), ink);
+                }
+            }
+            let (awake, hot) = (shown[DRIVER_AWAKE] > 0.5, shown[DRIVER_HOT] > 0.5);
+            for bridge in 0..2 {
+                let middle = if bridge == 0 { -2.0 } else { 2.0 };
+                let (top, bottom) = (middle - 0.62, middle + 0.62);
+                let does = shown[DRIVER_DOES[bridge]];
+                let (share, round) = (shown[DRIVER_SHARE[bridge]], shown[DRIVER_ROUND[bridge]]);
+                // Driven in pulses it is as bright as it drives of the time, and points
+                // the way it drives; otherwise it shows what it does in this moment.
+                let (way, lit) = if round > 0.0 {
+                    (share.signum(), share.abs().clamp(0.25, 1.0))
+                } else if does == DRIVER_ONE_WAY {
+                    (1.0, 1.0)
+                } else if does == DRIVER_OTHER_WAY {
+                    (-1.0, 1.0)
+                } else {
+                    (0.0, 0.0)
+                };
+                let x = 2.15;
+                if way != 0.0 {
+                    let hue = theme::with_alpha(theme::GOLD, lit);
+                    let (from, to) = if way > 0.0 { (top, bottom) } else { (bottom, top) };
+                    sym.line_with(&[(x, from), (x, to)], Stroke::new(width * 1.3, hue));
+                    sym.arrow_head_in((x, to), (0.0, to - from), 0.36, hue);
+                } else if does == DRIVER_BRAKES || does == DRIVER_BRAKES_HIGH {
+                    // Braked: the two ends of the motor joined, a bar across each end of the line.
+                    let hue = theme::with_alpha(theme::TEXT, 0.8);
+                    sym.line_with(&[(x, top), (x, bottom)], Stroke::new(width * 1.3, hue));
+                    for y in [top, bottom] {
+                        sym.line_with(&[(x - 0.26, y), (x + 0.26, y)], Stroke::new(width * 1.3, hue));
+                    }
+                } else {
+                    sym.line_with(&[(x, top), (x, bottom)], thin);
+                }
+            }
+            // The small light of the board: on while its logic is awake.
+            let lamp = sym.p(0.0, 2.9);
+            if awake && !hot {
+                theme::glow(sym.painter, lamp, 0.4 * zoom, theme::GREEN, 0.4);
+            }
+            sym.painter.circle_filled(lamp, 0.14 * zoom, if awake && !hot { theme::GREEN } else { Color32::from_rgb(20, 60, 46) });
+            if lettered {
+                let chip_name = def.number.split(' ').next().unwrap_or(def.number);
+                sym.label(-0.3, 0.0, Align2::CENTER_CENTER, chip_name, theme::mono(0.44 * zoom), if hot { theme::ORANGE } else { theme::with_alpha(theme::TEXT, 0.6) });
+            }
+        }
+        Model::Servo { endless, .. } => {
+            use crate::units::{SERVO_ANGLE, SERVO_ASKED, SERVO_DRIVEN, SERVO_PULSES, SERVO_STOP};
+            // Its case from above, with its three wires on the left, and on it the horn:
+            // an arm that stands where the servo stands. At 90 degrees it points up.
+            let [x0, y0, x1, y1] = def.body();
+            let case = if style.ghost { theme::with_alpha(theme::PANEL, 0.5) } else { Color32::from_rgb(22, 58, 122) };
+            sym.panel(x0, y0, x1, y1, 0.2, case, sym.stroke);
+            for (pin, mark) in def.pins().iter().zip(["S", "+", "-"]) {
+                let (x, y) = (pin.x as f32, pin.y as f32);
+                sym.line(&[(x, y), (x0, y)]);
+                if lettered {
+                    sym.label(x0 + 0.42, y, Align2::CENTER_CENTER, mark, theme::medium(0.5 * zoom), ink);
+                }
+            }
+            let hub = (0.75, 0.0);
+            let reach = 1.15;
+            // Where a pulse can send it: half a turn, from the right round over the top
+            // to the left. One that turns without end has the whole round.
+            let dial = Stroke::new(width * 0.6, theme::with_alpha(color, 0.3));
+            if endless {
+                sym.painter.circle_stroke(sym.p(hub.0, hub.1), reach * zoom, dial);
+            } else {
+                let arc: Vec<(f32, f32)> = (0..=24)
+                    .map(|step| {
+                        let angle = std::f32::consts::PI * step as f32 / 24.0;
+                        (hub.0 + reach * angle.cos(), hub.1 - reach * angle.sin())
+                    })
+                    .collect();
+                sym.line_with(&arc, dial);
+            }
+            let end = |degrees: f32, length: f32| {
+                let angle = degrees.to_radians();
+                (hub.0 + length * angle.cos(), hub.1 - length * angle.sin())
+            };
+            let live_now = live.is_some() && !burnt && !style.ghost;
+            let stands = if live_now { shown[SERVO_ANGLE] } else { 90.0 };
+            let pulses = live_now && shown[SERVO_PULSES] > 0.5;
+            // Where its pulses ask it to be, as a faint mark on the dial.
+            if pulses && !endless {
+                let asked = shown[SERVO_ASKED].clamp(-5.0, 185.0);
+                sym.line_with(&[end(asked, reach - 0.18), end(asked, reach + 0.18)], Stroke::new(width, theme::with_alpha(theme::GOLD, 0.7)));
+            }
+            let pushes = pulses && shown[SERVO_DRIVEN] != 0.0;
+            let hue = if pushes && shown[SERVO_STOP] != 0.0 {
+                theme::ORANGE
+            } else if pulses {
+                theme::GOLD
+            } else {
+                theme::with_alpha(theme::TEXT, 0.85)
+            };
+            sym.line_with(&[hub, end(stands, reach - 0.12)], Stroke::new(width * 2.6, hue));
+            sym.circle(hub.0, hub.1, 0.3, fill);
+            sym.painter.circle_filled(sym.p(hub.0, hub.1), 0.1 * zoom, hue);
+            if pushes {
+                let tip = end(stands, reach - 0.12);
+                theme::glow(sym.painter, sym.p(tip.0, tip.1), 0.3 * zoom, hue, 0.4);
+            }
+        }
     }
 }
 

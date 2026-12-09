@@ -30,7 +30,7 @@ fn nearest(wanted: f64, sold: &[f64]) -> f64 {
 /// The sources of steady voltage there are to choose from: what each is called, what is to
 /// be known of it, its voltage, and the resistance it has inside, which is what makes its
 /// voltage sag when much is drawn from it.
-pub const SUPPLIES: [(&str, &str, f64, f64); 15] = [
+pub const SUPPLIES: [(&str, &str, f64, f64); 16] = [
     ("9 V battery (PP3)", "Alkaline, about 500 mAh, with 1.5 Ω inside: for milliamperes. At 300 mA it is empty within the hour.", 9.0, 1.5),
     ("AA cell", "Alkaline: 1.5 V new and 1 V when it is done, 2500 mAh.", 1.5, 0.15),
     ("Two AA cells", "3 V new: the least a red LED and a chip of 3.3 V get by on.", 3.0, 0.3),
@@ -40,6 +40,7 @@ pub const SUPPLIES: [(&str, &str, f64, f64); 15] = [
     ("Coin cell CR2032", "3 V, 220 mAh, and 15 Ω inside: milliamperes only. A radio that takes 100 mA pulls it down to half.", 3.0, 15.0),
     ("Li-ion 18650", "3.7 V on its label: 4.2 V full, 3.0 V empty, 2500 mAh, tens of amperes. It needs a protection circuit.", 3.7, 0.05),
     ("LiPo cell", "3.7 V on its label, 4.2 V full: flat and light, for what is carried or flies.", 3.7, 0.08),
+    ("Two Li-ion cells", "The holder of two 18650 cells that robot kits come with: 7.4 V on its label, 8.4 V full, and amperes without sagging.", 7.4, 0.1),
     ("Lead-acid 12 V", "A battery of a motorcycle or an emergency light: 7 Ah, and hundreds of amperes into a short.", 12.0, 0.02),
     ("USB port, 5 V", "5 V from a computer, which gives half an ampere, or from a charger, which gives two.", 5.0, 0.25),
     ("5 V supply", "A regulated 5 V: what logic chips and an Arduino run on.", 5.0, 0.1),

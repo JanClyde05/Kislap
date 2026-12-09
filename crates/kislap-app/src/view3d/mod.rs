@@ -692,7 +692,7 @@ impl App {
         let mut lit: Vec<(usize, Mat4, Vec<[f32; 4]>, f32, Material)> = Vec::new();
         // What stands on the shaft of each motor: where the shaft is, which way it
         // points, whether it is a wheel, how far round it is, and its turns a second.
-        let mut turning: Vec<(usize, Mat4, Vec3, Vec3, bool, f32, f32)> = Vec::new();
+        let mut turning: Vec<(usize, Mat4, Vec3, Vec3, units::Turns, f32, f32)> = Vec::new();
         for (index, slot) in self.view3d.slots.iter().enumerate() {
             if index >= MAX_PARTS {
                 break;
@@ -780,18 +780,27 @@ impl App {
                 }
                 PartKind::Unit { ref number, .. } => {
                     let def = crate::units::def(number);
-                    let (Some((at, axis, wheel)), crate::units::Model::Motor { rpm, .. }) = (units::shaft(def), def.model) else {
+                    let Some((at, axis, what)) = units::shaft(def) else {
                         continue;
                     };
-                    let shown = self.states.get(&slot.id).filter(|_| !part.burnt).map_or([0.0; 8], |state| state.live.unit);
-                    let turns = shown[crate::units::MOTOR_NOW].abs() * rpm as f32 / 60.0;
-                    turning.push((index, parts::placement(part), at, axis, wheel, shown[crate::units::MOTOR_ANGLE], turns));
+                    let shown = self.states.get(&slot.id).filter(|_| !part.burnt).map(|state| state.live.unit);
+                    // Where the shaft is, in radians, and how many times a second it turns.
+                    let (angle, turns) = match (def.model, shown) {
+                        (crate::units::Model::Motor { rpm, .. }, Some(shown)) => {
+                            (shown[crate::units::MOTOR_ANGLE], shown[crate::units::MOTOR_NOW].abs() * rpm as f32 / 60.0)
+                        }
+                        // The horn of a servo points away from the front at 90 degrees, as
+                        // the arm of its symbol points up; one that is not run stands there.
+                        (crate::units::Model::Servo { .. }, shown) => (-shown.map_or(90.0, |shown| shown[crate::units::SERVO_ANGLE]).to_radians(), 0.0),
+                        _ => (0.0, 0.0),
+                    };
+                    turning.push((index, parts::placement(part), at, axis, what, angle, turns));
                 }
                 _ => {}
             }
         }
         let traces = &mut self.view3d.traces;
-        for (index, placement, at, axis, wheel, angle, turns) in turning {
+        for (index, placement, at, axis, what, angle, turns) in turning {
             traces.set_part(index + 1);
             // Its own coordinates: the shaft is its Z, and it turns clockwise for whoever
             // looks at the end of the shaft.
@@ -800,7 +809,22 @@ impl App {
             let white = Material::new([234, 236, 238], 0.5);
             let red = Material::new([226, 62, 52], 0.5);
             let seen = turns < crate::unitsym::TOO_FAST_TO_SEE;
-            if wheel {
+            if what == units::Turns::Horn {
+                // An arm of white plastic with a row of holes, on a round hub.
+                traces.cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 0.18), 0.4, 16, &white, true, true);
+                traces.cuboid(Vec3::new(0.85, 0.0, 0.13), Vec3::new(0.9, 0.17, 0.05), &white);
+                for hole in 0..4 {
+                    traces.cylinder(
+                        Vec3::new(0.6 + 0.32 * hole as f32, 0.0, 0.181),
+                        Vec3::new(0.6 + 0.32 * hole as f32, 0.0, 0.186),
+                        0.06,
+                        8,
+                        &Material::new([60, 62, 68], 0.6),
+                        false,
+                        true,
+                    );
+                }
+            } else if what == units::Turns::Wheel {
                 // A wheel with a tyre, and one spoke painted so that its turning shows.
                 traces.cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 0.34), 0.62, 22, &Material::new([32, 33, 37], 0.8), true, true);
                 traces.cylinder(Vec3::new(0.0, 0.0, 0.34), Vec3::new(0.0, 0.0, 0.36), 0.42, 18, &Material::new([236, 190, 40], 0.5), false, true);

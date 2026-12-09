@@ -6,7 +6,7 @@ parts that are asked for too much get hot and fail the way real ones do. One cli
 schematic into the same circuit as real parts on a board, and another into what a thermal
 camera would see. A second bench is for radio: antennas, matching and the Smith chart, by
 button or by hand, and the same set-up in 3D with the antenna's pattern and its waves. And
-for those who would rather be shown than read, there are 151 lessons to watch:
+for those who would rather be shown than read, there are 153 lessons to watch:
 Kislap draws the idea on a board, then operates itself, while a voice says what it is doing.
 
 *Kislap* is Tagalog for a spark or a glint, said kis-LAP. It is a working title: say so if you
@@ -14,7 +14,27 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-09: version 0.1.8.** Things that move, and two instruments. There are
+**State on 2026-12-09: version 0.1.9.** What drives a motor, and servos. Five drivers stand
+between a board and a motor: the L298N on its red board, the L293D, the TB6612FNG, the
+DRV8833 and the MX1508, each with the figures of its datasheet. A motor behind one turns
+both ways, is braked, and is let go; and what the chip keeps for itself is missing at the
+motor, which is the first thing a robot kit teaches and no kit says. Four servos (SG90,
+MG90S, MG996R, and the FS90R that turns without end) go where the width of a pulse says, as
+fast as they are sold to be, take all they can against a stop, and are limp without pulses.
+An Arduino drives two motors, and turns a servo by a knob with the Servo library as it
+comes; an ESP32 serves a page with a slider that turns one. Two more lessons are spoken:
+the H-bridge, and the servo. And a circuit with a board costs the solver half of what it
+did: the pins of a board that nothing is joined to are no longer worked out with the rest.
+`docs/NEXT.md` says what of the long list is done and what the next pass takes;
+`docs/LEARNED.md`, 37 to 50, says what this one found, and what is still slow.
+
+![Two motors and a board: a program drives them through an L298N, forwards, round and back. The oscilloscope shows the pulses that set their speed, and what the motor makes of them](docs/pictures/0.1.9/robot.png)
+
+![A knob and a servo: the width of a pulse, fifty times a second, is an angle](docs/pictures/0.1.9/servo.png)
+
+![The same two motors as real parts on a board: the red board of every robot kit, with its heat sink](docs/pictures/0.1.9/robot-3d.png)
+
+**Version 0.1.8, also of 9 December 2026.** Things that move, and two instruments. There are
 motors: the 130, the yellow TT gear motor and the N20 with its gearbox, each made from the
 figures it is sold with. A motor takes its rush at the start, slows under a load, feeds
 current back when it is switched off, hums when it gets too little, and burns when it is
@@ -22,8 +42,8 @@ held. The oscilloscope has two cursors, to read a time and a difference off its 
 and one press sweeps the generator of a circuit and plots its frequency response, measured
 as a network analyser measures it. And a part of a circuit that switches faster than can
 be followed is read as a meter reads it, by its mean or, on alternating current, its RMS:
-it used to be another figure in every frame. `docs/NEXT.md` says what of the long list is
-done and what the next pass takes; `docs/LEARNED.md`, 25 to 36, says what this one found.
+it used to be another figure in every frame. `docs/LEARNED.md`, 25 to 36, says what this
+version found.
 
 ![A gear motor on pulses through a MOSFET. Its panel reads it as a meter does: the mean of a voltage that is somewhere else in every frame](docs/pictures/0.1.8/motor.png)
 
@@ -282,7 +302,7 @@ Every word the bench uses has a lesson one click away: *Lessons for this* on eac
 exercise, *About this antenna*, and small buttons beside the readings (What comes back,
 SWR, Return loss, Decibels, Link budget, How waves travel).
 
-**Lessons to watch:** 151 lessons on 12 shelves of the Watch page, each one to three minutes
+**Lessons to watch:** 153 lessons on 12 shelves of the Watch page, each one to three minutes
 long.
 
 - *Start here* (6): a tour of the screen, your first circuit, reading a live circuit,
@@ -291,11 +311,11 @@ long.
 - *The basics, with pictures* (8): voltage, current and resistance; why an LED needs a
   resistor; the voltage divider; the capacitor; the diode; the transistor and the MOSFET; the
   op-amp; the inductor.
-- *Parts: which one, and how to use it* (28): for resistors, capacitors, inductors, diodes,
+- *Parts: which one, and how to use it* (30): for resistors, capacitors, inductors, diodes,
   zeners, LEDs, transistors, MOSFETs and op-amps: their kinds, how to read them, how to
-  choose one, and the circuits they are used in, with the sums done. Then heat,
-  surface-mount parts, sensors, buzzers, supplies, switches, potentiometers, crystals,
-  displays and sensor modules.
+  choose one, and the circuits they are used in, with the sums done. The H-bridge that
+  turns a motor both ways, and the servo. Then heat, surface-mount parts, sensors, buzzers,
+  supplies, switches, potentiometers, crystals, displays and sensor modules.
 - *Build a module, step by step* (5): a night light, a thermometer, infrared and an
   obstacle sensor, and a tone generator, each from "what is it for" through every sum to
   the circuit running.
@@ -418,7 +438,7 @@ tools/check_voice.py listens to them with a speech recogniser and says what it h
 tools/local.py       where the speech programs are on the computer Kislap is made on
 tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
 tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
-tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.8.0.msix
+tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.9.0.msix
 tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
 tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
 tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
@@ -471,10 +491,10 @@ with the words it should say.
 ## Tests
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 35 minutes
+powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 45 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  346 tests, six minutes
+cargo test --release --workspace                                  389 tests, seven minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
                                                                   27 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
@@ -532,7 +552,7 @@ kislap --script tests\e2e\interact.script --example led
 
 ```
 cargo build --release -p kislap-app                               the Kislap that is handed out
-python tools\make_msix.py                                         dist\Kislap-1.1.8.0.msix, for the Microsoft Store
+python tools\make_msix.py                                         dist\Kislap-1.1.9.0.msix, for the Microsoft Store
 powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\Kislap-Setup.exe
 powershell -ExecutionPolicy Bypass -File tools\make_site.ps1      fills site\ for Netlify
 ```
@@ -543,7 +563,7 @@ Both scripts that pack ask the program for its version (`kislap --version`) and 
 **The Microsoft Store** signs what it is sent, so nothing is bought and Windows does not
 warn whoever installs it. `tools\make_msix.py` makes the MSIX with the name and the publisher
 that Partner Center shows for Kislap. The Store takes no version that begins with 0, so the
-package of Kislap 0.1.8 is 1.1.8.0. `docs/STORE.md` is the whole of it: what to fill in, the
+package of Kislap 0.1.9 is 1.1.9.0. `docs/STORE.md` is the whole of it: what to fill in, the
 words of the listing, the screenshots (`tools\make_store_pictures.py` takes them), and what
 to write to those who certify it.
 

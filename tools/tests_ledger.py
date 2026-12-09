@@ -76,7 +76,7 @@ whether any slipped out (`python tools\\tests_ledger.py --check target-next\\che
 | units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
-| presses | everything there is to press, pressed, in every place: some 11 000 presses in 148 places | a quarter of an hour |
+| presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
 | browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in; no long dash | a few minutes |
 | every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
@@ -117,6 +117,8 @@ enough for all of them at once.
 - Every step of every lesson has a recording of exactly its words.
 - What the README and `docs/LESSONS.md` say there is of lessons, problems and things to
   design is counted against what there is.
+- What a lesson says a driver keeps and a servo takes is read off its sheet and measured
+  on the part (`units.rs`).
 
 ## What no test checks
 
@@ -148,6 +150,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **The installer and the Store package.** They are built by scripts and looked at by hand.
 - **Windows other than the one it is built on.** Every size and three scales of screen are
   drawn; another version of Windows or another graphics driver is not.
+- **Whether a circuit keeps up with the clock.** What each circuit that comes with Kislap
+  asks of the solver is counted and held to what it was (`examples.rs`), because a count
+  is the same on every computer. How long that takes on a given computer is not tested:
+  a test by the clock on the wall fails when the computer is busy. Three of them do not
+  keep up on the computer Kislap is made on (`docs/LEARNED.md`, 50).
 """
 
 

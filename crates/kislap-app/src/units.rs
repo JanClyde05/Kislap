@@ -39,6 +39,12 @@ pub enum Family {
     Module,
     /// A small motor with brushes, with or without a gearbox.
     Motor,
+    /// What stands between a board and a motor: two bridges of four switches each, which
+    /// turn a motor either way with a current no pin gives.
+    Driver,
+    /// A motor with its gears, its driver and something that knows where its horn is, all
+    /// in one case: it goes where the width of a pulse says, and stays there.
+    Servo,
 }
 
 /// What a part number does, with its numbers.
@@ -113,6 +119,25 @@ pub enum Model {
         torque: f64,
         ratio: f64,
     },
+    /// Two bridges of four switches each, for two motors that are to turn either way.
+    /// Which chip it is says everything else ([`Bridges::spec`]).
+    Driver { chip: Bridges },
+    /// A servo, by the figures it is sold with, all at `volts`: `sixty` seconds for sixty
+    /// degrees with nothing on its horn, `idle` amperes while it does that, `stall` when
+    /// it is held, `quiet` at rest, and `torque` newton metres held still. `band` is how
+    /// far a pulse may be from where it stands before it moves, in all, s. `endless` has
+    /// no stop: the pulse sets how fast it turns, and which way.
+    Servo {
+        volts: f64,
+        sixty: f64,
+        idle: f64,
+        stall: f64,
+        quiet: f64,
+        torque: f64,
+        band: f64,
+        most: f64,
+        endless: bool,
+    },
 }
 
 /// A motor as the solver has it, worked out from the figures it is sold with
@@ -140,6 +165,320 @@ pub struct MotorSpec {
     pub passes: f64,
     /// What a hand that holds the shaft is to the solver, Ω.
     pub held_ohms: f64,
+}
+
+/// A driver of motors: the chip, on the board it is sold on where it is sold on one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Bridges {
+    /// ST's L298N on the red board of every robot kit, with the regulator, the eight
+    /// diodes and the heat sink that board has.
+    L298N,
+    /// The L293D, a chip of sixteen legs with its diodes inside.
+    L293D,
+    /// Toshiba's TB6612FNG on its small board.
+    Tb6612,
+    /// Texas Instruments' DRV8833 on its small board.
+    Drv8833,
+    /// The MX1508 on the small red board that is sold as a "mini L298N", which it is not.
+    Mx1508,
+}
+
+/// How the inputs of a driver say what a bridge is to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asks {
+    /// An input for each half of a bridge, and one that enables the two: L298N, L293D.
+    Halves,
+    /// Two inputs for the way and a third for the pulses: TB6612FNG.
+    Pulses,
+    /// Two inputs and no more. Both high brake, both low let go: DRV8833, MX1508.
+    Pairs,
+}
+
+/// What an input is measured against: so many volts, or a share of the supply its logic
+/// runs on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Level {
+    Volts(f64),
+    Share(f64),
+}
+
+impl Level {
+    /// The level in volts, with the logic on this supply.
+    pub fn at(self, supply: f64) -> f64 {
+        match self {
+            Level::Volts(volts) => volts,
+            Level::Share(share) => share * supply,
+        }
+    }
+}
+
+/// Where the logic of a driver gets its supply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Logic {
+    /// At a pin of its own.
+    Pin,
+    /// From a regulator on its board, which makes 5 V of the supply of the motors and
+    /// gives it out at a pin as well.
+    Board,
+    /// From the supply of the motors.
+    Motors,
+}
+
+/// A driver of motors in figures, from its datasheet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DriverSpec {
+    pub asks: Asks,
+    /// Bipolar transistors, which have a junction in the way of the current and more;
+    /// or MOSFETs, which have only their resistance.
+    pub bipolar: bool,
+    /// The resistance of the switch to the supply and of the one to ground while they are
+    /// on, for each of the two bridges, Ω.
+    pub up: [f64; 2],
+    pub down: [f64; 2],
+    /// What a bipolar one drops beside that, towards the supply and towards ground: the
+    /// diode that stands for the junctions of its transistors.
+    pub junctions: [DiodeModel; 2],
+    /// The diodes that take the current of a winding when a switch opens.
+    pub catch: DiodeModel,
+    /// The most each bridge carries for long, and for a moment, A.
+    pub amps: [f64; 2],
+    pub peak: [f64; 2],
+    /// The supply of the motors it works with, and the one that ends it, V.
+    pub least: f64,
+    pub most: f64,
+    pub ends: f64,
+    pub logic: Logic,
+    /// The least its logic works on, V.
+    pub wakes: f64,
+    /// An input is high above the first and low below the second. Between the two it is
+    /// neither, and the chip keeps what it last understood.
+    pub high: Level,
+    pub low: Level,
+    /// What holds an input that nothing drives: so many ohms up to the supply of the
+    /// logic, or down to ground.
+    pub pulls_up: bool,
+    pub pull: f64,
+    /// What it draws for itself from the supply of its logic and from that of the motors,
+    /// A, on the voltages beside them.
+    pub own: [f64; 2],
+    pub own_at: [f64; 2],
+    /// How many kelvins it warms for each watt it turns into heat.
+    pub kelvin_per_watt: f64,
+}
+
+/// Which pin of a driver is which.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DriverPins {
+    /// The supply of the motors, the supply of the logic where it has a pin, and ground.
+    pub motors: usize,
+    pub logic: Option<usize>,
+    pub ground: usize,
+    /// The two ends of the first motor, then those of the second.
+    pub out: [usize; 4],
+    /// For each bridge, the pins that say what it is to do: the two inputs, and a third
+    /// where there is one (what enables it, or what takes the pulses).
+    pub ins: [[Option<usize>; 3]; 2],
+    /// The pin that wakes the whole chip, where there is one.
+    pub wake: Option<usize>,
+}
+
+impl DriverSpec {
+    /// What one of its bridges keeps of the supply for itself while it drives a motor
+    /// with this current, V: the two switches the current passes, one after the other.
+    pub fn keeps(&self, bridge: usize, amps: f64) -> f64 {
+        let amps = amps.abs().max(1e-9);
+        let wire = (self.up[bridge] + self.down[bridge]) * amps;
+        if !self.bipolar {
+            return wire;
+        }
+        let across = |junction: &DiodeModel| junction.n * 0.025_85 * (amps / junction.is).ln().max(0.0);
+        wire + across(&self.junctions[0]) + across(&self.junctions[1])
+    }
+}
+
+impl Bridges {
+    /// The chip by its figures. Each is from the datasheet of its maker, at 25 °C and
+    /// the typical value where the datasheet gives a range (`docs/RESEARCH.md`, 9).
+    pub fn spec(self) -> DriverSpec {
+        // A junction that drops `volts` at one ampere, by itself.
+        let junction = |volts: f64, n: f64| DiodeModel {
+            is: (-volts / (n * 0.025_85)).exp(),
+            n,
+            rs: 0.0,
+            bv: 100.0,
+        };
+        // A rectifier of an ampere: nine tenths of a volt at its current.
+        let rectifier = DiodeModel {
+            is: 7e-9,
+            n: 1.8,
+            rs: 0.04,
+            bv: 100.0,
+        };
+        let none = junction(0.7, 1.0);
+        match self {
+            // Towards the supply it drops 1.35 V at 1 A and 2.0 V at 2 A; towards ground
+            // 1.2 V and 1.7 V. Its inputs are high above 2.3 V and low below 1.5 V. Its
+            // logic takes 24 mA and its bridges 13 mA with nothing to drive.
+            Bridges::L298N => DriverSpec {
+                asks: Asks::Halves,
+                bipolar: true,
+                up: [0.63; 2],
+                down: [0.48; 2],
+                junctions: [junction(0.72, 1.0), junction(0.72, 1.0)],
+                catch: rectifier,
+                amps: [2.0; 2],
+                peak: [3.0; 2],
+                least: 5.0,
+                most: 35.0,
+                ends: 46.0,
+                logic: Logic::Board,
+                wakes: 4.5,
+                high: Level::Volts(2.3),
+                low: Level::Volts(1.5),
+                pulls_up: true,
+                pull: 500e3,
+                own: [0.027, 0.013],
+                own_at: [5.0, 12.0],
+                kelvin_per_watt: 18.0,
+            },
+            // Towards the supply 1.4 V at 0.6 A, towards ground 1.2 V; its diodes 1.3 V.
+            Bridges::L293D => DriverSpec {
+                asks: Asks::Halves,
+                bipolar: true,
+                up: [0.4; 2],
+                down: [0.4; 2],
+                junctions: [junction(1.19, 2.0), junction(0.99, 2.0)],
+                catch: DiodeModel {
+                    is: 2.4e-10,
+                    n: 2.0,
+                    rs: 0.3,
+                    bv: 100.0,
+                },
+                amps: [0.6; 2],
+                peak: [1.2; 2],
+                least: 4.5,
+                most: 36.0,
+                ends: 40.0,
+                logic: Logic::Pin,
+                wakes: 4.5,
+                high: Level::Volts(2.3),
+                low: Level::Volts(1.5),
+                pulls_up: true,
+                pull: 1.5e6,
+                own: [0.016, 0.008],
+                own_at: [5.0, 12.0],
+                kelvin_per_watt: 60.0,
+            },
+            // Half an ohm for the two switches together. Its inputs go by its own supply:
+            // high above seven tenths of it, low below three.
+            Bridges::Tb6612 => DriverSpec {
+                asks: Asks::Pulses,
+                bipolar: false,
+                up: [0.3; 2],
+                down: [0.2; 2],
+                junctions: [none; 2],
+                catch: rectifier,
+                amps: [1.2; 2],
+                peak: [3.2; 2],
+                least: 2.5,
+                most: 13.5,
+                ends: 15.0,
+                logic: Logic::Pin,
+                wakes: 2.7,
+                high: Level::Share(0.7),
+                low: Level::Share(0.3),
+                pulls_up: false,
+                pull: 200e3,
+                own: [1.1e-3, 1.5e-3],
+                own_at: [3.3, 6.0],
+                kelvin_per_watt: 90.0,
+            },
+            // 0.2 Ω to the supply and 0.16 Ω to ground. One supply for everything.
+            Bridges::Drv8833 => DriverSpec {
+                asks: Asks::Pairs,
+                bipolar: false,
+                up: [0.2; 2],
+                down: [0.16; 2],
+                junctions: [none; 2],
+                catch: rectifier,
+                amps: [1.5; 2],
+                peak: [2.0; 2],
+                least: 2.7,
+                most: 10.8,
+                ends: 11.8,
+                logic: Logic::Motors,
+                wakes: 2.7,
+                high: Level::Volts(2.0),
+                low: Level::Volts(0.7),
+                pulls_up: false,
+                pull: 150e3,
+                own: [0.0, 1.7e-3],
+                own_at: [5.0, 5.0],
+                kelvin_per_watt: 50.0,
+            },
+            // The two bridges are not alike: 0.36 Ω and 1.5 A for the first, 0.47 Ω and
+            // 0.8 A for the second. Its inputs are high above three fifths of its supply.
+            Bridges::Mx1508 => DriverSpec {
+                asks: Asks::Pairs,
+                bipolar: false,
+                up: [0.2, 0.26],
+                down: [0.16, 0.21],
+                junctions: [none; 2],
+                catch: rectifier,
+                amps: [1.5, 0.8],
+                peak: [2.5, 1.5],
+                least: 2.0,
+                most: 9.6,
+                ends: 10.0,
+                logic: Logic::Motors,
+                wakes: 2.0,
+                high: Level::Share(0.6),
+                low: Level::Volts(0.6),
+                pulls_up: false,
+                pull: 15e3,
+                own: [0.0, 0.23e-3],
+                own_at: [5.0, 5.0],
+                kelvin_per_watt: 100.0,
+            },
+        }
+    }
+
+    pub fn pins(self) -> DriverPins {
+        match self {
+            Bridges::L298N | Bridges::L293D => DriverPins {
+                motors: 10,
+                logic: Some(11),
+                ground: 12,
+                out: [6, 7, 8, 9],
+                ins: [[Some(1), Some(2), Some(0)], [Some(3), Some(4), Some(5)]],
+                wake: None,
+            },
+            Bridges::Tb6612 => DriverPins {
+                motors: 11,
+                logic: Some(12),
+                ground: 13,
+                out: [7, 8, 9, 10],
+                ins: [[Some(1), Some(2), Some(0)], [Some(4), Some(5), Some(6)]],
+                wake: Some(3),
+            },
+            Bridges::Drv8833 => DriverPins {
+                motors: 9,
+                logic: None,
+                ground: 10,
+                out: [5, 6, 7, 8],
+                ins: [[Some(0), Some(1), None], [Some(3), Some(4), None]],
+                wake: Some(2),
+            },
+            Bridges::Mx1508 => DriverPins {
+                motors: 8,
+                logic: None,
+                ground: 9,
+                out: [4, 5, 6, 7],
+                ins: [[Some(0), Some(1), None], [Some(2), Some(3), None]],
+                wake: None,
+            },
+        }
+    }
 }
 
 /// The case a unit comes in: what stands on the board.
@@ -175,6 +514,15 @@ pub enum Pack {
     Gearbox,
     /// A small motor with a gearbox of brass plates on its nose.
     MicroGear,
+    /// A chip of sixteen legs in two rows.
+    Dip16,
+    /// The red board of the L298N: the chip upright against its heat sink, and screw
+    /// terminals for the motors and the supply.
+    Module,
+    /// A servo of nine grams, in its case of blue plastic with two ears.
+    Micro,
+    /// A servo of the standard size, black, four times as heavy.
+    Standard,
 }
 
 /// One part number.
@@ -194,6 +542,20 @@ const fn motor(volts: f64, rpm: f64, idle: f64, stall: f64, torque: f64, ratio: 
         stall,
         torque,
         ratio,
+    }
+}
+
+const fn servo(volts: f64, sixty: f64, idle: f64, stall: f64, quiet: f64, torque: f64, band: f64, most: f64, endless: bool) -> Model {
+    Model::Servo {
+        volts,
+        sixty,
+        idle,
+        stall,
+        quiet,
+        torque,
+        band,
+        most,
+        endless,
     }
 }
 
@@ -489,6 +851,64 @@ pub static UNITS: &[UnitDef] = &[
         Pack::MicroGear,
         "Slow and strong: 100 turns a minute on 6 V. Its gears give way before its motor does: it is not to be stalled.",
     ),
+    // ---- What drives motors both ways: two bridges in a chip. The figures are those of
+    // the datasheets of ST (L298N, L293D), Toshiba, Texas Instruments and Mixic.
+    unit(
+        "L298N module",
+        Model::Driver { chip: Bridges::L298N },
+        Pack::Module,
+        "The red board of every robot kit: two motors at up to 2 A each, on 7 to 35 V. Its transistors keep 1.5 V for themselves at a small motor and 2.6 V at 1 A, so a 6 V motor wants more than 6 V. ENA and ENB are high when nothing is joined to them, as with their jumpers on.",
+    ),
+    unit(
+        "L293D",
+        Model::Driver { chip: Bridges::L293D },
+        Pack::Dip16,
+        "Two motors at up to 0.6 A each, with the diodes for their windings inside. It keeps about 2.6 V for itself, and its logic wants 5 V at VCC1.",
+    ),
+    unit(
+        "TB6612FNG",
+        Model::Driver { chip: Bridges::Tb6612 },
+        Pack::Breakout,
+        "Two motors at up to 1.2 A each, on 2.5 to 13.5 V. Its MOSFETs are half an ohm together, so next to nothing is lost. STBY has to be high, or it sleeps.",
+    ),
+    unit(
+        "DRV8833",
+        Model::Driver { chip: Bridges::Drv8833 },
+        Pack::Breakout,
+        "Two motors at up to 1.5 A each, on 2.7 to 10.8 V, from one supply for everything. Two inputs for each motor: the pulses go on one of them.",
+    ),
+    unit(
+        "MX1508",
+        Model::Driver { chip: Bridges::Mx1508 },
+        Pack::Breakout,
+        "The small red board sold as a \"mini L298N\": MOSFETs, 2 to 9.6 V, 1.5 A for the first motor and 0.8 A for the second. An input is high only above three fifths of its supply.",
+    ),
+    // ---- Servos. The figures are those of Tower Pro's sheets for the SG90, the MG90S and
+    // the MG996R, and of Feetech's for the FS90R, each at the lower of its two voltages.
+    unit(
+        "SG90",
+        servo(4.8, 0.1, 0.1, 0.65, 8e-3, 0.176, 10e-6, 7.2, false),
+        Pack::Micro,
+        "The blue servo of nine grams in every kit: 180 degrees, 0.1 s for 60 of them, and 1.8 kg at a centimetre before it stalls. It takes 0.65 A when it is held, which is more than the 5 V pin of a board gives.",
+    ),
+    unit(
+        "MG90S",
+        servo(4.8, 0.1, 0.12, 0.7, 8e-3, 0.176, 5e-6, 7.2, false),
+        Pack::Micro,
+        "The same size with gears of metal: it stands being held better, and follows a pulse to within half a degree.",
+    ),
+    unit(
+        "MG996R",
+        servo(6.0, 0.14, 0.5, 2.5, 10e-3, 1.079, 5e-6, 8.64, false),
+        Pack::Standard,
+        "The standard size, for an arm or a steering: 11 kg at a centimetre on 6 V, and 2.5 A when it is held. It needs a supply of its own.",
+    ),
+    unit(
+        "FS90R",
+        servo(4.8, 0.0909, 0.1, 0.55, 5e-3, 0.127, 90e-6, 7.2, true),
+        Pack::Micro,
+        "A servo that turns without end, for a wheel: a pulse of 1500 µs stops it, a longer one turns it one way and a shorter one the other, up to 110 turns a minute.",
+    ),
 ];
 
 /// What stands for a number that this version does not know: a part of a later one.
@@ -551,6 +971,82 @@ static PINS_MOTION: [PinDef; 8] = [
     pin(4, -2, "INT"),
 ];
 static PINS_MOTION_SMALL: [PinDef; 6] = [pin(0, -4, "VCC"), pin(0, 4, "GND"), pin(-4, -1, "SCL"), pin(-4, 1, "SDA"), pin(4, -1, "INT"), pin(4, 1, "AD0")];
+// The pins of the drivers, each where a schematic has it: what a board tells it on the
+// left, the motors on the right, the supplies above and ground below. Their order is what
+// `Bridges::pins` goes by.
+static PINS_L298N: [PinDef; 13] = [
+    pin(-5, -3, "ENA"),
+    pin(-5, -2, "IN1"),
+    pin(-5, -1, "IN2"),
+    pin(-5, 1, "IN3"),
+    pin(-5, 2, "IN4"),
+    pin(-5, 3, "ENB"),
+    pin(5, -3, "OUT1"),
+    pin(5, -1, "OUT2"),
+    pin(5, 1, "OUT3"),
+    pin(5, 3, "OUT4"),
+    pin(-2, -5, "12V"),
+    pin(2, -5, "5V"),
+    pin(0, 5, "GND"),
+];
+static PINS_L293D: [PinDef; 13] = [
+    pin(-5, -3, "EN1"),
+    pin(-5, -2, "IN1"),
+    pin(-5, -1, "IN2"),
+    pin(-5, 1, "IN3"),
+    pin(-5, 2, "IN4"),
+    pin(-5, 3, "EN2"),
+    pin(5, -3, "OUT1"),
+    pin(5, -1, "OUT2"),
+    pin(5, 1, "OUT3"),
+    pin(5, 3, "OUT4"),
+    pin(-2, -5, "VCC2"),
+    pin(2, -5, "VCC1"),
+    pin(0, 5, "GND"),
+];
+static PINS_TB6612: [PinDef; 14] = [
+    pin(-5, -3, "PWMA"),
+    pin(-5, -2, "AIN1"),
+    pin(-5, -1, "AIN2"),
+    pin(-5, 0, "STBY"),
+    pin(-5, 1, "BIN1"),
+    pin(-5, 2, "BIN2"),
+    pin(-5, 3, "PWMB"),
+    pin(5, -3, "AO1"),
+    pin(5, -1, "AO2"),
+    pin(5, 1, "BO1"),
+    pin(5, 3, "BO2"),
+    pin(-2, -5, "VM"),
+    pin(2, -5, "VCC"),
+    pin(0, 5, "GND"),
+];
+static PINS_DRV8833: [PinDef; 11] = [
+    pin(-5, -2, "AIN1"),
+    pin(-5, -1, "AIN2"),
+    pin(-5, 0, "SLP"),
+    pin(-5, 1, "BIN1"),
+    pin(-5, 2, "BIN2"),
+    pin(5, -3, "AO1"),
+    pin(5, -1, "AO2"),
+    pin(5, 1, "BO1"),
+    pin(5, 3, "BO2"),
+    pin(0, -5, "VM"),
+    pin(0, 5, "GND"),
+];
+/// The three wires of a servo, in the order of its plug: the signal, the supply, ground.
+static PINS_SERVO: [PinDef; 3] = [pin(-3, -1, "signal"), pin(-3, 0, "V+"), pin(-3, 1, "GND")];
+static PINS_MX1508: [PinDef; 10] = [
+    pin(-5, -2, "IN1"),
+    pin(-5, -1, "IN2"),
+    pin(-5, 1, "IN3"),
+    pin(-5, 2, "IN4"),
+    pin(5, -3, "A1"),
+    pin(5, -1, "A2"),
+    pin(5, 1, "B1"),
+    pin(5, 3, "B2"),
+    pin(0, -5, "+"),
+    pin(0, 5, "-"),
+];
 
 // Which pin is which, by name, for what wires the parts and what reads them.
 pub const REG_IN: usize = 0;
@@ -647,6 +1143,81 @@ const IRON: f64 = 400.0;
 pub const MOTOR_SET_LOAD: usize = 0;
 pub const MOTOR_SET_HELD: usize = 1;
 
+/// Of a driver, what each of its two bridges does in this moment ([`DRIVER_OFF`] and
+/// what follows it); whether its logic is awake; whether its own heat has shut it down;
+/// and, for each bridge that is switched on and off again and again, how much of the time
+/// it drives (below nought when it drives the other way) and how long a round takes, s.
+pub const DRIVER_DOES: [usize; 2] = [0, 1];
+pub const DRIVER_AWAKE: usize = 2;
+pub const DRIVER_HOT: usize = 3;
+pub const DRIVER_SHARE: [usize; 2] = [4, 6];
+pub const DRIVER_ROUND: [usize; 2] = [5, 7];
+/// What a bridge does: nothing, so that the motor runs out; drives it one way (its first
+/// output to the supply, its second to ground) or the other; or brakes it, with both of
+/// its ends on ground or both on the supply.
+pub const DRIVER_OFF: f32 = 0.0;
+pub const DRIVER_ONE_WAY: f32 = 1.0;
+pub const DRIVER_OTHER_WAY: f32 = 2.0;
+pub const DRIVER_BRAKES: f32 = 3.0;
+pub const DRIVER_BRAKES_HIGH: f32 = 4.0;
+/// What a switch of a driver that is off still lets through, Ω: about a microampere.
+pub const DRIVER_OPEN: f64 = 1e7;
+/// What each end of a motor has to ground inside a driver, F: the transistors that are
+/// off there, and the diodes. It is small, and it is what says where an end is when
+/// nothing drives it: without it, the moment the current of a winding is used up and its
+/// two diodes let go at once has no answer the solver can find, and it steps a tenth of
+/// a picosecond at a time for ever.
+pub const DRIVER_FARADS: f64 = 100e-12;
+/// What the application sets on a driver: whether its heat has shut it down.
+pub const DRIVER_SET_HOT: usize = 0;
+
+// The pins of a servo.
+pub const SERVO_SIGNAL: usize = 0;
+pub const SERVO_PLUS: usize = 1;
+pub const SERVO_GND: usize = 2;
+/// Of a servo: where its horn is, in degrees (of one that turns without end, how far it
+/// has turned, in degrees of the turn it is in); where its pulses ask it to be; whether
+/// pulses arrive; how long the last one was, in microseconds; which way that pulse asked
+/// it to go (1, -1 or nowhere); whether it stands against one of its stops (-1 the lower,
+/// 1 the upper); whether a hand holds its horn; and how fast the horn turned from the
+/// pulse before that one to it, as a share of what it does on its voltage with nothing
+/// on it, told in whole per cent.
+pub const SERVO_ANGLE: usize = 0;
+pub const SERVO_ASKED: usize = 1;
+pub const SERVO_PULSES: usize = 2;
+pub const SERVO_WIDTH: usize = 3;
+pub const SERVO_DRIVEN: usize = 4;
+pub const SERVO_STOP: usize = 5;
+pub const SERVO_HELD: usize = 6;
+pub const SERVO_NOW: usize = 7;
+/// The devices of a servo after those of the motor inside it, which come first and in
+/// the order a motor has them: the four switches that drive that motor (from the supply
+/// to its first end, from there to ground, and the same for its second end).
+pub const SERVO_SWITCHES: usize = 6;
+/// The points inside a servo: the shaft of its motor, as a motor has it, the first end
+/// of that motor, and its second, which is this one.
+pub const SERVO_SECOND: usize = 2;
+/// The pulse that puts the horn of a servo at 0 degrees and the one that puts it at 180,
+/// s: the two the Servo library of the Arduino takes for them, which were chosen to suit
+/// the servos there are. And how far beyond either the horn can go before it stands
+/// against a stop, in degrees.
+pub const SERVO_LEAST: f64 = 544e-6;
+pub const SERVO_MOST: f64 = 2400e-6;
+pub const SERVO_BEYOND: f64 = 5.0;
+/// What a servo takes for a pulse at all, s: anything else is not meant for it.
+pub const SERVO_PULSE: (f64, f64) = (300e-6, 2700e-6);
+/// The pulse at which a servo that turns without end stands still, s.
+pub const SERVO_MIDDLE: f64 = 1500e-6;
+
+/// The pulse that asks a servo for this angle, s; and the angle a pulse asks for.
+pub fn servo_pulse(degrees: f64) -> f64 {
+    SERVO_LEAST + (SERVO_MOST - SERVO_LEAST) * degrees / 180.0
+}
+
+pub fn servo_degrees(seconds: f64) -> f64 {
+    180.0 * (seconds - SERVO_LEAST) / (SERVO_MOST - SERVO_LEAST)
+}
+
 impl UnitDef {
     pub fn family(&self) -> Family {
         match self.model {
@@ -666,6 +1237,8 @@ impl UnitDef {
             Model::Fuse { .. } => Family::Fuse,
             Model::Motion { .. } => Family::Module,
             Model::Motor { .. } => Family::Motor,
+            Model::Driver { .. } => Family::Driver,
+            Model::Servo { .. } => Family::Servo,
         }
     }
 
@@ -691,6 +1264,12 @@ impl UnitDef {
             Model::Motion { small: true } => &PINS_MOTION_SMALL,
             Model::Motion { .. } => &PINS_MOTION,
             Model::Motor { .. } => &PINS_MOTOR,
+            Model::Driver { chip: Bridges::L298N } => &PINS_L298N,
+            Model::Driver { chip: Bridges::L293D } => &PINS_L293D,
+            Model::Driver { chip: Bridges::Tb6612 } => &PINS_TB6612,
+            Model::Driver { chip: Bridges::Drv8833 } => &PINS_DRV8833,
+            Model::Driver { chip: Bridges::Mx1508 } => &PINS_MX1508,
+            Model::Servo { .. } => &PINS_SERVO,
         }
     }
 
@@ -719,6 +1298,9 @@ impl UnitDef {
             Model::Motion { .. } => "Motion sensor",
             Model::Motor { ratio, .. } if ratio > 1.0 => "Gear motor",
             Model::Motor { .. } => "DC motor",
+            Model::Driver { .. } => "Motor driver",
+            Model::Servo { endless: true, .. } => "Servo that turns without end",
+            Model::Servo { .. } => "Servo",
         }
     }
 
@@ -745,6 +1327,9 @@ impl UnitDef {
             Model::Motion { .. } => "Feels which way is down and how it is shaken and turned: an accelerometer and a gyroscope in one chip, the MPU-6050. A board reads it over two wires.",
             Model::Motor { ratio, .. } if ratio > 1.0 => "A motor with gears on its nose: they trade speed for push. More voltage turns it faster, the voltage the other way round turns it backwards, and held still it takes many times what it takes running.",
             Model::Motor { .. } => "Turns when current passes through it: faster with more voltage, and backwards with the voltage the other way round. Held still it takes many times what it takes running.",
+            Model::Driver { .. } => "Stands between a board and two motors. A pin of a board only says which way and how fast; the four switches of each bridge pass the current, from a supply of the motors' own, either way round.",
+            Model::Servo { endless: true, .. } => "A servo with its stops taken out: it turns for as long as it is told to. The width of a pulse, fifty times a second, says how fast and which way; 1500 µs stops it.",
+            Model::Servo { .. } => "A motor, its gears, its driver and something that knows where its horn is, in one case. The width of a pulse, fifty times a second, says where the horn is to be: it goes there, and pushes back when it is moved away.",
         }
     }
 
@@ -760,6 +1345,8 @@ impl UnitDef {
             Family::Lamp => "LA",
             Family::Fuse => "F",
             Family::Motor => "M",
+            Family::Driver => "U",
+            Family::Servo => "SV",
         }
     }
 
@@ -798,6 +1385,8 @@ impl UnitDef {
             Family::Fuse => [-1.2, -0.5, 1.2, 0.5],
             Family::Module => [-3.0, -3.0, 3.0, 3.0],
             Family::Motor => [-1.1, -1.1, 1.1, 1.1],
+            Family::Driver => [-4.0, -4.0, 4.0, 4.0],
+            Family::Servo => [-2.0, -1.6, 2.2, 1.6],
         }
     }
 
@@ -818,6 +1407,11 @@ impl UnitDef {
             // kelvins; the small one about half of that.
             Pack::Can | Pack::Gearbox => 30.0,
             Pack::MicroGear => 55.0,
+            Pack::Dip16 => 60.0,
+            Pack::Module => 18.0,
+            // A case of plastic the size of a thumb, and one four times that.
+            Pack::Micro => 45.0,
+            Pack::Standard => 22.0,
         };
         let spec = |kelvin_per_watt: f64, rated_c: f64, fail_c: f64| {
             Some(Thermal {
@@ -844,24 +1438,46 @@ impl UnitDef {
             Model::Motion { .. } => spec(120.0, 85.0, 150.0),
             // The lacquer of its winding gives way: a motor that is held still for long.
             Model::Motor { .. } => spec(pack, 80.0, 150.0),
+            // It shuts itself down before it burns, as a regulator does.
+            Model::Driver { chip } => spec(chip.spec().kelvin_per_watt, 125.0, f64::INFINITY),
+            // Held against a stop or a hand it burns, as its motor does.
+            Model::Servo { .. } => spec(pack, 75.0, 140.0),
         }
     }
 
-    /// A motor as the solver has it, from the figures it is sold with.
+    /// How long it takes to come to the temperature its heat brings it to, in seconds of
+    /// watching. A chip is there within a second, which is what makes a mistake show while
+    /// one still looks. A motor is a lump of iron and copper: the rush of every start is
+    /// many times what it takes running, and lasts a few hundredths of a second, which
+    /// warms it by nothing. Held still it is hot within a few seconds.
+    pub fn warms_in(&self) -> f32 {
+        match self.model {
+            Model::Motor { .. } | Model::Servo { .. } => 5.0,
+            _ => 0.9,
+        }
+    }
+
+    /// A motor as the solver has it, from the figures it is sold with. The motor inside
+    /// a servo is one too, with the horn as its shaft: sixty degrees in so many seconds
+    /// are ten turns a minute in as many.
     pub fn motor(&self) -> MotorSpec {
-        let Model::Motor { volts, rpm, idle, stall, torque, ratio } = self.model else {
-            return MotorSpec {
-                ohms: 1.0,
-                henries: 1e-3,
-                free: 1.0,
-                constant: 1e-3,
-                farads: 1e-2,
-                drag_ohms: 10.0,
-                rub: 0.01,
-                most: 1.0,
-                passes: 1.0,
-                held_ohms: 0.01,
-            };
+        let (volts, rpm, idle, stall, torque, ratio) = match self.model {
+            Model::Motor { volts, rpm, idle, stall, torque, ratio } => (volts, rpm, idle, stall, torque, ratio),
+            Model::Servo { volts, sixty, idle, stall, torque, .. } => (volts, 10.0 / sixty, idle, stall, torque, 1.0),
+            _ => {
+                return MotorSpec {
+                    ohms: 1.0,
+                    henries: 1e-3,
+                    free: 1.0,
+                    constant: 1e-3,
+                    farads: 1e-2,
+                    drag_ohms: 10.0,
+                    rub: 0.01,
+                    most: 1.0,
+                    passes: 1.0,
+                    held_ohms: 0.01,
+                }
+            }
         };
         // Held still, only its winding is in the way of the current.
         let ohms = volts / stall;
@@ -875,8 +1491,13 @@ impl UnitDef {
         let rub = 0.6 * idle;
         let drag_ohms = free / (0.4 * idle);
         // From a standstill it is at two thirds of its speed within about two hundredths
-        // of a second, three with gears to turn: that is its inertia.
-        let reaches = if ratio > 1.0 { 0.03 } else { 0.02 };
+        // of a second, three with gears to turn: that is its inertia. The small motor of
+        // a servo, which is made to start and stop, is there in a third of that.
+        let reaches = match self.model {
+            Model::Servo { .. } => 0.007,
+            _ if ratio > 1.0 => 0.03,
+            _ => 0.02,
+        };
         MotorSpec {
             ohms,
             // A winding takes about four ten-thousandths of a second to let a current in.
@@ -964,6 +1585,11 @@ impl UnitDef {
             Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } | Model::Motor { .. } => &[&[0, 1]],
             Model::Motion { small: true } => &[&[0, 1, 2, 3, 4, 5]],
             Model::Motion { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
+            Model::Driver { chip: Bridges::L298N | Bridges::L293D } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
+            Model::Driver { chip: Bridges::Tb6612 } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]],
+            Model::Driver { chip: Bridges::Drv8833 } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
+            Model::Driver { chip: Bridges::Mx1508 } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]],
+            Model::Servo { .. } => &[&[0, 1, 2]],
         }
     }
 
@@ -974,13 +1600,18 @@ impl UnitDef {
             Model::Regulator { adjustable: false, .. } => Some(REG_REF),
             Model::Timer { .. } => Some(TIMER_GND),
             Model::Motion { .. } => Some(MOTION_GND),
+            Model::Driver { chip } => Some(chip.pins().ground),
+            Model::Servo { .. } => Some(SERVO_GND),
             _ => None,
         }
     }
 
     /// Whether a pin of it that is joined to nothing is something to be told about.
     pub fn open_matters(&self) -> bool {
-        !matches!(self.model, Model::Timer { .. } | Model::Relay { .. } | Model::Transformer { tapped: true, .. } | Model::Motion { .. })
+        !matches!(
+            self.model,
+            Model::Timer { .. } | Model::Relay { .. } | Model::Transformer { tapped: true, .. } | Model::Motion { .. } | Model::Driver { .. }
+        )
     }
 
     /// What its datasheet says, as lines for its panel: a name, a value, and what it means.
@@ -1139,6 +1770,177 @@ impl UnitDef {
                         "Gears",
                         format!("1 : {ratio:.0}"),
                         "So many turns of the motor inside for one of the shaft that comes out: that much slower, and that much stronger, less what the gears lose.",
+                    ));
+                }
+                facts
+            }
+            Model::Driver { chip } => {
+                let spec = chip.spec();
+                let mut facts = vec![
+                    (
+                        "Motors' supply",
+                        format!("{} to {}", v(spec.least), v(spec.most)),
+                        "The voltage the motors run on, which is not the voltage of the board: it has a pin of its own. More than its most destroys the chip.",
+                    ),
+                    (
+                        "Each motor",
+                        if spec.amps[0] == spec.amps[1] {
+                            format!("{}, {} briefly", a(spec.amps[0]), a(spec.peak[0]))
+                        } else {
+                            format!("{} and {}", a(spec.amps[0]), a(spec.amps[1]))
+                        },
+                        "The most a bridge carries for long, and for a moment. A motor takes several times its running current at the start and when it is held: it is that current which has to fit.",
+                    ),
+                    if spec.bipolar {
+                        (
+                            "Keeps for itself",
+                            format!("{:.1} V at {}", spec.keeps(0, 0.5 * spec.amps[0]), a(0.5 * spec.amps[0])),
+                            "Its transistors are bipolar: the current passes two of them, and each has a junction and more in the way. The motor gets the supply less this, and the chip turns it into heat.",
+                        )
+                    } else if spec.up[0] == spec.up[1] {
+                        (
+                            "Keeps for itself",
+                            format!("{} at {}", v(spec.keeps(0, 1.0)), a(1.0)),
+                            "Its transistors are MOSFETs: all that is in the way is their resistance, the two the current passes together. The motor gets nearly all of the supply.",
+                        )
+                    } else {
+                        (
+                            "In the way",
+                            format!("{} and {}", format_si(spec.up[0] + spec.down[0], "Ω"), format_si(spec.up[1] + spec.down[1], "Ω")),
+                            "Its transistors are MOSFETs: all that is in the way of the current is their resistance, the two it passes together. Its two bridges are not alike: the first is the stronger one.",
+                        )
+                    },
+                    match spec.high {
+                        Level::Volts(volts) => (
+                            "High above",
+                            v(volts),
+                            "What a pin of a board has to reach to be taken for high. A board of 3.3 V reaches it as well as one of 5 V.",
+                        ),
+                        Level::Share(share) => (
+                            "High above",
+                            format!("{share} of its supply"),
+                            "Its high level goes by its own supply: the higher that is, the higher a pin has to reach. On 5 V a pin of 3.3 V may not reach it.",
+                        ),
+                    },
+                    match spec.low {
+                        Level::Volts(volts) => ("Low below", v(volts), "Between this and the high level an input is neither, and the chip keeps what it last understood."),
+                        Level::Share(share) => (
+                            "Low below",
+                            format!("{share} of its supply"),
+                            "Between this and the high level an input is neither, and the chip keeps what it last understood.",
+                        ),
+                    },
+                ];
+                facts.push(match spec.logic {
+                    Logic::Board => (
+                        "Logic",
+                        "5 V, from its board".to_owned(),
+                        "A regulator on the board makes 5 V of the motors' supply, and gives it out at the pin 5V: up to half an ampere, enough for a board. It needs 7 V or more for that. With less, feed 5 V into that pin instead.",
+                    ),
+                    Logic::Pin => (
+                        "Logic",
+                        format!("{} at its own pin", v(spec.wakes)),
+                        "The least the chip's own logic works on, at a pin apart from that of the motors: usually the 5 V or the 3.3 V of the board that tells it what to do.",
+                    ),
+                    Logic::Motors => (
+                        "Logic",
+                        "the motors' supply".to_owned(),
+                        "It has one supply for everything. The grounds of the board and of the driver still have to be joined.",
+                    ),
+                });
+                facts.push(match spec.asks {
+                    Asks::Halves => (
+                        "Told by",
+                        "EN, and an input each".to_owned(),
+                        "Each end of a motor follows its own input: high to the supply, low to ground. One high and one low turns it, the other way round turns it back, both alike brake it. EN switches the bridge on: low, the motor runs out. Pulses for the speed go on EN.",
+                    ),
+                    Asks::Pulses => (
+                        "Told by",
+                        "IN1, IN2 and PWM".to_owned(),
+                        "IN1 and IN2 say which way: one high and one low. PWM takes the pulses for the speed: while it is low the motor is braked. Both inputs high brake it, both low let it run out. STBY low puts the whole chip to sleep.",
+                    ),
+                    Asks::Pairs => (
+                        "Told by",
+                        "two inputs each".to_owned(),
+                        "One high and the other low turns the motor, the other way round turns it back. Both high brake it; both low let it run out. Pulses for the speed go on the input that is high, with the other held low.",
+                    ),
+                });
+                facts.push((
+                    "Left alone",
+                    if spec.pulls_up { "an input reads high".to_owned() } else { "an input reads low".to_owned() },
+                    if spec.pulls_up {
+                        "An input that nothing is joined to drifts up. Two inputs of a bridge that both read high brake its motor: join every input you use to a pin, and the ones you do not use to ground."
+                    } else {
+                        "A resistor inside holds an input down that nothing is joined to, so a bridge with nothing on its inputs is off."
+                    },
+                ));
+                facts.push((
+                    "Too hot",
+                    "it switches off".to_owned(),
+                    "Past 150 °C inside, it lets its motors go until it has cooled. A motor that stops and starts by itself every few seconds is a driver that is too small for it.",
+                ));
+                facts
+            }
+            Model::Servo { sixty, idle, stall, quiet, torque, band, most, endless, .. } => {
+                let weight = torque / 9.806_65e-2;
+                let mut facts = vec![
+                    (
+                        "Supply",
+                        format!("4.8 to {}", v(most / 1.2)),
+                        "Between V+ and GND. Its figures here are for the lower end; on more it is faster and stronger. Much more than this ends it.",
+                    ),
+                    if endless {
+                        (
+                            "Turns at",
+                            format!("{:.0} rpm", 10.0 / sixty),
+                            "As fast as it goes, with nothing on its horn, on the lower of its voltages. How far the pulse is from 1500 µs says how much of that it does.",
+                        )
+                    } else {
+                        (
+                            "Turns",
+                            format!("60° in {}", format_si(sixty, "s")),
+                            "With nothing on its horn, on the lower of its voltages. From one end to the other, 180 degrees, takes three times as long.",
+                        )
+                    },
+                    (
+                        "Pushes with",
+                        format!("{} ({weight:.1} kg·cm)", format_si(torque, "N·m")),
+                        "Its torque when it is held still, which is the most it has: so many kilograms hung a centimetre from the middle of its horn. At two centimetres it lifts half of that.",
+                    ),
+                    (
+                        "Held still",
+                        a(stall),
+                        "What it takes when its horn cannot get where the pulse says: against a stop, against a hand, or under too much load. It takes this for as long as that lasts, and all of it becomes heat.",
+                    ),
+                    ("Moving", a(idle), "What it takes while it turns with nothing on its horn. The first moment of every move takes as much as being held."),
+                    ("At rest", a(quiet), "What its electronics take while the horn is where it should be."),
+                ];
+                if endless {
+                    facts.push((
+                        "Pulse",
+                        "1500 µs stops it".to_owned(),
+                        "Fifty pulses a second. Longer than 1500 µs turns it one way, shorter the other, and about 700 µs either side is all its speed. Servo.write(90) stops it, 180 and 0 are full speed either way.",
+                    ));
+                    facts.push((
+                        "Stands still within",
+                        format_si(band, "s"),
+                        "Around 1500 µs: it does not creep while the pulse is that near. Where exactly its middle is differs from one to the next: find it with a few tries.",
+                    ));
+                } else {
+                    facts.push((
+                        "Pulse",
+                        format!("{:.0} to {:.0} µs", 1e6 * SERVO_LEAST, 1e6 * SERVO_MOST),
+                        "Fifty pulses a second, and the width of each says where the horn is to be: the shortest is 0°, the longest 180°, about 10 µs for each degree. These are the two the Servo library sends for write(0) and write(180).",
+                    ));
+                    facts.push((
+                        "Follows to within",
+                        format!("{}, {:.1}°", format_si(band, "s"), servo_degrees(SERVO_LEAST + band)),
+                        "A pulse that asks for less of a move than this is not answered: otherwise it would never come to rest.",
+                    ));
+                    facts.push((
+                        "Stops",
+                        format!("{:.0}° past each end", SERVO_BEYOND),
+                        "Its gears can turn no further. A pulse that asks for more holds it against its stop, where it takes what it takes held still, hums, and gets hot.",
                     ));
                 }
                 facts
@@ -1593,6 +2395,138 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
             );
             r.resistor(spec.ohms * IRON, Pin(0), shaft);
         }
+        Model::Driver { chip } => {
+            let spec = chip.spec();
+            let at = chip.pins();
+            let (motors, ground) = (Pin(at.motors), Pin(at.ground));
+            // Where its logic gets its supply.
+            let rail = match (spec.logic, at.logic) {
+                (Logic::Pin | Logic::Board, Some(pin)) => Pin(pin),
+                _ => motors,
+            };
+            // First the eight switches, in the order `unitlive.rs` throws them: for each
+            // end of a motor the one to the supply, then the one to ground. All are open.
+            let switch = |ohms: f64| DeviceKind::Switch {
+                closed: false,
+                on_ohms: ohms,
+                off_ohms: DRIVER_OPEN,
+            };
+            let mut ends = Vec::new();
+            for out in 0..4 {
+                let (bridge, pin) = (out / 2, Pin(at.out[out]));
+                // Behind a bipolar switch comes the junction of its transistor.
+                let (above, below) = if spec.bipolar { (r.inner(), r.inner()) } else { (pin, pin) };
+                r.add(switch(spec.up[bridge]), &[motors, above]);
+                r.add(switch(spec.down[bridge]), &[below, ground]);
+                ends.push((pin, above, below));
+            }
+            if spec.bipolar {
+                for &(pin, above, below) in &ends {
+                    r.add(DeviceKind::Diode(spec.junctions[0]), &[above, pin]);
+                    r.add(DeviceKind::Diode(spec.junctions[1]), &[pin, below]);
+                }
+            }
+            // The diodes that take the current of a winding when its switch opens: from
+            // ground up to each end of a motor, and from there up to the supply.
+            for &(pin, ..) in &ends {
+                r.add(DeviceKind::Diode(spec.catch), &[ground, pin]);
+                r.add(DeviceKind::Diode(spec.catch), &[pin, motors]);
+            }
+            // And what each end has to ground beside them: see `DRIVER_FARADS`.
+            for &(pin, ..) in &ends {
+                r.add(DeviceKind::Capacitor { farads: DRIVER_FARADS }, &[pin, ground]);
+            }
+            // The regulator of the board, which makes the 5 V of the logic.
+            if spec.logic == Logic::Board {
+                let regulator = RegModel {
+                    volts: 5.0,
+                    dropout: 2.0,
+                    limit: 0.5,
+                    quiescent: 3e-3,
+                    ohms: 0.06,
+                    enable: f64::NEG_INFINITY,
+                    ..RegModel::fixed(5.0)
+                };
+                r.add(DeviceKind::Regulator(regulator), &[motors, rail, ground, motors]);
+            }
+            // What it draws for itself.
+            if spec.logic != Logic::Motors && spec.own[0] > 0.0 {
+                r.resistor(spec.own_at[0] / spec.own[0], rail, ground);
+            }
+            r.resistor(spec.own_at[1] / spec.own[1], motors, ground);
+            // What holds an input that nothing drives. What enables a bridge of the red
+            // board has a jumper to its 5 V: a resistor here, so that a pin can still take
+            // it down. What wakes one of the small boards is held up on the board.
+            let hold = if spec.pulls_up { rail } else { ground };
+            for bridge in at.ins {
+                for (place, pin) in bridge.into_iter().enumerate() {
+                    let Some(pin) = pin else { continue };
+                    let jumper = chip == Bridges::L298N && place == 2;
+                    r.resistor(if jumper { 10e3 } else { spec.pull }, Pin(pin), hold);
+                }
+            }
+            if let Some(wake) = at.wake {
+                match chip {
+                    Bridges::Drv8833 => r.resistor(10e3, Pin(wake), motors),
+                    _ => r.resistor(spec.pull, Pin(wake), ground),
+                };
+            }
+        }
+        Model::Servo { volts, quiet, .. } => {
+            // The motor inside it first, device for device as a motor is built: `unitlive.rs`
+            // looks after its friction and its stops as it does a motor's. Then the four
+            // switches that drive it either way from the supply, the diodes for its
+            // winding, and what each of its ends has to ground (`DRIVER_FARADS`).
+            let spec = def.motor();
+            let (plus, ground) = (Pin(SERVO_PLUS), Pin(SERVO_GND));
+            let shaft = r.inner();
+            let (first, second) = (r.inner(), r.inner());
+            r.add(
+                DeviceKind::Inductor {
+                    henries: spec.henries,
+                    series_ohms: spec.ohms * IRON / (IRON - 1.0),
+                },
+                &[first, shaft],
+            );
+            r.add(DeviceKind::Capacitor { farads: spec.farads }, &[shaft, second]);
+            r.resistor(spec.drag_ohms, shaft, second);
+            r.add(DeviceKind::CurrentSource { wave: Waveform::Dc(0.0) }, &[shaft, second]);
+            r.add(
+                DeviceKind::Switch {
+                    closed: true,
+                    on_ohms: spec.held_ohms,
+                    off_ohms: 1e9,
+                },
+                &[shaft, second],
+            );
+            r.resistor(spec.ohms * IRON, first, shaft);
+            // What its figures are given with is what its own transistors leave of the
+            // supply: they are part of the resistance its motor is reckoned to have.
+            let switch = DeviceKind::Switch {
+                closed: false,
+                on_ohms: 0.01,
+                off_ohms: DRIVER_OPEN,
+            };
+            for end in [first, second] {
+                r.add(switch, &[plus, end]);
+                r.add(switch, &[end, ground]);
+            }
+            let catch = DiodeModel {
+                is: 7e-9,
+                n: 1.8,
+                rs: 0.04,
+                bv: 100.0,
+            };
+            for end in [first, second] {
+                r.add(DeviceKind::Diode(catch), &[ground, end]);
+                r.add(DeviceKind::Diode(catch), &[end, plus]);
+                r.add(DeviceKind::Capacitor { farads: DRIVER_FARADS }, &[end, ground]);
+            }
+            // What its electronics take at rest, and what its signal wire takes: next to
+            // nothing, so that a pin of 3.3 V or of 5 V drives it alike.
+            r.resistor(volts / quiet, plus, ground);
+            r.resistor(100e3, Pin(SERVO_SIGNAL), ground);
+        }
     }
     r.built
 }
@@ -1964,6 +2898,202 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 rests(format!("Still: {} across it, and next to no current. Is the loop closed?", v(across.abs())))
             } else {
                 rests("Still: no voltage across it.")
+            }
+        }
+        Model::Driver { chip } => {
+            let spec = chip.spec();
+            let at = chip.pins();
+            let name = |pin: usize| def.pins()[pin].name;
+            let ground = volts(at.ground);
+            let motors = volts(at.motors) - ground;
+            let own_pin = at.logic.filter(|_| spec.logic != Logic::Motors);
+            let logic = own_pin.map_or(motors, |pin| volts(pin) - ground);
+            if live.unit[DRIVER_HOT] > 0.5 {
+                return wrong(
+                    "Shut down by its own heat: it has let its motors go, and drives them again when it has cooled. They take more than it carries: use a stronger driver, lighter motors, or put less on their shafts.",
+                );
+            }
+            if logic < spec.wakes {
+                return match (spec.logic, own_pin) {
+                    (Logic::Board, Some(pin)) if motors > 1.0 => wrong(format!(
+                        "Its {} is at {}: the regulator of the board needs 7 V or more at {}, and gets {}. On a lower supply, feed 5 V into {} from the board that tells it what to do.",
+                        name(pin),
+                        v(logic),
+                        name(at.motors),
+                        v(motors),
+                        name(pin)
+                    )),
+                    (Logic::Pin, Some(pin)) => rests(format!(
+                        "Its logic has no supply: {} at {}. It needs {} or more there, from the board that tells it what to do.",
+                        v(logic),
+                        name(pin),
+                        made_v(spec.wakes)
+                    )),
+                    _ => rests(format!(
+                        "No supply: {} at {}. The supply of the motors goes there, {} or more, and its other end to {}.",
+                        v(motors),
+                        name(at.motors),
+                        made_v(if spec.logic == Logic::Board { 7.0 } else { spec.least }),
+                        name(at.ground)
+                    )),
+                };
+            }
+            if let Some(wake) = at.wake.filter(|_| live.unit[DRIVER_AWAKE] < 0.5) {
+                return rests(format!(
+                    "Asleep: {} is at {}. Held high it wakes, and does what its inputs say.",
+                    name(wake),
+                    v(volts(wake) - ground)
+                ));
+            }
+            if motors < spec.least.min(2.0) {
+                return rests(format!(
+                    "Awake, with nothing to drive a motor with: {} at {}. The supply of the motors goes there.",
+                    v(motors),
+                    name(at.motors)
+                ));
+            }
+            // An input that is neither high nor low, where its inputs stand still.
+            let (high, low) = (spec.high.at(logic), spec.low.at(logic));
+            if !live.read.averaged {
+                let inputs = at.ins.into_iter().flatten().chain([at.wake]).flatten();
+                for pin in inputs {
+                    let reads = volts(pin) - ground;
+                    if reads > low + 0.02 && reads < high - 0.02 {
+                        return wrong(format!(
+                            "{} is at {}, which is neither low (below {}) nor high (above {}) for it: it keeps what it last understood. {}",
+                            name(pin),
+                            v(reads),
+                            made_v(low),
+                            made_v(high),
+                            if matches!(spec.high, Level::Share(_)) {
+                                "Its levels go by its own supply: a pin of 3.3 V does not reach the high level of a driver on a higher one."
+                            } else {
+                                "A pin of a board gives one or the other."
+                            }
+                        ));
+                    }
+                }
+            }
+            // What each bridge does, and with how much.
+            let letters = ["A", "B"];
+            let mut says = Vec::new();
+            let (mut driving, mut too_much) = (false, false);
+            for bridge in 0..2 {
+                let (first, second) = (at.out[2 * bridge], at.out[2 * bridge + 1]);
+                let through = amps(first).abs().max(amps(second).abs());
+                let does = live.unit[DRIVER_DOES[bridge]];
+                let (share, round) = (f64::from(live.unit[DRIVER_SHARE[bridge]]), f64::from(live.unit[DRIVER_ROUND[bridge]]));
+                let (up, down) = if share < 0.0 || (round <= 0.0 && does == DRIVER_OTHER_WAY) { (second, first) } else { (first, second) };
+                let letter = letters[bridge];
+                if round > 0.0 {
+                    driving = true;
+                    says.push(format!(
+                        "{letter}: in pulses, {:.0} a second, {} to the supply and {} to ground for {:.0} % of the time: {} on average.",
+                        1.0 / round,
+                        name(up),
+                        name(down),
+                        100.0 * share.abs(),
+                        a(through)
+                    ));
+                } else if does == DRIVER_ONE_WAY || does == DRIVER_OTHER_WAY {
+                    driving = true;
+                    says.push(if through > FLOWS {
+                        format!(
+                            "{letter}: {} to the supply and {} to ground. {} flows, and it keeps {} of the {} for itself.",
+                            name(up),
+                            name(down),
+                            a(through),
+                            v((motors - (volts(up) - volts(down))).max(0.0)),
+                            v(motors)
+                        )
+                    } else {
+                        format!("{letter}: {} to the supply and {} to ground, and nothing flows: is a motor between them?", name(up), name(down))
+                    });
+                } else if does == DRIVER_BRAKES || does == DRIVER_BRAKES_HIGH {
+                    says.push(format!(
+                        "{letter}: both ends of its motor on {}, which brakes it.",
+                        if does == DRIVER_BRAKES { "ground" } else { "the supply" }
+                    ));
+                } else {
+                    let [one, two, third] = at.ins[bridge];
+                    let why = match (spec.asks, one, two, third) {
+                        (Asks::Halves, _, _, Some(enable)) => format!("{} is low", name(enable)),
+                        (_, Some(one), Some(two), _) => format!("{} and {} are both low", name(one), name(two)),
+                        _ => "nothing asks it to".to_owned(),
+                    };
+                    says.push(format!("{letter}: off, for {why}."));
+                }
+                if through > 1.05 * spec.amps[bridge] {
+                    too_much = true;
+                    says.push(format!("That is more than the {} this bridge carries for long: it will get hot.", made_a(spec.amps[bridge])));
+                }
+            }
+            let says = says.join(" ");
+            if too_much {
+                wrong(says)
+            } else if driving {
+                works(says)
+            } else {
+                rests(says)
+            }
+        }
+        Model::Servo { most, endless, sixty, .. } => {
+            let supply = volts(SERVO_PLUS) - volts(SERVO_GND);
+            let takes = amps(SERVO_PLUS).abs();
+            let (stands, asked) = (f64::from(live.unit[SERVO_ANGLE]), f64::from(live.unit[SERVO_ASKED]));
+            let width = f64::from(live.unit[SERVO_WIDTH]);
+            let turns = f64::from(live.unit[SERVO_NOW]);
+            let rated = made_v(most / 1.2);
+            if supply < 3.0 {
+                return rests(format!(
+                    "No supply: {} between V+ and GND. It wants 4.8 to {rated} there, from something that gives what it takes when it is held.",
+                    v(supply)
+                ));
+            }
+            if live.unit[SERVO_PULSES] < 0.5 {
+                return rests(if endless {
+                    "Limp: no pulses on its signal wire, so it does not turn. A board sends them, fifty a second, once a sketch has called attach.".to_owned()
+                } else {
+                    format!(
+                        "Limp at {stands:.0}°: no pulses on its signal wire, so it holds nothing. A board sends them, fifty a second, once a sketch has called attach."
+                    )
+                });
+            }
+            if live.unit[SERVO_HELD] > 0.5 && takes > 0.05 {
+                return wrong(format!(
+                    "Held: it pushes against the hand with all it has and takes {}, every bit of it heat. Let it go before it burns.",
+                    a(takes)
+                ));
+            }
+            if endless {
+                let rpm = 10.0 / sixty * turns.abs();
+                return if rpm >= 0.5 {
+                    works(format!(
+                        "Turning at {rpm:.0} rpm, {}: its pulses are {width:.0} µs, and 1500 µs would stop it. It takes {}.",
+                        if turns > 0.0 { "one way" } else { "the other way" },
+                        a(takes)
+                    ))
+                } else {
+                    rests(format!("Standing: its pulses are {width:.0} µs, which is its middle. Longer ones turn it one way, shorter ones the other."))
+                };
+            }
+            if live.unit[SERVO_STOP] != 0.0 && live.unit[SERVO_DRIVEN] != 0.0 {
+                return wrong(format!(
+                    "Against its stop: pulses of {width:.0} µs ask for {asked:.0}°, and it turns no further than {stands:.0}°. It pushes with all it has and takes {}: it hums, and will burn. Keep the pulses between {:.0} and {:.0} µs.",
+                    a(takes),
+                    1e6 * SERVO_LEAST,
+                    1e6 * SERVO_MOST
+                ));
+            }
+            if turns.abs() > 0.02 {
+                works(format!("Turning to {asked:.0}°: it is at {stands:.0}°, and takes {}.", a(takes)))
+            } else if (asked - stands).abs() > 3.0 && live.unit[SERVO_DRIVEN] != 0.0 {
+                wrong(format!(
+                    "Asked for {asked:.0}° and standing at {stands:.0}°: what is on its horn is more than it moves. It takes {}, all of it heat.",
+                    a(takes)
+                ))
+            } else {
+                works(format!("Holding {stands:.0}°: its pulses are {width:.0} µs, fifty a second. It takes {}.", a(takes)))
             }
         }
     }
@@ -2944,6 +4074,573 @@ mod tests {
         let mut bench = rig.bench();
         bench.run(2e-3);
         assert!(bench.volts(load[0]).abs() < 1e-3);
+    }
+
+    /// A driver with the supply of its motors, a board's 5 V for its logic and for what
+    /// tells it, something between the two ends of its first motor, and a switch from
+    /// 5 V to each of its inputs with a resistor that holds the input down while the
+    /// switch is open. `closed` says which of those switches are closed, by the names of
+    /// the pins. Gives back the bench, the part, its pins, what is between the ends of the
+    /// motor, and the switch of each input by the name of its pin.
+    struct Driven {
+        bench: Bench,
+        part: PartId,
+        pins: Vec<P>,
+        load: PartId,
+        switches: Vec<(&'static str, PartId)>,
+    }
+
+    fn driven(number: &str, motors: f64, load: PartKind, closed: &[&str]) -> Driven {
+        let Model::Driver { chip } = def(number).model else {
+            panic!("{number} is not a driver");
+        };
+        let (spec, at) = (chip.spec(), chip.pins());
+        let mut rig = Rig::new(1e-3);
+        let (_, battery) = rig.put(PartKind::Battery { volts: motors, ohms: 1e-4 });
+        let (_, board) = rig.put(PartKind::Battery { volts: 5.0, ohms: 1e-3 });
+        let ground = rig.put(PartKind::Ground).1;
+        let (part, pins) = rig.unit(number);
+        rig.tie(&[battery[0], pins[at.motors]]);
+        rig.tie(&[ground[0], battery[1], board[1], pins[at.ground]]);
+        if let (Logic::Pin, Some(logic)) = (spec.logic, at.logic) {
+            rig.tie(&[board[0], pins[logic]]);
+        }
+        let (load, ends) = rig.put(load);
+        rig.tie(&[pins[at.out[0]], ends[0]]);
+        rig.tie(&[pins[at.out[1]], ends[1]]);
+        let mut switches = Vec::new();
+        for input in at.ins.into_iter().flatten().chain([at.wake]).flatten() {
+            let name = def(number).pins()[input].name;
+            let (switch, s) = rig.put(PartKind::Switch { closed: closed.contains(&name) });
+            let down = rig.resistor(1000.0);
+            rig.tie(&[board[0], s[0]]);
+            rig.tie(&[s[1], pins[input], down[0]]);
+            rig.tie(&[down[1], ground[0]]);
+            switches.push((name, switch));
+        }
+        Driven {
+            bench: rig.bench(),
+            part,
+            pins,
+            load,
+            switches,
+        }
+    }
+
+    impl Driven {
+        fn throw(&mut self, name: &str, closed: bool) {
+            let switch = self.switches.iter().find(|(pin, _)| *pin == name).unwrap_or_else(|| panic!("no input {name}")).1;
+            self.bench.change(switch, &PartKind::Switch { closed });
+        }
+
+        fn says(&self, number: &str) -> Doing {
+            doing(def(number), &live_of(&self.bench, self.part, &self.pins)).expect("a driver says what it does")
+        }
+    }
+
+    /// The inputs that drive the first motor of a driver one way, and the other way.
+    fn one_way(number: &str) -> (Vec<&'static str>, Vec<&'static str>) {
+        match number {
+            "L298N module" => (vec!["ENA", "IN1"], vec!["ENA", "IN2"]),
+            "L293D" => (vec!["EN1", "IN1"], vec!["EN1", "IN2"]),
+            "TB6612FNG" => (vec!["STBY", "PWMA", "AIN1"], vec!["STBY", "PWMA", "AIN2"]),
+            "DRV8833" => (vec!["SLP", "AIN1"], vec!["SLP", "AIN2"]),
+            _ => (vec!["IN1"], vec!["IN2"]),
+        }
+    }
+
+    const DRIVERS: [&str; 5] = ["L298N module", "L293D", "TB6612FNG", "DRV8833", "MX1508"];
+
+    /// What each driver keeps of the supply for itself is what its datasheet says: the
+    /// figures here are the datasheets', not the catalogue's.
+    #[test]
+    fn a_driver_keeps_what_its_datasheet_says() {
+        // The driver, the supply of its motors, the current, and the volts it keeps.
+        let sheets = [
+            ("L298N module", 12.0, 1.0, 1.35 + 1.2),
+            ("L298N module", 12.0, 2.0, 2.0 + 1.7),
+            ("L293D", 12.0, 0.6, 1.4 + 1.2),
+            ("TB6612FNG", 6.0, 1.0, 0.5),
+            ("DRV8833", 6.0, 1.0, 0.36),
+            ("MX1508", 6.5, 1.5, 1.5 * 0.36),
+        ];
+        for (number, motors, amps, keeps) in sheets {
+            let ohms = (motors - keeps) / amps;
+            let load = PartKind::Resistor { ohms, watts: 50.0, make: Default::default() };
+            let (forwards, backwards) = one_way(number);
+            for (inputs, way) in [(&forwards, 1.0), (&backwards, -1.0)] {
+                let mut rig = driven(number, motors, load.clone(), inputs);
+                rig.bench.run(5e-3);
+                let Model::Driver { chip } = def(number).model else { unreachable!() };
+                let at = chip.pins();
+                let across = rig.bench.volts(rig.pins[at.out[0]]) - rig.bench.volts(rig.pins[at.out[1]]);
+                let through = rig.bench.amps(rig.load, 0);
+                assert!((through * way / amps - 1.0).abs() < 0.01, "{number}: {through} A through its motor, for {amps} A");
+                assert!((motors - across * way - keeps).abs() < 0.03, "{number} at {amps} A keeps {} V, and its datasheet says {keeps} V", motors - across * way);
+                let does = rig.bench.shown(rig.part)[DRIVER_DOES[0]];
+                assert_eq!(does, if way > 0.0 { DRIVER_ONE_WAY } else { DRIVER_OTHER_WAY }, "{number}");
+                // And it says so, and that its second bridge is off.
+                let says = rig.says(number);
+                assert_eq!(says.mood, Mood::Works, "{number}: {}", says.says);
+                assert!(says.says.contains(" to the supply and ") && says.says.contains("B: off, for "), "{number}: {}", says.says);
+                // What it keeps, it turns into heat, with the little it draws for itself.
+                let heat = rig.bench.heat(rig.part);
+                assert!(heat > 0.98 * keeps * amps && heat < keeps * amps + 0.6, "{number}: {heat} W of heat, and it keeps {} W", keeps * amps);
+            }
+        }
+        // The second bridge of the MX1508 is the weaker one.
+        let Model::Driver { chip } = def("MX1508").model else { unreachable!() };
+        assert!((chip.spec().keeps(1, 0.8) - 0.8 * 0.47).abs() < 1e-9 && (chip.spec().keeps(0, 1.5) - 1.5 * 0.36).abs() < 1e-9);
+    }
+
+    /// Every driver turns a motor one way and the other, brakes it, and lets it go; and a
+    /// motor that is braked stands sooner than one that is let go.
+    #[test]
+    fn a_driver_turns_a_motor_both_ways_brakes_it_and_lets_it_go() {
+        for number in DRIVERS {
+            let (forwards, backwards) = one_way(number);
+            let supply = if number.starts_with('L') { 9.0 } else { 6.0 };
+            let mut rig = driven(number, supply, PartKind::unit("TT 1:48"), &forwards);
+            rig.bench.run(0.5);
+            let speed = |rig: &Driven| f64::from(rig.bench.shown(rig.load)[MOTOR_NOW]);
+            let ran = speed(&rig);
+            assert!(ran > 0.6, "{number}: its motor turns at {ran} of its speed");
+            // The other way: the first input low, the second high.
+            let (first, second) = (*forwards.last().unwrap(), *backwards.last().unwrap());
+            rig.throw(first, false);
+            rig.throw(second, true);
+            rig.bench.run(0.6);
+            assert!((speed(&rig) + ran).abs() < 0.03, "{number}: backwards it turns at {}, forwards at {ran}", speed(&rig));
+            // Braked: both ends of the motor on the same rail.
+            rig.throw(first, true);
+            rig.bench.run(1e-3);
+            let does = rig.bench.shown(rig.part)[DRIVER_DOES[0]];
+            assert!(does == DRIVER_BRAKES || does == DRIVER_BRAKES_HIGH, "{number}: with both inputs high it does {does}");
+            rig.bench.run(0.03);
+            let braked = speed(&rig).abs();
+            assert!(rig.says(number).says.contains("which brakes it"), "{number}: {}", rig.says(number).says);
+            // Let go from the same speed: it runs on for longer.
+            let mut rig = driven(number, supply, PartKind::unit("TT 1:48"), &backwards);
+            rig.bench.run(0.6);
+            let enable = match number {
+                "L298N module" => Some("ENA"),
+                "L293D" => Some("EN1"),
+                _ => None,
+            };
+            match enable {
+                Some(enable) => rig.throw(enable, false),
+                None => rig.throw(second, false),
+            }
+            rig.bench.run(1e-3);
+            assert_eq!(rig.bench.shown(rig.part)[DRIVER_DOES[0]], DRIVER_OFF, "{number}");
+            rig.bench.run(0.03);
+            let free = speed(&rig).abs();
+            assert!(braked < 0.75 * free && free > 0.05, "{number}: braked it turns at {braked} after 30 ms, let go at {free}");
+            assert_eq!(rig.says(number).mood, Mood::Rests, "{number}: {}", rig.says(number).says);
+            rig.bench.run(1.5);
+            assert_eq!(rig.bench.shown(rig.load)[MOTOR_STILL], 1.0, "{number}: its motor never comes to rest");
+        }
+    }
+
+    /// What a driver needs before it does anything, and what it says while it lacks it:
+    /// the red board 7 V for its regulator, a TB6612FNG its STBY high, and an MX1508 an
+    /// input that reaches three fifths of its supply.
+    #[test]
+    fn a_driver_says_what_it_lacks() {
+        let motor = || PartKind::unit("TT 1:48");
+        let speed = |rig: &Driven| f64::from(rig.bench.shown(rig.load)[MOTOR_NOW]);
+        // The red board on 6 V: its regulator gives too little for its logic.
+        let mut rig = driven("L298N module", 6.0, motor(), &["ENA", "IN1"]);
+        rig.bench.run(0.2);
+        assert_eq!((speed(&rig), rig.bench.shown(rig.part)[DRIVER_AWAKE]), (0.0, 0.0));
+        let says = rig.says("L298N module");
+        assert!(says.mood == Mood::Wrong && says.says.starts_with("Its 5V is at ") && says.says.contains("needs 7 V or more at 12V"), "{}", says.says);
+        // On 7.5 V it works, and gives 5 V out at its pin.
+        let mut rig = driven("L298N module", 7.5, motor(), &["ENA", "IN1"]);
+        rig.bench.run(0.3);
+        assert!(speed(&rig) > 0.7 && (rig.bench.volts(rig.pins[11]) - 5.0).abs() < 0.05, "{} of its speed, {} V at 5V", speed(&rig), rig.bench.volts(rig.pins[11]));
+        // With nothing at all it says where its supply goes.
+        let mut rig = driven("L298N module", 0.0, motor(), &["ENA", "IN1"]);
+        rig.bench.run(0.01);
+        assert!(rig.says("L298N module").says.starts_with("No supply: "), "{}", rig.says("L298N module").says);
+
+        // A TB6612FNG with STBY low sleeps, whatever its inputs say; high, it wakes.
+        let mut rig = driven("TB6612FNG", 6.0, motor(), &["PWMA", "AIN1"]);
+        rig.bench.run(0.2);
+        assert_eq!(speed(&rig), 0.0);
+        let says = rig.says("TB6612FNG");
+        assert!(says.mood == Mood::Rests && says.says.starts_with("Asleep: STBY is at "), "{}", says.says);
+        rig.throw("STBY", true);
+        rig.bench.run(0.3);
+        assert!(speed(&rig) > 0.9, "awake it turns at {}", speed(&rig));
+        // Between its pulses it brakes: with PWMA low the motor is not let go.
+        rig.throw("PWMA", false);
+        rig.bench.run(1e-3);
+        assert_eq!(rig.bench.shown(rig.part)[DRIVER_DOES[0]], DRIVER_BRAKES);
+        // Without the supply of its logic it does nothing, and says which pin wants it.
+        let mut rig = driven("L293D", 9.0, motor(), &["EN1", "IN1"]);
+        rig.bench.run(0.2);
+        assert!(speed(&rig) > 0.9);
+        let says = rig.says("L293D");
+        assert!(says.says.starts_with("A: OUT1 to the supply and OUT2 to ground. "), "{}", says.says);
+
+        // An MX1508 on 9 V wants 5.4 V for a high level, and is given 5 V: it does not
+        // understand it, and says so. On 6 V the same 5 V is high.
+        let mut rig = driven("MX1508", 9.0, motor(), &["IN1"]);
+        rig.bench.run(0.2);
+        assert_eq!(speed(&rig), 0.0);
+        let says = rig.says("MX1508");
+        assert!(says.mood == Mood::Wrong && says.says.starts_with("IN1 is at 5.00 V, which is neither low (below 600 mV) nor high (above 5.4 V) for it"), "{}", says.says);
+        let mut rig = driven("MX1508", 6.0, motor(), &["IN1"]);
+        rig.bench.run(0.3);
+        assert!(speed(&rig) > 0.9, "on 6 V it turns at {}", speed(&rig));
+        // Its second bridge is on the other pair of inputs.
+        assert_eq!(rig.bench.shown(rig.part)[DRIVER_DOES[1]], DRIVER_OFF);
+    }
+
+    /// A driver with pulses on one of its pins, as a pin of an Arduino gives them for
+    /// analogWrite(pin, 153): 490 a second, each on for six tenths of its time. `high` are
+    /// the pins held at 5 V. Gives back the bench, the driver with its pins, and the motor.
+    fn pulsed(number: &str, supply: f64, pulses_on: &str, high: &[&str]) -> (Bench, PartId, Vec<P>, PartId) {
+        let Model::Driver { chip } = def(number).model else {
+            panic!("{number} is not a driver");
+        };
+        let at = chip.pins();
+        let named = |name: &str| def(number).pins().iter().position(|pin| pin.name == name).unwrap_or_else(|| panic!("{number} has no pin {name}"));
+        let mut rig = Rig::new(1e-3);
+        let (_, battery) = rig.put(PartKind::Battery { volts: supply, ohms: 1e-4 });
+        let (_, board) = rig.put(PartKind::Battery { volts: 5.0, ohms: 1e-3 });
+        let ground = rig.put(PartKind::Ground).1;
+        let (part, pins) = rig.unit(number);
+        let (motor, ends) = rig.unit("TT 1:48");
+        let (_, pulses) = rig.put(PartKind::FunctionGen {
+            shape: WaveShape::Square,
+            amplitude: 2.5,
+            offset: 2.5,
+            freq: 490.0,
+            duty: 0.6,
+            ohms: 25.0,
+            tone: 1000.0,
+            depth: 0.5,
+        });
+        rig.tie(&[battery[0], pins[at.motors]]);
+        rig.tie(&[ground[0], battery[1], board[1], pins[at.ground], pulses[1]]);
+        rig.tie(&[pulses[0], pins[named(pulses_on)]]);
+        let mut fed = vec![board[0]];
+        fed.extend(high.iter().map(|name| pins[named(name)]));
+        if let (Logic::Pin, Some(logic)) = (chip.spec().logic, at.logic) {
+            fed.push(pins[logic]);
+        }
+        rig.tie(&fed);
+        // Every other input of its first bridge is held low.
+        for input in at.ins[0].into_iter().flatten() {
+            let name = def(number).pins()[input].name;
+            if name != pulses_on && !high.contains(&name) {
+                rig.tie(&[ground[0], pins[input]]);
+            }
+        }
+        rig.tie(&[pins[at.out[0]], ends[0]]);
+        rig.tie(&[pins[at.out[1]], ends[1]]);
+        (rig.bench(), part, pins, motor)
+    }
+
+    /// Pulses set the speed of a motor: the driver tells how much of the time it drives.
+    /// How fast the motor then turns depends on what the driver does between the pulses.
+    /// One that brakes there (a TB6612FNG) gives it six tenths of its speed for six
+    /// tenths of the time. One that lets go there (the red board, pulsed on what enables
+    /// it) leaves a motor with nothing on its shaft most of its speed: between the
+    /// pulses nothing slows it but its own friction.
+    #[test]
+    fn pulses_on_a_driver_set_the_speed() {
+        let (mut bench, part, pins, motor) = pulsed("L298N module", 9.0, "ENA", &["IN1"]);
+        bench.run(0.8);
+        let shown = bench.shown(part);
+        assert!((shown[DRIVER_SHARE[0]] - 0.6).abs() < 0.011, "it drives {} of the time", shown[DRIVER_SHARE[0]]);
+        assert!((1.0 / f64::from(shown[DRIVER_ROUND[0]]) - 490.0).abs() < 1.0, "a round takes {} s", shown[DRIVER_ROUND[0]]);
+        // Driven all of the time it turns at 1.26 of the speed it has on 6 V.
+        let let_go = f64::from(bench.shown(motor)[MOTOR_SPEED]);
+        assert!(let_go > 0.75 * 1.26 && let_go < 0.95 * 1.26, "let go between the pulses it turns at {let_go}");
+        let mut live = live_of(&bench, part, &pins);
+        live.read.averaged = true;
+        let says = doing(def("L298N module"), &live).expect("it says what it does");
+        assert!(says.says.starts_with("A: in pulses, 490 a second, OUT1 to the supply and OUT2 to ground for 60 % of the time: "), "{}", says.says);
+        // What it costs the solver: a few hundred steps for each pulse, not thousands.
+        let before = bench.sim().stats().steps;
+        bench.run(0.1);
+        let steps = bench.sim().stats().steps - before;
+        assert!(steps < 25_000, "{steps} steps of the solver for forty-nine pulses");
+
+        // The other way round the share is told below nought.
+        let (mut bench, part, ..) = pulsed("L298N module", 9.0, "ENA", &["IN2"]);
+        bench.run(0.3);
+        assert!((bench.shown(part)[DRIVER_SHARE[0]] + 0.6).abs() < 0.011, "backwards it drives {} of the time", bench.shown(part)[DRIVER_SHARE[0]]);
+
+        // A TB6612FNG brakes between its pulses: on 6 V the motor turns at 0.99 of its
+        // speed driven all of the time, and at six tenths of that on these pulses.
+        let (mut bench, part, _, motor) = pulsed("TB6612FNG", 6.0, "PWMA", &["STBY", "AIN1"]);
+        bench.run(0.8);
+        assert!((bench.shown(part)[DRIVER_SHARE[0]] - 0.6).abs() < 0.011);
+        let braked = f64::from(bench.shown(motor)[MOTOR_SPEED]);
+        assert!((braked / 0.99 - 0.6).abs() < 0.06, "braked between the pulses it turns at {braked}");
+    }
+
+    /// A driver that its own heat has shut down lets its motors go, and says so; told
+    /// that it has cooled, it drives them again.
+    #[test]
+    fn a_driver_that_is_too_hot_lets_go() {
+        let mut rig = driven("TB6612FNG", 6.0, PartKind::unit("TT 1:48"), &["STBY", "PWMA", "AIN1"]);
+        rig.bench.run(0.3);
+        assert!(f64::from(rig.bench.shown(rig.load)[MOTOR_NOW]) > 0.9);
+        rig.bench.set_unit(rig.part, &[1.0]);
+        rig.bench.run(1.2);
+        let shown = rig.bench.shown(rig.part);
+        assert_eq!((shown[DRIVER_DOES[0]], shown[DRIVER_HOT]), (DRIVER_OFF, 1.0));
+        assert_eq!(rig.bench.shown(rig.load)[MOTOR_STILL], 1.0);
+        let mut live = live_of(&rig.bench, rig.part, &rig.pins);
+        live.unit[DRIVER_HOT] = 1.0;
+        let says = doing(def("TB6612FNG"), &live).expect("it says what it does");
+        assert!(says.mood == Mood::Wrong && says.says.starts_with("Shut down by its own heat"), "{}", says.says);
+        rig.bench.set_unit(rig.part, &[0.0]);
+        rig.bench.run(0.3);
+        assert!(f64::from(rig.bench.shown(rig.load)[MOTOR_NOW]) > 0.9);
+    }
+
+    /// A servo on a supply, with pulses on its signal wire as a board sends them: fifty
+    /// a second, each `micros` long. None at all where that is nought.
+    struct Pulsed {
+        bench: Bench,
+        part: PartId,
+        pins: Vec<P>,
+        pulses: PartId,
+    }
+
+    fn pulses(micros: f64) -> PartKind {
+        PartKind::FunctionGen {
+            shape: WaveShape::Square,
+            amplitude: 2.5,
+            offset: 2.5,
+            freq: 50.0,
+            duty: micros * 1e-6 * 50.0,
+            ohms: 25.0,
+            tone: 1000.0,
+            depth: 0.5,
+        }
+    }
+
+    fn servo_rig(number: &str, supply: f64, micros: f64, set: &[f64]) -> Pulsed {
+        let mut rig = Rig::new(1e-3);
+        let (_, battery) = rig.put(PartKind::Battery { volts: supply, ohms: 1e-3 });
+        let ground = rig.put(PartKind::Ground).1;
+        let (part, pins) = rig.unit(number);
+        if let Some(PartKind::Unit { set: held, .. }) = rig.doc.part_mut(part).map(|part| &mut part.kind) {
+            *held = set.to_vec();
+        }
+        let source = if micros > 0.0 { pulses(micros) } else { PartKind::Battery { volts: 0.0, ohms: 25.0 } };
+        let (pulses, wire) = rig.put(source);
+        rig.tie(&[battery[0], pins[SERVO_PLUS]]);
+        rig.tie(&[ground[0], battery[1], pins[SERVO_GND], wire[1]]);
+        rig.tie(&[wire[0], pins[SERVO_SIGNAL]]);
+        Pulsed {
+            bench: rig.bench(),
+            part,
+            pins,
+            pulses,
+        }
+    }
+
+    impl Pulsed {
+        fn send(&mut self, micros: f64) {
+            self.bench.change(self.pulses, &pulses(micros));
+        }
+
+        fn stands(&self) -> f64 {
+            f64::from(self.bench.shown(self.part)[SERVO_ANGLE])
+        }
+
+        fn takes(&self) -> f64 {
+            self.bench.amps(self.part, SERVO_PLUS)
+        }
+
+        fn says(&self, number: &str) -> Doing {
+            doing(def(number), &live_of(&self.bench, self.part, &self.pins)).expect("a servo says what it does")
+        }
+    }
+
+    /// A servo goes where the width of its pulses says, as fast as it is sold to be, and
+    /// stays there: the three that have stops, each on the voltage its figures are for.
+    #[test]
+    fn a_servo_goes_where_its_pulses_say() {
+        for number in ["SG90", "MG90S", "MG996R"] {
+            let Model::Servo { volts, sixty, idle, stall, quiet, band, .. } = def(number).model else {
+                panic!("{number} is not a servo");
+            };
+            let within = servo_degrees(SERVO_LEAST + band).max(0.5) + 0.3;
+            // It comes out of its bag in its middle, and pulses for 90 degrees leave it there.
+            let mut rig = servo_rig(number, volts, servo_pulse(90.0) * 1e6, &[]);
+            rig.bench.run(0.2);
+            assert!((rig.stands() - 90.0).abs() < 0.01, "{number} stands at {}", rig.stands());
+            assert!((rig.takes() / quiet - 1.0).abs() < 0.05, "{number} at rest takes {} A, and is sold with {quiet} A", rig.takes());
+            assert!(rig.says(number).says.starts_with("Holding 90°: its pulses are 1472 µs"), "{number}: {}", rig.says(number).says);
+            // To one end. The first moment it takes what it takes held still.
+            rig.send(servo_pulse(0.0) * 1e6);
+            let mut most = 0.0f64;
+            rig.bench.watch(0.06, 300, |bench| most = most.max(bench.amps(rig.part, SERVO_PLUS)));
+            assert!(most > 0.8 * stall && most < 1.05 * stall, "{number}: {most} A at the start of a move, and {stall} A held still");
+            rig.bench.run(0.9);
+            assert!(rig.stands().abs() < within, "{number} sent to 0° stands at {}", rig.stands());
+            // From end to end: how long it takes over the sixty degrees in the middle,
+            // and what it takes while it does.
+            rig.send(servo_pulse(180.0) * 1e6);
+            let (mut passed, mut left, mut during) = (None, None, 0.0f64);
+            let began = rig.bench.time();
+            rig.bench.watch(1.2, 2400, |bench| {
+                let at = f64::from(bench.shown(rig.part)[SERVO_ANGLE]);
+                if at >= 60.0 && passed.is_none() {
+                    passed = Some(bench.time());
+                }
+                if at >= 120.0 && left.is_none() {
+                    left = Some(bench.time());
+                }
+                if (85.0..95.0).contains(&at) {
+                    during = bench.amps(rig.part, SERVO_PLUS);
+                }
+            });
+            let took = left.expect("it never got to 120°") - passed.expect("it never got to 60°");
+            assert!((took / sixty - 1.0).abs() < 0.06, "{number} takes {took} s for sixty degrees, and is sold with {sixty} s");
+            assert!((during / (idle + quiet) - 1.0).abs() < 0.12, "{number} takes {during} A while it turns, and is sold with {idle} A");
+            assert!((rig.stands() - 180.0).abs() < within, "{number} sent to 180° stands at {}", rig.stands());
+            assert!(rig.bench.time() - began > 1.0);
+            // Somewhere between, to within what it follows a pulse to; and it has come
+            // to rest there, with its motor braked.
+            for degrees in [45.0, 100.0, 135.5, 10.0] {
+                rig.send(servo_pulse(degrees) * 1e6);
+                rig.bench.run(0.8);
+                assert!((rig.stands() - degrees).abs() < within, "{number} sent to {degrees}° stands at {}", rig.stands());
+                let shown = rig.bench.shown(rig.part);
+                assert_eq!((shown[SERVO_NOW], shown[SERVO_STOP], shown[SERVO_PULSES]), (0.0, 0.0, 1.0), "{number} at {degrees}°");
+            }
+        }
+    }
+
+    /// A pulse that asks for more than a servo can turn holds it against its stop, where
+    /// it takes what it takes held still. Without pulses it is limp. And a hand on its
+    /// horn is what a stop is.
+    #[test]
+    fn a_servo_against_its_stop_takes_all_it_can() {
+        let Model::Servo { volts, stall, quiet, .. } = def("SG90").model else { unreachable!() };
+        let mut rig = servo_rig("SG90", volts, 2650.0, &[]);
+        rig.bench.run(0.6);
+        let shown = rig.bench.shown(rig.part);
+        assert_eq!((shown[SERVO_ANGLE], shown[SERVO_STOP]), (185.0, 1.0));
+        assert!((rig.takes() / (stall + quiet) - 1.0).abs() < 0.03, "against its stop it takes {} A", rig.takes());
+        let says = rig.says("SG90");
+        assert!(says.mood == Mood::Wrong && says.says.starts_with("Against its stop: pulses of 2650 µs ask for 204°, and it turns no further than 185°."), "{}", says.says);
+        // All of it is heat.
+        assert!((rig.bench.heat(rig.part) / (volts * rig.takes()) - 1.0).abs() < 0.03, "{} W of heat", rig.bench.heat(rig.part));
+        // Called back, it leaves its stop.
+        rig.send(servo_pulse(90.0) * 1e6);
+        rig.bench.run(0.6);
+        assert!((rig.stands() - 90.0).abs() < 1.5 && rig.bench.shown(rig.part)[SERVO_STOP] == 0.0, "called back it stands at {}", rig.stands());
+        // The other stop.
+        rig.send(400.0);
+        rig.bench.run(0.6);
+        assert_eq!((rig.bench.shown(rig.part)[SERVO_ANGLE], rig.bench.shown(rig.part)[SERVO_STOP]), (-5.0, -1.0));
+        // Its pulses stop: it lets go, and takes only what its electronics take.
+        rig.bench.change(rig.pulses, &PartKind::Battery { volts: 0.0, ohms: 25.0 });
+        rig.bench.run(0.3);
+        assert_eq!(rig.bench.shown(rig.part)[SERVO_PULSES], 0.0);
+        assert!((rig.takes() / quiet - 1.0).abs() < 0.05, "limp it takes {} A", rig.takes());
+        assert!(rig.says("SG90").says.starts_with("Limp at -5°: no pulses on its signal wire"), "{}", rig.says("SG90").says);
+
+        // A hand on its horn, and pulses that ask it to move: it takes what it takes held.
+        let mut rig = servo_rig("SG90", volts, servo_pulse(150.0) * 1e6, &[0.0, 1.0]);
+        rig.bench.run(0.4);
+        assert!((rig.stands() - 90.0).abs() < 0.01 && (rig.takes() / (stall + quiet) - 1.0).abs() < 0.03, "held at {}° it takes {} A", rig.stands(), rig.takes());
+        assert!(rig.says("SG90").says.starts_with("Held: it pushes against the hand"), "{}", rig.says("SG90").says);
+        // Without its supply it says where that goes.
+        let mut rig = servo_rig("SG90", 0.0, 1472.0, &[]);
+        rig.bench.run(0.1);
+        assert!(rig.says("SG90").says.starts_with("No supply: "), "{}", rig.says("SG90").says);
+        // A pin of 3.3 V tells it as well as one of 5 V does.
+        let mut rig = servo_rig("SG90", 6.0, servo_pulse(30.0) * 1e6, &[]);
+        rig.bench.change(
+            rig.pulses,
+            &PartKind::FunctionGen {
+                shape: WaveShape::Square,
+                amplitude: 1.65,
+                offset: 1.65,
+                freq: 50.0,
+                duty: servo_pulse(30.0) * 50.0,
+                ohms: 25.0,
+                tone: 1000.0,
+                depth: 0.5,
+            },
+        );
+        rig.bench.run(0.8);
+        assert!((rig.stands() - 30.0).abs() < 1.5, "told with 3.3 V on 6 V it stands at {}", rig.stands());
+    }
+
+    /// A servo that turns without end stands at 1500 µs, turns one way for longer pulses
+    /// and the other for shorter, and faster the further they are from its middle.
+    #[test]
+    fn a_servo_without_stops_turns_as_fast_as_its_pulses_are_far_from_the_middle() {
+        let Model::Servo { volts, .. } = def("FS90R").model else { unreachable!() };
+        let turns = |micros: f64| {
+            let mut rig = servo_rig("FS90R", volts, micros, &[]);
+            rig.bench.run(0.6);
+            // What it tells of its speed is the same from one moment to the next.
+            let told = rig.bench.shown(rig.part)[SERVO_NOW];
+            rig.bench.watch(0.1, 37, |bench| assert_eq!(bench.shown(rig.part)[SERVO_NOW], told, "at {micros} µs"));
+            (f64::from(told), rig.says("FS90R"))
+        };
+        let (stands, says) = turns(1500.0);
+        assert!(stands == 0.0 && says.says.starts_with("Standing: its pulses are 1500 µs"), "{stands}: {}", says.says);
+        // Within what it stands still for, it does not creep.
+        assert_eq!(turns(1530.0).0, 0.0);
+        let (fast, says) = turns(2300.0);
+        assert!(fast > 0.97 && fast < 1.02 && says.says.starts_with("Turning at 1") && says.says.contains(" rpm, one way: its pulses are 2300 µs"), "{fast}: {}", says.says);
+        let (back, _) = turns(700.0);
+        assert!((back + fast).abs() < 0.02, "the other way it turns at {back}, and at {fast} this way");
+        // Half as far from the middle, about half as fast.
+        let (half, _) = turns(1850.0);
+        assert!(half > 0.3 * fast && half < 0.7 * fast, "at 1850 µs it turns at {half}, and at {fast} at 2300 µs");
+    }
+
+    /// What the two lessons about these parts write on their sheets is what the parts do
+    /// here. A figure in a lesson that says what a part of Kislap does is measured in
+    /// Kislap, and held there: the first writing of the lesson about the H-bridge had the
+    /// red board keep 1.6 V, and the circuit beside it showed 1.5 V (`docs/LEARNED.md`, 46).
+    #[test]
+    fn the_lessons_say_of_a_driver_and_a_servo_what_they_do() {
+        // The last figure of a line of working, in volts, amperes or watts.
+        fn figure(line: &str) -> f64 {
+            let mut words = line.split_whitespace().rev();
+            let unit = words.next().expect("a unit at the end of the line");
+            let number: f64 = words.next().and_then(|word| word.parse().ok()).unwrap_or_else(|| panic!("no figure at the end of `{line}`"));
+            if unit.starts_with('m') {
+                number / 1000.0
+            } else {
+                number
+            }
+        }
+        // The H-bridge: a battery, what the red board keeps of it with a small motor
+        // that has nothing on its shaft, and what the motor gets.
+        let [battery, keeps, gets] = [0, 1, 2].map(|line| figure(crate::lessons::W_BRIDGE[line]));
+        let mut rig = driven("L298N module", battery, PartKind::unit("TT 1:48"), &["ENA", "IN1"]);
+        rig.bench.run(1.0);
+        let Model::Driver { chip } = def("L298N module").model else { unreachable!() };
+        let at = chip.pins();
+        let across = rig.bench.volts(rig.pins[at.out[0]]) - rig.bench.volts(rig.pins[at.out[1]]);
+        assert!(
+            (across - gets).abs() < 0.06 && (battery - across - keeps).abs() < 0.06,
+            "the lesson says the motor gets {gets} V of {battery} V and the driver keeps {keeps} V: it gets {across} V"
+        );
+        // The servo: what a small one takes while it turns and while it is held, and the
+        // heat that the second is.
+        let Model::Servo { volts, idle, stall, .. } = def("SG90").model else { unreachable!() };
+        let [turning, held, heat] = [0, 1, 2].map(|line| figure(crate::lessons::W_SERVO_HELD[line]));
+        assert!((turning / idle - 1.0).abs() < 0.05 && (held / stall - 1.0).abs() < 0.05, "the lesson says {turning} A and {held} A, the SG90 is sold with {idle} A and {stall} A");
+        assert!((heat / (volts * stall) - 1.0).abs() < 0.02, "the lesson says {heat} W, and {volts} V times {stall} A is {} W", volts * stall);
     }
 
     /// The winding of a motor and the few picofarads of the transistor that switches it

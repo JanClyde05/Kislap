@@ -461,6 +461,181 @@ stands still.
 faster one. And a test that fails once in three is not "flaky": something in it is
 sometimes true (entry 23 said so of a test by the clock, and this is a second time).
 
+### 0.1.9, 9 December 2026
+
+**37. The moment two diodes let go at once had no answer.** The test of the L293D never
+came back: eleven minutes of the processor before it was stopped by hand. A motor that
+runs, and a bridge that is told to let go of it. The current of the winding goes round
+through two diodes, up into the supply and up out of ground, and is used up in a tenth of
+a millisecond. At that moment both diodes let go together, and the two ends of the motor
+hang on nothing: what the motor generates says how far they are apart, and nothing says
+where the pair of them is. The solver tried one answer and the other by turns, a tenth of
+a picosecond at a time, for ever. The L298N, with other diodes, came through the same
+moment by luck.
+*Found by* a test that hung, and then by giving the run a limit by the clock and having
+it say where it stood: 14.8 millionths of a second after the bridge let go.
+*Mended:* each end of a motor has a hundred picofarads to ground inside a driver, which
+is what the transistors there have. A capacitor cannot jump, so there is always an
+answer. And `Bench::run`, which every test of a circuit goes through, gives up after two
+minutes by the clock and says "the solver is stuck", with the moment and the step.
+*Rule:* a point that nothing holds has to be given what every real point has: a little
+capacitance. And a test that can wait for ever is a test that cannot fail: it is given a
+limit, and its failure says where.
+
+**38. The rush of every start made a motor "too hot".** The first picture of two motors
+on an L298N showed "96 °C" in orange beside each of them, a second and a half after they
+had started. A motor takes ten times its running current for the first hundredths of a
+second, and every part came to its temperature within a second, so that a mistake shows
+while one still looks: a burst of twelve watts was read as a motor at twelve watts.
+*Found by* looking at the picture.
+*Mended:* how long a part takes to warm is the part's own (`UnitDef::warms_in`): a chip
+a second, a motor or a servo five. Held still, a motor is still hot within seconds.
+*Rule:* how fast something answers is part of what it is. One figure for everything is
+right for the thing it was chosen for.
+
+**39. A battery that every beginner reaches for, and it sagged as it does.** The same
+picture showed the 9 V block at 92 °C and at 8.4 V. That is what a 9 V block does with two
+motors on it, and what the people who sell robot kits do not say. The circuit that comes
+with Kislap now has the holder of two lithium cells that such kits come with, which is a
+new kind of supply; the block is still there to be tried.
+*Rule:* (a success, kept for that) the simulation told its author something true that he
+had not put into it. A circuit that is to be an example is run before it is believed.
+
+**40. A reading of nothing was "-20.7 pV".** In the box under the pointer, over a driver
+that nothing was joined to: every one of its legs with a few picovolts, one way in this
+look and the other in the next. Entry 34 had mended the same thing between the cursors of
+the oscilloscope, and nowhere else.
+*Found by* a picture that was taken for another reason.
+*Mended:* in `format_reading` itself, through which every reading is written: less than a
+nanovolt, or a picoampere, is written as a meter shows nothing. The first mending wrote
+"0 V" and "0 A", and the test of the look failed at once: a current that comes and goes
+was "9.50 mA" in one moment and "0 A" in the next, four letters shorter, and the lines
+under it moved up and down with it. It is "0.00 V" and "0.00 mA" now, as wide as the
+readings it stands among.
+*Rule:* when one of a kind is found, look for the kind (entry 33, a third time). And
+what mends one thing is run against everything: the width of a figure is something a
+test knows about and its author forgot.
+
+**41. A value too long for its column pushed a whole panel out of sight.** "high above
+2.3 V, low below 1.5 V" as one value in the list of what a driver's datasheet says: the
+list grew wider than the panel, and every line of the panel with it, by twenty-six points.
+*Found by* the test of the look, the first time it was run: 28 faults, all in two circuits
+and all with the driver selected.
+*Mended:* a value in that list is a few words. The two levels are two lines.
+*Rule:* (a success) this is what the tests of 0.1.6 are for. It was seen before a
+picture was looked at.
+
+**42. Where a pulse begins was taken from the wrong end of a step.** A servo that was
+sent pulses of 1472 µs by a generator stood at 89.6°, not at 90°. The edges of the
+generator take forty millionths of a second, a pin of a board changes at once, and the
+servo read "when did my wire go up" off the end of whichever step it noticed in.
+*Found by* the first test of the servo.
+*Mended:* the wire is taken to pass its mark on a straight line between two looks, and
+as far up the rising edge as down the falling one, so that sharp edges and slow ones give
+the same width. A servo on a pin of 3.3 V is told as well as one on 5 V.
+*Rule:* what happens between two looks is found on the line between them, not at either
+end. (Entry 28 was the same thing: a measurement taken a step late.)
+
+**43. A sentence about what a circuit does was written before the circuit was run.**
+"128 of 255 is half the voltage, and roughly half the speed", in the panel of the L298N.
+With its pulses on the pin that enables a bridge, the bridge lets the motor go between
+them, and a motor with nothing on its shaft then keeps most of its speed: at six tenths of
+the time it ran at 86 per cent. A driver that brakes between its pulses does give six
+tenths. The makers call the two fast and slow decay, and no kit says which it has.
+*Found by* the test that was written to hold the sentence true.
+*Mended:* the panel says what each chip does between its pulses, and what that means.
+*Rule:* every sum that is written is worked again by the machine (0.1.6). A sentence
+that says what a circuit does is a sum too: it gets a test, or it is not written.
+
+**44. The name under a part was written across its own leg.** A row of all the new
+parts, each alone, to look at them: the name of the third stood under it, on the leg that
+leaves it downwards. Names go under a part only when both its sides are taken, which no
+circuit that comes with Kislap had with such a part.
+*Found by* looking at that picture.
+*Mended:* what is written under or over a part begins beside a leg that leaves it there.
+*Rule:* a picture of every new part by itself, and one of all of them together, before
+any of them is believed. The circuits that come with Kislap are the tidy cases.
+
+**45. A test of steadiness was only as steady as the computer was idle.** "What switches
+too fast to follow is read as a meter reads it" failed when more tests ran beside it than
+before: the circuit got through forty pulses in the moments a mean is taken over, not two
+hundred, and a mean over forty pulses and a part of one moves by seven per cent.
+*Mended:* the test counts the pulses the circuit got through, and holds the figure to
+what so many pulses allow: three over their number, and no less than a twentieth.
+*Rule:* a test that goes by the clock on the wall says what it needs of the clock, and
+measures whether it got it (entries 23 and 36 said so of two others).
+
+**46. A lesson said what a part keeps, and the circuit beside it showed another figure.**
+The lesson about the H-bridge was written from the notes: "less the 1.6 V that the red
+board of every robot kit keeps: the motor gets 5.8 V". The circuit that comes with Kislap,
+opened to look at something else, showed 1.5 V and 5.9 V. And the catalogue said of the
+same board "2 V and more", which is its datasheet at an ampere, not at the sixth of an
+ampere a small motor takes. Three places, three figures, and the test of the sums passed
+all of them: each sum added up.
+*Found by* running the circuit before the voice was made.
+*Mended:* one figure in the three places, the one the circuit shows; the table of the
+lesson gives what the datasheets give, each at the current it is given for. A test reads
+the sheet of the lesson and measures a driver with that battery and that motor
+(`the_lessons_say_of_a_driver_and_a_servo_what_they_do`).
+*Rule:* entry 43 again, for lessons: a figure that says what a part of Kislap does is
+measured in Kislap first, and a test holds it there. That a sum adds up does not make its
+numbers true.
+
+**47. The light of a last step was on the bar, and the words were about a motor.** Both
+new lessons ended with a sentence that belonged to a drawing, said over the circuit with
+the light on the bar at the top, where "Practice has this circuit" points in other
+lessons. No test minded: the light was where it was told to be.
+*Found by* looking at the picture of every step of the two lessons.
+*Mended:* the sentence has its drawing, and the last step is about the circuit that is
+open, and lights what it speaks of.
+*Rule:* the pictures of a new lesson are looked at, every step of it, before its voice is
+made. What words are about is not something a test knows.
+
+**48. A board of twenty pins made a circuit of twenty unknowns into one of sixty.** The
+circuit of two motors and a board ran at a twentieth of the speed of a watch while its
+pulses ran: a picture of it taken seven tenths of a second later than another showed its
+clock five hundredths of a second further on. The guess was the hundred picofarads of
+entry 37. So it was written down where every step of two thousandths of a second
+went, and then where the time of a step went: most of every sum the solver did was about
+pins of the board that nothing was joined to. Each pin of a board is a source in the
+solver, with a node and a current of its own. The board has twenty, the circuit uses
+six, and what a sum costs grows with the square of what there is to find.
+*Found by* a clock in a picture, and then by measuring, not by the guess.
+*Mended:* a source with one end on a node that nothing else is joined to is not solved
+for with the rest (`sim.rs`, `Hanging`): its free end is where it holds it, and it passes
+nothing. What a sketch does to an open pin no longer sends the solver back to short
+steps either. Every circuit with a board gained by it: the same answers to the last
+figure, and the sums of the solver in half the time.
+*Rule:* measure before mending: the guess was wrong, and mending it would have cost a
+day. And where the cost of a thing grows with the square of a count, look at what is
+counted that need not be.
+
+**49. The step after a jump was judged by the slope across the jump.** The same list of
+steps showed the solver at steps of a nanosecond after every edge of a pulse, and thirty
+steps on its way back, twice in every round. The first step after a sudden change is
+taken blind, as it has to be. The next one set out from the slope that the first had
+left, which is the mean slope across the jump, and its error was reckoned from that: four
+hundred times too large, for a capacitor that had settled within the first step.
+*Mended:* that second step is not judged either. Every step after it is, as before.
+*Rule:* an estimate is as good as what it sets out from. Where that is known to say
+nothing, the estimate is not asked.
+
+**50. What is still slow, said where it is seen.** After the two entries above that
+circuit runs at an eighth of the speed of a watch while its pulses run, and at the speed
+of a watch otherwise. Two bridges switched five hundred times a second are sixteen diodes
+that change their minds four times in every round, and each time the solver has to find
+out again who conducts. Counting what every circuit asks of the solver, to hold it there
+by a test, showed two more that do not keep up on the computer Kislap is made on: the
+tone from two transistors, at a fifth, as it has been since 0.1.0 (its sound is right
+all the same: it is made from what is measured, not played as it comes), and the motor
+on pulses of 0.1.8, at eight tenths. The other forty-four keep up.
+*Not mended:* that wants a solver that keeps the pattern of its matrix from one sum to
+the next, and a board whose chip is run by its events and not sixteen cycles at a time
+(it takes half of a second for every second by itself). It is in `docs/NEXT.md`. The
+words of the circuit say that its clock goes slower than a watch.
+*Rule:* (kept from 0.1.8) what cannot be mended in the pass is said where the user
+meets it, not only in a file he does not read.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -535,8 +710,8 @@ scrolls. Each found what the other could not see: entry 15 lay exactly between t
 a thing matters, it is worth looking at twice, differently.
 
 **A count in what is written, kept by a test.** The README said "a hundred and fourteen
-lessons" for two versions too long. It now says "151 lessons", and a test reads the README
-and `docs/LESSONS.md` and compares every count with what there is, shelf by shelf.
+lessons" for two versions too long. It now says how many there are, and a test reads the
+README and `docs/LESSONS.md` and compares every count with what there is, shelf by shelf.
 
 **A way to look, left in the tests.** `KISLAP_LOOKS_SHOW` set to the name of a view
 writes that view out line by line; `KISLAP_LOOKS_PAGE` and `KISLAP_LOOKS` narrow a run to

@@ -37,6 +37,7 @@ BUILDS = {
     "esp-mqtt-lamp": ["esp32s3", "esp32c3", "esp32"],
     "esp-mqtt-switch": ["esp32s3", "esp32c3", "esp32"],
     "esp-oled": ["esp32s3", "esp32c3", "esp32"],
+    "esp-servo": ["esp32s3", "esp32c3", "esp32"],
 }
 
 # The sketches that only the tests of the chip run.

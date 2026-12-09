@@ -55,6 +55,7 @@ pub enum Icon {
     Lock,
     Cursors,
     Sweep,
+    Motor,
 }
 
 /// Draws an icon inside `rect`.
@@ -335,6 +336,15 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             // What a filter lets through, frequency by frequency: flat, then falling.
             line(&[(-8.5, -4.0), (-1.5, -4.0), (1.5, -2.6), (8.0, 7.0)]);
             line(&[(-8.5, 8.5), (8.5, 8.5)]);
+        }
+        Icon::Motor => {
+            // A motor as schematics have it, a circle between its two wires, and the
+            // arrow that says it turns.
+            arc(0.0, 1.0, 5.6, 0.0, 360.0);
+            line(&[(-9.5, 1.0), (-5.6, 1.0)]);
+            line(&[(5.6, 1.0), (9.5, 1.0)]);
+            arc(0.0, 1.0, 8.6, 215.0, 325.0);
+            line(&[(4.2, -8.0), (7.3, -4.2), (2.6, -3.6)]);
         }
         Icon::Link => {
             // An arrow leaving a box: this opens somewhere else.

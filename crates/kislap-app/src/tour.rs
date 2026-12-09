@@ -225,8 +225,12 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
         &["q-switch", "switch-kinds", "inductor"]
     } else if lower.contains("lamp") {
         &["ohm", "heat", "led-uses"]
+    } else if lower.contains("servo") {
+        &["servo", "pwm-adc", "first-sketch"]
+    } else if lower.contains("driver") {
+        &["h-bridge", "q-switch", "pwm-adc"]
     } else if lower.contains("motor") {
-        &["q-switch", "inductor", "pwm-adc"]
+        &["q-switch", "h-bridge", "inductor", "pwm-adc"]
     } else if lower.contains("esp32") {
         &["mcu", "first-sketch", "pins", "pwm-adc", "i2c-oled", "mcu-pick"]
     } else if lower.contains("motion") {
@@ -332,7 +336,11 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "relay" => &["q-switch", "inductor", "switch-kinds"],
         "threshold" => &["opamp", "divider", "sensors"],
         "dimmer" => &["signal", "scope", "d-kinds"],
-        "motor" => &["q-switch", "pwm-adc", "inductor"],
+        "motor" => &["q-switch", "pwm-adc", "inductor", "h-bridge"],
+        "bridge" => &["h-bridge", "q-switch", "inductor"],
+        "robot" => &["h-bridge", "pwm-adc", "first-sketch"],
+        "servo" => &["servo", "pwm-adc", "first-sketch"],
+        "esp-servo" => &["servo", "pwm-adc", "first-sketch", "pins"],
         "esp-blink" => &["first-sketch", "mcu", "pins", "mcu-pick"],
         "esp-button" => &["pins", "switch-kinds", "first-sketch", "mcu"],
         "esp-motion" => &["i2c-oled", "sensors", "sensor-kinds"],

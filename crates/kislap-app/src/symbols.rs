@@ -1233,18 +1233,35 @@ pub fn label_places(part: &Part, line: f32) -> Vec<LabelPlace> {
         value,
         value_align,
     };
-    let above = place(
-        (cx, min_y - 0.12 - line),
-        Align2::CENTER_BOTTOM,
-        (cx, min_y - 0.12),
-        Align2::CENTER_BOTTOM,
-    );
-    let below = place(
-        (cx, max_y + 0.15),
-        Align2::CENTER_TOP,
-        (cx, max_y + 0.15 + line),
-        Align2::CENTER_TOP,
-    );
+    // A leg that leaves the part upwards or downwards near its middle is in the way of
+    // what is written over or under it, and so is the wire that goes on from it: the
+    // lettering then begins beside that leg, and not across it.
+    let beside = |down: bool| {
+        part.pin_positions()
+            .iter()
+            .map(|pin| (pin.x as f32, pin.y as f32))
+            .filter(|(x, y)| (if down { *y > max_y } else { *y < min_y }) && (x - cx).abs() < 2.0)
+            .map(|(x, _)| x + 0.35)
+            .fold(None, |most: Option<f32>, x| Some(most.map_or(x, |most| most.max(x))))
+    };
+    let above = match beside(false) {
+        Some(x) => place((x, min_y - 0.12 - line), Align2::LEFT_BOTTOM, (x, min_y - 0.12), Align2::LEFT_BOTTOM),
+        None => place(
+            (cx, min_y - 0.12 - line),
+            Align2::CENTER_BOTTOM,
+            (cx, min_y - 0.12),
+            Align2::CENTER_BOTTOM,
+        ),
+    };
+    let below = match beside(true) {
+        Some(x) => place((x, max_y + 0.15), Align2::LEFT_TOP, (x, max_y + 0.15 + line), Align2::LEFT_TOP),
+        None => place(
+            (cx, max_y + 0.15),
+            Align2::CENTER_TOP,
+            (cx, max_y + 0.15 + line),
+            Align2::CENTER_TOP,
+        ),
+    };
 
     let two_pin = part.kind.pins().len() == 2;
     // A part with two pins lies the way its pins lie, whatever its body: a round one, a

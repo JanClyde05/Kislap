@@ -1644,6 +1644,51 @@ mod tests {
         }
     }
 
+    /// A slider on a page of the board turns a servo. The page asks the board for an
+    /// angle, the board changes the width of the pulses its chip makes, fifty a second,
+    /// and the horn of the servo goes there: nothing between the browser and the horn is
+    /// anything but what it would be on a bench.
+    #[test]
+    fn a_page_turns_a_servo() {
+        use std::io::Read;
+        let doc = example("esp-servo");
+        let (board, _) = board_of(&doc);
+        let servo = doc.parts.iter().find(|part| part.name == "SV1").expect("the servo").id;
+        let mut bench = Bench::new(&doc);
+        bench.run(2.0);
+        let view = bench.esp(board);
+        assert!(view.serial.contains("The servo is sent to 90 degrees: pulses of 1472 microseconds"), "{}", view.serial);
+        assert!(view.serial.contains("The page is at http://10.77.0.11/"), "{}", view.serial);
+        // The chip counts a pulse in 16 384ths of twenty thousandths of a second: it is
+        // within two millionths of what was asked for, and the servo is told so.
+        let shown = bench.shown(servo);
+        assert!((shown[crate::units::SERVO_WIDTH] - 1472.0).abs() < 2.0, "pulses of {} µs", shown[crate::units::SERVO_WIDTH]);
+        assert!(shown[crate::units::SERVO_PULSES] == 1.0 && (shown[crate::units::SERVO_ANGLE] - 90.0).abs() < 1.0, "{shown:?}");
+
+        // The slider is moved to 150: the page asks for /to?angle=150.
+        let page = bench.open_page(board, 80).expect("a place on the computer");
+        let mut stream = browse(page, "/to?angle=150");
+        bench.run(1.0);
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        assert!(answer.starts_with("HTTP/1.1 200 OK") && answer.trim_end().ends_with("150"), "{answer}");
+        let shown = bench.shown(servo);
+        assert!((shown[crate::units::SERVO_ANGLE] - 150.0).abs() < 1.5, "sent to 150°, its horn is at {}°", shown[crate::units::SERVO_ANGLE]);
+        assert!(bench.esp(board).serial.contains("The servo is sent to 150 degrees: pulses of 2090 microseconds"));
+        // More than it turns is held to what it turns: the sketch does not send it
+        // against its stop.
+        let _ = browse(page, "/to?angle=400");
+        bench.run(1.0);
+        let shown = bench.shown(servo);
+        assert!((shown[crate::units::SERVO_ANGLE] - 180.0).abs() < 1.5 && shown[crate::units::SERVO_STOP] == 0.0, "{shown:?}");
+        // And the page that is served next has its slider where the servo is.
+        let mut stream = browse(page, "/");
+        bench.run(0.5);
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        assert!(answer.contains("<title>A servo on an ESP32</title>") && answer.contains("value=\"180\""), "{}", &answer[..answer.len().min(600)]);
+    }
+
     #[test]
     fn a_page_and_a_board_speak_over_a_websocket_as_things_happen() {
         use crate::esp::Button;

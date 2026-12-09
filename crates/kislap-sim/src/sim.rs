@@ -103,6 +103,21 @@ struct StateElem {
     dx1: f64,
 }
 
+/// A source with one end on a node that nothing else is joined to. It passes no current,
+/// and its free end stands at its own voltage above (or below) its other end: neither its
+/// current nor that node is something to solve for. A board has a source for each of its
+/// pins, and most of them are joined to nothing: solved for with the rest, a board of
+/// twenty pins made a circuit of twenty unknowns into one of sixty.
+#[derive(Clone, Copy, Debug)]
+struct Hanging {
+    device: usize,
+    /// The node that only this source is joined to, and the node of its other end.
+    free: usize,
+    held: usize,
+    /// 1 where the free end is its plus, -1 where it is its minus.
+    sign: f64,
+}
+
 #[derive(Clone, Debug)]
 struct DevRt {
     /// Unknown index of each pin.
@@ -208,8 +223,20 @@ pub struct Simulator {
     cache: Vec<LinearCache>,
     cache_cursor: usize,
     lu: LuSolver,
+    /// The unknowns that are solved for together, in the order the vectors have them: all
+    /// of them, but for the two of every source that hangs.
+    solved: Vec<usize>,
+    hanging: Vec<Hanging>,
+    /// Which devices those are.
+    hangs: Vec<bool>,
+    /// The equations of the unknowns that are solved for, where some are not.
+    few_a: Vec<f64>,
+    few_rhs: Vec<f64>,
+    few_x: Vec<f64>,
     stats: SimStats,
     last_step: f64,
+    /// Whether the step before this one was the first after a sudden change.
+    after_restart: bool,
     /// A moment no step may pass, set from outside.
     stop: Option<f64>,
     /// The voltage of every node summed over time since the start, V·s, and its square
@@ -257,6 +284,28 @@ fn conductance(a: &mut [f64], n: usize, i: usize, j: usize, g: f64) {
 fn current(rhs: &mut [f64], from: usize, to: usize, i: f64) {
     rhs[from] -= i;
     rhs[to] += i;
+}
+
+/// The rows and the columns of the unknowns that are solved for, out of the matrix of all
+/// of them.
+fn few_of(all: &[f64], n: usize, solved: &[usize], few: &mut [f64]) {
+    let count = solved.len();
+    for (row, &from) in solved.iter().enumerate() {
+        let line = &all[from * n..(from + 1) * n];
+        for (slot, &column) in few[row * count..(row + 1) * count].iter_mut().zip(solved) {
+            *slot = line[column];
+        }
+    }
+}
+
+/// Puts the free end of every source that hangs where its source holds it, and the
+/// current of that source at nothing.
+fn hang(hanging: &[Hanging], kinds: &[DeviceKind], rt: &[DevRt], t: f64, x: &mut [f64]) {
+    for source in hanging {
+        let volts = kinds[source.device].waveform().map_or(0.0, |wave| wave.value(t));
+        x[source.free] = x[source.held] + source.sign * volts;
+        x[rt[source.device].extra] = 0.0;
+    }
 }
 
 /// The ground node is fixed at zero: its row becomes `x0 = 0`.
@@ -838,6 +887,38 @@ impl Simulator {
             });
         }
 
+        // The sources that hang: one end on a node that nothing else is joined to.
+        let mut joined = vec![0u32; node_count];
+        for (kind, rt) in kinds.iter().zip(&rt) {
+            for &node in rt.n.iter().take(kind.pin_count()) {
+                joined[node] += 1;
+            }
+        }
+        let mut hanging = Vec::new();
+        let mut hangs = vec![false; kinds.len()];
+        let mut is_solved = vec![true; n];
+        for (index, (kind, rt)) in kinds.iter().zip(&rt).enumerate() {
+            if !matches!(kind, DeviceKind::VoltageSource { .. }) {
+                continue;
+            }
+            let (plus, minus) = (rt.n[0], rt.n[1]);
+            let ends = if plus != 0 && plus != minus && joined[plus] == 1 {
+                Some((plus, minus, 1.0))
+            } else if minus != 0 && plus != minus && joined[minus] == 1 {
+                Some((minus, plus, -1.0))
+            } else {
+                None
+            };
+            if let Some((free, held, sign)) = ends {
+                hanging.push(Hanging { device: index, free, held, sign });
+                hangs[index] = true;
+                is_solved[free] = false;
+                is_solved[rt.extra] = false;
+            }
+        }
+        let solved: Vec<usize> = (0..n).filter(|&unknown| is_solved[unknown]).collect();
+        let few = solved.len();
+
         let has_nonlinear = kinds.iter().any(DeviceKind::is_nonlinear);
         let cache = (0..4)
             .map(|_| LinearCache {
@@ -845,7 +926,7 @@ impl Simulator {
                 version: 0,
                 valid: false,
                 matrix: vec![0.0; n * n],
-                lu: LuSolver::new(n),
+                lu: LuSolver::new(few),
                 factored: false,
                 regular: false,
             })
@@ -875,9 +956,16 @@ impl Simulator {
             rhs_lin: vec![0.0; n],
             cache,
             cache_cursor: 0,
-            lu: LuSolver::new(n),
+            lu: LuSolver::new(few),
+            solved,
+            hanging,
+            hangs,
+            few_a: vec![0.0; few * few],
+            few_rhs: vec![0.0; few],
+            few_x: vec![0.0; few],
             stats: SimStats::default(),
             last_step: 0.0,
+            after_restart: false,
             stop: None,
             flux: vec![[0.0; 2]; node_count],
             gauges: Vec::new(),
@@ -941,6 +1029,12 @@ impl Simulator {
 
     pub fn node_count(&self) -> usize {
         self.node_count
+    }
+
+    /// How many unknowns the circuit has, and how many of them are solved for together:
+    /// fewer, where sources hang on nothing.
+    pub fn unknowns(&self) -> (usize, usize) {
+        (self.n, self.solved.len())
     }
 
     pub fn device_count(&self) -> usize {
@@ -1010,9 +1104,15 @@ impl Simulator {
         }
         if self.kinds[index] != kind {
             self.kinds[index] = kind;
+            self.refresh_step_limits();
+            // A source that hangs is felt by nothing else in the circuit: its free end goes
+            // where it now holds it, and the solver carries on as it was.
+            if self.hangs[index] {
+                hang(&self.hanging, &self.kinds, &self.rt, self.time, &mut self.x);
+                return Ok(());
+            }
             self.version += 1;
             self.restart = true;
-            self.refresh_step_limits();
         }
         Ok(())
     }
@@ -1097,17 +1197,35 @@ impl Simulator {
         }
         self.rhs_lin[0] = 0.0;
 
+        // Where no source hangs, every unknown is solved for, and nothing is picked out.
+        let whole = self.solved.len() == n;
         if !self.has_nonlinear {
             let entry = &mut self.cache[cache_index];
             if !entry.factored {
-                entry.regular = entry.lu.factor(&entry.matrix);
+                entry.regular = if whole {
+                    entry.lu.factor(&entry.matrix)
+                } else {
+                    few_of(&entry.matrix, n, &self.solved, &mut self.few_a);
+                    entry.lu.factor(&self.few_a)
+                };
                 entry.factored = true;
                 self.stats.factorizations += 1;
             }
             if !entry.regular {
                 return Err(SimError::Singular { time: t });
             }
-            entry.lu.solve(&self.rhs_lin, &mut self.next);
+            if whole {
+                entry.lu.solve(&self.rhs_lin, &mut self.next);
+            } else {
+                for (slot, &unknown) in self.few_rhs.iter_mut().zip(&self.solved) {
+                    *slot = self.rhs_lin[unknown];
+                }
+                entry.lu.solve(&self.few_rhs, &mut self.few_x);
+                for (&value, &unknown) in self.few_x.iter().zip(&self.solved) {
+                    self.next[unknown] = value;
+                }
+                hang(&self.hanging, &self.kinds, &self.rt, t, &mut self.next);
+            }
             return Ok(self.next.iter().all(|value| value.is_finite()));
         }
 
@@ -1130,10 +1248,25 @@ impl Simulator {
 
             self.stats.newton_iterations += 1;
             self.stats.factorizations += 1;
-            if !self.lu.factor(&self.a) {
-                return Err(SimError::Singular { time: t });
+            if whole {
+                if !self.lu.factor(&self.a) {
+                    return Err(SimError::Singular { time: t });
+                }
+                self.lu.solve(&self.rhs, &mut self.next);
+            } else {
+                few_of(&self.a, n, &self.solved, &mut self.few_a);
+                if !self.lu.factor(&self.few_a) {
+                    return Err(SimError::Singular { time: t });
+                }
+                for (slot, &unknown) in self.few_rhs.iter_mut().zip(&self.solved) {
+                    *slot = self.rhs[unknown];
+                }
+                self.lu.solve(&self.few_rhs, &mut self.few_x);
+                for (&value, &unknown) in self.few_x.iter().zip(&self.solved) {
+                    self.next[unknown] = value;
+                }
+                hang(&self.hanging, &self.kinds, &self.rt, t, &mut self.next);
             }
-            self.lu.solve(&self.rhs, &mut self.next);
             if !self.next.iter().all(|value| value.is_finite()) {
                 self.next.copy_from_slice(&self.iter);
                 return Ok(false);
@@ -1270,8 +1403,12 @@ impl Simulator {
             }
 
             // After a sudden change the stored derivatives are stale, so the estimate is not
-            // meaningful for that one step.
-            if !euler && error_ratio > 1.0 && !at_floor {
+            // meaningful for that one step. Nor is it for the step after it, which sets out
+            // from the slope the first one left: the mean slope across the jump, which is
+            // not the slope behind it. Judged by that, a bridge that switches a motor sent
+            // the solver down to steps of a nanosecond after every edge, to follow a
+            // hundred picofarads that had long settled.
+            if !euler && !self.after_restart && error_ratio > 1.0 && !at_floor {
                 let shrink = (error_ratio.cbrt().log2().ceil() as u32).clamp(1, 4);
                 self.level = (self.level + shrink).min(self.max_level);
                 self.calm = 0;
@@ -1325,6 +1462,7 @@ impl Simulator {
             self.restart = false;
 
             // Grow the step once the error has stayed well below the tolerance.
+            self.after_restart = euler;
             if !clipped && !euler && error_ratio < 0.1 {
                 self.calm += 1;
                 if self.calm >= 2 && self.level > 0 {

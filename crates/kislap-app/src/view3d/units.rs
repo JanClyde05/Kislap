@@ -165,7 +165,7 @@ fn dip_wired(b: &mut MeshBuilder, pins: &[(f32, f32)], number: &str) -> f32 {
 /// schematic has each pin to the pin of the board, the chip, and the name of each pin.
 /// `across` and `along` are half the board; the pins stand in a row along its front edge,
 /// and, of a board with pads on two edges, the last `behind` of them along its back.
-fn breakout(b: &mut MeshBuilder, pins: &[(f32, f32)], names: &[&str], half: (f32, f32), behind: usize, chip: &str) -> (f32, Vec3) {
+fn breakout(b: &mut MeshBuilder, pins: &[(f32, f32)], names: &[&str], half: (f32, f32), behind: usize, chip: &str, colour: [u8; 3]) -> (f32, Vec3) {
     let deck = 0.92;
     let top = deck + 0.12;
     let metal = gold();
@@ -194,7 +194,7 @@ fn breakout(b: &mut MeshBuilder, pins: &[(f32, f32)], names: &[&str], half: (f32
             b.cuboid(Vec3::new(0.0, 0.5, z), Vec3::new(0.5 * count as f32, 0.42, 0.4), &black_plastic());
         }
     }
-    let board = Material::new([22, 62, 150], 0.36);
+    let board = Material::new(colour, 0.36);
     b.prism(&super::parts::rounded_outline(-half.0, -half.1, half.0, half.1, 0.25), deck, top, &board);
     // The chip, with its dot, and the regulator and capacitors beside it.
     b.cuboid(Vec3::new(0.0, top + 0.1, -0.25), Vec3::new(0.82, 0.1, 0.82), &black_plastic());
@@ -369,7 +369,7 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
             let names: Vec<&str> = def.pins().iter().map(|pin| if small { &pin.name[..1] } else { pin.name }).collect();
             // 20 by 16 mm, and the small one 15 by 12 mm with pads on two of its edges.
             let (half, behind) = if small { ((2.9, 2.3), 2) } else { ((4.0, 3.1), 0) };
-            let (top, lamp) = breakout(b, &pins, &names, half, behind, "MPU");
+            let (top, lamp) = breakout(b, &pins, &names, half, behind, "MPU", [22, 62, 150]);
             b.cuboid(lamp - Vec3::new(0.0, 0.24, 0.0), Vec3::new(0.14, 0.05, 0.1), &Material::new([30, 70, 44], 0.4));
             (top, half.0 + 0.6, Some((lamp, [0.2, 1.0, 0.45])))
         }
@@ -429,21 +429,110 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
                 }
             }
         }
+        Model::Driver { chip } => {
+            use crate::units::Bridges;
+            let at = chip.pins();
+            let names: Vec<&str> = def.pins().iter().map(|pin| pin.name).collect();
+            if chip == Bridges::L293D {
+                // Its sixteen legs in the order they are numbered. Four of them are its
+                // ground, and carry its heat into the board.
+                let (logic, ground) = (at.logic.unwrap_or(at.motors), at.ground);
+                let legs = [0, 1, at.out[0], ground, ground, at.out[1], 2, at.motors, 5, 3, at.out[2], ground, ground, at.out[3], 4, logic];
+                let places: Vec<(f32, f32)> = legs.iter().map(|&leg| pins[leg]).collect();
+                return none((dip_wired(b, &places, def.number), 4.6));
+            }
+            // What a board tells it stands in a row along the front; the motors and the
+            // supplies along the back.
+            let front = at.out[0];
+            let behind = pins.len() - front;
+            let wide = 0.5 * front.max(behind) as f32 + 0.6;
+            let (half, colour, mark) = match chip {
+                Bridges::L298N => ((wide.max(4.6), 4.4), [150, 28, 30], "L298N"),
+                Bridges::Tb6612 => ((wide, 2.6), [22, 62, 150], "TB6612"),
+                Bridges::Drv8833 => ((wide, 2.4), [84, 40, 128], "8833"),
+                _ => ((wide, 2.4), [150, 28, 30], "1508"),
+            };
+            let (top, lamp) = breakout(b, &pins, &names, half, behind, mark, colour);
+            if chip == Bridges::L298N {
+                // The chip stands upright against a heat sink of black fins, which is most
+                // of what one sees of this board; in front of it, its regulator.
+                let fin = Material::new([26, 27, 31], 0.5);
+                b.cuboid(Vec3::new(0.0, top + 1.5, -1.3), Vec3::new(2.4, 1.5, 0.16), &fin);
+                for step in 0..7 {
+                    let x = -2.1 + 0.7 * step as f32;
+                    b.cuboid(Vec3::new(x, top + 1.5, -1.95), Vec3::new(0.1, 1.5, 0.55), &fin);
+                }
+                b.cuboid(Vec3::new(0.0, top + 0.9, -1.0), Vec3::new(1.9, 0.9, 0.2), &black_plastic());
+                b.cuboid(Vec3::new(2.9, top + 0.35, 0.4), Vec3::new(0.5, 0.35, 0.45), &black_plastic());
+                return (top + 3.0, half.0 + 0.8, Some((lamp, [0.2, 1.0, 0.45])));
+            }
+            (top, half.0 + 0.6, Some((lamp, [0.2, 1.0, 0.45])))
+        }
+        Model::Servo { .. } => {
+            // Its case stands on the board with its two ears, the tower for its shaft at
+            // one end, and its three wires going to their pads: orange, red and brown.
+            // (Smaller than life, as the motors are: at its true size it would stand on
+            // its own pads and on its neighbours.)
+            let big = def.pack == Pack::Standard;
+            let (half, tall, colour) = if big { ((1.1, 2.2), 4.4, [30, 31, 36]) } else { ((0.9, 1.7), 3.4, [38, 96, 196]) };
+            let case = Material::new(colour, 0.45);
+            b.cuboid(Vec3::new(0.6, 0.5 * tall, 0.0), Vec3::new(half.1, 0.5 * tall, half.0), &case);
+            b.cuboid(Vec3::new(0.6, 0.72 * tall, 0.0), Vec3::new(half.1 + 0.6, 0.09, half.0), &case);
+            let shaft = servo_shaft(def);
+            b.cylinder(Vec3::new(shaft.x, tall, shaft.z), Vec3::new(shaft.x, shaft.y - 0.06, shaft.z), 0.75 * half.0, 18, &case, false, true);
+            b.cylinder(Vec3::new(shaft.x, shaft.y - 0.08, shaft.z), shaft, 0.2, 10, &Material::new([226, 228, 232], 0.5), false, true);
+            for (pin, wire) in pins.iter().zip([[226, 132, 30], [200, 52, 44], [96, 58, 34]]) {
+                pad(b, pin.0, pin.1, 0.34);
+                b.tube(
+                    &[
+                        Vec3::new(pin.0, 0.06, pin.1),
+                        Vec3::new(pin.0 + 0.5, 0.3, pin.1),
+                        Vec3::new(-1.2, 0.3, 0.6 * pin.1),
+                        Vec3::new(0.6 - half.1, 0.35, 0.3 * pin.1),
+                    ],
+                    0.07,
+                    &Material::new(wire, 0.6),
+                );
+            }
+            none((shaft.y + 0.2, half.1 + 1.6))
+        }
     }
 }
 
-/// Where the shaft of a motor comes out of its body, in the coordinates of the part, which
-/// way it points, and whether what stands on it is a wheel (a gear motor's) or a small
-/// propeller that shows which way a bare shaft turns.
-pub(super) fn shaft(def: &UnitDef) -> Option<(Vec3, Vec3, bool)> {
-    let Model::Motor { .. } = def.model else {
-        return None;
-    };
-    Some(match def.pack {
-        Pack::Gearbox => (Vec3::new(0.97, 0.72, 0.75), Vec3::X, true),
-        Pack::MicroGear => (Vec3::new(0.0, 0.62, 1.22), Vec3::Z, false),
-        _ => (Vec3::new(0.0, 0.8, 1.32), Vec3::Z, false),
-    })
+/// Where the shaft of a servo comes out of the top of its case, in the coordinates of
+/// the part.
+fn servo_shaft(def: &UnitDef) -> Vec3 {
+    if def.pack == Pack::Standard {
+        Vec3::new(1.7, 5.0, 0.0)
+    } else {
+        Vec3::new(1.4, 3.95, 0.0)
+    }
+}
+
+/// What stands on a shaft that turns, to show that it turns and which way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Turns {
+    /// The wheel of a gear motor.
+    Wheel,
+    /// Two blades on a bare shaft.
+    Blades,
+    /// The arm of a servo.
+    Horn,
+}
+
+/// Where the shaft of a motor or of a servo comes out of its body, in the coordinates of
+/// the part, which way it points, and what stands on it: the wheel of a gear motor, a small
+/// propeller that shows which way a bare shaft turns, or the horn of a servo.
+pub(super) fn shaft(def: &UnitDef) -> Option<(Vec3, Vec3, Turns)> {
+    match def.model {
+        Model::Motor { .. } => Some(match def.pack {
+            Pack::Gearbox => (Vec3::new(0.97, 0.72, 0.75), Vec3::X, Turns::Wheel),
+            Pack::MicroGear => (Vec3::new(0.0, 0.62, 1.22), Vec3::Z, Turns::Blades),
+            _ => (Vec3::new(0.0, 0.8, 1.32), Vec3::Z, Turns::Blades),
+        }),
+        Model::Servo { .. } => Some((servo_shaft(def), Vec3::Y, Turns::Horn)),
+        _ => None,
+    }
 }
 
 /// Half of what a unit covers on the board, across and front to back: where its name must
@@ -463,5 +552,7 @@ pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
         Model::Motion { .. } => (4.4, 4.3),
         Model::Motor { .. } if def.pack == Pack::Gearbox => (2.3, 2.6),
         Model::Motor { .. } => (2.3, 1.9),
+        Model::Driver { .. } => (5.2, 5.2),
+        Model::Servo { .. } => (3.6, 2.4),
     }
 }

@@ -559,6 +559,154 @@ impl App {
                     );
                 });
             }
+            Model::Driver { chip } => {
+                let spec = chip.spec();
+                let at = chip.pins();
+                let pin = |index: usize| def.pins()[index].name;
+                card(ui, "Four switches turn it either way", |ui| {
+                    note(
+                        ui,
+                        format!(
+                            "Each end of a motor has a switch up to the supply and one down to ground. {} up and {} down, and the current goes one way through the motor; the other two, and it goes the other way. That is a bridge, and this has two: {} and {} for one motor, {} and {} for the other.",
+                            pin(at.out[0]),
+                            pin(at.out[1]),
+                            pin(at.out[0]),
+                            pin(at.out[1]),
+                            pin(at.out[2]),
+                            pin(at.out[3])
+                        ),
+                    );
+                });
+                card(ui, "What reaches the motor", |ui| {
+                    formula(ui, vec![sub("V", "motor"), t("="), sub("V", "supply"), t("−"), sub("V", "driver")]);
+                    if spec.bipolar {
+                        note(
+                            ui,
+                            format!(
+                                "The current passes two of its transistors, and each has a junction in the way: it keeps {:.1} V at {} and {:.1} V at {}, whatever the supply. A motor made for 6 V wants about 8 V in front of this driver.",
+                                spec.keeps(0, 0.25 * spec.amps[0]),
+                                a(0.25 * spec.amps[0]),
+                                spec.keeps(0, spec.amps[0]),
+                                a(spec.amps[0])
+                            ),
+                        );
+                    } else {
+                        note(
+                            ui,
+                            format!(
+                                "Its switches are MOSFETs: {} for the two the current passes. At {} that is {}, and the motor gets the rest.",
+                                format_si(spec.up[0] + spec.down[0], "Ω"),
+                                a(0.5 * spec.amps[0]),
+                                v(spec.keeps(0, 0.5 * spec.amps[0]))
+                            ),
+                        );
+                    }
+                    if let (Some(supply), Some(ground)) = (volts(at.motors), volts(at.ground)) {
+                        for (bridge, letter) in ["A", "B"].into_iter().enumerate() {
+                            let (first, second) = (at.out[2 * bridge], at.out[2 * bridge + 1]);
+                            if let (Some(one), Some(two), Some(through)) = (volts(first), volts(second), amps(first)) {
+                                if through.abs() > 1e-3 {
+                                    note(
+                                        ui,
+                                        format!(
+                                            "Now, motor {letter}: {} of the {} across it, with {} through it.",
+                                            read_v((one - two).abs()),
+                                            read_v(supply - ground),
+                                            read_a(through.abs())
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                });
+                card(ui, "Speed is pulses", |ui| {
+                    formula(ui, vec![t("on ="), frac(vec![t("number")], vec![t("255")]), t("of the time")]);
+                    note(
+                        ui,
+                        match spec.asks {
+                            units::Asks::Halves => "analogWrite on the pin that enables a bridge switches it on for a share of the time, 490 or 980 times a second: 128 of 255 is half of the time. Between the pulses this chip lets the motor go, and nothing slows it then but its load: with little on its shaft it keeps most of its speed at half the number, and with much it loses more than half.",
+                            units::Asks::Pulses => "A motor goes by what its voltage is on average. analogWrite on the PWM pin switches the bridge on for a share of the time: 128 of 255 is half the voltage. Between the pulses this chip brakes the motor, which makes the speed follow the pulses closely.",
+                            units::Asks::Pairs => "analogWrite on one input, with the other held low, drives the motor for a share of the time and lets it go between the pulses: with little on its shaft it then keeps most of its speed. With the other held high instead, the motor turns the other way and is braked between the pulses: its speed then follows 255 less the number closely.",
+                        },
+                    );
+                });
+                card(ui, "Two supplies, one ground", |ui| {
+                    note(
+                        ui,
+                        match spec.logic {
+                            units::Logic::Board => "The motors have their own supply, at 12V. The board that tells the driver what to do is fed apart from it, or from the pin 5V of this one. Their grounds are joined: a pin that says \"high\" says it against its own ground, and the driver has to measure against the same one.",
+                            units::Logic::Pin => "The motors have their own supply, and the chip's logic takes the supply of the board that tells it what to do. The grounds of the two are joined: a pin that says \"high\" says it against its own ground, and the driver has to measure against the same one.",
+                            units::Logic::Motors => "It runs on the supply of the motors alone. The ground of the board that tells it what to do is joined to its own: a pin that says \"high\" says it against its own ground, and the driver has to measure against the same one.",
+                        },
+                    );
+                });
+            }
+            Model::Servo { volts: rated, stall, idle, endless, .. } => {
+                let shown = live.map(|live| live.unit);
+                let pulses = shown.filter(|shown| shown[units::SERVO_PULSES] > 0.5);
+                if endless {
+                    card(ui, "The pulse is the speed", |ui| {
+                        formula(ui, vec![t("speed ∝"), t("t − 1500 µs")]);
+                        note(
+                            ui,
+                            "It is a servo whose horn was let free and whose sense of where it is was fixed at the middle. So it takes every pulse for a wish to be somewhere else, and turns towards it for ever: the further the pulse is from 1500 µs, the faster. write(90) stops it; write(180) and write(0) are all its speed, either way.",
+                        );
+                        if let Some(shown) = pulses {
+                            note(ui, format!("Now: pulses of {:.0} µs.", shown[units::SERVO_WIDTH]));
+                        }
+                    });
+                } else {
+                    card(ui, "The width of a pulse is the angle", |ui| {
+                        formula(
+                            ui,
+                            vec![
+                                t("angle = 180° ×"),
+                                frac(vec![t("t − 544 µs")], vec![t("2400 µs − 544 µs")]),
+                            ],
+                        );
+                        note(
+                            ui,
+                            "Fifty times a second its signal wire goes high for a moment. How long that moment is, is all it is told: 544 µs is one end, 2400 µs the other, 1472 µs the middle. It measures the pulse, compares it with where its horn is, and drives its motor until the two agree.",
+                        );
+                        if let Some(shown) = pulses {
+                            note(
+                                ui,
+                                format!(
+                                    "Now: pulses of {:.0} µs ask for {:.0}°, and its horn is at {:.0}°.",
+                                    shown[units::SERVO_WIDTH],
+                                    shown[units::SERVO_ASKED],
+                                    shown[units::SERVO_ANGLE]
+                                ),
+                            );
+                        }
+                    });
+                }
+                card(ui, "In a sketch", |ui| {
+                    note(
+                        ui,
+                        if endless {
+                            "#include <Servo.h>, then attach(pin) once and write(number) whenever the speed is to change. The library makes the pulses by itself from then on, fifty a second, on any pin. detach() stops them, and the servo with them."
+                        } else {
+                            "#include <Servo.h>, then attach(pin) once and write(angle) whenever it is to move. The library makes the pulses by itself from then on, fifty a second, on any pin: write(0) is 544 µs and write(180) is 2400 µs. writeMicroseconds(t) sends a pulse of exactly t. After detach() no pulses come, and the servo is limp."
+                        },
+                    );
+                });
+                card(ui, "A supply of its own", |ui| {
+                    note(
+                        ui,
+                        format!(
+                            "It takes {} while it turns, and {} for the first moment of every move and for as long as it is held. The 5 V pin of a board gives about half an ampere, and the board runs on the same 5 V: a servo that starts pulls it down, and the board starts again. Feed the servo from its own 5 or 6 V ({} are its figures), and join the two grounds.",
+                            a(idle),
+                            a(stall),
+                            v(rated)
+                        ),
+                    );
+                    if let (Some(plus), Some(ground), Some(through)) = (volts(units::SERVO_PLUS), volts(units::SERVO_GND), amps(units::SERVO_PLUS)) {
+                        note(ui, format!("Now: {} between V+ and GND, and it takes {}.", read_v(plus - ground), read_a(through.abs())));
+                    }
+                });
+            }
         }
     }
 }

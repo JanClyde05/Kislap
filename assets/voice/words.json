@@ -1660,6 +1660,56 @@
   "say": "On the bench, gamma is how far the dot is from the middle of the chart. In the middle it is zero. On the rim it is one."
  },
  {
+  "lesson": "h-bridge",
+  "step": 0,
+  "say": "A motor turns the other way when its two wires change places. Four switches do that with no hand: one from each end of the motor up to the supply, and one from each end down to ground."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 1,
+  "say": "Close the upper one on the left and the lower one on the right, and the current goes through the motor one way."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 2,
+  "say": "Close the other two instead, and it goes back through the motor. Drawn on paper, the four switches and the motor make the letter H. That is why this is called an H-bridge."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 3,
+  "say": "Close both lower switches, and the two ends of the motor are joined. A motor that turns is a generator, and joined so, it brakes itself."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 4,
+  "say": "Open all four, and the motor runs out by itself. The two on one side are never closed together: that would join the supply to ground."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 5,
+  "say": "A driver is two such bridges in one chip, with inputs that a pin of a board can work. The two oldest are built from ordinary transistors, and those keep 2 V and more for themselves."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 6,
+  "say": "The newer ones are built from MOSFETs. All that is in the way of the current is half an ohm, or less. The motor gets nearly all of the battery, and the chip stays cool."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 7,
+  "say": "So the sum for a driver is a subtraction. With a small motor, the red board of every robot kit keeps 1.5 V. Of a battery of 7.4 V the motor gets 5.9 V. A motor made for 6 V wants that battery, and not one of 6 V."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 8,
+  "say": "For the speed, a board switches the bridge on and off, some hundreds of times a second. The longer it is on each time, the faster the motor turns. In a sketch that is analogWrite."
+ },
+ {
+  "lesson": "h-bridge",
+  "step": 9,
+  "say": "This circuit does that to a light: turned up, the knob makes the pulses of the yellow trace wider. A board that drives two motors so is under Examples, with the circuits of the Arcade Club."
+ },
+ {
   "lesson": "handbench",
   "step": 0,
   "say": "This is the chip antenna from the first exercise: the white dot, below the middle. This time no button will match it. You will."
@@ -4283,6 +4333,56 @@
   "lesson": "sensors",
   "step": 9,
   "say": "Build a module has two whole circuits made with them: a night light, and a thermometer."
+ },
+ {
+  "lesson": "servo",
+  "step": 0,
+  "say": "A servo is three things in one small case. A motor with gears. A knob on the same shaft, which tells where the horn is. And a chip that drives the motor until the horn is where it was told to be."
+ },
+ {
+  "lesson": "servo",
+  "step": 1,
+  "say": "It has three wires. Orange is the signal: that one goes to a pin of the board. Brown is ground. And red is its supply, 5 or 6 V."
+ },
+ {
+  "lesson": "servo",
+  "step": 2,
+  "say": "On the signal wire it is told one thing only: an angle. Fifty times a second the pin goes high for a moment, and how long that moment is, is the angle."
+ },
+ {
+  "lesson": "servo",
+  "step": 3,
+  "say": "The shortest pulse, 544 µs, is one end: 0 degrees."
+ },
+ {
+  "lesson": "servo",
+  "step": 4,
+  "say": "And 1856 µs more is the other end, 180 degrees. That is about 10 µs for every degree."
+ },
+ {
+  "lesson": "servo",
+  "step": 5,
+  "say": "For the middle, 90 degrees, that makes 1472 µs. A sketch never works this out. It says write 90, and the Servo library makes the pulses."
+ },
+ {
+  "lesson": "servo",
+  "step": 6,
+  "say": "While it turns freely, a small servo takes about 100 mA."
+ },
+ {
+  "lesson": "servo",
+  "step": 7,
+  "say": "Held, by a load or against its own stop, it takes 650 mA, and turns 3.1 W into heat. It hums, and in time it burns. Never ask a servo for an angle it cannot reach."
+ },
+ {
+  "lesson": "servo",
+  "step": 8,
+  "say": "That current is also why a servo has a supply of its own. Taken from the 5 V pin of a board, it pulls the board down with it at every move. Give it its own cells, and join the two grounds."
+ },
+ {
+  "lesson": "servo",
+  "step": 9,
+  "say": "Here a knob sets how bright a light is. The same knob turning a servo is under Examples, with the circuits of the Arcade Club: A knob and a servo."
  },
  {
   "lesson": "showcase",

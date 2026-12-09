@@ -16,15 +16,16 @@ pub struct Example {
 
 /// The examples as a menu lists them: under headings, in the order they are best met. Every
 /// example is on one shelf and one only (a test sees to it).
-pub const SHELVES: [(&str, Icon, &[&str]); 9] = [
+pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
     ("Start here", Icon::Spark, &["led", "divider", "bell", "heat"]),
     ("Signals: filters, AC and amplifiers", Icon::Pulse, &["rc", "rectifier", "rlc", "opamp"]),
     ("Transistors that take turns", Icon::Schematic, &["blinker", "tone"]),
     (
         "Power, timing and switching",
         Icon::Clock,
-        &["regulator", "supply", "timer", "relay", "threshold", "dimmer", "motor"],
+        &["regulator", "supply", "timer", "relay", "threshold", "dimmer"],
     ),
+    ("Things that move", Icon::Motor, &["motor", "bridge", "robot", "servo"]),
     ("Sensors", Icon::Target, &["night", "thermo", "ir"]),
     (
         "A board and its program",
@@ -34,13 +35,13 @@ pub const SHELVES: [(&str, Icon, &[&str]); 9] = [
     (
         "The ESP32 family",
         Icon::Antenna,
-        &["esp-blink", "esp-button", "esp-web", "esp-socket", "esp-mirror", "esp-now", "esp-time", "esp-oled", "esp-mqtt", "esp-motion", "esp-sine"],
+        &["esp-blink", "esp-button", "esp-web", "esp-socket", "esp-servo", "esp-mirror", "esp-now", "esp-time", "esp-oled", "esp-mqtt", "esp-motion", "esp-sine"],
     ),
     ("Chips to program", Icon::Chip, &["tiny", "pic", "pic84", "icsp"]),
     ("Radio", Icon::Antenna, &["radio"]),
 ];
 
-pub const EXAMPLES: [Example; 43] = [
+pub const EXAMPLES: [Example; 47] = [
     Example {
         id: "esp-blink",
         name: "ESP32: a first sketch",
@@ -68,6 +69,13 @@ pub const EXAMPLES: [Example; 43] = [
         gist: "A WebSocket: a slider dims an LED, and a knob moves the page.",
         hero: || esp("ESP32-C3-SuperMini", "esp-socket"),
         build: esp_socket,
+    },
+    Example {
+        id: "esp-servo",
+        name: "ESP32: a page turns a servo",
+        gist: "A slider on a web page sends a servo to an angle, over the Wi-Fi.",
+        hero: || PartKind::unit("SG90"),
+        build: esp_servo,
     },
     Example {
         id: "esp-mirror",
@@ -368,6 +376,27 @@ pub const EXAMPLES: [Example; 43] = [
         hero: || PartKind::unit("TT 1:48"),
         build: motor,
     },
+    Example {
+        id: "bridge",
+        name: "A bridge, by hand",
+        gist: "Two switches say which way a driver turns a motor, and when it brakes.",
+        hero: || PartKind::unit("L298N module"),
+        build: bridge,
+    },
+    Example {
+        id: "robot",
+        name: "Two motors and a board",
+        gist: "A program drives two motors through an L298N: forwards, a turn, backwards.",
+        hero: || PartKind::unit("L298N module"),
+        build: robot,
+    },
+    Example {
+        id: "servo",
+        name: "A knob and a servo",
+        gist: "A knob turns a servo: the width of a pulse is an angle.",
+        hero: || PartKind::unit("SG90"),
+        build: servo,
+    },
 ];
 
 /// A circuit that is open to whoever sits here, by its name. One of the Arcade Club is
@@ -541,6 +570,33 @@ fn esp_web() -> Doc {
     );
     esp_with_light(&mut b, "esp-web", 0, LedColor::Red);
     b.probe(8, -1, 0);
+    b.doc
+}
+
+fn esp_servo() -> Doc {
+    let mut b = Builder::new(
+        "ESP32: a page that turns a servo",
+        "U1 joins the Wi-Fi and serves a page with a slider: select U1 and press \"Open its \
+         page\" under Its radio. Move the slider in the browser, and the horn of SV1 goes to \
+         that angle. The page asks the board for /to?angle=120, and the board changes the \
+         width of the pulses on GPIO 4: the scope shows them, fifty a second. The chip makes \
+         them by itself (ledcAttach, ledcWrite), and a pin of 3.3 V tells a servo as well as \
+         one of 5 V. The servo runs on the four cells of BT1, not on the board.",
+        2e-3,
+        1.0,
+    );
+    b.part(esp("ESP32-C3-SuperMini", "esp-servo"), 0, 0, 0);
+    // Its ground: a step up, and the symbol hangs from the end of the wire.
+    b.wire(&[(5, -3), (6, -3), (6, -4), (8, -4)]);
+    b.ground(8, -4);
+    // The signal, straight across from GPIO 4; the servo's own supply under it.
+    b.part(PartKind::unit("SG90"), 13, 0, 0);
+    b.wire(&[(5, -1), (10, -1)]);
+    b.part(supply_of("Four AA cells"), 8, 7, 1);
+    b.wire(&[(10, 0), (8, 0), (8, 5)]);
+    b.wire(&[(10, 1), (10, 3), (14, 3), (14, 11), (8, 11), (8, 9)]);
+    b.ground(11, 11);
+    b.probe(7, -1, 0);
     b.doc
 }
 
@@ -768,6 +824,12 @@ pub(crate) fn board(sketch: &str) -> PartKind {
 
 fn battery(volts: f64) -> PartKind {
     PartKind::Battery { volts, ohms: 1.5 }
+}
+
+/// One of the supplies there are to choose from, by its name.
+fn supply_of(name: &str) -> PartKind {
+    let (_, _, volts, ohms) = crate::variety::SUPPLIES.iter().find(|supply| supply.0 == name).expect("a supply of that name");
+    PartKind::Battery { volts: *volts, ohms: *ohms }
 }
 
 fn electrolytic(farads: f64) -> PartKind {
@@ -1168,6 +1230,120 @@ fn motor() -> Doc {
     b.ground(-13, 8);
     b.probe(-3, 0, 0);
     b.probe(-7, 4, 1);
+    b.doc
+}
+
+fn bridge() -> Doc {
+    let mut b = Builder::new(
+        "A bridge, by hand",
+        "U1 has four switches for each motor, and SW1 and SW2 say which of them are closed. \
+         Close SW1: OUT1 goes to the supply and OUT2 to ground, and the motor turns. Open it \
+         and close SW2, and it turns back. Close both, and the two ends of the motor are \
+         joined, which brakes it: it stands much sooner than when both are opened. The \
+         probes show what the motor gets of the 7.4 V of BT1: the transistors of an L298N \
+         keep about 2 V of them. R1 and R2 hold the inputs low while the switches are open.",
+        2e-3,
+        1.0,
+    );
+    b.part(PartKind::unit("L298N module"), 4, 0, 0);
+    // The supply of the motor, into 12V; the 5 V the board makes of it feeds the switches.
+    b.part(supply_of("Two Li-ion cells"), -2, -7, 2);
+    b.wire(&[(2, -5), (2, -7), (0, -7)]);
+    b.ground(-4, -7);
+    b.wire(&[(6, -5), (6, -11), (-12, -11), (-12, 4)]);
+    b.part(PartKind::Switch { closed: true }, -10, -2, 0);
+    b.part(PartKind::Switch { closed: false }, -10, 4, 0);
+    // IN1 and IN2, each with the resistor that holds it down.
+    b.wire(&[(-8, -2), (-1, -2)]);
+    b.wire(&[(-8, 4), (-4, 4), (-4, -1), (-1, -1)]);
+    b.part(resistor(10_000.0), -6, 0, 1);
+    b.ground(-6, 2);
+    b.part(resistor(10_000.0), -6, 6, 1);
+    b.ground(-6, 8);
+    b.ground(4, 5);
+    // The motor, between the two ends of the first bridge.
+    b.part(PartKind::unit("TT 1:48"), 12, -2, 1);
+    b.wire(&[(9, -3), (10, -3), (10, -4), (12, -4)]);
+    b.wire(&[(9, -1), (10, -1), (10, 0), (12, 0)]);
+    b.probe(10, -3, 0);
+    b.probe(10, -1, 1);
+    b.doc
+}
+
+fn robot() -> Doc {
+    let mut b = Builder::new(
+        "Two motors and a board",
+        "The board only says which way and how fast: three of its pins for each motor. IN1 \
+         and IN2 choose the way, and analogWrite on ENA sets the speed by switching the \
+         bridge on for a share of the time. The current of the motors comes from BT1 through \
+         U1, and never through the board. The program drives forwards, turns on the spot and \
+         drives backwards; the serial monitor says which. Their grounds are joined: a pin \
+         that says high says it against its own ground. Select a motor and put a load on its \
+         shaft, and watch what the L298N then takes. Two bridges switched five hundred times \
+         a second are much to work out: while the pulses run, the clock at the top goes \
+         slower than a watch.",
+        2e-3,
+        1.0,
+    );
+    b.part(board("motors"), 0, 0, 0);
+    b.part(PartKind::unit("L298N module"), 14, 1, 0);
+    // Three pins for each motor, straight across.
+    for y in [-2, -1, 0, 2, 3, 4] {
+        b.wire(&[(5, y), (9, y)]);
+    }
+    b.part(PartKind::unit("TT 1:48"), 24, -2, 0);
+    b.part(PartKind::unit("TT 1:48"), 24, 4, 0);
+    b.wire(&[(19, -2), (22, -2)]);
+    b.wire(&[(19, 0), (27, 0), (27, -2), (26, -2)]);
+    b.wire(&[(19, 4), (22, 4)]);
+    b.wire(&[(19, 2), (27, 2), (27, 4), (26, 4)]);
+    // The supply of the motors, to the right of them: round over the top to 12V, and
+    // along the bottom to the two grounds.
+    b.part(supply_of("Two Li-ion cells"), 31, 1, 1);
+    b.wire(&[(31, -1), (31, -6), (12, -6), (12, -4)]);
+    b.wire(&[(31, 3), (31, 8), (14, 8), (14, 6)]);
+    b.wire(&[(14, 8), (0, 8)]);
+    b.ground(20, 8);
+    b.probe(7, -2, 0);
+    b.probe(20, -2, 1);
+    b.doc
+}
+
+fn servo() -> Doc {
+    let mut b = Builder::new(
+        "A knob and a servo",
+        "Roll the mouse wheel over RV1, and the horn of SV1 follows. A0 measures the knob, \
+         and the program sends pin 9 high for a moment, fifty times a second: 544 µs for 0°, \
+         2400 µs for 180°. The scope shows those pulses, and the width of each is the angle. \
+         The servo has a supply of its own, the four cells of BT1: it takes 0.65 A for the \
+         first moment of every move, which is more than the 5 V pin of a board should be \
+         asked for. Select SV1 and hold its horn, and see what it takes then.",
+        2e-3,
+        1.0,
+    );
+    b.part(board("servo-knob"), 0, 0, 0);
+    b.flipped(
+        PartKind::Potentiometer {
+            ohms: 10_000.0,
+            wiper: 0.5,
+        },
+        -9,
+        5,
+        1,
+    );
+    b.wire(&[(-5, 5), (-7, 5)]);
+    supply_over_the_top(&mut b, -9, 3);
+    b.ground(-9, 7);
+    // The signal, straight across from pin 9; the servo's own supply under it.
+    b.part(PartKind::unit("SG90"), 13, -1, 0);
+    b.wire(&[(5, -2), (10, -2)]);
+    b.part(supply_of("Four AA cells"), 8, 6, 1);
+    b.wire(&[(10, -1), (8, -1), (8, 4)]);
+    b.wire(&[(10, 0), (10, 2), (14, 2), (14, 10), (8, 10), (8, 8)]);
+    b.wire(&[(8, 10), (0, 10), (0, 8)]);
+    b.ground(4, 10);
+    b.probe(7, -2, 0);
+    b.probe(-6, 5, 1);
     b.doc
 }
 
@@ -2379,6 +2555,54 @@ mod tests {
                 .unwrap_or_else(|error| panic!("{}: {error}", example.id));
             assert_eq!(sim.stats().nonconverged, 0, "{}", example.id);
         }
+    }
+
+    /// What each circuit that comes with Kislap asks of the solver for a second of its
+    /// own time: how often it has to solve its equations, times the square of how many
+    /// unknowns it solves them for, which is what one solving costs. It is counted, not
+    /// timed, so it is the same on every computer and whatever else the computer is
+    /// doing. A circuit with a board once had forty unknowns that were the pins of the
+    /// board that nothing was joined to (`docs/LEARNED.md`, 48). This holds every circuit
+    /// to what it asks now, with room, and says so for each when it is asked to
+    /// (`cargo test ... -- --nocapture`).
+    #[test]
+    fn no_example_asks_more_of_the_solver_than_it_did() {
+        let mut most = (0.0f64, "");
+        for example in &EXAMPLES {
+            let doc = (example.build)();
+            let mut bench = crate::live::Bench::new(&doc);
+            // Five screens of its oscilloscope, after five to settle in. The heaviest of
+            // them is weighed while its pulses run: two bridges switched 490 times a
+            // second, from the third second of its program on.
+            let span = (50.0 * doc.timebase).min(0.1);
+            let warm = if example.id == "robot" { 3.1 } else { span };
+            bench.run(warm);
+            let before = bench.sim().stats();
+            bench.run(span);
+            let after = bench.sim().stats();
+            let (all, few) = bench.sim().unknowns();
+            let solved = (after.newton_iterations - before.newton_iterations).max(after.steps - before.steps) as f64 / span;
+            // A circuit that is too quick to watch is shown slowed down: what it asks
+            // for a second of the watch is what counts.
+            let work = solved * (few * few) as f64 * doc.speed;
+            println!(
+                "{:12} {all:3} unknowns, {few:3} solved for; {:9.0} steps and {solved:9.0} solvings a second of its own, at {:.0e} of the speed of a watch: {work:.2e}",
+                example.id,
+                (after.steps - before.steps) as f64 / span,
+                doc.speed
+            );
+            if work > most.0 {
+                most = (work, example.id);
+            }
+            // A board has a source for each pin: the open ones are not solved for.
+            if doc.parts.iter().any(|part| matches!(part.kind, PartKind::Board { .. })) {
+                assert!(all - few >= 16, "{}: {all} unknowns, and {few} of them solved for", example.id);
+            }
+        }
+        // It was 1.7e9 for the two motors and their board, before the open pins of the
+        // board were left out and the step after a jump was let be.
+        assert_eq!(most.1, "robot", "the heaviest circuit is another one now: {most:?}");
+        assert!(most.0 < 6.5e8, "{} asks {:.2e} of the solver for a second of its time", most.1, most.0);
     }
 
     #[test]
