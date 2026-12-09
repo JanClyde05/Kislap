@@ -30,7 +30,7 @@ store\update.ps1
 ```
 
 That builds the Kislap that is handed out and writes the package into `store\upload`:
-`Kislap-1.1.11.0.msix` for Kislap 0.1.11 (137 MB: the voice of the lessons is most of it).
+`Kislap-1.1.12.0.msix` for Kislap 0.1.12 (137 MB: the voice of the lessons is most of it).
 By hand it is these two, and `tools\check.ps1` is run before either, for a version that is
 to go out:
 
@@ -41,7 +41,7 @@ python tools\make_msix.py --program target-next\ship\kislap.exe
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.11 is the package 1.1.11.0. Kislap says 0.1.11 of itself, in its window and in
+  Kislap 0.1.12 is the package 1.1.12.0. Kislap says 0.1.12 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -158,7 +158,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.11. Kislap takes a quarter of the memory it took: about 190 MB with a circuit on the screen, where it took 800. It leaves the processor alone while its window is put away. On a computer whose graphics card will not start it now opens all the same, drawn by the processor, and says so; and if something goes wrong inside it, it says what, where it used to close without a word. The window of the frequency response is put away by Esc, and no longer lies over the next circuit that is opened. Since version 0.1.10, circuits that switch fast run several times as fast as they did: two motors that an Arduino drives through an L298N, a tone made by two transistors and a motor on pulses were the three that could not keep up with a watch, and on an ordinary laptop they now do, or nearly. What they show is the same. The chip of an Arduino runs quicker too.
+Version 0.1.12. A circuit that is not saved is no longer lost when Kislap or the computer goes down without warning: a copy is kept while you work, and the circuit is there again at the next start. If Kislap ever fails to get as far as its window, the next start leaves the graphics card alone and draws by the processor, and the File menu has a line that tries the card again. The chip of an Arduino runs its program about a third faster. Since version 0.1.11, Kislap takes a quarter of the memory it took (about 190 MB with a circuit on the screen, where it took 800), leaves the processor alone while its window is put away, opens on a computer whose graphics card will not start, and says what went wrong where it used to close without a word. Since version 0.1.10, circuits that switch fast run several times as fast as they did: two motors that an Arduino drives through an L298N, a tone made by two transistors and a motor on pulses now keep up with a watch on an ordinary laptop, or nearly. What they show is the same.
 ```
 
 **Product features** (one a line)

@@ -1,0 +1,6 @@
+# What a start finds beside the settings decides whether the graphics card is tried.
+# Run with --keep-in FOLDER.
+wait 1.0
+dump card.json
+shot card.png
+quit

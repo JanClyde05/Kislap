@@ -89,6 +89,10 @@ pub struct Args {
     pub home: bool,
     /// Draw without the graphics card: for a computer whose card will not start.
     pub safe_graphics: bool,
+    /// Keep the mark of the start and the copy of an unsaved circuit in this folder, in
+    /// a run without a person too, which otherwise leaves nothing behind: for the tests
+    /// of `kept.rs` (`--keep-in FOLDER`).
+    pub keep_in: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -416,6 +420,18 @@ pub struct App {
     /// clock; and whether the one that took its place was left without the circuit.
     pub(crate) sim_fell: Option<f64>,
     pub(crate) sim_left_empty: bool,
+    /// Where the mark of a start and the copy of an unsaved circuit are kept (`kept.rs`):
+    /// beside the settings. Nowhere in a run that leaves no trace.
+    pub(crate) beside: Option<PathBuf>,
+    /// The graphics card is set aside, because a start with it died.
+    pub(crate) card_aside: bool,
+    /// When the copy of the circuit was last looked to, by the clock; what was written
+    /// then, as a number that is another for another circuit, and nought for nothing.
+    pub(crate) kept_at: f64,
+    kept_as: u64,
+    /// The circuit that is open is one that was kept when Kislap last went without a
+    /// word: that is still to be said, when the opening is over.
+    pub(crate) brought_back: bool,
 
     pub(crate) script: Script,
     pub(crate) quit_requested: bool,
@@ -438,6 +454,16 @@ pub const DOT_SPACING: f32 = 1.4;
 /// What the bar at the foot says while the processor draws, and what it means.
 const NO_CARD: &str = "drawn without the graphics card";
 const NO_CARD_WHY: &str = "Kislap is drawn by the processor here, and not by the graphics card: the card did not start, or it has no Direct3D 12.\nEverything works, but more slowly, the 3D view most of all.\nA newer driver for the graphics card may bring it back.";
+
+/// What is added to that where the card was set aside by Kislap itself.
+const CARD_ASIDE_WHY: &str = "The last time the card was tried, Kislap did not get as far as its window, so it has left the card alone since. \"Try the graphics card again\" in the File menu has it tried at the next start.";
+
+/// How many frames have been shown when a start is taken to be over: the window is
+/// there, and whatever was going to break in the graphics has had its chance.
+const FRAMES_OF_A_START: u64 = 5;
+
+/// How often the copy of a circuit that is not saved is looked to, in seconds.
+pub(crate) const KEPT_EVERY: f64 = 15.0;
 
 /// From one frame to the next while the window is put away: ten of them a second.
 const PUT_AWAY_FRAME: std::time::Duration = std::time::Duration::from_millis(100);
@@ -600,6 +626,11 @@ impl App {
             frame_began: Instant::now(),
             sim_fell: None,
             sim_left_empty: false,
+            beside: None,
+            card_aside: false,
+            kept_at: f64::NEG_INFINITY,
+            kept_as: 0,
+            brought_back: false,
             script: Script::default(),
             quit_requested: false,
             started: Instant::now(),
@@ -637,6 +668,14 @@ impl App {
             }
         }
 
+        // What a run leaves beside the settings, for the next start to know how it ended.
+        app.beside = match &args.keep_in {
+            Some(folder) => Some(folder.clone()),
+            None if unattended => None,
+            None => crate::settings::data_folder(),
+        };
+        app.card_aside = app.beside.as_deref().is_some_and(crate::kept::card_is_aside);
+
         let mut doc = None;
         if let Some(path) = &args.file {
             match std::fs::read_to_string(path)
@@ -651,6 +690,28 @@ impl App {
                     app.path = Some(path.clone());
                 }
                 Err(error) => app.toast(&format!("Could not open the file: {error}"), theme::RED),
+            }
+        }
+        // A circuit that was open and not saved when Kislap last went without a word is
+        // opened again, where nothing else was asked for. Its copy is taken away: from
+        // here on this Kislap keeps its own. One that is the club's, where nobody is
+        // signed in, waits beside the settings until somebody is.
+        let asked_for = args.file.is_some() || args.example.is_some() || args.practice.is_some() || args.radio.is_some() || args.tour.is_some();
+        if !asked_for {
+            let left = app.beside.as_deref().and_then(|folder| crate::kept::left_behind(folder, std::process::id(), crate::kept::runs));
+            if let Some((file, circuit)) = left {
+                match Doc::from_json(&circuit) {
+                    Ok(loaded) if crate::edition::refuses(&loaded).is_none() && !loaded.parts.is_empty() => {
+                        doc = Some(loaded);
+                        app.brought_back = true;
+                        let _ = std::fs::remove_file(&file);
+                    }
+                    Ok(_) => {}
+                    // What cannot be read is no circuit: it is not offered again.
+                    Err(_) => {
+                        let _ = std::fs::remove_file(&file);
+                    }
+                }
             }
         }
         let doc = doc.unwrap_or_else(|| {
@@ -714,7 +775,9 @@ impl App {
             }
             _ => {}
         }
-        app.home_open = opens_on_home(&args, unattended);
+        app.home_open = opens_on_home(&args, unattended) && !app.brought_back;
+        // The circuit that was brought back is not saved anywhere but in that copy.
+        app.dirty = app.dirty || app.brought_back;
         app
     }
 
@@ -1281,6 +1344,52 @@ impl App {
             || self.tour.is_some()
             || self.tour_wanted.is_some();
         !heard && !counted
+    }
+
+    /// What is left beside the settings for the next start (`kept.rs`). The mark of this
+    /// start is taken away once a few frames have been shown: the window is there. And
+    /// while the circuit has changes that are not saved, a copy of it is written a few
+    /// times a minute, and taken away again when it has none: saved, or another opened.
+    fn keep_tick(&mut self) {
+        let Some(folder) = self.beside.clone() else {
+            return;
+        };
+        let own = std::process::id();
+        if self.frame == FRAMES_OF_A_START {
+            crate::kept::start_is_over(&folder, own);
+        }
+        // The circuit that was brought back is said to be, once the opening is over.
+        if self.brought_back && !self.intro.showing() {
+            self.brought_back = false;
+            self.toast(
+                "Kislap closed without warning last time. This is your circuit as it was then: save it to keep it.",
+                theme::GOLD,
+            );
+        }
+        if self.clock - self.kept_at < KEPT_EVERY {
+            return;
+        }
+        self.kept_at = self.clock;
+        if self.dirty && !self.doc.parts.is_empty() {
+            let circuit = self.doc.to_json();
+            let as_number = egui::util::hash(&circuit).max(1);
+            if as_number != self.kept_as && crate::kept::keep(&folder, own, &circuit) {
+                self.kept_as = as_number;
+            }
+        } else if self.kept_as != 0 {
+            crate::kept::forget(&folder, own);
+            self.kept_as = 0;
+        }
+    }
+
+    /// The graphics card is to be tried again at the next start: it was set aside when a
+    /// start with it died (`kept.rs`).
+    pub(crate) fn try_card_again(&mut self) {
+        if let Some(folder) = &self.beside {
+            crate::kept::try_card_again(folder);
+        }
+        self.card_aside = false;
+        self.toast("Kislap tries the graphics card again the next time it is started.", theme::GOLD);
     }
 
     /// The thread that runs the circuit is gone: something in the circuit broke it, which
@@ -2716,8 +2825,8 @@ impl App {
                         // Drawn by the processor: it works, but whoever wonders why it is
                         // slow is told, and what may mend it.
                         if self.software {
-                            ui.label(RichText::new(NO_CARD).font(theme::body(11.5)).color(theme::GOLD))
-                                .on_hover_text(NO_CARD_WHY);
+                            let why = if self.card_aside { format!("{NO_CARD_WHY}\n{CARD_ASIDE_WHY}") } else { NO_CARD_WHY.to_owned() };
+                            ui.label(RichText::new(NO_CARD).font(theme::body(11.5)).color(theme::GOLD)).on_hover_text(why);
                         }
                     });
                 });
@@ -2756,6 +2865,7 @@ impl eframe::App for App {
             self.work_ms += (seconds * 1000.0 - self.work_ms) * 0.05;
         }
         self.frame += 1;
+        self.keep_tick();
         self.audit_tick(ctx);
         self.club_tick();
         self.tour_tick();
@@ -2886,6 +2996,12 @@ impl eframe::App for App {
         // The radio bench is kept as it was left, for the next time.
         if self.workspace == Workspace::Radio {
             self.keep_bench();
+        }
+        // Left in the ordinary way: the circuit was saved, or let go on purpose, and the
+        // copy that was kept against a fault goes with it.
+        if let Some(folder) = &self.beside {
+            crate::kept::forget(folder, std::process::id());
+            crate::kept::start_is_over(folder, std::process::id());
         }
     }
 
@@ -3541,6 +3657,7 @@ impl App {
         // What a frame costs the processor, and whether it is the processor that draws.
         state["work_ms"] = serde_json::json!(self.work_ms);
         state["software"] = serde_json::json!(self.software);
+        state["card_aside"] = serde_json::json!(self.card_aside);
         state["tiles"] = serde_json::json!(catalog().into_iter().flat_map(|(_, tiles)| tiles).filter(|(kind, name)| crate::edition::has_tile(kind, name)).map(|(_, name)| name).collect::<Vec<_>>());
         state["examples"] = serde_json::json!(examples::shown().iter().map(|(_, example)| example.id).collect::<Vec<_>>());
         // The broker the boards of the ESP32 family meet at, and its window.

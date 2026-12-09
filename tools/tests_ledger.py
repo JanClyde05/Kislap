@@ -40,6 +40,12 @@ NEVER_RUN = {
         "of the processor (the solver, a chip, a frame), so that two builds can be compared. It "
         "holds nothing against anything, and what it prints depends on the computer."
     ),
+    ("kislap_avr", "tests::what_an_instruction_costs"): (
+        "a measure for the bench, not a test: it prints what an instruction of the ATmega328P "
+        "costs when it is taken from the table of a program and when it is taken apart each "
+        "time, turn about, on the programs that come with Kislap. That the two do the same is "
+        "held by the tests beside it; how long they take depends on the computer."
+    ),
 }
 
 # What each program of tests is, for somebody who reads the ledger.
@@ -82,6 +88,7 @@ whether any slipped out (`python tools\\tests_ledger.py --check target-next\\che
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
+| files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
 | windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
 | browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in, and a circuit built in it works; no long dash | a few minutes |
 | every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
@@ -172,6 +179,12 @@ Said plainly, so that nobody takes a green check for more than it is.
   and the windows say, is tested. That Kislap starts itself again without the card, and
   says so when nothing helps, was tried by hand with a card that was made to fail: a
   test cannot break the card of the computer it runs on.
+- **A start that really dies.** That a Kislap which is stopped from outside leaves the
+  copy of its circuit, and that the next start opens it, is tested with a real window
+  (`tests/e2e.rs`), and so is what a start does that finds the mark of one before it.
+  That mark is put there by the test. That a Kislap which is gone before its window
+  leaves one was tried by hand for 0.1.12, with a build that was made to leave at once:
+  a test cannot make the graphics of the computer it runs on break.
 - **The Kislap that is handed out, test by test.** The tests run on a build made in
   pieces (the profile `release`); what goes out is built as one piece (`ship`). The
   step `ship` of the check starts that one, sees that it is nobody's, and builds a

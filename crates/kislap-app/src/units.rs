@@ -3372,7 +3372,7 @@ mod tests {
         // this.
         for (number, supply) in [("NE555", 9.0), ("NE555", 5.0), ("TLC555", 5.0), ("LMC555", 3.0)] {
             let (hertz, share, top, bottom) = astable(number, supply, 1000.0, 10_000.0, 100e-9, None);
-            let wanted = 1.0 / (0.693_147 * 21_000.0 * 100e-9);
+            let wanted = 1.0 / (std::f64::consts::LN_2 * 21_000.0 * 100e-9);
             assert!((hertz / wanted - 1.0).abs() < 0.025, "{number} at {supply} V: {hertz} Hz for {wanted} Hz");
             assert!((share - 11.0 / 21.0).abs() < 0.015, "{number} at {supply} V: high {share} of the time");
             // The bipolar one stops 1.4 V short of its supply; the CMOS one reaches it.

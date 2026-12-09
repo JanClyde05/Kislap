@@ -869,6 +869,80 @@ see it there. The names of the books' chapters are left as the books have them.
 *Rule:* (again: see 0.1.5 below, "the check ran nothing and said all was well") a check
 has to have been seen to fail. One that has only ever said yes has not been tried.
 
+### 0.1.12, 10 December 2026
+
+The owner asked to "finish what we are still missing", and to "always do the full bug
+check". Three things were finished: a copy of the circuit kept against a fault, a start
+that died told to the next one, and a program of the chip read once into a table. What
+follows went wrong on the way, or had been wrong for some time.
+
+**71. "Most of what it costs" was a guess.** Under 0.1.10 it was written that the chip
+"still reads and takes apart every instruction each time it runs it, and that is most of
+what it costs now". The table of a program was planned on that sentence. Built, and held
+to the old way instruction by instruction, it made the chip a third faster: taking an
+instruction apart had been a quarter of what it costs (5.5 of 22 billionths of a second),
+not most of it.
+*Found by* the measure that was written with the table, which runs the same loop both
+ways, turn about.
+*Rule:* where the time goes is measured before the cure is planned, not when it is built.
+"Most of" is written with a number behind it, or not at all.
+
+**72. Two runs, and two answers.** The same measure was run twice. Six programs came out
+1.25 to 1.77 times as fast in the first run, and 1.33 to 1.50 in the second: the two
+motors 1.77, and then 1.34. Only the small loop was the same both times. By the second
+run the first was already in the words for the Store: "a quarter to three quarters
+faster".
+*Mended:* the words say "about a third", and `docs/NEXT.md` has both runs side by side.
+*Rule:* (to 59 and 66) a figure that goes into words for other people is taken twice,
+and what the two do not agree on is not said. Half of a pair timed before the laptop
+changes its speed and half after is not a ratio.
+
+**73. "A test cannot stop the program it is."** So it was written into the ledger of the
+tests, as the reason why a Kislap that is stopped by the task manager had been tried by
+hand only. It stood for an hour. A test can start another Kislap and stop that one: all
+it took was a way for a run that a script works to leave what a person's run leaves
+(`--keep-in`), six lines. The two trials by hand are two tests now, and each passed the
+first time, because the trial by hand had been done before.
+*Rule:* before "this cannot be tested" is written down, ask what the program would have
+to take as an option for a test to do it.
+
+**74. The picture of the wrong run.** The test that brings a circuit back runs the same
+script a second time, to see that nothing comes back twice. Both runs wrote into the same
+folder. The picture that was looked at, for the words Kislap says, was the second run's:
+the circuit without its change, and no words. For a minute it looked as if nothing had
+come back, while the test said that it had.
+*Mended:* the second run has a folder of its own.
+*Rule:* every run of a script writes where no other run writes.
+
+**75. What can be measured of a voice is not what is heard.** The voice is 140 MB of the
+162. Kept as Ogg Vorbis it would be 49 to 73 MB, and by two measures (how far the signal
+stands over what differs, how far the spectrum is off) every setting that was tried is
+further from the recording than what there is now. Those measures count exactly what
+such a way of keeping sound throws away on purpose, because nobody hears it.
+*Mended:* nothing was decided on them, either way. Three sentences are laid out three
+ways each, with what each answer would save, for the owner to listen to.
+*Rule:* what only a person can judge is put before the person, made easy to answer. It
+is not decided by the number that happens to be at hand, and not left undone for want of
+one.
+
+**76. A folder that "can be deleted at any time".** The README said so of `target`, and
+under 0.1.11 the owner was told that its 32 GB are his to clear. `target/voice/wav` is
+in it: the 1373 recordings the voice was made from, which the films are cut from and
+which any other way of keeping the voice starts from. Spoken again they take hours.
+*Found by* looking for those recordings, for 75.
+*Mended:* the README and `tools/README.md` say to move that folder out first, and he was
+told. `tools\tidy.ps1` never touched it: it frees only what the compiler keeps.
+*Rule:* before a folder is called safe to delete, list what is in it. What a tool leaves
+is not all of one kind.
+
+**77. A line that was there already.** What a script writes out of the state of Kislap
+(`dump`) was given `dirty` a second time, forty lines below where it has stood since the
+first version. The second wrote the same value over the first, and nothing showed.
+*Found by* reading the whole change of the pass from the top once more, a day after it
+was written and before the check was run: a test five versions old reads that very line.
+*Rule:* the change of a pass is read as a whole before it is checked. A line too many,
+and a remark that is no longer true, are found there and nowhere else.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -988,6 +1062,21 @@ computer.
 start of Kislap was first written where it is used, in `main.rs`; the regular check
 stopped at that line, and it was moved to the door, where a test that keeps its hands to
 itself can refuse it.
+
+**The slow way kept as the yardstick.** The table of a program (0.1.12) is a second way
+of doing what the chip already did. The first way stays in the code, is used for the
+instructions that are rare, and is what the table is held to: two chips side by side, one
+by each way, everything they have compared after every single instruction of every
+program that comes with Kislap, and of six thousand programs of words no compiler wrote.
+A faster way of doing the same thing is proven against the slow one, step by step, and
+not by whether the lamp still blinks.
+
+**Asking who else leaves the same trace.** The mark of a start that died is also left by
+a second Kislap that is still starting, by a number of a program that Windows has given
+to another since, and would be left by a fault that is told in a window. Each was thought
+of before the first line was written, and each is a line of a test. And what the mark
+leads to, a Kislap that draws slowly from then on, says so at its foot and has its way
+back in the File menu: what is set aside for good needs a way back that is in sight.
 
 ## What is still done by eye
 

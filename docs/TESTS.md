@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **446 tests** in 12 programs of tests. 32 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **461 tests** in 12 programs of tests. 35 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -17,6 +17,7 @@ whether any slipped out (`python tools\tests_ledger.py --check target-next\check
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
+| files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
 | windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
 | browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in, and a circuit built in it works; no long dash | a few minutes |
 | every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
@@ -107,6 +108,12 @@ Said plainly, so that nobody takes a green check for more than it is.
   and the windows say, is tested. That Kislap starts itself again without the card, and
   says so when nothing helps, was tried by hand with a card that was made to fail: a
   test cannot break the card of the computer it runs on.
+- **A start that really dies.** That a Kislap which is stopped from outside leaves the
+  copy of its circuit, and that the next start opens it, is tested with a real window
+  (`tests/e2e.rs`), and so is what a start does that finds the mark of one before it.
+  That mark is put there by the test. That a Kislap which is gone before its window
+  leaves one was tried by hand for 0.1.12, with a build that was made to leave at once:
+  a test cannot make the graphics of the computer it runs on break.
 - **The Kislap that is handed out, test by test.** The tests run on a build made in
   pieces (the profile `release`); what goes out is built as one piece (`ship`). The
   step `ship` of the check starts that one, sees that it is nobody's, and builds a
@@ -116,12 +123,13 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - `esplive::tests::a_program_named_by_hand_draws_on_the_display` (kislap-app): a helper for the bench, not a test: it runs a compiled sketch that is named by hand in `KISLAP_TRY_ELF` and shows what it draws. Without that name it has nothing to run.
 - `looks::tests::what_this_build_does_with_a_second` (kislap-app): a measure for the bench, not a test: it prints what a build of Kislap does with a second of the processor (the solver, a chip, a frame), so that two builds can be compared. It holds nothing against anything, and what it prints depends on the computer.
+- `tests::what_an_instruction_costs` (kislap-avr): a measure for the bench, not a test: it prints what an instruction of the ATmega328P costs when it is taken from the table of a program and when it is taken apart each time, turn about, on the programs that come with Kislap. That the two do the same is held by the tests beside it; how long they take depends on the computer.
 
 ## Every test, by where it is
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-265 tests.
+273 tests.
 
 **about**
 
@@ -272,6 +280,14 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a share in whole per cent keeps the room of the figures it had · _units_
 - nothing is remembered of a reading that begins at nought · _units_
 
+**kept**
+
+- a circuit that was kept is found again when its kislap is gone and not while it runs · _units_
+- a start that left its mark and is gone is counted once and one that still runs is not · _units_
+- of two circuits left behind the newest is the one that is found · _units_
+- the card stays aside until it is asked for again · _units_
+- this program is one that runs and a number nobody has is not · _units_
+
 **kinds**
 
 - a piece is off by the same amount every time and pieces differ · _units_
@@ -296,8 +312,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **looks**
 
+- a card that was set aside can be asked for again in the file menu · _units_
 - a circuit file with nonsense in it is refused or opened and breaks nothing · _units_
 - a circuit that breaks the thread it runs on is started again and it is said · _units_
+- a circuit that is not saved is kept against a fault and no longer once it is saved · _units_
+- a circuit that was kept is brought back at the next start and it is said · _units_
 - a figure that changes legs is no jump · _units_
 - a hole in a sentence is told from figures set in columns · _units_
 - a line that comes and goes makes the lines under it jump · _units_
@@ -552,7 +571,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-avr: the ATmega328P and the ATtiny85
 
-3 tests.
+8 tests.
 
 **io**
 
@@ -562,6 +581,14 @@ Said plainly, so that nobody takes a green check for more than it is.
 **oled**
 
 - a display shows what a library sends it · _units_
+
+**(the file itself)**
+
+- a word that is written anew is read anew · _units_
+- the table runs every program for half a second as reading each word does · _units_
+- the table runs every program instruction by instruction as reading each word does · _units_
+- what an instruction costs · _never run: see above_
+- words that no compiler wrote run the same through the table · _units_
 
 ### kislap-avr, tests/firmware.rs: real Arduino programs run on the chip
 
@@ -809,11 +836,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app, tests/e2e.rs: the application worked from outside, with mouse and keyboard, in a window
 
-27 tests.
+29 tests.
 
 **(the file itself)**
 
 - a circuit can be built with mouse and keyboard · _windows_
+- a kislap that is stopped from outside has its circuit again at the next start · _windows_
 - a lesson to watch builds a circuit by itself · _windows_
 - a light sensor switches an led and a chip runs hotter · _windows_
 - a member signs in once and everything opens · _windows_
@@ -821,6 +849,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a practice problem is predicted and then checked by the circuit · _windows_
 - a press on the top bar leaves the watch page · _windows_
 - a saved circuit opens again and runs · _windows_
+- a start that died before its window sets the graphics card aside · _windows_
 - a wrong answer is told so · _windows_
 - an antenna is matched on the radio bench · _windows_
 - an led without a resistor burns out · _windows_

@@ -1,0 +1,11 @@
+# A circuit gets a change that is not saved. The script then waits, and the test stops
+# Kislap from outside while it does: nothing is asked, and nothing is put away.
+# Run with --keep-in FOLDER.
+wait 1.2
+pick Resistor
+gclick 7 0
+key Escape
+wait 0.3
+dump changed.json
+wait 180
+quit

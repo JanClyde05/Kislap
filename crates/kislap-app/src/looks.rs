@@ -3121,6 +3121,121 @@ mod tests {
         assert!(frames.last().expect("a frame").words.iter().any(|words| words.text.starts_with("There is no generator in this circuit.")));
     }
 
+    /// A folder of a test's own, empty, for what Kislap leaves beside its settings.
+    fn beside(name: &str) -> std::path::PathBuf {
+        let folder = std::env::temp_dir().join(format!("kislap-beside-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a folder of the test's own");
+        folder
+    }
+
+    /// A circuit with changes that are not saved is kept beside the settings, as the file
+    /// it would be saved as, and the copy is taken away when the circuit is saved: a fault
+    /// that closes Kislap at once then costs a quarter of a minute of work, not all of it.
+    #[test]
+    fn a_circuit_that_is_not_saved_is_kept_against_a_fault_and_no_longer_once_it_is_saved() {
+        crate::outside::keep_hands_off();
+        let folder = beside("kept");
+        let copy = folder.join(format!("kept-{}.kislap", std::process::id()));
+        let mut stage = Stage::new(Args { example: Some("led".to_owned()), keep_in: Some(folder.clone()), ..Args::default() }, WINDOW);
+        stage.draw();
+        assert!(!copy.exists(), "a circuit as it was opened has nothing to lose");
+
+        // Something is changed. The copy is not written at every frame, but when its turn comes.
+        stage.app.checkpoint();
+        stage.app.apply_set("R1", "47");
+        stage.draw();
+        assert!(!copy.exists(), "its turn comes a few times a minute, not at once");
+        stage.app.kept_at = f64::NEG_INFINITY;
+        stage.draw();
+        let kept = std::fs::read_to_string(&copy).expect("the copy is written when its turn comes");
+        assert_eq!(kept, stage.app.doc.to_json(), "and it is the circuit as it stands");
+        let read = crate::doc::Doc::from_json(&kept).expect("it is a file Kislap opens");
+        assert_eq!(read.parts.len(), stage.app.doc.parts.len());
+
+        // Saved: nothing is left beside the settings.
+        stage.app.dirty = false;
+        stage.app.kept_at = f64::NEG_INFINITY;
+        stage.draw();
+        assert!(!copy.exists(), "a circuit that is saved is not kept a second time");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The circuit that was kept by a Kislap which is gone is opened again at the next
+    /// start, as a circuit that is not saved, and it is said. Not where something else
+    /// was asked for, and not the copy of a Kislap that still runs beside this one.
+    #[test]
+    fn a_circuit_that_was_kept_is_brought_back_at_the_next_start_and_it_is_said() {
+        crate::outside::keep_hands_off();
+        let folder = beside("back");
+        let lost = (crate::examples::find("rc").expect("there is such a circuit").build)();
+        // A number no program has: the Kislap that kept this is gone.
+        let copy = folder.join("kept-4294967280.kislap");
+        std::fs::write(&copy, lost.to_json()).unwrap();
+
+        // Asked for another circuit: that one is opened, and the copy waits.
+        let stage = Stage::new(Args { example: Some("led".to_owned()), keep_in: Some(folder.clone()), ..Args::default() }, WINDOW);
+        assert_ne!(stage.app.doc.title, lost.title);
+        assert!(copy.exists() && !stage.app.brought_back);
+        drop(stage);
+
+        // Asked for nothing: the circuit is back, not saved, on the bench, and it is said.
+        let mut stage = Stage::new(Args { keep_in: Some(folder.clone()), ..Args::default() }, WINDOW);
+        assert_eq!(stage.app.doc.title, lost.title);
+        assert_eq!(stage.app.doc.parts.len(), lost.parts.len());
+        assert!(stage.app.dirty && stage.app.path.is_none() && !stage.app.home_open);
+        assert!(!copy.exists(), "the copy that was left behind is taken");
+        stage.draw();
+        stage.draw();
+        assert!(stage.app.toasts.iter().any(|toast| toast.text.starts_with("Kislap closed without warning last time")), "it is said that the circuit was brought back");
+        let own = folder.join(format!("kept-{}.kislap", std::process::id()));
+        assert!(own.exists(), "and it is kept again at once, by the Kislap that has it now");
+
+        // The copy of a Kislap that runs is its own: a second one beside it leaves it.
+        let second = Stage::new(Args { keep_in: Some(folder.clone()), ..Args::default() }, WINDOW);
+        assert!(!second.app.brought_back && own.exists());
+        assert_ne!(second.app.doc.title, lost.title);
+
+        // What is no circuit is not opened, and not offered a second time.
+        let broken = folder.join("kept-4294967281.kislap");
+        std::fs::write(&broken, "this is no circuit").unwrap();
+        let third = Stage::new(Args { keep_in: Some(folder.clone()), ..Args::default() }, WINDOW);
+        assert!(!third.app.brought_back && !broken.exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// Where a start with the graphics card died, Kislap leaves the card alone from then
+    /// on, and the File menu has the way back to it: it is there only then, and takes the
+    /// note away, so that the next start tries the card.
+    #[test]
+    fn a_card_that_was_set_aside_can_be_asked_for_again_in_the_file_menu() {
+        crate::outside::keep_hands_off();
+        let folder = beside("card");
+        let words = |seen: &Seen| seen.words.iter().map(|words| words.text.clone()).collect::<Vec<_>>();
+        let file_menu = |stage: &mut Stage| {
+            stage.draw();
+            let at = stage.app.spot_rect("file").expect("the bar has a File menu").center();
+            stage.press(at);
+            let seen = stage.watch(0.2);
+            words(seen.last().expect("a frame"))
+        };
+        // The card is in use: the menu says nothing of it.
+        let mut stage = Stage::new(Args { example: Some("led".to_owned()), keep_in: Some(folder.clone()), ..Args::default() }, WINDOW);
+        assert!(!stage.app.card_aside);
+        assert!(!file_menu(&mut stage).iter().any(|text| text == "Try the graphics card again"));
+        drop(stage);
+
+        // A start died, and the card was set aside.
+        crate::kept::set_card_aside(&folder, crate::kept::now());
+        let mut stage = Stage::new(Args { example: Some("led".to_owned()), keep_in: Some(folder.clone()), ..Args::default() }, WINDOW);
+        assert!(stage.app.card_aside);
+        assert!(file_menu(&mut stage).iter().any(|text| text == "Try the graphics card again"), "the File menu has the way back");
+        stage.app.try_card_again();
+        assert!(!stage.app.card_aside && !crate::kept::card_is_aside(&folder));
+        assert!(stage.app.toasts.iter().any(|toast| toast.text.contains("the next time it is started")));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     /// The window of the frequency response is put away by Escape, as every other window
     /// is, and that press is the window's alone: what is selected on the bench under it
     /// stays selected, and goes with the next press. And when another circuit is opened,
@@ -3245,8 +3360,9 @@ mod tests {
             }
             *at = new;
         }
-        /// How many files are made of each circuit.
-        const OF_EACH: usize = 4;
+        // How many files are made of each circuit: four when the tests are run, which is
+        // 188 files; as many as `KISLAP_NONSENSE` says when the regular check looks at more.
+        let of_each: usize = std::env::var("KISLAP_NONSENSE").ok().and_then(|said| said.parse().ok()).unwrap_or(4);
         let mut seed = 0x2545_F491_4F6C_DD1D_u64;
         let mut count_out = |among: usize| {
             seed ^= seed << 13;
@@ -3260,7 +3376,7 @@ mod tests {
             let whole: Value = serde_json::from_str(&(example.build)().to_json()).expect("what Kislap writes is JSON");
             let mut found = Vec::new();
             places(&whole, &mut Vec::new(), &mut found);
-            for _ in 0..OF_EACH {
+            for _ in 0..of_each {
                 let (path, was) = &found[count_out(found.len())];
                 let new = match was {
                     Value::Number(number) if number.is_i64() || number.is_u64() => {
@@ -3305,6 +3421,7 @@ mod tests {
         // Most of what is changed is a number, and a number is taken as it is: the files
         // that are opened are the many, and the test is of them.
         assert!(opened > 2 * refused && opened > 100, "{opened} files were opened and {refused} refused");
+        eprintln!("{opened} files with nonsense in them were opened and run, {refused} were refused by the reader: nothing broke");
     }
 
     /// Something in a circuit breaks the thread that runs it: a fault of Kislap's, which

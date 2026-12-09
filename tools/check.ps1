@@ -16,6 +16,9 @@
 #             one lesson leaves behind may not spoil the next
 #   presses   everything there is to press, pressed, in every place: nothing breaks, and
 #             what a press brings up is looked at as every page is
+#   files     the circuits that come with Kislap as files with nonsense in them, sixty
+#             of each (the unit tests open four of each): opened, drawn and run, and
+#             nothing breaks
 #   windows   the application itself, worked with mouse and keyboard as a person works it
 #             (tests\e2e): it opens a window for each of its tests
 #   browser   a real browser (Edge or Chrome, without a window) opens the page of a board
@@ -60,7 +63,7 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 # The Kislap that is handed out, and the one the tests are run on.
 $program = Join-Path $root "$TargetDir\ship\kislap.exe"
 $forTests = Join-Path $root "$TargetDir\release\kislap.exe"
-$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'club', 'build', 'words') } else { @('units', 'guest', 'lessons', 'presses', 'windows', 'browser', 'club', 'build', 'ship', 'words', 'every') }
+$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'club', 'build', 'words') } else { @('units', 'guest', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'build', 'ship', 'words', 'every') }
 # What an earlier run printed is not what this one found: a full run begins with no logs.
 if ($Only.Count -eq 0 -and -not $Quick) { Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue }
 $results = [System.Collections.Generic.List[object]]::new()
@@ -148,6 +151,15 @@ foreach ($step in $steps) {
             $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -eq 1)
             $said = @($lines | Where-Object { $_ -match 'places, everything in them pressed' } | Select-Object -Last 1)
             Note $step $well "$(if ($well) { $said } else { 'see presses.txt' })" ((Get-Date) - $began).TotalSeconds
+        }
+        'files' {
+            $env:KISLAP_NONSENSE = '60'
+            $lines = Cargo 'files' "test --release -p kislap-app --target-dir $TargetDir --bin kislap a_circuit_file_with_nonsense_in_it -- --nocapture"
+            Remove-Item Env:KISLAP_NONSENSE -ErrorAction SilentlyContinue
+            $counts = Count $lines
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -eq 1)
+            $said = @($lines | Where-Object { $_ -match 'files with nonsense in them were opened' } | Select-Object -Last 1)
+            Note $step $well "$(if ($well) { $said } else { 'see files.txt' })" ((Get-Date) - $began).TotalSeconds
         }
         'windows' {
             $lines = Cargo 'windows' "test --release -p kislap-app --features club-test --test e2e --target-dir $TargetDir -- --ignored --test-threads=1"

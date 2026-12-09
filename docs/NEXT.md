@@ -7,12 +7,14 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 9 December 2026** Kislap is 0.1.11: one program for everybody, which opens on a home
+**On 10 December 2026** Kislap is 0.1.12: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of that day and waits for its certification; 0.1.11 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). The seven sections after this
-one say what was asked and what was done: first 0.1.11 (a scan for faults, what Kislap
+at noon of 9 December and waits for its certification; 0.1.12 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). The eight sections after this
+one say what was asked and what was done: first 0.1.12 (a circuit that is not saved kept
+against a fault, a start that died told to the next one, the chip of a board a third
+faster, and what is still open), then 0.1.11 (a scan for faults, what Kislap
 takes of a computer, the folders sorted and a place for the Store), then 0.1.10 (what keeps
 up: the solver and the chip of a board, the third pass through the long list), then 0.1.9
 (what drives a motor both ways, and servos), then 0.1.8 (motors, the cursors of the
@@ -47,6 +49,195 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.12: what a fault costs, and a chip that runs faster (the eleventh message; finished on 10 December 2026)
+
+What he asked, in his words: "finish what we are still missing. and always do the full bug
+check. since we are still waiting for the certification, we still have time to finish this
+before updatating it wth the real one." What was still missing stood under 0.1.11: two
+things of that pass (a mark that tells of a start that failed, a copy of the circuit kept
+against a fault), the second half of C3, and the pass that was planned before it. The first
+three are in. G8 was measured and waits for his ears. The rest of the pass is as it was, and
+is said so below, in the order it will be taken.
+
+### Done, each tried by a test
+
+- [x] **A circuit that is not saved is kept against a fault** (`kept.rs`, `app.rs`). While
+      the circuit that is open has changes that are not saved, a copy of it is written
+      beside the settings every quarter of a minute, as the file it would be saved as
+      (`%APPDATA%\Kislap\kept-NUMBER.kislap`, NUMBER being the number Windows gives the
+      running program, so that two Kislaps side by side do not take each other's). It is
+      written beside its place first and moved there whole, so that a fault in the middle
+      of the writing leaves the copy before it and not half a file; and it is written
+      again only when the circuit has changed since. Saving takes it away, and so do
+      opening another circuit in its place and leaving Kislap in the ordinary way. One that
+      is still there at the next start, of a Kislap that no longer runs, is opened again
+      where nothing else was asked for: on the bench and not behind the home page, marked
+      as not saved, without the name of a file, and with the words "Kislap closed without
+      warning last time. This is your circuit as it was then: save it to keep it." What
+      cannot be read is thrown away; a circuit of the club's, where nobody is signed in,
+      waits until somebody is. Five tests hold the files, three hold the application
+      without a window (`looks.rs`), and one works a real window: a Kislap is given a
+      change, is stopped from outside as the task manager stops a program, and the next
+      start has the circuit again, once (`tests/e2e.rs`).
+- [x] **A start that dies sets the graphics card aside** (`kept.rs`, `main.rs`). A fault
+      inside a graphics driver takes the whole program with it, and nothing can be said.
+      So a mark is written before the window is asked for (`starting-NUMBER.txt`, with the
+      time), and taken away when five frames have been shown. It is also taken away where
+      what went wrong is told: when the window could not be opened (Kislap then starts
+      itself once more without the card, as since 0.1.11), at a fault of the program that
+      is told in a window, and when Kislap is left. A mark that the next start finds, of a
+      Kislap that no longer runs or that has been starting for more than two minutes, is a
+      start that died without a word. From then on Kislap draws by the processor: the note
+      `no-card.txt` says when and why, the bar at the foot says "drawn without the graphics
+      card" with the reason, and the File menu has "Try the graphics card again", which
+      takes the note away for the next start. A second Kislap that is started while the
+      first is still starting is not taken for a death. The files are held by tests, the
+      line of the menu is pressed by one (`looks.rs`), and one starts a real window four
+      times: as it is, with the mark of a start that died put beside it (it draws with the
+      Microsoft Basic Render Driver and writes the note), once more (it stays so), and
+      with the note taken away (the card is back).
+- [x] **The second half of C3: a program is read once** (`kislap-avr`, `lib.rs`). The chip
+      of an Arduino took every instruction apart each time it came to it. Now each place
+      of a program is read the first time it is run, into a table of what it is (some
+      fifty kinds), the one or two registers it names and its number; after that an
+      instruction is one look into the table and a few lines. The instructions that are
+      rare (multiplying, a byte of the program itself, a bit of a port, the flags, sleep)
+      are still read word by word, by the code there was, which stays as the yardstick. A
+      word that is written anew (a new program, an erasure, a programmer) is read anew,
+      and so is the one before it, which may be an instruction of two words. Held by four
+      tests: each of the fourteen programs that come with Kislap run on two chips, one by
+      the table and one word by word, 600 000 instructions each, with everything the chip
+      has compared after every single instruction; each of them for half a second in the
+      pieces the application runs it in, interrupts and timers and all; six thousand
+      programs of words no compiler wrote; and a word changed under the table.
+- [x] **Sixty files with nonsense of every circuit, at every check** (`tools\check.ps1`,
+      the step `files`). The eleven thousand of 0.1.11 were opened once, by hand. The
+      test that opens four of each circuit can now be told how many, and the check tells
+      it sixty: 2820 files, of which the reader refuses 406 and 2414 are opened, drawn
+      with the panels of their parts, and run. Two minutes.
+- [x] **`--keep-in FOLDER`** (`main.rs`): the mark and the copy are kept in that folder,
+      in a run a script works too, which otherwise leaves nothing behind. It is what lets
+      the two tests above stop a Kislap half-way and see what the next one makes of it.
+
+### How much faster the chip is, and under what that was taken
+
+`what_an_instruction_costs` (`kislap-avr`, a measure and not a test) runs the same work
+through the table and word by word, turn about, flat out. It was run twice, both times
+with other programs in use on the computer (an i5-8250U).
+
+| | first run | second run |
+|---|---|---|
+| A loop of five instructions, word by word | 22.6 ns an instruction | 22.1 ns |
+| The same, by the table | 16.9 ns | 16.6 ns |
+| Blink | 1.25 times as fast | 1.33 |
+| Fade | 1.44 | 1.34 |
+| OLED | 1.51 | 1.50 |
+| Voltmeter | 1.32 | 1.39 |
+| Two motors | 1.77 | 1.34 |
+| Servo sweep | 1.45 | 1.33 |
+
+The loop came out the same both times: a third faster. The programs did not: the 1.77 of
+the first run is a laptop that changed its speed between the two halves of a pair, and is
+not a figure. What can be said is **about a third faster, and half as fast again where a
+display is written to**. By the table a chip runs 4.8 to 6.1 times as fast as a real one
+on this computer, where it ran 3.6 to 4.1 times. What a running circuit takes of a
+processor in all (43 % under 0.1.11) was not read again: the computer was in use, and a
+light load cannot be timed on it then.
+
+Under 0.1.10 it was written that taking an instruction apart "is most of what it costs
+now". It was a quarter: 5.5 of 22 ns. What is left is the instruction itself and what is
+kept around it, the time and the interrupts.
+
+### G8, the voice made smaller: measured, and waiting for an ear
+
+The voice is 140 MB of the 162 MB of the program: 1373 recordings, kept as four bits a
+sample at 24 kHz (IMA ADPCM, 96 kbit a second). The recordings they were made from are
+still there (`target/voice/wav`: whoever clears `target` keeps that folder, or the voice
+has to be spoken again, which takes hours). So another way of keeping them was tried, Ogg
+Vorbis at four settings:
+
+| | size, of what it is now | how far its spectrum is from the recording's |
+|---|---|---|
+| As it is (ADPCM) | 1 | 7.3 dB |
+| Vorbis, quality 0 | 0.35 | 22 dB |
+| quality 1 | 0.40 | 14 dB |
+| quality 2 | 0.46 | 11 dB |
+| quality 3 | 0.52 | 9 dB |
+
+And the signal stands 25.7 dB over what differs from the recording as it is kept now,
+and 13 to 17 dB as Vorbis. Smaller by half and more, and by both measures further from
+the recording than what there is. Neither measure says what an ear hears: Vorbis throws
+away what it takes to be inaudible, which is exactly what such measures count. So nothing
+was changed. Three sentences, each three ways (as now, 40 per cent of the size, half),
+are in `dist/voice-trial`, with a note of what to listen for: B would make the download
+about 65 MB where it is 135, C about 80 MB. It is his to say A, B or C. A reader for
+Vorbis would have to come into the program with it.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check, which has twelve steps now: 461 tests,
+  of which 458 were seen to pass and three are never run, each with its reason; every
+  lesson by itself and all of them in a row; 157 places with everything in them pressed;
+  2414 files with nonsense in them opened and run; 29 tests in a real window; a real
+  browser; the script of the club; the Kislap that is handed out compiled without a
+  warning, and a circuit built in it. 43 minutes, and all is well.
+- **The compiler's own second look** (clippy), on the tests too this time: some ninety
+  remarks of style, none of them a fault, and none in what this pass wrote. One of them
+  stops the look at the tests: 0.693147 written out in the test of the 555, where the
+  language has the logarithm of two by name. It has it by name now.
+- **The change of the pass, read from the top once more** before it was checked: one
+  line too many (`docs/LEARNED.md`, 77).
+- **The Kislap that is handed out, from outside**, as Windows sees it: it holds 186 MB
+  with a circuit on the screen, 240 MB in the 3D view and 184 MB on the radio bench, as
+  0.1.11 did; fifteen threads, and a sixteenth of Windows' own that comes and goes. Three
+  circuits (an Arduino that blinks, the tone, the display) ran three minutes each, and
+  each held at the end what it held at the start.
+- **The two new things, in the Kislap that is handed out**, as the tests do them in the
+  build of the tests. Stopped from outside sixteen seconds after a change, it had the
+  circuit again at the next start, marked as not saved, and left nothing beside the
+  settings when it was closed. With the mark of a start that died beside it, it drew with
+  the Microsoft Basic Render Driver and wrote its note; with the note gone, the card was
+  back.
+- **By eye**: sixteen pictures of the Kislap that is handed out, as somebody sees it who
+  is not signed in: a circuit, the same in 3D and as a thermal picture, the File and the
+  Examples menus, the home page, the page of the club, the About window, an Arduino that
+  blinks, the tone, a display that the chip writes to through the table, the frequency
+  response, the radio bench with its chart and in 3D, a step of a lesson, and a practice
+  problem; and the two pictures of the README. Nothing was found in them.
+- **What a running circuit takes**, read once in passing, with the computer in use: 36 %
+  of a processor for the Arduino that blinks, of which the thread of the circuit takes
+  6.6. Under 0.1.11, on the idle computer, it was 43 and about 9. The two were not taken
+  alike: it is where to look the next time the computer is idle, and not a gain that is
+  claimed.
+
+### What these lines still leave open, said plainly
+
+- **The pass that was planned is as it was**, less its C3: M6 (the supply of a board),
+  M4 (steppers, with the ULN2003), the relay and MOSFET modules, L1 (lessons for the
+  club's parts and for the ESP32), U2 (net labels), M5 (brushless motors), A1 to A3 (the
+  four-wire bus, nRF24L01+, LoRa). Each is a version's work of the size of 0.1.8 or
+  0.1.9. None of them was begun.
+- **G8** waits for his answer.
+- **A start that really dies was not seen.** The mark was put there by a test, and by
+  hand a build was made to leave before its window. No driver was made to break.
+- **The copy is a quarter of a minute old at the most**, not the circuit to the last
+  click; and what a board was doing (its program half-way, the charge of a capacitor) is
+  not kept, only the circuit.
+- **A circuit that runs** takes what it took of a processor, less what the chip gained:
+  not read again (above).
+- **The ATtiny85 and the PICs** read every instruction as before. Only the ATmega328P has
+  the table.
+- **The installer and the website are still 0.1.0**, by his word, and `target` still
+  holds 32 GB that are his to clear.
+
+### The next pass, in the order it will be taken
+
+M6 (the supply of a board: what its regulator gives, a motor on the battery of the chip,
+the brown-out), M4 (steppers, with the ULN2003 of M2), the relay and MOSFET modules of M2,
+L1 (the lessons for the club's parts and for the ESP32), U2 (net labels), G8 when he has
+said which, M5 (brushless motors and what controls them), then A1 to A3 (the four-wire
+bus, nRF24L01+, LoRa).
 
 ## Version 0.1.11: a scan for faults, what Kislap takes of a computer, and the folders (the tenth message, of 9 December 2026)
 

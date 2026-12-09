@@ -66,4 +66,4 @@ of other people, fetched to this computer and not kept in git.
 | `dist/setup/` | The installer | no |
 | `dist/old/` | Packages and programs of earlier versions | no |
 | `target-next/` | Where the work on the next version is built | no |
-| `target/` | Where the Kislap its owner runs was built: left alone | no |
+| `target/` | Where the Kislap its owner runs was built: left alone. `target/voice` has the recordings the voice of the lessons was made from: move it out before `target` is ever cleared | no |

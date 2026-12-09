@@ -52,6 +52,7 @@ mod home;
 mod icons;
 mod inspector;
 mod intro;
+mod kept;
 mod kinds;
 mod lessons;
 mod library;
@@ -262,6 +263,10 @@ fn parse_args() -> Args {
             "--sound" => args.sound = true,
             "--slow" => args.slow = true,
             "--safe-graphics" => args.safe_graphics = true,
+            // The mark of a start and the copy of a circuit that is not saved are kept
+            // in this folder, and not beside the settings (`kept.rs`): so that a run a
+            // script works leaves them too, for the tests that stop a Kislap half-way.
+            "--keep-in" => args.keep_in = words.next().map(PathBuf::from),
             other if !other.starts_with("--") => args.file = Some(PathBuf::from(other)),
             _ => {}
         }
@@ -348,8 +353,19 @@ fn main() -> eframe::Result {
     // Whether somebody sits in front of this run. A fault is told to a person in a window
     // of the system; a run that a script works must not wait for a click that never comes.
     let person = !unattended && args.audit.is_none();
-    let safe = args.safe_graphics;
     mishap::watch(person);
+    // What the start before this one left beside the settings (`kept.rs`). A mark that
+    // is still there, of a Kislap that is gone, is a start that died before its window:
+    // the graphics card is set aside from then on, and this start draws without it.
+    let beside = args.keep_in.clone().or_else(|| if person { settings::data_folder() } else { None });
+    let own = std::process::id();
+    let mut safe = args.safe_graphics;
+    if let Some(folder) = &beside {
+        if kept::mark_start(folder, kept::now(), own, kept::runs) > 0 {
+            kept::set_card_aside(folder, kept::now());
+        }
+        safe = safe || kept::card_is_aside(folder);
+    }
     let options = eframe::NativeOptions {
         viewport,
         renderer: eframe::Renderer::Wgpu,
@@ -368,6 +384,10 @@ fn main() -> eframe::Result {
         }),
     );
     if let Err(error) = &result {
+        // What went wrong is told from here on: this start did not die without a word.
+        if let Some(folder) = &beside {
+            kept::start_is_over(folder, own);
+        }
         if person && !started.load(std::sync::atomic::Ordering::Relaxed) {
             // The window could not be opened: the graphics did not start. Once more,
             // without the card, if that was not this run already; and if nothing helps,

@@ -1,6 +1,6 @@
 # Kislap and your privacy
 
-*Kislap 0.1.11. Last changed on 9 December 2026.*
+*Kislap 0.1.12. Last changed on 10 December 2026.*
 
 Kislap is a circuit lab that runs on your own computer. It has no accounts of its own, no
 advertising, and it does not watch what you do. This page says what it keeps, what it sends,
@@ -26,12 +26,17 @@ and when.
 | Your settings: the folder, the files opened lately, sound, the lessons watched, the practice problems solved, the radio bench as you left it | `%APPDATA%\Kislap\settings.json` |
 | Your pass for the Arcade Club, if you signed in: the e-mail address or ID number you typed, the day you signed in, the day the list last said yes, and your name as the club's list has it, if the club lets the list tell it | The same file |
 | A note of the last fault that stopped Kislap or the circuit it was running, if there ever was one: the version of Kislap, the line of its program the fault was at, the sentence the program says of such a fault (it may hold a number, or the name of a file), and the name of your graphics card. No circuit is in it | `%APPDATA%\Kislap\last-fault.txt` |
+| A copy of the circuit that is open, while it has changes you have not saved. It is written a few times a minute, and taken away when you save, when you open another circuit and when you close Kislap. If Kislap or the computer goes down without warning, the copy is still there, and the next start opens it and takes it away | `%APPDATA%\Kislap\kept-NUMBER.kislap`, where NUMBER is the number Windows gave that Kislap |
+| A mark that Kislap is starting: the time, and nothing else. It is there for the second or so until the window is shown. One that is found at the next start tells Kislap that a start did not get as far as its window | `%APPDATA%\Kislap\starting-NUMBER.txt` |
+| A note that the graphics card is set aside, if a start ever ended so: when that was, and how to have the card tried again. While it is there Kislap draws without the card | `%APPDATA%\Kislap\no-card.txt` |
 
 Nobody else is sent any of it. Deleting the settings puts Kislap back as it was when it was
-new. "Sign out" on the page of the club takes the pass out of them. The note can be deleted
-at any time; if you want the fault mended, you can put it in an issue yourself (see
-"Questions" below), and Kislap never sends it. (A Kislap from the Microsoft Store keeps both
-files in its own corner of your computer, under
+new. "Sign out" on the page of the club takes the pass out of them. The note of a fault can
+be deleted at any time; if you want the fault mended, you can put it in an issue yourself
+(see "Questions" below), and Kislap never sends it. The copy of a circuit, the mark and the
+note about the graphics card can be deleted at any time too: deleting the last, or choosing
+"Try the graphics card again" in the File menu, has the card tried at the next start. (A
+Kislap from the Microsoft Store keeps all of these in its own corner of your computer, under
 `%LOCALAPPDATA%\Packages\JanClydeJC.Kislap_bazsqty0rqz9g`, which Windows removes when Kislap
 is uninstalled.)
 

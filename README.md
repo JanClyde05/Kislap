@@ -14,7 +14,28 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-09: version 0.1.11.** A scan for faults, and what Kislap takes of a
+**State on 2026-12-10: version 0.1.12.** What a fault costs, and a chip that runs faster.
+A circuit that is not saved is no longer lost when Kislap or the computer goes down without
+a word: while it has changes that are not saved a copy of it is kept beside the settings, a
+few times a minute, and the next start opens it on the bench and says so. Saving, opening
+another circuit and closing Kislap take the copy away. A start that is gone before its
+window is there (a graphics driver that breaks takes the whole program with it, and nothing
+can be said) leaves a mark behind; the next start finds it, sets the graphics card aside and
+draws by the processor from then on, says so in the bar at its foot, and has "Try the
+graphics card again" in the File menu. And the chip of an Arduino no longer takes every
+instruction apart each time it runs it: a program is read into a table once, when it is
+loaded, and runs about a third faster (1.3 to 1.5 times on six of the programs that come
+with Kislap), doing instruction by instruction what it did before, which a test holds on all
+fourteen. The check has a twelfth step, which opens sixty files with nonsense in them of
+every circuit, and two tests more that work a real window: one of them stops Kislap as the
+task manager does, and starts it again. `docs/NEXT.md` has what was measured and what is
+still open; `docs/LEARNED.md`, 71 to 77, what this pass found.
+
+![The circuit that was open when Kislap was stopped from outside, there again at the next start: the line under it says so, and "not saved" stands beside File](docs/pictures/0.1.12/brought-back.png)
+
+![The File menu of a Kislap that has set the graphics card aside: "Try the graphics card again", and the bar at the foot says what draws](docs/pictures/0.1.12/card-aside.png)
+
+**Version 0.1.11, of 9 December 2026.** A scan for faults, and what Kislap takes of a
 computer. Nothing new to see: every circuit, page and window was looked at, eleven thousand
 circuit files with nonsense in them were opened, and Kislap itself was read as Windows sees
 it. It held 792 MB of memory with a small circuit on the screen and holds 184 MB; put away
@@ -253,7 +274,9 @@ cargo build --release -p kislap-app
 ```
 
 The first build takes about six minutes on an i5-8250U; later ones about a minute and a half.
-`target\` holds only build output and can be deleted at any time.
+`target\` holds what building leaves and can be deleted, with one exception: `target\voice`
+has the recordings the voice of the lessons was made from (`tools/make_voice.py` leaves
+them there). They can be spoken again, which takes hours: move that folder out first.
 
 ### If it does not open, or closes by itself
 
@@ -264,10 +287,16 @@ The first build takes about six minutes on an i5-8250U; later ones about a minut
   Windows says what the graphics said. A newer driver for the graphics card usually mends
   it. `kislap.exe --safe-graphics` asks for the processor from the start, and
   `WGPU_BACKEND=vulkan` (or `gl`, or `dx12`) in the environment names another way to the card.
+- **It is slow, and the bar at its foot says "drawn without the graphics card".** Either
+  the card did not start, as above, or a start of Kislap once ended before its window was
+  there, and Kislap has left the card alone since (`%APPDATA%\Kislap\no-card.txt` says
+  when). "Try the graphics card again" in the File menu, or deleting that file, has the
+  card tried at the next start.
 - **It closes by itself.** That is a fault in Kislap. A window of Windows says so, and a
   note of what went wrong is kept at `%APPDATA%\Kislap\last-fault.txt` (four lines: the
   version, where in the program, what, and the graphics card). It is sent nowhere. Put it
-  in an issue and it can be mended.
+  in an issue and it can be mended. The circuit that was open is not lost, saved or not:
+  the next start opens it again as it was at most a quarter of a minute before.
 - **A circuit stands still.** If something in a circuit breaks the part of Kislap that
   runs it, that part is started again, and Kislap says so. The same note is kept.
 
@@ -558,9 +587,9 @@ with the words it should say.
 powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 45 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  415 tests, seven minutes
+cargo test --release --workspace                                  432 tests, seven minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
-                                                                  27 tests, each opens a window
+                                                                  29 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
 python tools\browser_check.py                                     a real browser on the page of a board
 node tools\club\check.js                                          the script of the club's sheet, without Google
@@ -568,9 +597,10 @@ node tools\club\check.js                                          the script of 
 
 `tools\check.ps1` is the regular check: it runs every unit test, looks at every page as
 somebody who is not signed in to the Arcade Club, looks at every step of every lesson (each
-by itself, then all of them in a row), presses everything there is to press, works the
-application with the mouse, opens the page of a board in a real browser, tries the script
-of the club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
+by itself, then all of them in a row), presses everything there is to press, opens sixty
+files with nonsense in them of every circuit that comes with Kislap, works the application
+with the mouse, opens the page of a board in a real browser, tries the script of the
+club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
 this one is nobody's until somebody signs in and builds a circuit in it that works, reads
 everything that is written for a long dash, and at the end asks cargo which tests there are
 and looks for each of them in what was printed: a test that was not run fails the check.
@@ -635,7 +665,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.11 is 1.1.11.0.
+the package of Kislap 0.1.12 is 1.1.12.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,

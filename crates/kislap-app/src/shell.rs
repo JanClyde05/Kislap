@@ -281,6 +281,12 @@ impl App {
                     if icons::menu_toggle(ui, "Start filling the screen", &mut self.settings.full_screen) {
                         self.settings.save();
                     }
+                    // Only where Kislap has set the card aside itself, after a start with
+                    // it that died: the way back to it.
+                    if self.card_aside && icons::menu_row(ui, Icon::Chip, "Try the graphics card again", "") {
+                        ui.close_menu();
+                        self.try_card_again();
+                    }
 
                     // The Arcade Club: the page where a member signs in, or signs out.
                     let (sign, club) = match self.club_member() {

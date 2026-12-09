@@ -760,6 +760,105 @@ fn the_two_buttons_of_a_board_are_pressed_with_the_mouse() {
     }
 }
 
+/// The files of a folder whose names begin and end so.
+fn files_like(folder: &Path, begins: &str, ends: &str) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|file| file.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with(begins) && name.ends_with(ends)))
+        .collect()
+}
+
+#[test]
+#[ignore = "opens a window"]
+fn a_kislap_that_is_stopped_from_outside_has_its_circuit_again_at_the_next_start() {
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("kept");
+    let beside = out.join("beside");
+    let _ = std::fs::remove_dir_all(&out);
+    std::fs::create_dir_all(&beside).unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/e2e/kept-change.script");
+    let mut kislap = Command::new(env!("CARGO_BIN_EXE_kislap"))
+        .current_dir(&out)
+        .args(["--windowed", "--member", "--example", "led", "--keep-in"])
+        .arg(&beside)
+        .arg("--script")
+        .arg(&script)
+        .env_remove("KISLAP_CLUB_LIST")
+        .spawn()
+        .unwrap();
+    // The copy is looked to every quarter of a minute: within a minute it is there.
+    let copy = beside.join(format!("kept-{}.kislap", kislap.id()));
+    let began = std::time::Instant::now();
+    while !copy.exists() && began.elapsed().as_secs() < 60 {
+        assert!(kislap.try_wait().unwrap().is_none(), "Kislap left by itself before it was stopped");
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    assert!(copy.exists(), "no copy of the circuit was kept within a minute");
+    // The mark of its start went when its window was there.
+    assert!(files_like(&beside, "starting-", ".txt").is_empty(), "the mark of a start that is long over is still there");
+    let changed = load(&out, "changed.json");
+    assert_eq!(changed["dirty"], true);
+    let parts = count(&changed, "parts");
+    // Stopped as the task manager stops a program: nothing is asked and nothing put away.
+    kislap.kill().unwrap();
+    kislap.wait().unwrap();
+    assert!(copy.exists(), "the copy went with the Kislap that was stopped");
+
+    // The next start, with nothing asked for, has the circuit again: on the bench and not
+    // behind the home page, with its change, and still not saved anywhere.
+    let back = run_as("kept", "kept-back", &["--home", "--keep-in", beside.to_str().unwrap()], true, &[]);
+    let state = load(&back, "back.json");
+    assert_eq!(count(&state, "parts"), parts, "the circuit that came back is not the one that was open");
+    assert_eq!((state["dirty"].as_bool(), state["home"].as_bool()), (Some(true), Some(false)));
+    assert!(state["path"].is_null(), "it has the name of a file, and was never saved: {}", state["path"]);
+    assert_eq!(state["card_aside"], false, "a Kislap that was stopped after its window was there is no start that died");
+    // The copy was taken, and a Kislap that is left in the ordinary way leaves nothing.
+    assert!(files_like(&beside, "kept-", "").is_empty(), "{:?}", files_like(&beside, "kept-", ""));
+    assert!(files_like(&beside, "starting-", ".txt").is_empty());
+    assert!(!beside.join("no-card.txt").exists());
+
+    // And nothing comes back a second time.
+    let again = run_as("kept-again", "kept-back", &["--keep-in", beside.to_str().unwrap()], true, &[]);
+    let state = load(&again, "back.json");
+    assert_eq!(state["dirty"], false);
+}
+
+#[test]
+#[ignore = "opens a window"]
+fn a_start_that_died_before_its_window_sets_the_graphics_card_aside() {
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("card");
+    let beside = out.join("beside");
+    let _ = std::fs::remove_dir_all(&out);
+    std::fs::create_dir_all(&beside).unwrap();
+    let keep_in = ["--example", "led", "--keep-in", beside.to_str().unwrap()];
+
+    // An ordinary start leaves the card alone, and leaves nothing behind.
+    let first = load(&run_as("card", "kept-card", &keep_in, true, &[]), "card.json");
+    assert_eq!(first["card_aside"], false);
+    assert!(std::fs::read_dir(&beside).unwrap().next().is_none(), "an ordinary run left something beside the settings");
+
+    // The mark of a start that never took it away, under a number no Kislap has: that
+    // start died. This one draws without the card, and writes down why.
+    std::fs::write(beside.join("starting-4.txt"), "1").unwrap();
+    let after = load(&run_as("card", "kept-card", &keep_in, true, &[]), "card.json");
+    assert_eq!((after["card_aside"].as_bool(), after["software"].as_bool()), (Some(true), Some(true)), "drawn by {}", after["graphics"]);
+    let note = std::fs::read_to_string(beside.join("no-card.txt")).expect("the note that says the card is set aside");
+    assert!(note.contains("Try the graphics card again"), "{note}");
+    assert!(files_like(&beside, "starting-", ".txt").is_empty(), "the mark that was found is still there");
+
+    // It stays so, start after start, until the note is gone: which is what "Try the
+    // graphics card again" in the File menu does (`looks.rs` presses it).
+    let still = load(&run_as("card", "kept-card", &keep_in, true, &[]), "card.json");
+    assert_eq!((still["card_aside"].as_bool(), still["software"].as_bool()), (Some(true), Some(true)));
+    std::fs::remove_file(beside.join("no-card.txt")).unwrap();
+    let tried = load(&run_as("card", "kept-card", &keep_in, true, &[]), "card.json");
+    assert_eq!(tried["card_aside"], false);
+    assert_eq!(tried["software"], first["software"], "the card is not what it was before it was set aside");
+}
+
 fn names(state: &Value, key: &str) -> Vec<String> {
     state[key].as_array().unwrap().iter().map(|name| name.as_str().unwrap().to_owned()).collect()
 }
@@ -772,7 +871,7 @@ fn somebody_who_is_not_signed_in_has_what_the_first_kislap_had() {
     assert!(out.join("member.kislap").exists(), "the member's circuit was not saved");
     let out = run_as("guest", "guest", &[], false, &[]);
     let start = load(&out, "start.json");
-    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.11"), Some(false)));
+    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.12"), Some(false)));
     // A run that a script works opens on the bench, with the first circuit there ever was.
     assert_eq!((start["home"].as_bool(), start["title"].as_str()), (Some(false), Some("LED with a series resistor")));
     assert_eq!(count(&start, "examples"), 25);

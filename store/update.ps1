@@ -7,7 +7,7 @@
 #
 # What it leaves:
 #
-#   store\upload\Kislap-1.1.11.0.msix   the package to give to Partner Center (for Kislap 0.1.11)
+#   store\upload\Kislap-1.1.12.0.msix   the package to give to Partner Center (for Kislap 0.1.12)
 #   store\upload\update.html            the four steps, each text and path behind a Copy button
 #   dist\try\kislap.exe                 the same program by itself, to try before it is sent
 #

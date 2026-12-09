@@ -108,8 +108,14 @@ pub fn watch(person: bool) {
             .location()
             .map_or_else(|| "a line that is not known".to_owned(), |at| format!("{}:{}", at.file(), at.line()));
         let said = describe(name, &place, words_of(fault.payload()));
-        let note = crate::settings::data_folder().and_then(|folder| keep_in(&folder, &said));
+        let beside = crate::settings::data_folder();
+        let note = beside.as_deref().and_then(|folder| keep_in(folder, &said));
         if name == "main" {
+            // A fault that is told is no start that died without a word: the graphics
+            // card is not set aside for it (`kept.rs`).
+            if let Some(folder) = &beside {
+                crate::kept::start_is_over(folder, std::process::id());
+            }
             tell(&closing(note.as_deref()));
         }
     }));

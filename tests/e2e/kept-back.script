@@ -1,0 +1,6 @@
+# Nothing is asked for: the circuit that was open when Kislap was stopped is there again,
+# and the line at the top says so. Run with --keep-in FOLDER.
+wait 1.5
+dump back.json
+shot back.png
+quit
