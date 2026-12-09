@@ -642,7 +642,7 @@ unknowns, 406 thousand solvings for a second of the circuit):
 
 | Of one solving, in millionths of a second | before | after |
 |---|---|---|
-| Factoring the matrix | 5.6 | 0.9 |
+| Factoring the matrix | 6.4 | 0.9 |
 | Working out the diodes and stamping them | 1.8 to 2.2 | not timed again after the diode was made quicker |
 | Substituting back, and what hangs on open pins | 1.5 | 0.7 |
 | Copying the matrix | 0.3 | 0.3 |

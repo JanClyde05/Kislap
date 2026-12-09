@@ -57,7 +57,7 @@ What is new to see is nothing; what is new is that it runs.
       numbers allow. The equations are written for the unknowns that are solved for
       alone: what hangs on a pin of a board that nothing is joined to stands behind them
       and is set afterwards, with no matrix to copy and pick out of. Factoring 32
-      unknowns takes 0.9 millionths of a second where it took 5.6. In a test every matrix
+      unknowns takes 0.9 millionths of a second where it took 6.4. In a test every matrix
       is looked through for an entry that a part wrote where it did not say it would.
 - [x] **S1: fewer solvings** (`sim.rs`, `device.rs`). A solving sets out from where the
       unknowns were heading. A junction that conducts and is asked for less is brought to
