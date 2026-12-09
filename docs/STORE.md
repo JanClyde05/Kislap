@@ -62,6 +62,8 @@ run it first.
 
 ## Before it is sent in
 
+All three were done by 9 December 2026.
+
 1. **The club's list is open.** Those who certify Kislap try what it offers, and "Sign in"
    is one of those things. Put the script on the sheet and its address into `club.json`
    (`tools/club/README.md`, five minutes). Until then the page says that the club has not
@@ -69,8 +71,12 @@ run it first.
 2. **A line on the list for the tester.** Add a row to the sheet with an address that is
    nobody's, for example `store.tester@kislap.example`, and write it into the notes for
    certification below. Take the row out again when Kislap is published, or leave it: it
-   opens nothing but Kislap.
+   opens nothing but Kislap. (On 9 December the Kislap that is handed out signed in with
+   that address against the club's real list, and was greeted as "Store Tester".)
 3. **The project is on GitHub**, because the address of the page about privacy is there.
+
+`python tools\make_store_page.py` writes `dist\store-submission.html`: everything below on
+one page, in the order Partner Center asks for it, each text with a button that copies it.
 
 ## The submission, section by section
 
@@ -223,7 +229,7 @@ Kislap is a classic Win32 desktop application, written in Rust, packaged as an M
 ```
 Kislap is a desktop application for learning electronics. It needs no account. It opens on a home page: press "Start a circuit", or one of the six circuits under "Circuits that already work".
 
-Some parts and circuits carry a lock. They are for the members of a students' club (the Arcade Club of JIECEP - CSU). A member signs in with an e-mail address or ID number that is on the club's list; no password is asked. To try it: File, "Arcade Club: sign in...", type
+Some parts and circuits carry a lock. They are for the members of a students' club (the Arcade Club of JIECEP - CSU). A member signs in with an e-mail address or ID number that is on the club's list; no password is asked. To try it: press "Sign in" at the foot of the home page (or File, "Arcade Club: sign in..."), type
 
     store.tester@kislap.example
 

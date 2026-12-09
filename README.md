@@ -439,6 +439,7 @@ tools/local.py       where the speech programs are on the computer Kislap is mad
 tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
 tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
 tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.9.0.msix
+tools/make_store_page.py  one page of everything Partner Center asks for, each text with a button that copies it
 tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
 tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
 tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
