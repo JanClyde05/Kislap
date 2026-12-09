@@ -98,7 +98,8 @@ is said so below, in the order it will be taken.
       Microsoft Basic Render Driver and writes the note), once more (it stays so), and
       with the note taken away (the card is back).
 - [x] **The second half of C3: a program is read once** (`kislap-avr`, `lib.rs`). The chip
-      of an Arduino took every instruction apart each time it came to it. Now each place
+      of an Arduino, and the ATtiny85, which shares its core, took every instruction
+      apart each time they came to it. Now each place
       of a program is read the first time it is run, into a table of what it is (some
       fifty kinds), the one or two registers it names and its number; after that an
       instruction is one look into the table and a few lines. The instructions that are
@@ -226,8 +227,9 @@ Vorbis would have to come into the program with it.
   not kept, only the circuit.
 - **A circuit that runs** takes what it took of a processor, less what the chip gained:
   not read again (above).
-- **The ATtiny85 and the PICs** read every instruction as before. Only the ATmega328P has
-  the table.
+- **The PICs** read every instruction as before. The table is in the core that the
+  ATmega328P and the ATtiny85 share, so both have it, and three of the fourteen programs
+  it is held to are the ATtiny85's. What it gains was timed on the ATmega328P only.
 - **The installer and the website are still 0.1.0**, by his word, and `target` still
   holds 32 GB that are his to clear.
 
