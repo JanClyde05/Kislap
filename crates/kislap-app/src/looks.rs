@@ -292,6 +292,8 @@ pub(crate) struct Stage {
     known: HashMap<(FontFamily, char), bool>,
     /// What the mouse does in the next frame, when a test presses something.
     events: Vec<egui::Event>,
+    /// The window is put away, as one that is minimised is.
+    put_away: bool,
 }
 
 impl Stage {
@@ -312,6 +314,7 @@ impl Stage {
             began: Instant::now(),
             known: HashMap::new(),
             events: Vec::new(),
+            put_away: false,
         }
     }
 
@@ -358,7 +361,9 @@ impl Stage {
             events: std::mem::take(&mut self.events),
             ..Default::default()
         };
-        raw.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(self.scale);
+        let window = raw.viewports.entry(egui::ViewportId::ROOT).or_default();
+        window.native_pixels_per_point = Some(self.scale);
+        window.minimized = Some(self.put_away);
         eframe::App::raw_input_hook(&mut self.app, &self.ctx, &mut raw);
         let (app, frame) = (&mut self.app, &mut self.frame);
         let out = self.ctx.run(raw, |ctx| eframe::App::update(app, ctx, frame));
@@ -417,7 +422,7 @@ impl Stage {
 fn graphics() -> Option<eframe::egui_wgpu::RenderState> {
     static CARD: std::sync::OnceLock<Option<eframe::egui_wgpu::RenderState>> = std::sync::OnceLock::new();
     CARD.get_or_init(|| {
-        let options = crate::graphics_options();
+        let options = crate::graphics_options(false);
         let instance = pollster::block_on(options.wgpu_setup.new_instance());
         pollster::block_on(eframe::egui_wgpu::RenderState::create(&options, &instance, None, None, 1, false)).ok()
     })
@@ -3116,6 +3121,47 @@ mod tests {
         assert!(frames.last().expect("a frame").words.iter().any(|words| words.text.starts_with("There is no generator in this circuit.")));
     }
 
+    /// The window of the frequency response is put away by Escape, as every other window
+    /// is, and that press is the window's alone: what is selected on the bench under it
+    /// stays selected, and goes with the next press. And when another circuit is opened,
+    /// the plot of the one before does not stay lying over it.
+    #[test]
+    fn the_frequency_response_is_put_away_by_escape_and_by_another_circuit() {
+        crate::outside::keep_hands_off();
+        let escape = || egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut stage = Stage::new(Args { example: Some("rc".to_owned()), ..Args::default() }, WINDOW);
+        stage.watch(0.2);
+        let part = stage.app.doc.parts[0].id;
+        stage.app.editor.sel_parts = vec![part];
+        stage.app.open_response();
+        let frames = stage.watch(0.2);
+        let words = |seen: &Seen| seen.words.iter().map(|words| words.text.clone()).collect::<Vec<_>>();
+        assert!(words(frames.last().expect("a frame")).iter().any(|text| text == "Esc"), "the window says which key puts it away");
+
+        stage.events = vec![escape()];
+        stage.draw();
+        assert!(!stage.app.response.open && !stage.app.response.busy(), "Escape puts the window away, and calls the sweep off");
+        assert_eq!(stage.app.editor.sel_parts, vec![part], "and leaves the bench as it was");
+        stage.events = vec![escape()];
+        stage.draw();
+        assert!(stage.app.editor.sel_parts.is_empty(), "the next press is the bench's");
+
+        stage.app.open_response();
+        stage.watch(0.1);
+        assert!(stage.app.response.open);
+        let other = crate::examples::EXAMPLES.iter().position(|example| example.id == "led").expect("there is such a circuit");
+        stage.app.load_example(other);
+        let frames = stage.watch(0.2);
+        assert!(!stage.app.response.open && !stage.app.response.busy(), "another circuit is opened: the plot of the one before is put away");
+        assert!(!words(frames.last().expect("a frame")).iter().any(|text| text == "Frequency response"));
+    }
+
     /// Every circuit once more, on a screen set to 125 and to 150 per cent: letters are
     /// set on whole dots, so what fits at one scale may be cut off at another.
     #[test]
@@ -3152,6 +3198,309 @@ mod tests {
                 assert!(faults.is_empty(), "{} faults of the look:\n{}", faults.len(), faults.join("\n"));
             }
             None => eprintln!("no graphics card to draw the 3D view with: it was not looked at"),
+        }
+    }
+
+    /// Every circuit that comes with Kislap, as a file in which one thing has been made
+    /// into nonsense, a few times each: a number that is nought, or less, or beyond all
+    /// measure, a name that names nothing, a switch the other way. Such a file is what a
+    /// circuit from somebody else may be. The reader refuses it, or it is opened, drawn
+    /// with the panels of its first parts, and let run for a moment: either way nothing
+    /// breaks, neither the application nor the thread the circuit runs on. The same files
+    /// every time: which thing is changed, and into what, is counted out, not drawn by lot.
+    #[test]
+    fn a_circuit_file_with_nonsense_in_it_is_refused_or_opened_and_breaks_nothing() {
+        use crate::doc::Doc;
+        use serde_json::Value;
+        crate::outside::keep_hands_off();
+        /// Every number, name and switch of a file, with the way to it.
+        fn places(value: &Value, path: &mut Vec<String>, found: &mut Vec<(Vec<String>, Value)>) {
+            match value {
+                Value::Object(map) => {
+                    for (key, inner) in map {
+                        path.push(key.clone());
+                        places(inner, path, found);
+                        path.pop();
+                    }
+                }
+                Value::Array(list) => {
+                    for (index, inner) in list.iter().enumerate() {
+                        path.push(index.to_string());
+                        places(inner, path, found);
+                        path.pop();
+                    }
+                }
+                Value::Number(_) | Value::String(_) | Value::Bool(_) => found.push((path.clone(), value.clone())),
+                Value::Null => {}
+            }
+        }
+        fn set(value: &mut Value, path: &[String], new: Value) {
+            let mut at = value;
+            for step in path {
+                at = match at {
+                    Value::Object(map) => map.get_mut(step).expect("the way was found in this file"),
+                    Value::Array(list) => &mut list[step.parse::<usize>().expect("a place in a list")],
+                    _ => return,
+                };
+            }
+            *at = new;
+        }
+        /// How many files are made of each circuit.
+        const OF_EACH: usize = 4;
+        let mut seed = 0x2545_F491_4F6C_DD1D_u64;
+        let mut count_out = |among: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as usize % among.max(1)
+        };
+        let mut stage = Stage::new(Args::default(), Vec2::new(1280.0, 800.0));
+        let (mut opened, mut refused) = (0, 0);
+        for example in &crate::examples::EXAMPLES {
+            let whole: Value = serde_json::from_str(&(example.build)().to_json()).expect("what Kislap writes is JSON");
+            let mut found = Vec::new();
+            places(&whole, &mut Vec::new(), &mut found);
+            for _ in 0..OF_EACH {
+                let (path, was) = &found[count_out(found.len())];
+                let new = match was {
+                    Value::Number(number) if number.is_i64() || number.is_u64() => {
+                        let choices = [0_i64, -1, 1, 7, 255, 4000, 65_535, i64::from(i32::MAX), i64::from(i32::MIN), 3_000_000_000];
+                        serde_json::json!(choices[count_out(choices.len())])
+                    }
+                    Value::Number(_) => {
+                        let choices = [0.0, -1.0, 1e-30, 1e-9, 1e9, 1e30, -1e30, 1e300, -0.0];
+                        serde_json::json!(choices[count_out(choices.len())])
+                    }
+                    Value::String(_) => {
+                        let choices = ["", "?", "nothing of the kind", "L298N module", "blink"];
+                        serde_json::json!(choices[count_out(choices.len())])
+                    }
+                    Value::Bool(flag) => serde_json::json!(!flag),
+                    _ => continue,
+                };
+                let mut changed = whole.clone();
+                set(&mut changed, path, new.clone());
+                let file = format!("{}, with {} made {new} (it was {was})", example.id, path.join("."));
+                let Ok(doc) = Doc::from_json(&changed.to_string()) else {
+                    refused += 1;
+                    continue;
+                };
+                opened += 1;
+                stage.app.load_doc(doc);
+                stage.draw();
+                stage.draw();
+                let first: Vec<_> = stage.app.doc.parts.iter().map(|part| part.id).take(3).collect();
+                for id in first {
+                    stage.app.editor.sel_parts = vec![id];
+                    stage.draw();
+                }
+                let until = Instant::now() + Duration::from_millis(12);
+                while Instant::now() < until {
+                    std::thread::sleep(Duration::from_millis(4));
+                    stage.draw();
+                }
+                assert!(stage.app.sim_fell.is_none() && stage.app.sim.alive(), "the thread the circuit runs on broke down on {file}");
+            }
+        }
+        // Most of what is changed is a number, and a number is taken as it is: the files
+        // that are opened are the many, and the test is of them.
+        assert!(opened > 2 * refused && opened > 100, "{opened} files were opened and {refused} refused");
+    }
+
+    /// Something in a circuit breaks the thread that runs it: a fault of Kislap's, which
+    /// used to leave the circuit standing still for good, with nothing said. Another
+    /// thread takes its place and has the circuit again, and it is said. A circuit that
+    /// breaks that one too, at once, is not given a third time: it is left stopped, that
+    /// is said as well, and starting it by hand gives it the circuit once more.
+    #[test]
+    fn a_circuit_that_breaks_the_thread_it_runs_on_is_started_again_and_it_is_said() {
+        crate::outside::keep_hands_off();
+        let mut stage = Stage::new(Args { example: Some("led".to_owned()), ..Args::default() }, WINDOW);
+        /// Draws until something has come true, for five seconds at the most.
+        fn until(stage: &mut Stage, come_true: impl Fn(&Stage) -> bool) -> bool {
+            let end = Instant::now() + Duration::from_secs(5);
+            while Instant::now() < end {
+                stage.draw();
+                if come_true(stage) {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(4));
+            }
+            false
+        }
+        let said = |stage: &Stage, words: &str| stage.app.toasts.iter().any(|toast| toast.text.contains(words));
+        assert!(until(&mut stage, |stage| stage.app.sim_live()), "the circuit runs to begin with");
+
+        stage.app.sim.send(crate::live::Command::Break);
+        assert!(until(&mut stage, |stage| stage.app.sim_fell.is_some()), "that the thread is gone is noticed");
+        assert!(until(&mut stage, |stage| stage.app.sim_live()), "another thread has the circuit, and it runs");
+        assert!(stage.app.running && !stage.app.sim_left_empty);
+        assert!(said(&stage, "started again"), "it is said that it was started again");
+
+        // And once more at once: it is left stopped, and frames go by without a third.
+        stage.app.sim.send(crate::live::Command::Break);
+        assert!(until(&mut stage, |stage| stage.app.sim_left_empty), "the second time it is left without the circuit");
+        assert!(said(&stage, "broke down again"), "and that is said too");
+        for _ in 0..20 {
+            stage.draw();
+        }
+        assert!(stage.app.sim_left_empty && !stage.app.running && !stage.app.sim_live());
+        assert!(stage.app.sim.alive(), "the thread that waits is there");
+
+        // Started by hand, it has the circuit again.
+        stage.app.set_running(true);
+        assert!(until(&mut stage, |stage| stage.app.sim_live()), "started by hand, it runs again");
+        assert!(stage.app.running && !stage.app.sim_left_empty);
+    }
+
+    /// A window that is put away is seen by nobody: it is worked ten times a second, not
+    /// sixty. Not while a buzzer is heard, which is given to the speakers frame by frame,
+    /// and not while a lesson plays, which counts on its frames.
+    #[test]
+    fn a_window_that_is_put_away_is_worked_ten_times_a_second_unless_something_is_heard_or_counted() {
+        crate::outside::keep_hands_off();
+        let mut stage = Stage::new(Args { example: Some("tone".to_owned()), ..Args::default() }, WINDOW);
+        stage.watch(0.3);
+        assert!(stage.app.may_rest(), "nothing is heard without the sound, and nothing is counted");
+        // Five frames of a window that is put away take four rests of a tenth of a
+        // second, whatever the computer is busy with: a rest is never shorter than asked.
+        stage.put_away = true;
+        stage.draw();
+        let began = Instant::now();
+        for _ in 0..4 {
+            stage.draw();
+        }
+        let took = began.elapsed();
+        assert!(took >= Duration::from_millis(390), "four frames of a window that is put away took {took:?}");
+        stage.put_away = false;
+
+        // With the sound on, a buzzer that sounds is heard: no rest.
+        let until = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < until && !stage.app.snap.tones.iter().any(|tone| tone.level > 0.0) {
+            stage.draw();
+            std::thread::sleep(Duration::from_millis(4));
+        }
+        assert!(stage.app.snap.tones.iter().any(|tone| tone.level > 0.0), "the buzzer of this circuit sounds");
+        assert!(stage.app.may_rest(), "but nobody hears it while the sound is off");
+        stage.app.audio.on = true;
+        assert!(!stage.app.may_rest(), "with the sound on it is heard");
+        stage.app.set_running(false);
+        assert!(stage.app.may_rest(), "and a circuit that is held is silent");
+        stage.app.audio.on = false;
+
+        // A lesson that plays counts on its frames.
+        let mut lesson = Stage::new(Args { tour: Some("first".to_owned()), ..Args::default() }, WINDOW);
+        lesson.draw();
+        assert!(!lesson.app.may_rest(), "a lesson is playing, or about to");
+    }
+
+    /// A measure for the bench, and not a test: what this build of Kislap does with a
+    /// second of the processor, in the three kinds of work it has. The solver, on the
+    /// three circuits that ask most of it; a chip, on programs that keep it busy; and a
+    /// frame, laid out and cut into triangles, on the pages that are open longest. Each
+    /// is the same work every time, so two builds can be compared by it: the circuits by
+    /// the time of the processor that the thread itself took, which a busy computer does
+    /// not change much, the frames by the clock. A laptop that is warm is slower than
+    /// one that is cool, by a tenth or more, and no two runs are alike to better than a
+    /// twentieth: run each build several times, turn about, and take the middle.
+    #[test]
+    #[ignore = "a measure for the bench: it holds nothing against anything"]
+    fn what_this_build_does_with_a_second() {
+        crate::outside::keep_hands_off();
+        /// The time of the processor this thread has used: its own, and not the wall's.
+        #[cfg(windows)]
+        fn used() -> f64 {
+            #[repr(C)]
+            #[derive(Default)]
+            struct Time {
+                low: u32,
+                high: u32,
+            }
+            extern "system" {
+                fn GetCurrentThread() -> *mut std::ffi::c_void;
+                fn GetThreadTimes(thread: *mut std::ffi::c_void, made: *mut Time, ended: *mut Time, kernel: *mut Time, user: *mut Time) -> i32;
+            }
+            let (mut made, mut ended, mut kernel, mut user) = (Time::default(), Time::default(), Time::default(), Time::default());
+            // SAFETY: the four places are this function's own, and the handle is the
+            // thread's own, which needs no closing.
+            unsafe {
+                GetThreadTimes(GetCurrentThread(), &mut made, &mut ended, &mut kernel, &mut user);
+            }
+            let seconds = |time: &Time| ((u64::from(time.high) << 32) | u64::from(time.low)) as f64 * 1e-7;
+            seconds(&kernel) + seconds(&user)
+        }
+        #[cfg(not(windows))]
+        fn used() -> f64 {
+            static BEGAN: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+            BEGAN.get_or_init(Instant::now).elapsed().as_secs_f64()
+        }
+
+        // The solver, and the chips: so many seconds of a circuit's own time, enough of
+        // them for the processor to have worked a second or so, since its time is counted
+        // in sixty-fourths of a second.
+        for (id, seconds) in [("robot", 2.0), ("tone", 1.5), ("motor", 3.0), ("blink", 4.0), ("display", 5.0), ("counter", 4.0)] {
+            let doc = (crate::examples::find(id).expect("there is such a circuit").build)();
+            let mut bench = crate::live::Bench::new(&doc);
+            bench.run(0.05);
+            let before = used();
+            bench.run(seconds);
+            let took = used() - before;
+            println!("measure circuit {id:10} {seconds} s of its own time in {took:.3} s of the processor: {:.2} times as fast as a watch", seconds / took);
+        }
+
+        // A frame: laid out, and cut into triangles, one after another as fast as they
+        // come, by the clock on the wall (a frame is too short for the other clock). And
+        // what a frame is made of: its shapes, its triangles, and what of its pictures
+        // has to be sent to the graphics card again.
+        let scenes: Vec<(&str, Args)> = vec![
+            ("home", Args { home: true, ..Args::default() }),
+            ("led", Args { example: Some("led".to_owned()), ..Args::default() }),
+            ("robot", Args { example: Some("robot".to_owned()), ..Args::default() }),
+            ("radio", Args { radio: Some(String::new()), ..Args::default() }),
+        ];
+        for (name, args) in scenes {
+            let mut stage = Stage::new(args, Vec2::new(1366.0, 768.0));
+            stage.watch(0.6);
+            let frames = 300_u32;
+            let (mut laid, mut cut) = (Duration::ZERO, Duration::ZERO);
+            let (mut shapes, mut triangles, mut corners, mut sent) = (0_usize, 0_usize, 0_usize, 0_usize);
+            for _ in 0..frames {
+                let at = stage.began.elapsed().as_secs_f64();
+                let mut raw = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, stage.size)),
+                    time: Some(at),
+                    predicted_dt: 1.0 / 60.0,
+                    focused: true,
+                    ..Default::default()
+                };
+                raw.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(1.0);
+                eframe::App::raw_input_hook(&mut stage.app, &stage.ctx, &mut raw);
+                let (app, frame) = (&mut stage.app, &mut stage.frame);
+                let before = Instant::now();
+                let out = stage.ctx.run(raw, |ctx| eframe::App::update(app, ctx, frame));
+                let between = Instant::now();
+                shapes += out.shapes.len();
+                let meshes = stage.ctx.tessellate(out.shapes, out.pixels_per_point);
+                cut += between.elapsed();
+                laid += between - before;
+                for mesh in &meshes {
+                    if let egui::epaint::Primitive::Mesh(mesh) = &mesh.primitive {
+                        triangles += mesh.indices.len() / 3;
+                        corners += mesh.vertices.len();
+                    }
+                }
+                sent += out.textures_delta.set.iter().map(|(_, delta)| delta.image.width() * delta.image.height() * 4).sum::<usize>();
+            }
+            let each = frames as usize;
+            println!(
+                "measure frame {name:6} laid out in {:.3} ms and cut up in {:.3} ms: {} shapes, {} triangles, {} corners, {} bytes of pictures sent again",
+                1e3 * laid.as_secs_f64() / f64::from(frames),
+                1e3 * cut.as_secs_f64() / f64::from(frames),
+                shapes / each,
+                triangles / each,
+                corners / each,
+                sent / each
+            );
         }
     }
 

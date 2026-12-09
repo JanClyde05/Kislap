@@ -5,7 +5,7 @@ members = ["crates/kislap-sim", "crates/kislap-avr", "crates/kislap-pic", "crate
 [workspace.package]
 # There is one Kislap. What of it is open to everybody and what is for the members of the
 # Arcade Club is in `crates/kislap-app/src/edition.rs`.
-version = "0.1.10"
+version = "0.1.11"
 # The creator of Kislap. The application shows this name: in its About window, on an empty
 # canvas and in the properties of the executable.
 authors = ["Jan Clyde Talosig"]
@@ -23,3 +23,15 @@ codegen-units = 16
 incremental = true
 debug = false
 strip = true
+
+# The Kislap that is handed out. The profile above builds each crate in sixteen pieces and
+# keeps what it needs to build fast after a small change: right for the work and for the
+# tests, which are built many times a day. This one builds each crate as one piece and
+# keeps nothing. It takes some minutes longer, a frame of the application then costs the
+# processor a fifteenth less, and the program is 7 MB smaller. Making one piece of the
+# whole program (`lto`, thin and fat) was measured beside it: nothing more came of it, for
+# the solver and the chips or for the frames (`docs/NEXT.md`, 0.1.11).
+[profile.ship]
+inherits = "release"
+codegen-units = 1
+incremental = false

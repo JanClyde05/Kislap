@@ -350,6 +350,13 @@ impl App {
         self.sweep_response();
     }
 
+    /// Puts the window away, and calls off a sweep that is under way: another circuit is
+    /// opened, or a lesson begins, and the plot of the circuit before would lie over it.
+    pub(crate) fn close_response(&mut self) {
+        self.response.open = false;
+        self.response.call_off();
+    }
+
     /// Sweeps the circuit as it stands, on a thread of its own: the points arrive one by
     /// one and are drawn as they come.
     pub(crate) fn sweep_response(&mut self) {
@@ -443,6 +450,7 @@ impl App {
                         let close = ui.add(egui::Button::new(RichText::new("Close").font(theme::medium(12.0))).min_size(egui::vec2(0.0, 22.0)));
                         self.spot("response-close", close.rect);
                         open = !close.clicked();
+                        crate::icons::keycap(ui, "Esc");
                         let sweep = ui
                             .add(egui::Button::new(RichText::new("Sweep again").font(theme::medium(12.0))).min_size(egui::vec2(0.0, 22.0)))
                             .on_hover_text("Measures the circuit as it stands now.");
@@ -493,11 +501,23 @@ impl App {
                 }
             });
         if !open {
-            self.response.open = false;
-            self.response.call_off();
+            self.close_response();
             self.sound(Sound::Tick);
         } else if again {
             self.sweep_response();
+        }
+    }
+
+    /// Escape puts the window of the frequency response away, as it does every other
+    /// window, and is the bench's again only when the window is gone: the wire that is
+    /// being drawn and what is selected stay as they are. Not while something is typed.
+    pub(crate) fn response_keys(&mut self, ctx: &egui::Context) {
+        if !self.response.open || ctx.wants_keyboard_input() {
+            return;
+        }
+        if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.close_response();
+            self.sound(Sound::Tick);
         }
     }
 }

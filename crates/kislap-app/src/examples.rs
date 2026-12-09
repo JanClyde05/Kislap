@@ -2625,6 +2625,42 @@ mod tests {
         assert_eq!(heaviest, ["tone", "robot", "motor"], "{:?}", &asked[..5]);
     }
 
+    /// Every circuit that comes with Kislap, run for a good while: a thousand divisions
+    /// of its scope, four seconds of its own time at the most, and no further than three
+    /// hundred thousand steps of the solver, so that it is the same run on every computer.
+    /// A circuit that does well for a moment may still go wrong later (the blinker once
+    /// stopped after 12.8 s): in all that time the solver finds every step, and nothing
+    /// in the circuit takes a voltage no circuit has.
+    #[test]
+    fn no_circuit_goes_wrong_in_a_good_while() {
+        /// The steps of the solver after which a circuit has been run for long enough.
+        const ENOUGH_STEPS: u64 = 300_000;
+        /// In how many pieces the while is run, to look at the count between them.
+        const PIECES: usize = 40;
+        for example in &EXAMPLES {
+            let doc = (example.build)();
+            let span = (1000.0 * doc.timebase).min(4.0);
+            let mut bench = crate::live::Bench::new(&doc);
+            for _ in 0..PIECES {
+                if bench.sim().stats().steps >= ENOUGH_STEPS {
+                    break;
+                }
+                bench.run(span / PIECES as f64);
+            }
+            let stats = bench.sim().stats();
+            assert_eq!(
+                stats.nonconverged, 0,
+                "{}: the solver gave up on {} step(s) of {} in {:.4} s of the circuit",
+                example.id, stats.nonconverged, stats.steps, bench.time()
+            );
+            let wild: Vec<(usize, f64)> = (1..bench.sim().node_count())
+                .map(|node| (node, bench.sim().node_voltage(node)))
+                .filter(|(_, volts)| !volts.is_finite() || volts.abs() > 1e4)
+                .collect();
+            assert!(wild.is_empty(), "{}: after {:.4} s there are nodes at {wild:?}", example.id, bench.time());
+        }
+    }
+
     #[test]
     fn the_blinker_keeps_blinking() {
         // It once stopped after 12.8 s of its own time: one guess of Newton's method gave a

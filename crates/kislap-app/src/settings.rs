@@ -1,6 +1,7 @@
 //! What the application remembers from one run to the next: where the user keeps circuits,
 //! the files opened last, and a few choices. It is one small file in the user's own
-//! application-data folder; nothing is written anywhere else until the user saves a circuit.
+//! application-data folder; nothing is written anywhere else until the user saves a circuit,
+//! but for the note of a fault that closed Kislap, which goes beside it (`mishap.rs`).
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -69,7 +70,7 @@ impl Default for Settings {
 }
 
 /// The user's own folder for the settings of applications.
-fn data_folder() -> Option<PathBuf> {
+pub(crate) fn data_folder() -> Option<PathBuf> {
     if let Some(folder) = std::env::var_os("APPDATA") {
         return Some(PathBuf::from(folder).join("Kislap"));
     }

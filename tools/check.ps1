@@ -22,18 +22,23 @@
 #             and speaks to it over a WebSocket (tools\browser_check.py)
 #   club      the script that goes on the club's sheet answers as it should, tried without
 #             Google (tools\club\check.js; left out where there is no Node)
-#   build     the Kislap that is handed out is compiled, and may not leave a warning
+#   build     the Kislap that is handed out is compiled, as one piece (the profile
+#             `ship`), and may not leave a warning
 #   ship      that Kislap says its version, and is nobody's until somebody signs in: it
-#             does not take --member
-#   words     the house rules of what is written: no long dash anywhere
+#             does not take --member. And a circuit is built in it with mouse and
+#             keyboard, and does what it should: what was tried above is the build of
+#             the tests, and this is the one that goes out
+#   words     the house rules of what is written: no long dash anywhere, in every file
+#             that is kept, and the search itself is tried on a file that has one
 #   every     no test slipped out: each one cargo lists was seen to pass in a step above,
 #             and docs\TESTS.md is the list as it stands (tools\tests_ledger.py). It is
 #             run when everything is, and when it is asked for by name
 #
-# The tests that work the application from outside are built with `club-test`: a Kislap
-# that is signed in by `--member`. The one that is handed out is built without, and it is
-# built last, so that what lies in target-next\release when the check is over is the one
-# to pack. The scripts that pack refuse the other.
+# The tests are built with the profile `release`, into target-next\release. Those that
+# work the application from outside are built with `club-test`: a Kislap that is signed in
+# by `--member`. The one that is handed out is built without, with the profile `ship`,
+# into target-next\ship: that is the one to pack, and the scripts that pack refuse the
+# other.
 #
 # Everything is built into target-next, beside the build the owner runs, which is never
 # touched. What each step printed is kept in target-next\check, one file for each.
@@ -52,13 +57,15 @@ $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
 $logs = Join-Path $root "$TargetDir\check"
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-$program = Join-Path $root "$TargetDir\release\kislap.exe"
+# The Kislap that is handed out, and the one the tests are run on.
+$program = Join-Path $root "$TargetDir\ship\kislap.exe"
+$forTests = Join-Path $root "$TargetDir\release\kislap.exe"
 $steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'club', 'build', 'words') } else { @('units', 'guest', 'lessons', 'presses', 'windows', 'browser', 'club', 'build', 'ship', 'words', 'every') }
 # What an earlier run printed is not what this one found: a full run begins with no logs.
 if ($Only.Count -eq 0 -and -not $Quick) { Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue }
 $results = [System.Collections.Generic.List[object]]::new()
-# Whether the Kislap in target-next\release is one that was built for the tests.
-$forTests = $false
+# Whether the Kislap that is handed out was built in this run.
+$built = $false
 
 function Note($step, $well, $says, $seconds) {
     $results.Add([pscustomobject]@{ Step = $step; Well = $well; Says = $says; Seconds = [math]::Round($seconds) })
@@ -93,10 +100,10 @@ function Version() {
     return (Get-Content $said -ErrorAction SilentlyContinue | Select-Object -First 1)
 }
 
-# The Kislap that is handed out: built without what the tests need.
+# The Kislap that is handed out: built without what the tests need, and as one piece.
 function Ship() {
-    $lines = Cargo 'build' "build --release --workspace --target-dir $TargetDir"
-    $script:forTests = $false
+    $lines = Cargo 'build' "build --profile ship -p kislap-app --target-dir $TargetDir"
+    $script:built = ($script:code -eq 0)
     return $lines
 }
 
@@ -143,7 +150,6 @@ foreach ($step in $steps) {
             Note $step $well "$(if ($well) { $said } else { 'see presses.txt' })" ((Get-Date) - $began).TotalSeconds
         }
         'windows' {
-            $forTests = $true
             $lines = Cargo 'windows' "test --release -p kislap-app --features club-test --test e2e --target-dir $TargetDir -- --ignored --test-threads=1"
             $counts = Count $lines
             $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -gt 0)
@@ -151,10 +157,9 @@ foreach ($step in $steps) {
         }
         'browser' {
             # Its circuit is one of the Arcade Club: the Kislap it tries is the one for the tests.
-            $forTests = $true
             $null = Cargo 'browser-build' "build --release -p kislap-app --features club-test --target-dir $TargetDir"
             $log = Join-Path $logs 'browser.txt'
-            cmd /c "python tools\browser_check.py --program `"$program`" > `"$log`" 2>&1"
+            cmd /c "python tools\browser_check.py --program `"$forTests`" > `"$log`" 2>&1"
             $code = $LASTEXITCODE
             $last = (Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 1)
             # 2 is "there is no browser here": that is not a fault of Kislap.
@@ -181,27 +186,47 @@ foreach ($step in $steps) {
         }
         'ship' {
             # The Kislap that is handed out, told that it is a member's: it is not taken in.
-            if ($forTests) { $null = Ship }
+            if (-not $built) { $null = Ship }
             $work = Join-Path $logs 'ship'
             New-Item -ItemType Directory -Force -Path $work | Out-Null
-            Remove-Item (Join-Path $work 'ship.json') -ErrorAction SilentlyContinue
+            Remove-Item (Join-Path $work '*.json') -ErrorAction SilentlyContinue
             "wait 1.0`ndump ship.json`nquit`n" | Set-Content -Encoding ascii (Join-Path $work 'ship.script')
             $run = Start-Process -FilePath $program -ArgumentList '--windowed', '--member', '--script', 'ship.script' -WorkingDirectory $work -PassThru
             if (-not $run.WaitForExit(60000)) { $run.Kill() }
             $state = Get-Content (Join-Path $work 'ship.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
             $says = Version
-            $well = ($null -ne $state) -and ($state.club -eq $false) -and ($state.tiles.Count -eq 45) -and ($state.examples.Count -eq 25) -and ($state.version -eq $says)
-            Note $step $well "version $($state.version), signed in: $($state.club), $($state.tiles.Count) tiles and $($state.examples.Count) circuits open" ((Get-Date) - $began).TotalSeconds
+            $nobodys = ($null -ne $state) -and ($state.club -eq $false) -and ($state.tiles.Count -eq 45) -and ($state.examples.Count -eq 25) -and ($state.version -eq $says)
+            # And it works: a circuit built in it with mouse and keyboard lights its LED,
+            # with the current that nine volts drive through a thousand ohms and an LED.
+            $script = Join-Path $root 'tests\e2e\build_led.script'
+            $run = Start-Process -FilePath $program -ArgumentList '--windowed', '--script', "`"$script`"" -WorkingDirectory $work -PassThru
+            if (-not $run.WaitForExit(120000)) { $run.Kill() }
+            $made = Get-Content (Join-Path $work 'built.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+            $led = if ($null -ne $made) { @($made.parts | Where-Object { $_.name -eq 'LED1' })[0] } else { $null }
+            $amps = if ($null -ne $led) { [double]$led.amps[0] } else { 0.0 }
+            $works = ($null -ne $made) -and ($made.parts.Count -eq 4) -and ($made.wires.Count -eq 8) -and ([math]::Abs($amps - 0.0072) -lt 0.0003)
+            $says = "version $($state.version), signed in: $($state.club), $($state.tiles.Count) tiles and $($state.examples.Count) circuits open; a circuit built in it carries $([math]::Round($amps * 1000, 2)) mA"
+            Note $step ($nobodys -and $works) $says ((Get-Date) - $began).TotalSeconds
         }
         'words' {
             # The long dash is not used in anything that is written here: a comma, a colon
-            # or brackets say it. Other people's libraries are as they came.
+            # or brackets say it. Other people's libraries are as they came, and so are the
+            # names the three books give their chapters (docs\books).
             $dash = [string][char]0x2014
-            $files = git ls-files '*.rs' '*.md' '*.py' '*.ps1' '*.ino' '*.h' '*.cpp' '*.c' '*.toml' '*.script' '*.gs' '*.js' '*.json' '*.iss' '*.yml' |
-                Where-Object { $_ -notmatch '^assets/esp/libraries/' -and $_ -notmatch '^assets/firmware/.*/(libraries|core)/' }
-            $found = @($files | Where-Object { Test-Path $_ } | Select-String -SimpleMatch $dash -List | ForEach-Object { $_.Path })
+            $files = @(git ls-files '*.rs' '*.md' '*.py' '*.ps1' '*.cmd' '*.ino' '*.h' '*.cpp' '*.c' '*.toml' '*.script' '*.gs' '*.js' '*.json' '*.iss' '*.yml' '*.html' '*.wgsl' |
+                Where-Object { $_ -notmatch '^assets/esp/libraries/' -and $_ -notmatch '^assets/firmware/.*/(libraries|core)/' -and $_ -notmatch '^docs/books/' -and (Test-Path $_) })
+            # A file is searched by its path. Handed the names as words, the search looks
+            # at the names and at nothing in the files: so it was until 0.1.11, and this
+            # step found nothing in anything, whatever was written.
+            $found = @($files | ForEach-Object { Select-String -LiteralPath $_ -SimpleMatch $dash -List -Encoding UTF8 } | ForEach-Object { $_.Path })
+            # So the search is tried on a file that has one, every time: a search that
+            # does not see it there sees it nowhere.
+            $proof = Join-Path $logs 'words-proof.txt'
+            [System.IO.File]::WriteAllText($proof, "a line with a long dash $dash in it", (New-Object System.Text.UTF8Encoding($false)))
+            $sees = @(Select-String -LiteralPath $proof -SimpleMatch $dash -List -Encoding UTF8).Count -eq 1
             $found | Set-Content (Join-Path $logs 'words.txt')
-            Note $step ($found.Count -eq 0) "$($found.Count) file(s) with a long dash" ((Get-Date) - $began).TotalSeconds
+            $well = ($found.Count -eq 0) -and $sees -and ($files.Count -gt 300)
+            Note $step $well "$($files.Count) files read, $($found.Count) with a long dash$(if (-not $sees) { ': and the search does not see one where there is one' })" ((Get-Date) - $began).TotalSeconds
         }
         'every' {
             # It is done last of all, below: after the Kislap to hand out is built again.
@@ -211,23 +236,14 @@ foreach ($step in $steps) {
 }
 
 # No test slipped out: each one there is was seen to pass in a step above. Cargo is asked
-# which tests there are, those that work the application from outside too: that builds the
-# Kislap for the tests, so the one to hand out is built again after it.
+# which tests there are, those that work the application from outside too.
 if ($steps -contains 'every') {
     $began = Get-Date
-    $forTests = $true
     $log = Join-Path $logs 'every.log'
     cmd /c "python tools\tests_ledger.py --check `"$logs`" --target-dir $TargetDir > `"$log`" 2>&1"
     $code = $LASTEXITCODE
     $last = (Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 1)
     Note 'every' ($code -eq 0) "$(if ($code -eq 0) { $last } else { 'see every.log' })" ((Get-Date) - $began).TotalSeconds
-}
-
-# What is left in target-next\release is the Kislap to hand out, whatever was run.
-if ($forTests) {
-    $began = Get-Date
-    $null = Ship
-    Note 'rebuild' ($script:code -eq 0) "the Kislap to hand out is built again: it says `"$(Version)`"" ((Get-Date) - $began).TotalSeconds
 }
 
 $wrong = @($results | Where-Object { -not $_.Well })

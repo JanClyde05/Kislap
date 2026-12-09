@@ -6,7 +6,7 @@
 ; What is packed is said by tools\make_setup.ps1: its version, the program itself and the
 ; name of the installer. Without that, it is the program in target\release.
 #ifndef AppVersion
-  #define AppVersion "0.1.10"
+  #define AppVersion "0.1.11"
 #endif
 #ifndef Program
   #define Program "..\..\target\release\kislap.exe"
@@ -29,7 +29,7 @@ DefaultDirName={autopf}\Kislap
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
-OutputDir=..\..\dist
+OutputDir=..\..\dist\setup
 OutputBaseFilename={#OutputName}
 SetupIconFile=..\..\assets\logo\kislap.ico
 UninstallDisplayIcon={app}\kislap.exe

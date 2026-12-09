@@ -21,7 +21,7 @@ Remove-Item (Join-Path $site 'downloads\Kislap-Setup.zip') -Force -ErrorAction S
 
 # The version is the one the application is built with.
 $version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-$setup = Join-Path $root 'dist\Kislap-Setup.exe'
+$setup = Join-Path $root 'dist\setup\Kislap-Setup.exe'
 $info = Join-Path $site 'downloads\info.js'
 if (Test-Path $setup) {
     Copy-Item $setup (Join-Path $site 'downloads') -Force
@@ -33,7 +33,7 @@ if (Test-Path $setup) {
     Write-Host "The download: version $version, $([math]::Round($file.Length / 1MB)) MB, SHA-256 $hash"
 } else {
     [System.IO.File]::WriteAllText($info, "window.KISLAP = { version: `"$version`" };`n", (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host 'dist\Kislap-Setup.exe is not there yet: the download link will not work until tools\make_setup.ps1 has run.'
+    Write-Host 'dist\setup\Kislap-Setup.exe is not there yet: the download link will not work until tools\make_setup.ps1 has run.'
 }
 foreach ($needed in 'pictures\hero.webp', 'media\kislap-tour.mp4') {
     if (-not (Test-Path (Join-Path $site $needed))) {

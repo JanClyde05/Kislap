@@ -87,6 +87,8 @@ pub struct Args {
     pub member: bool,
     /// Open on the home page, as a run with a person does, in a run without one.
     pub home: bool,
+    /// Draw without the graphics card: for a computer whose card will not start.
+    pub safe_graphics: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -401,8 +403,19 @@ pub struct App {
     pub(crate) clock: f64,
     /// The graphics card and programming interface in use.
     graphics: String,
+    /// Whether it is the processor that draws, and no graphics card.
+    software: bool,
     /// Time from one frame to the next, averaged, in milliseconds.
     frame_ms: f32,
+    /// How long the processor worked on a frame, averaged, in milliseconds: the laying
+    /// out and the drawing, without the wait for the screen.
+    work_ms: f32,
+    /// When the frame before this one began: a window that is put away is worked less often.
+    frame_began: Instant,
+    /// When the thread that runs the circuit last broke down and was replaced, by the
+    /// clock; and whether the one that took its place was left without the circuit.
+    pub(crate) sim_fell: Option<f64>,
+    pub(crate) sim_left_empty: bool,
 
     pub(crate) script: Script,
     pub(crate) quit_requested: bool,
@@ -422,6 +435,17 @@ pub(crate) fn opens_on_home(args: &Args, unattended: bool) -> bool {
 /// Distance between the moving dots that show current, in grid steps.
 pub const DOT_SPACING: f32 = 1.4;
 
+/// What the bar at the foot says while the processor draws, and what it means.
+const NO_CARD: &str = "drawn without the graphics card";
+const NO_CARD_WHY: &str = "Kislap is drawn by the processor here, and not by the graphics card: the card did not start, or it has no Direct3D 12.\nEverything works, but more slowly, the 3D view most of all.\nA newer driver for the graphics card may bring it back.";
+
+/// From one frame to the next while the window is put away: ten of them a second.
+const PUT_AWAY_FRAME: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// A circuit that breaks the thread it runs on twice within this many seconds is not
+/// started a third time by itself.
+const BREAKS_AGAIN: f64 = 10.0;
+
 /// How wide the place of the circuit's time is in the bar at the top: "12.3 ms", the
 /// longest it is written, in letters that are all of one width.
 const TIME_WIDE: f32 = 54.0;
@@ -440,14 +464,13 @@ impl App {
             // The window of such a film is that many times as large, and shows the same.
             cc.egui_ctx.set_zoom_factor(args.film_scale);
         }
-        let graphics = cc
-            .wgpu_render_state
-            .as_ref()
-            .map(|state| {
-                let info = state.adapter.get_info();
-                format!("{} ({:?})", info.name, info.backend)
-            })
+        let adapter = cc.wgpu_render_state.as_ref().map(|state| state.adapter.get_info());
+        // Drawn by the processor, without a graphics card: slower, and worth a word.
+        let software = adapter.as_ref().is_some_and(|info| info.device_type == eframe::egui_wgpu::wgpu::DeviceType::Cpu);
+        let graphics = adapter
+            .map(|info| format!("{} ({:?})", info.name, info.backend))
             .unwrap_or_else(|| "no graphics adapter".to_owned());
+        crate::mishap::graphics_are(&graphics);
         // Said once by a run with a window; the tests open the application some thousands
         // of times, without one.
         if !cfg!(test) {
@@ -571,7 +594,12 @@ impl App {
             chip_images: HashMap::new(),
             clock: 0.0,
             graphics,
+            software,
             frame_ms: 16.7,
+            work_ms: 0.0,
+            frame_began: Instant::now(),
+            sim_fell: None,
+            sim_left_empty: false,
             script: Script::default(),
             quit_requested: false,
             started: Instant::now(),
@@ -921,6 +949,8 @@ impl App {
             self.keep_bench();
         }
         self.home_open = false;
+        // The frequency response that was measured is that of the circuit before.
+        self.close_response();
         self.doc = doc;
         self.circuits_opened += 1;
         self.undo.clear();
@@ -998,6 +1028,7 @@ impl App {
         self.scope.channels = channels;
         self.scope.reset();
         self.generation += 1;
+        self.sim_left_empty = false;
         let boards = self.board_setups();
         let chips = self.chip_setups();
         // The buzzers, in the order of the parts: the simulation listens to each.
@@ -1171,6 +1202,11 @@ impl App {
     pub(crate) fn set_running(&mut self, running: bool) {
         self.running = running;
         self.sim.send(Command::Run(running));
+        // The thread that runs the circuit was left without it, after the circuit had
+        // broken two of them: started by hand, it is given the circuit once more.
+        if running && self.sim_left_empty {
+            self.rebuild(false);
+        }
     }
 
     fn restart(&mut self) {
@@ -1217,9 +1253,70 @@ impl App {
         }
     }
 
+    /// A window that is put away is seen by nobody, and drawing it for nobody sixty times
+    /// a second kept a fifth of a processor at work. It is worked ten times a second
+    /// instead: often enough for what goes by the clock to go on, the circuit, the warmth
+    /// of its parts, what a serial monitor collects. Not while something is to be heard,
+    /// which is given to the speakers frame by frame; and not in a run that a script
+    /// works, that is filmed or that plays a lesson, where the frames are counted.
+    fn rest_while_put_away(&mut self, ctx: &egui::Context) {
+        let put_away = ctx.input(|input| input.viewport().minimized == Some(true));
+        if put_away && self.may_rest() {
+            if let Some(rest) = PUT_AWAY_FRAME.checked_sub(self.frame_began.elapsed()) {
+                std::thread::sleep(rest);
+            }
+        }
+        self.frame_began = Instant::now();
+    }
+
+    /// Whether a window that is put away may be worked less often just now: nothing is
+    /// heard, and nothing counts the frames.
+    pub(crate) fn may_rest(&self) -> bool {
+        let buzzing = self.running && self.snap.tones.iter().any(|tone| tone.level > 0.0);
+        let heard = self.audio.on && (buzzing || self.audio.speaking());
+        let counted = self.script.is_active()
+            || self.quit_requested
+            || self.film.is_some()
+            || self.audit.is_some()
+            || self.tour.is_some()
+            || self.tour_wanted.is_some();
+        !heard && !counted
+    }
+
+    /// The thread that runs the circuit is gone: something in the circuit broke it, which
+    /// is a fault of Kislap's and not of the circuit. Another takes its place and is given
+    /// the circuit again. A circuit that breaks that one too, within a few seconds, is not
+    /// given a third time: the thread is left without it until the circuit is changed, or
+    /// started by hand. Either way it is said, where the circuit simply stood still before.
+    fn mend_sim(&mut self) {
+        let again = self.sim_fell.is_some_and(|fell| self.clock - fell < BREAKS_AGAIN);
+        // A thread that could not even be started is not asked for sixty times a second.
+        if again && self.sim_left_empty {
+            return;
+        }
+        self.sim = LiveSim::after(self.generation);
+        self.sim.send(Command::EspOutside(self.esp_outside()));
+        self.sim.send(Command::Speed(self.doc.speed));
+        self.sim_fell = Some(self.clock);
+        self.last_error = None;
+        if again {
+            self.sim_left_empty = true;
+            self.running = false;
+            self.trouble("The simulation broke down again. It is left stopped: change the circuit, or press Space to try it once more.");
+        } else {
+            self.sim_left_empty = false;
+            self.sim.send(Command::Run(self.running));
+            self.trouble("The simulation broke down and was started again. That is a fault in Kislap, not in your circuit.");
+            self.rebuild(false);
+        }
+    }
+
     /// Reads the newest results and turns them into what is drawn: pin voltages, moving dots,
     /// temperatures, and parts that did not survive.
     fn sync_sim(&mut self, dt: f32) {
+        if !self.sim.alive() {
+            self.mend_sim();
+        }
         let snap = self.sim.snapshot();
         if snap.error != self.last_error {
             if let Some(error) = &snap.error {
@@ -2594,29 +2691,34 @@ impl App {
                         }
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if self.workspace == Workspace::Radio {
-                            // Nothing is being stepped through here: the bench is worked
-                            // out anew whenever something on it changes.
-                            return;
+                        // Nothing is being stepped through on the radio bench: it is
+                        // worked out anew whenever something on it changes.
+                        if self.workspace != Workspace::Radio {
+                            let text = if let Some(error) = &self.snap.error {
+                                RichText::new(error.clone()).color(theme::RED)
+                            } else if self.running {
+                                // As wide whatever it counts, "2.23 k" or "987": it is set
+                                // against the right edge, and all of it would move otherwise.
+                                RichText::new(format!(
+                                    "{:>6} steps/s",
+                                    kislap_sim::format_reading(self.snap.steps_per_second, "").trim()
+                                ))
+                                .color(theme::TEXT_FAINT)
+                            } else {
+                                RichText::new("paused").color(theme::TEXT_DIM)
+                            };
+                            ui.label(text.font(theme::mono(11.0))).on_hover_text(format!(
+                                "How many steps the solver takes each second.\nIt reaches {:.0} % of the speed asked for.\nGraphics: {}",
+                                100.0 * self.snap.achieved_speed / self.doc.speed.max(1e-12),
+                                self.graphics
+                            ));
                         }
-                        let text = if let Some(error) = &self.snap.error {
-                            RichText::new(error.clone()).color(theme::RED)
-                        } else if self.running {
-                            // As wide whatever it counts, "2.23 k" or "987": it is set
-                            // against the right edge, and all of it would move otherwise.
-                            RichText::new(format!(
-                                "{:>6} steps/s",
-                                kislap_sim::format_reading(self.snap.steps_per_second, "").trim()
-                            ))
-                            .color(theme::TEXT_FAINT)
-                        } else {
-                            RichText::new("paused").color(theme::TEXT_DIM)
-                        };
-                        ui.label(text.font(theme::mono(11.0))).on_hover_text(format!(
-                            "How many steps the solver takes each second.\nIt reaches {:.0} % of the speed asked for.\nGraphics: {}",
-                            100.0 * self.snap.achieved_speed / self.doc.speed.max(1e-12),
-                            self.graphics
-                        ));
+                        // Drawn by the processor: it works, but whoever wonders why it is
+                        // slow is told, and what may mend it.
+                        if self.software {
+                            ui.label(RichText::new(NO_CARD).font(theme::body(11.5)).color(theme::GOLD))
+                                .on_hover_text(NO_CARD_WHY);
+                        }
                     });
                 });
             });
@@ -2634,7 +2736,8 @@ impl eframe::App for App {
         theme::PANEL.to_normalized_gamma_f32()
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.rest_while_put_away(ctx);
         // A film counts its own time; everything else goes by the clock on the wall.
         self.clock = self
             .film_time()
@@ -2649,6 +2752,9 @@ impl eframe::App for App {
         }
         let dt = ctx.input(|input| input.stable_dt).min(0.1);
         self.frame_ms += (ctx.input(|input| input.unstable_dt) * 1000.0 - self.frame_ms) * 0.05;
+        if let Some(seconds) = frame.info().cpu_usage {
+            self.work_ms += (seconds * 1000.0 - self.work_ms) * 0.05;
+        }
         self.frame += 1;
         self.audit_tick(ctx);
         self.club_tick();
@@ -2668,6 +2774,7 @@ impl eframe::App for App {
             || self.apply_open
             || self.writing();
         if !covered {
+            self.response_keys(ctx);
             self.shortcuts(ctx);
         }
         self.frame_events(ctx);
@@ -3431,6 +3538,9 @@ impl App {
         state["club"] = serde_json::json!(crate::edition::club());
         state["club_page"] = crate::clubpage::told(self);
         state["home"] = serde_json::json!(self.home_open);
+        // What a frame costs the processor, and whether it is the processor that draws.
+        state["work_ms"] = serde_json::json!(self.work_ms);
+        state["software"] = serde_json::json!(self.software);
         state["tiles"] = serde_json::json!(catalog().into_iter().flat_map(|(_, tiles)| tiles).filter(|(kind, name)| crate::edition::has_tile(kind, name)).map(|(_, name)| name).collect::<Vec<_>>());
         state["examples"] = serde_json::json!(examples::shown().iter().map(|(_, example)| example.id).collect::<Vec<_>>());
         // The broker the boards of the ESP32 family meet at, and its window.

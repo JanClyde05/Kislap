@@ -78,6 +78,11 @@ pub enum Command {
     /// Back to t = 0 with everything discharged.
     Restart,
     Quit,
+    /// For a test: the thread that takes it breaks down, as a fault in a circuit would
+    /// break it. And once more as soon as a circuit is given to the one that replaces it,
+    /// if it is told to.
+    #[cfg(test)]
+    Break,
 }
 
 /// A board with a microcontroller, as the simulation needs it.
@@ -622,12 +627,18 @@ pub struct LiveSim {
 
 impl LiveSim {
     pub fn new() -> Self {
+        Self::after(0)
+    }
+
+    /// One that takes the place of another, which had been given so many circuits: it
+    /// counts on from there, and what it shows of the next circuit is known for that one's.
+    pub fn after(circuits: u64) -> Self {
         let (sender, receiver) = mpsc::channel();
         let shared = Arc::new(Mutex::new(Shared::default()));
         let worker_shared = Arc::clone(&shared);
         let thread = std::thread::Builder::new()
             .name("kislap-sim".to_owned())
-            .spawn(move || worker(receiver, worker_shared))
+            .spawn(move || worker(receiver, worker_shared, circuits))
             .ok();
         Self {
             sender,
@@ -638,6 +649,12 @@ impl LiveSim {
 
     pub fn send(&self, command: Command) {
         let _ = self.sender.send(command);
+    }
+
+    /// Whether the thread that runs the circuit is still there. It is gone when something
+    /// in a circuit broke it, and nothing sent to it is done any more.
+    pub fn alive(&self) -> bool {
+        self.thread.as_ref().is_some_and(|thread| !thread.is_finished())
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -1922,6 +1939,8 @@ impl Worker {
                 self.reset_scope(bin);
             }
             Command::Quit => return false,
+            #[cfg(test)]
+            Command::Break => panic!("broken on purpose, by a test"),
         }
         true
     }
@@ -2235,8 +2254,9 @@ impl Worker {
     }
 }
 
-fn worker(receiver: Receiver<Command>, shared: Arc<Mutex<Shared>>) {
+fn worker(receiver: Receiver<Command>, shared: Arc<Mutex<Shared>>, circuits: u64) {
     let mut worker = Worker::new();
+    worker.generation = circuits;
 
     loop {
         let active = worker.running && worker.sim.is_some() && worker.error.is_none();

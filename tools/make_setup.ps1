@@ -2,8 +2,8 @@
 # (winget install -e --id JRSoftware.InnoSetup --scope user).
 #
 #   cargo build --release -p kislap-app
-#   tools\make_setup.ps1                      gives dist\Kislap-Setup.exe
-#   tools\make_setup.ps1 -Program target-next\release\kislap.exe
+#   tools\make_setup.ps1                      gives dist\setup\Kislap-Setup.exe
+#   tools\make_setup.ps1 -Program target-next\ship\kislap.exe
 #
 # There is one Kislap. What of it is for the members of the Arcade Club opens when a member
 # signs in (crates\kislap-app\src\edition.rs): the installer is the same for everybody.
@@ -16,7 +16,7 @@
 # it ("Windows protected your PC"): that warning goes only with a code-signing certificate
 # in the name of whoever publishes Kislap, which is bought from a certificate authority or
 # got through Microsoft's Trusted Signing. With one, sign the program before this script and
-# dist\Kislap-Setup.exe after it:
+# dist\setup\Kislap-Setup.exe after it:
 #   signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a FILE
 # The Kislap of the Microsoft Store (tools\make_msix.py) is signed by the Store, and gets no
 # such warning.
@@ -43,9 +43,9 @@ $compiler = @(
     'C:\Program Files\Inno Setup 6\ISCC.exe'
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $compiler) { throw 'Inno Setup 6 is not installed: winget install -e --id JRSoftware.InnoSetup --scope user' }
-New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist\setup') | Out-Null
 & $compiler /Qp "/DAppVersion=$version" "/DProgram=$program" "/DOutputName=$output" (Join-Path $root 'tools\setup\kislap.iss')
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)." }
-$setup = Join-Path $root "dist\$output.exe"
+$setup = Join-Path $root "dist\setup\$output.exe"
 $size = [math]::Round((Get-Item $setup).Length / 1MB, 1)
 Write-Host "$setup  ($size MB)"

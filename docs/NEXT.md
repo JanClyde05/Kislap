@@ -7,20 +7,30 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 9 December 2026** Kislap is 0.1.10: one program for everybody, which opens on a home
+**On 9 December 2026** Kislap is 0.1.11: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of that day and waits for its certification; 0.1.10 is packed to follow it as an
-update (`docs/STORE.md`). The six sections after this one say what was asked and what was
-done: first 0.1.10 (what keeps up: the solver and the chip of a board, the third pass
-through the long list), then 0.1.9 (what drives a motor both ways, and servos), then 0.1.8
-(motors, the cursors of the oscilloscope, the frequency response: the first pass, which he
-asked to have finished before anything is sent in), then 0.1.7 (the name of a member, a
-home page that is alive, copy and paste, and what of this list a first release needs),
-then 0.1.6 (a whole test, more lessons, and what was learnt), then 0.1.5.
+at noon of that day and waits for its certification; 0.1.11 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). The seven sections after this
+one say what was asked and what was done: first 0.1.11 (a scan for faults, what Kislap
+takes of a computer, the folders sorted and a place for the Store), then 0.1.10 (what keeps
+up: the solver and the chip of a board, the third pass through the long list), then 0.1.9
+(what drives a motor both ways, and servos), then 0.1.8 (motors, the cursors of the
+oscilloscope, the frequency response: the first pass, which he asked to have finished
+before anything is sent in), then 0.1.7 (the name of a member, a home page that is alive,
+copy and paste, and what of this list a first release needs), then 0.1.6 (a whole test,
+more lessons, and what was learnt), then 0.1.5.
 The program he runs (`target/release/kislap.exe`), the installer and the website are
-still 0.1.0; the one to try is in `dist/try`.
+still 0.1.0; the one to try is `dist/try/kislap.exe`.
 `CONTEXT.md` is the working notes: it is kept beside the project and is not on GitHub.
+
+**Where things were moved to in 0.1.11.** The sections below were written as the work was
+done and name the files as they were then. `docs/STORE.md` is now `store/LISTING.md`, and
+how an update is sent is `store/README.md`; the pictures of the listing went from
+`docs/pictures/store` to `store/pictures`; the package for the Store is made into
+`store/upload` and no longer into `dist`; the installer is `dist/setup/Kislap-Setup.exe`;
+and what is handed out is built with the profile `ship` into `target-next/ship`, where it
+was `target-next/release`. `tools/README.md` says what every tool is for.
 
 Everything on the list of 6 December is done (2026-12-07). The program in `target/release/kislap.exe`, the
 installer in `dist/Kislap-Setup.exe` and the website (https://kislap-circuit-lab.netlify.app,
@@ -37,6 +47,185 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.11: a scan for faults, what Kislap takes of a computer, and the folders (the tenth message, of 9 December 2026)
+
+What he asked, in his words: "make a full bug scan on all the functionality, the visuals,
+and the UI overall. then optimize the app. since we are using Rust, we can make this thing
+better than before. then sort the folders. and it should have a section for updating the
+app on the ms store". Nothing new to see was asked for, and nothing new to see was made.
+What changed is what Kislap takes of the computer it runs on, what it says when something
+goes wrong, and where things are.
+
+### The scan: what was looked at, and how
+
+- **Every test there is**, by the regular check (`tools\check.ps1`), before and after.
+- **The compiler's own second look** (clippy, for what is wrong, suspicious or slow):
+  seven remarks, none of them a fault.
+- **Files with nonsense in them.** 11 242 files were made of the 47 circuits that come
+  with Kislap, each with one thing changed: a number made nought, or less, or beyond all
+  measure, a name that names nothing, a switch the other way. Each was opened, drawn with
+  the panels of its parts, and let run. None broke Kislap, none broke the thread its
+  circuit runs on, none hung. A test now does 188 of them every time, the same ones.
+- **Every circuit for a good while**: 2000 divisions of its scope, six seconds at the
+  most. No error, no step the solver gave up, no voltage that no circuit has. A test now
+  runs each for 1000 divisions, to the same count of steps on every computer.
+- **By eye**: a picture of each of the 47 circuits, twelve of them in 3D and as a thermal
+  picture, the home page, the page of the club, the About window, the four menus, the
+  pages of lessons and of applications, the radio bench with its chart and in 3D, a
+  practice problem before and after its answer, a lesson, the opening and the closing,
+  the frequency response, and the panels of four kinds of part: some hundred pictures,
+  looked at as sheets and one by one where something caught the eye.
+- **The program from outside**, as Windows sees it: what it holds of memory, its threads
+  and what each takes of the processor, the libraries it has loaded, how long it takes to
+  start, and whether what it holds grows in three minutes of running (it does not: 185 MB
+  at the start and at the end, for an Arduino, a tone from two transistors and an ESP32).
+
+### Found, and mended, each tried by a test or by hand as it says
+
+- [x] **Three quarters of a gigabyte for a drawing of a circuit** (`main.rs`). Kislap held
+      792 MB of memory with a small circuit on the screen, and 1075 MB in the 3D view. The
+      library that speaks to the graphics card asks for memory 256 MB at a time unless it
+      is told that less will do. Told so, Kislap holds 184 MB, and 240 MB in the 3D view;
+      a frame takes as long as it did. Read off the process, both builds one after the
+      other on the same idle computer.
+- [x] **A window that is put away was drawn sixty times a second** (`app.rs`). Minimised,
+      with a circuit running, Kislap's drawing took 20 % of a processor for frames nobody
+      sees. It is now worked ten times a second while it is put away: 3 %. The circuit
+      runs on as before, and so does what is heard: while a buzzer sounds or a lesson
+      plays, nothing is slowed. A test holds the pace and the two exceptions.
+- [x] **Two drivers were loaded and never used** (`main.rs`). Kislap asked for every way
+      to the graphics card there is (Direct3D 12, Vulkan, OpenGL) and then took Direct3D
+      12, as it always does where a real card has it. The other two were loaded all the
+      same, with their threads. Direct3D 12 is now asked for alone where a real card has
+      it, which is asked of Direct3D first; a computer whose card has none keeps all three,
+      as before. Kislap has 15 threads where it had 20. In an earlier look, with other
+      programs open, a thread of Intel's OpenGL driver was seen to take 8 to 15 % of a
+      processor while Kislap was held; on the idle computer it was 0.6 %, and holding now
+      takes 1.4 % where it took 2.2. Starting takes what it took (0.85 s to the first
+      frame and out again, against 0.86 to 0.96).
+- [x] **Kislap closed without a word** (`mishap.rs`, `main.rs`). There is no console
+      behind its window. If its window could not be opened it was simply not there, and a
+      fault in the program closed it with nothing said. Now: when the graphics card will
+      not start, Kislap starts itself once more and draws with the processor
+      (`--safe-graphics`), and the bar at its foot says "drawn without the graphics card",
+      with why and what may mend it; when that fails too, a window of Windows says what the
+      graphics said. A fault on the thread that draws is told in such a window, and a note
+      of four lines is kept at `%APPDATA%\Kislap\last-fault.txt`: the version, the line of
+      the program, what the fault said, the graphics card. It is sent nowhere, and
+      `docs/PRIVACY.md` lists it. Tried by hand with a card that was made to fail and a
+      fault that was made on purpose; what the notes and the windows say is tested.
+- [x] **A circuit that broke the thread it runs on stood still for good** (`app.rs`,
+      `live.rs`), with its steps a second still on the bar. Nothing was found that does
+      that. If something ever does, another thread takes its place and has the circuit
+      again, and it is said. A circuit that breaks that one too, at once, is left stopped
+      until it is changed or started by hand. A test breaks the thread on purpose, twice.
+- [x] **The frequency response stayed over the next circuit** (`response.rs`). Its window
+      did not go when another circuit was opened or a lesson began, and showed the plot of
+      the circuit before over the new one; and Esc, which puts every other window away,
+      did nothing to it. Both are mended, and the window names the key. Found by eye.
+- [x] **"plays through ...ng: Windows has no speakers to give"** (`shell.rs`). On a
+      computer without speakers the line of the File menu was cut at its front, as a path
+      is, and the name of a pair of headphones lost its beginning in the same way. It
+      keeps its beginning now. Found by eye.
+- [x] **A step of the check read the names of the files, not the files**
+      (`tools\check.ps1`). The search for a long dash was handed a list of names as words,
+      and found nothing in anything, whatever was written. It reads 329 files by their
+      paths now, says how many, and tries itself on a file that has one. Nothing had
+      slipped through: the only long dashes kept are eleven in `docs/books`, where the
+      three books name their own chapters.
+- [x] **The voice was written out wherever it was named** (`voice_clips.rs`). The table of
+      the recordings, 140 MB, was a `const`, which the compiler copies to every place that
+      names it. The program of the tests held it twice and was 313 MB; it is 173 MB. What
+      the compiler keeps to build fast came to 80 GB in three days of work. It is a
+      `static` now, and `tools\tidy.ps1` frees what building leaves.
+
+### What it takes of the computer now
+
+Both builds, one after the other, on the computer Kislap is made on (an i5-8250U with an
+MX110), **doing nothing else**, each for ten seconds after eight to settle. The share of a
+processor is of one of its eight; no two runs are alike to better than a tenth of it.
+
+| | 0.1.10 | 0.1.11 |
+|---|---|---|
+| Memory held, a circuit on the screen | 792 MB | 184 MB |
+| Memory held, the 3D view | 1075 MB | 240 MB |
+| Memory held, the radio bench | 791 MB | 184 MB |
+| A circuit runs (an Arduino that blinks): all of Kislap | 42 % | 43 % |
+| The same, put away (minimised): all of Kislap | 29 % | 12 % |
+| The same, put away: the thread that draws | 20 % | 3 % |
+| Held, nothing moving but Kisla | 2.2 % | 1.4 % |
+| Threads | 20 | 15 |
+| The program | 169.1 MB | 162.3 MB |
+
+### Made faster, and what was measured and thrown out
+
+- [x] **What is handed out is built as one piece** (`Cargo.toml`, the profile `ship`).
+      The profile the tests use builds each crate in sixteen pieces and keeps what it needs
+      to build fast after a small change. Built as one piece and with nothing kept, a
+      frame of the application costs the processor about 7 % less to lay out and to cut
+      into triangles (five runs of each build, turn about, the middle taken), and the
+      program is 7 MB smaller. The check builds what is handed out so, and then builds a
+      circuit in it with mouse and keyboard, since the tests ran on the other build.
+- **Thrown out: making one piece of the whole program** (`lto`, thin and fat). Measured
+  beside it in the same runs: the solver and the chips are as fast as they were in every
+  build, to within the 5 % by which two runs of the same build differ, and the frames
+  gain nothing more. It would have cost two minutes more at every build.
+- **Thrown out: letting the thread of the circuit wake less often.** It looked as if it
+  took a third of what it takes when the window is put away. Timed four ways, the same
+  work took 7, 10, 12 and 14 % of a processor in no order: a laptop changes the speed of
+  its processor with the load, and a light load cannot be timed on it. Nothing was
+  changed on those numbers.
+- [x] **A measure for the next time** (`what_this_build_does_with_a_second`, in
+      `looks.rs`): what a build does with a second of the processor, on six circuits and
+      four pages, the same work every time. On this computer a second of the two motors
+      and their board takes the solver 0.45 s, the tone 0.93 s, the motor on pulses 0.35 s;
+      a circuit with an Arduino in it runs 3.1 to 3.9 times as fast as a watch; and a frame is
+      laid out and cut up in 0.8 ms (the radio bench) to 2.4 ms (the home page).
+
+### The folders, and the Store
+
+- [x] **`store/`** is Kislap in the Microsoft Store, all of it: `README.md` (how an update
+      is sent, step by step, and a table of what the Store has), `update.cmd` to
+      double-click (it builds what is handed out, packs it, and makes a page with the four
+      steps of an update and a button that copies each text and path), `LISTING.md` (every
+      word of the listing: it was `docs/STORE.md`), `pictures/`, and `upload/`, where the
+      package and the page are put, and nothing else.
+- [x] **`dist/`** is sorted: `try/` has the program by itself, the newest; `setup/` the
+      installer; `old/` the six packages and the programs of earlier versions.
+- [x] **`tools/README.md`** says what each of the tools is for, by what one wants to do.
+      The tools stay where they were: some two hundred lines of the documents and of the
+      files they write name them by their paths.
+- [x] **`tools\tidy.ps1`** frees what building leaves behind in `target-next`. It was
+      80 GB. `target`, where the Kislap he runs was built, is left alone: it holds 32 GB,
+      of which the program is a small part, and is his to clear.
+
+### What these lines still leave open, said plainly
+
+- **A circuit that runs still takes 43 % of a processor** on this computer, 34 of them
+  for sixty frames a second. A frame is some 20 to 30 thousand triangles; nothing in it
+  was found to be wasted, and nothing was made cheaper but the 7 % of the build.
+- **A fault inside a graphics driver** closes a program with no chance to say anything:
+  no note is written then. A mark that is set at the start and taken away after the first
+  frame would let the next start know, and draw without the card. It is not in.
+- **A fault still loses the circuit that was open** if it was not saved. Keeping a copy
+  every minute, and offering it at the next start, is not in.
+- **No computer whose card really fails was at hand.** The second start and the two
+  windows were tried with a card made to fail by the program itself. Drawn by the
+  processor, a frame takes 76 ms on this computer, and 184 ms in the 3D view: it can be
+  used, slowly.
+- **The second half of C3** (a table of the instructions of a program, made once) and
+  everything else of the pass that was planned are as they were: see below.
+
+### The next pass, in the order it will be taken
+
+As it stood: M6 (the supply of a board: what its regulator gives, a motor on the battery of
+the chip, the brown-out), the second half of C3, M4 (steppers, with the ULN2003 of M2), the
+relay and MOSFET modules of M2, L1 (the lessons for the club's parts and for the ESP32), U2
+(net labels), G8 (the voice made smaller: it is 140 MB of the 162), M5 (brushless motors
+and what controls them), then A1 to A3 (the four-wire bus, nRF24L01+, LoRa). And from this
+pass: the mark that tells of a start that failed, and a copy of the circuit kept against
+a fault.
 
 ## Version 0.1.10: what keeps up (the ninth message, of 9 December 2026)
 

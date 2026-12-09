@@ -758,6 +758,117 @@ showed 3231 lines changed for four hundred.
 *Mended:* a file is written back with the line ends it has in git (`git ls-files
 --eol`), and the count of changed lines is looked at after every large edit.
 
+### 0.1.11, 9 December 2026
+
+The owner asked for "a full bug scan", then to "optimize the app", then to "sort the
+folders". Every test passed before it began. What follows was there all the same.
+
+**61. Three quarters of a gigabyte for a drawing of a circuit.** Kislap held 792 MB of
+memory with a small circuit on the screen, and over a gigabyte in the 3D view, on laptops
+that have eight of them, or four. Every test counts what is drawn; none had ever looked at what is kept.
+The library that speaks to the graphics card asks for memory 256 MB at a time, which is
+right for a game, unless it is told otherwise.
+*Found by* reading what the process holds, as the task manager of Windows shows it to
+anybody: a look that takes a minute, and was never taken.
+*Mended:* it is told that less will do (`MemoryHints::MemoryUsage`): 184 MB, and a frame
+takes as long as before.
+*Rule:* before a version goes out, look at the program as the computer sees it: what it
+holds, how many threads it has, what it takes while nothing moves. A test of what it
+shows says nothing of what it costs.
+
+**62. What is loaded is running.** Kislap asked for every way to the graphics card and
+took Direct3D 12, always. Vulkan and OpenGL were loaded all the same: three more drivers
+in the process, five more threads, and one of them, Intel's, was seen to take a tenth of
+a processor while Kislap was held and nothing moved.
+*Found by* listing the threads of the process with what each takes, and the libraries it
+has loaded: the busiest thread was not one of Kislap's.
+*Mended:* Direct3D 12 is asked for alone where a real card has it, which is asked first.
+A computer without it keeps all three, as before.
+*Not what it seemed:* on an idle computer, some hours later, that thread took 0.6 %, not ten.
+What it does depends on what else is open. The first figure was true when it was taken
+and is not the gain: the gain that can be shown is 2.2 % to 1.4 %, and five threads.
+*Rule:* know every library and every thread of the process by name. And a figure taken
+once, on a busy computer, is where to look, not what to promise.
+
+**63. A window that nobody sees was drawn sixty times a second.** Put away, Kislap went
+on laying out every frame: a fifth of a processor, for as long as it stayed down.
+*Mended:* ten frames a second while the window is put away, and the circuit runs on. Two
+things would have gone wrong if that had been all: a buzzer is given to the speakers
+frame by frame and would have changed its note ten times a second, and a script counts
+its frames. Both keep their pace, and a test holds all three.
+*Rule:* when something is made to happen less often, ask what else went by its clock.
+
+**64. A fault had no way to be told.** Kislap has no console behind its window. A window
+that could not be opened, and a fault in the program, both ended in nothing at all: the
+one thing a person then knows is that it does not work. And a fault on the thread that
+runs a circuit left the circuit standing with its steps a second still on the bar.
+*Found by* asking, of every thread, what happens when it stops: nothing had stopped.
+*Mended:* a note and a window of the system for the first two, a second start without
+the graphics card, and a thread that is replaced and said to be (`mishap.rs`).
+*And the mend was wrong the first time:* the thread that took the place of the broken
+one counted the circuits it was given from nought, and the application waited for
+results numbered seven, for ever. The test that breaks the thread on purpose found it
+before anybody else did.
+*Rule:* a mend for something that never happens is tried by making it happen. What
+replaces a thing has to take over where the other stood, and only a run shows whether
+it does.
+
+**65. A `const` of 140 MB.** The table of the recordings of the voice was a `const`, and
+a `const` is written out anew wherever it is named. The program of the tests held the
+voice twice (313 MB). Every build wrote it again into what the compiler keeps to build
+fast, once for each way Kislap is built: 80 GB in three days.
+*Found by* sorting the folders, which he asked for: the folder Kislap is built in came to
+136 GB by the count of its files, and 80 GB of the drive were free when it was emptied.
+*Mended:* a `static`, which is one thing in one place; the program of the tests is
+173 MB, and `tools\tidy.ps1` frees what building leaves behind.
+*Rule:* data that is built in is a `static`. And look at the size of what a build leaves:
+it is the cheapest sign there is that something is copied.
+
+**66. A measure that could not tell.** The thread of a circuit seemed to take a third as
+much when the window was put away, and waking it less often looked like a gain. Timed
+four ways, the same work took 7, 10, 12 and 14 % of a processor, in no order: a laptop
+changes the speed of its processor with the load, and what a light load takes says more
+about the laptop than about the program.
+*Mended:* nothing was changed on those numbers. What can be counted is counted; what has
+to be timed is run flat out, several times and turn about, and the middle is taken
+(`what_this_build_does_with_a_second`).
+*Rule:* (to 59) a light load cannot be timed on a laptop at all.
+
+**67. Building the whole program as one piece gained nothing.** It is the first thing
+that is said to make a Rust program faster. Measured here, thin and fat, beside a build
+in which each crate is one piece: the solver and the chips were as fast in all four to
+within what two runs differ by, and the frames gained 7 % from the one piece per crate
+and nothing more from the rest.
+*Rule:* what everybody says is fast is measured like anything else, before it is paid for
+at every build.
+
+**68. Two faults that only an eye could find.** The plot of a frequency response lay
+over the next circuit that was opened, and Esc did not put its window away; and on a
+computer without speakers a line of the File menu read "plays through ...ng: Windows has
+no speakers to give", cut at its front as a path is. No test of the look holds anything
+against a window that stays, or against words that are whole and say nothing.
+*Found by* taking a picture of every circuit and every page and looking at them all.
+*Rule:* the pictures are taken and looked at before every version, as the check is run.
+`kislap --audit` and a script of `shot` lines make them in five minutes.
+
+**69. A chain of commands with one place to write to.** Four builds were chained with
+`&&` and a `>` at the end: what the first three said went nowhere, and for half an hour
+there was nothing to read.
+*Rule:* each command of a chain writes for itself.
+
+**70. A check that read the names of the files, and not the files.** The step of the
+regular check that looks for a long dash handed the search a list of file names, as
+words. The search looked at the names, found no dash in any of them, and said "0 file(s)
+with a long dash" for as long as the step has been there.
+*Found by* a second search, written for this pass in another language, that did not
+agree: it found eleven, all in `docs/books`, where the chapters of the three books are
+named as their books name them. Nothing else had one: the rule had been kept by hand.
+*Mended:* each file is searched by its path; the step says how many files it read; and it
+tries itself every time on a file that has a long dash, and is not well if it does not
+see it there. The names of the books' chapters are left as the books have them.
+*Rule:* (again: see 0.1.5 below, "the check ran nothing and said all was well") a check
+has to have been seen to fail. One that has only ever said yes has not been tried.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -859,6 +970,24 @@ after every step of it, however short. What is counted there (how long a TRIAC w
 how long from one firing to the next) is exact, costs nothing, and is the same on a slow
 computer and a fast one. The application, which looks sixty times a second, is told the
 result and does not have to guess it.
+
+**The program looked at from outside.** For 0.1.11 Kislap was read as Windows sees it:
+what it holds of memory, its threads and what each takes, the libraries it has loaded.
+A few dozen lines of Python ask Windows for all of it. In an afternoon that found more
+than any test had: 600 MB held for nothing, three drivers nobody used, a fifth of a
+processor spent on a window that was put away.
+
+**Files made wrong by counting, not by lot.** Eleven thousand files with one thing in
+each made into nonsense were opened once, to see; 188 of them are opened by a test every
+time. Which thing is changed, and into what, is counted out from a number that never
+changes, so a file that breaks something breaks it again on the next run, and on every
+computer.
+
+**A door with a test on it.** Everything that reaches outside Kislap goes through
+`outside.rs`, and a test reads the sources for any other way out. In 0.1.11 the second
+start of Kislap was first written where it is used, in `main.rs`; the regular check
+stopped at that line, and it was moved to the door, where a test that keeps its hands to
+itself can refuse it.
 
 ## What is still done by eye
 

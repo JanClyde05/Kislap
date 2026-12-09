@@ -20,6 +20,8 @@
 //!        [--intro] [--sound] [--fullscreen]   the opening, the sounds and the whole screen
 //!                             in such a run too
 //!        [--slow]             lessons at the pace a person watches them at in such a run
+//!        [--safe-graphics]    draw without the graphics card, for a computer whose card will
+//!                             not start: Kislap takes this by itself when its window fails
 //! ```
 
 // No console window behind the application on Windows.
@@ -58,6 +60,7 @@ mod live;
 mod looks;
 mod mascot;
 mod mathfmt;
+mod mishap;
 mod netlist;
 mod outside;
 mod outro;
@@ -94,47 +97,103 @@ use eframe::egui_wgpu::{self, wgpu};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Picks the graphics card and the interface to it. A real card before a software one; then
-/// Direct3D 12 (or Metal), which the operating system itself relies on, before Vulkan, whose
-/// drivers on older laptops are less dependable, before OpenGL; then the discrete card, unless
-/// the user asks for low power with `WGPU_POWER_PREF=low`.
+/// Where an adapter stands when one is chosen; the lowest is taken. A real card before a
+/// software one; then Direct3D 12 (or Metal), which the operating system itself relies on,
+/// before Vulkan, whose drivers on older laptops are less dependable, before OpenGL; then
+/// the discrete card, unless the user asks for low power with `WGPU_POWER_PREF=low`. A run
+/// that is to draw without the card (`safe`) turns the first of these round.
+fn standing(
+    kind: wgpu::DeviceType,
+    backend: wgpu::Backend,
+    power: wgpu::PowerPreference,
+    safe: bool,
+) -> (bool, u8, u8) {
+    let software = kind == wgpu::DeviceType::Cpu;
+    let interface = match backend {
+        wgpu::Backend::Dx12 | wgpu::Backend::Metal => 0,
+        wgpu::Backend::Vulkan => 1,
+        _ => 2,
+    };
+    let card = match (kind, power) {
+        (wgpu::DeviceType::DiscreteGpu, wgpu::PowerPreference::LowPower) => 1,
+        (wgpu::DeviceType::DiscreteGpu, _) => 0,
+        (wgpu::DeviceType::IntegratedGpu, wgpu::PowerPreference::LowPower) => 0,
+        (wgpu::DeviceType::IntegratedGpu, _) => 1,
+        _ => 2,
+    };
+    (software != safe, interface, card)
+}
+
+/// Picks the graphics card and the interface to it: the one that stands lowest.
 fn choose_adapter(
     adapters: &[wgpu::Adapter],
     surface: Option<&wgpu::Surface<'_>>,
+    safe: bool,
 ) -> Result<wgpu::Adapter, String> {
     let power =
         wgpu::PowerPreference::from_env().unwrap_or(wgpu::PowerPreference::HighPerformance);
-    let rank = |adapter: &wgpu::Adapter| {
-        let info = adapter.get_info();
-        let software = info.device_type == wgpu::DeviceType::Cpu;
-        let interface = match info.backend {
-            wgpu::Backend::Dx12 | wgpu::Backend::Metal => 0,
-            wgpu::Backend::Vulkan => 1,
-            _ => 2,
-        };
-        let card = match (info.device_type, power) {
-            (wgpu::DeviceType::DiscreteGpu, wgpu::PowerPreference::LowPower) => 1,
-            (wgpu::DeviceType::DiscreteGpu, _) => 0,
-            (wgpu::DeviceType::IntegratedGpu, wgpu::PowerPreference::LowPower) => 0,
-            (wgpu::DeviceType::IntegratedGpu, _) => 1,
-            _ => 2,
-        };
-        (software, interface, card)
-    };
     adapters
         .iter()
         .filter(|adapter| surface.is_none_or(|surface| adapter.is_surface_supported(surface)))
-        .min_by_key(|adapter| rank(adapter))
+        .min_by_key(|adapter| {
+            let info = adapter.get_info();
+            standing(info.device_type, info.backend, power, safe)
+        })
         .cloned()
         .ok_or_else(|| "no graphics adapter can draw to the window".to_owned())
 }
 
-fn graphics_options() -> egui_wgpu::WgpuConfiguration {
+/// Whether Direct3D 12 is the only interface a run asks for. It is the one that is taken
+/// whenever a real card has it, and the one that draws without a card. Asking for Vulkan
+/// and OpenGL beside it changed nothing about which was taken, but it loaded their drivers
+/// into Kislap, with five threads that nothing used; one of them, of Intel's OpenGL, was
+/// once seen to keep a tenth of a processor busy while nothing moved (`docs/LEARNED.md`,
+/// 62). A machine whose card has no Direct3D 12 keeps all three, as before.
+fn direct_alone(safe: bool, a_card_has_it: impl FnOnce() -> bool) -> bool {
+    cfg!(windows) && (safe || a_card_has_it())
+}
+
+/// Whether a real graphics card of this computer has Direct3D 12: asked of Direct3D
+/// itself, before the window is made.
+#[cfg(windows)]
+fn a_card_has_direct() -> bool {
+    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::DX12,
+        flags: wgpu::InstanceFlags::empty(),
+        backend_options: wgpu::BackendOptions::from_env_or_default(),
+    });
+    instance
+        .enumerate_adapters(wgpu::Backends::DX12)
+        .iter()
+        .any(|adapter| adapter.get_info().device_type != wgpu::DeviceType::Cpu)
+}
+
+#[cfg(not(windows))]
+fn a_card_has_direct() -> bool {
+    false
+}
+
+fn graphics_options(safe: bool) -> egui_wgpu::WgpuConfiguration {
     let mut setup = egui_wgpu::WgpuSetupCreateNew::default();
     // `WGPU_BACKEND` still overrides the choice, for a machine where it turns out wrong.
     if wgpu::Backends::from_env().is_none() {
-        setup.native_adapter_selector = Some(Arc::new(choose_adapter));
+        setup.native_adapter_selector = Some(Arc::new(
+            move |adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface<'_>>| {
+                choose_adapter(adapters, surface, safe)
+            },
+        ));
+        if direct_alone(safe, a_card_has_direct) {
+            setup.instance_descriptor.backends = wgpu::Backends::DX12;
+        }
     }
+    // Memory on the graphics card is asked for a little at a time, as it is needed. Left
+    // to itself wgpu asks for it 256 MB at a time, which is right for a game and held
+    // three quarters of a gigabyte for a drawing of a circuit.
+    let usual = setup.device_descriptor.clone();
+    setup.device_descriptor = Arc::new(move |adapter| wgpu::DeviceDescriptor {
+        memory_hints: wgpu::MemoryHints::MemoryUsage,
+        ..usual(adapter)
+    });
     egui_wgpu::WgpuConfiguration {
         wgpu_setup: egui_wgpu::WgpuSetup::CreateNew(setup),
         ..Default::default()
@@ -202,6 +261,7 @@ fn parse_args() -> Args {
             "--fullscreen" => args.full_screen = true,
             "--sound" => args.sound = true,
             "--slow" => args.slow = true,
+            "--safe-graphics" => args.safe_graphics = true,
             other if !other.starts_with("--") => args.file = Some(PathBuf::from(other)),
             _ => {}
         }
@@ -285,15 +345,89 @@ fn main() -> eframe::Result {
     if !full_screen && !args.windowed && args.film.is_none() {
         viewport = viewport.with_maximized(true);
     }
+    // Whether somebody sits in front of this run. A fault is told to a person in a window
+    // of the system; a run that a script works must not wait for a click that never comes.
+    let person = !unattended && args.audit.is_none();
+    let safe = args.safe_graphics;
+    mishap::watch(person);
     let options = eframe::NativeOptions {
         viewport,
         renderer: eframe::Renderer::Wgpu,
-        wgpu_options: graphics_options(),
+        wgpu_options: graphics_options(safe),
         ..Default::default()
     };
-    eframe::run_native(
+    // Whether the graphics started: from then on the application itself is being made.
+    let started = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let begun = Arc::clone(&started);
+    let result = eframe::run_native(
         "Kislap",
         options,
-        Box::new(move |cc| Ok(Box::new(App::new(cc, args)))),
-    )
+        Box::new(move |cc| {
+            begun.store(true, std::sync::atomic::Ordering::Relaxed);
+            Ok(Box::new(App::new(cc, args)))
+        }),
+    );
+    if let Err(error) = &result {
+        if person && !started.load(std::sync::atomic::Ordering::Relaxed) {
+            // The window could not be opened: the graphics did not start. Once more,
+            // without the card, if that was not this run already; and if nothing helps,
+            // it is at least said, where there was only silence before.
+            let chosen_here = wgpu::Backends::from_env().is_none();
+            let tried = if safe {
+                mishap::Tried::Both
+            } else if !chosen_here {
+                mishap::Tried::Named
+            } else if outside::start_again("--safe-graphics") {
+                return Ok(());
+            } else {
+                mishap::Tried::CardOnly
+            };
+            mishap::tell(&mishap::no_window(&error.to_string(), tried));
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wgpu::{Backend, DeviceType, PowerPreference};
+
+    /// Which of the adapters that were found is taken.
+    fn taken(found: &[(DeviceType, Backend)], power: PowerPreference, safe: bool) -> (DeviceType, Backend) {
+        *found
+            .iter()
+            .min_by_key(|(kind, backend)| standing(*kind, *backend, power, safe))
+            .expect("there is one")
+    }
+
+    #[test]
+    fn a_real_card_is_taken_before_the_processor_and_direct3d_before_the_other_interfaces() {
+        let high = PowerPreference::HighPerformance;
+        let laptop = [
+            (DeviceType::Cpu, Backend::Dx12),
+            (DeviceType::IntegratedGpu, Backend::Gl),
+            (DeviceType::IntegratedGpu, Backend::Vulkan),
+            (DeviceType::IntegratedGpu, Backend::Dx12),
+            (DeviceType::DiscreteGpu, Backend::Vulkan),
+            (DeviceType::DiscreteGpu, Backend::Dx12),
+        ];
+        assert_eq!(taken(&laptop, high, false), (DeviceType::DiscreteGpu, Backend::Dx12));
+        assert_eq!(taken(&laptop, PowerPreference::LowPower, false), (DeviceType::IntegratedGpu, Backend::Dx12));
+        // A run that is to draw without the card takes the processor, whatever else is there.
+        assert_eq!(taken(&laptop, high, true), (DeviceType::Cpu, Backend::Dx12));
+        // A card too old for Direct3D 12 is still taken before the processor.
+        let old = [(DeviceType::Cpu, Backend::Dx12), (DeviceType::IntegratedGpu, Backend::Gl)];
+        assert_eq!(taken(&old, high, false), (DeviceType::IntegratedGpu, Backend::Gl));
+        // And where there is nothing but the processor, that is what draws.
+        assert_eq!(taken(&old[..1], high, false), (DeviceType::Cpu, Backend::Dx12));
+    }
+
+    #[test]
+    fn direct3d_is_asked_for_alone_where_a_real_card_has_it_and_the_others_stay_where_none_has() {
+        assert_eq!(direct_alone(false, || true), cfg!(windows));
+        assert!(!direct_alone(false, || false));
+        // A run without the card does not ask the cards at all.
+        assert_eq!(direct_alone(true, || unreachable!("the cards are not asked")), cfg!(windows));
+    }
 }

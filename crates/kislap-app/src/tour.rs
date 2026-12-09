@@ -556,8 +556,10 @@ impl App {
         self.home_open = false;
         self.apply_open = false;
         self.dark = false;
-        // A window with a sketch in it, left open, would cover what the lesson shows.
+        // A window with a sketch in it, left open, would cover what the lesson shows; and
+        // so would the plot of a frequency response.
         self.ide = None;
+        self.close_response();
         match tour.start {
             Start::New => {
                 self.path = None;

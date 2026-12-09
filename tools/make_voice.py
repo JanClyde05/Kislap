@@ -290,8 +290,10 @@ def write_index(spoken_now):
         "/// What every recording says, as it was when it was made.",
         'pub const WORDS: &str = include_str!("../../../assets/voice/words.json");',
         "",
-        "/// The recordings: the lesson, the step and the recording itself.",
-        "pub const CLIPS: &[(&str, usize, &[u8])] = &[",
+        "/// The recordings: the lesson, the step and the recording itself. It is one table in",
+        "/// one place of the program (`static`). As a `const` it was written out anew wherever",
+        "/// it was named, all 140 MB of it, into the pieces the compiler builds the program of.",
+        "pub static CLIPS: &[(&str, usize, &[u8])] = &[",
     ]
     for clip in sorted(OUT.glob("*/*.kva")):
         lines.append(

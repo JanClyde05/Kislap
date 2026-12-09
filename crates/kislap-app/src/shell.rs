@@ -266,18 +266,10 @@ impl App {
                         self.sound(Sound::Connect);
                     }
                     if self.settings.sound {
-                        let through = self
-                            .audio
-                            .device()
-                            .unwrap_or_else(|| "nothing: Windows has no speakers to give".to_owned());
+                        let (said, whole) = plays_through(self.audio.device().as_deref());
                         ui.horizontal(|ui| {
                             ui.add_space(34.0);
-                            ui.label(
-                                RichText::new(format!("plays through {}", shorten(&through, 38)))
-                                    .font(theme::body(11.0))
-                                    .color(theme::TEXT_FAINT),
-                            )
-                            .on_hover_text(through);
+                            ui.label(RichText::new(said).font(theme::body(11.0)).color(theme::TEXT_FAINT)).on_hover_text(whole);
                         });
                         if icons::menu_row(ui, Icon::Speaker, "Play a sound, to try it", "") {
                             self.sound(Sound::Solved);
@@ -507,6 +499,32 @@ fn menu_heading(ui: &mut Ui, text: &str) {
     ui.add_space(2.0);
 }
 
+/// How many letters of the name of what the sound plays through fit in the menu.
+const DEVICE_FITS: usize = 38;
+
+/// What the File menu says the sound plays through, in the room it has, and the whole of
+/// it for whoever points at the line. The name of a device keeps its beginning, which
+/// says what it is ("Headphones (", "Speakers ("): cut as a path is, by its front, a
+/// computer without speakers read "plays through ...ng: Windows has no speakers to give".
+fn plays_through(device: Option<&str>) -> (String, String) {
+    match device {
+        Some(name) => {
+            let count = name.chars().count();
+            let fits = if count <= DEVICE_FITS {
+                name.to_owned()
+            } else {
+                let head: String = name.chars().take(DEVICE_FITS - 3).collect();
+                format!("{}...", head.trim_end())
+            };
+            (format!("plays through {fits}"), name.to_owned())
+        }
+        None => (
+            "plays through nothing: Windows has no speakers".to_owned(),
+            "Windows has no speakers to give to Kislap: none is plugged in, or sound is switched off there.".to_owned(),
+        ),
+    }
+}
+
 /// A path cut down to `limit` characters, keeping its end, which says the most.
 fn shorten(text: &str, limit: usize) -> String {
     let count = text.chars().count();
@@ -549,5 +567,24 @@ mod tests {
         let short = shorten("C:/Users/Someone/Documents/Kislap/circuits", 20);
         assert_eq!(short.chars().count(), 20);
         assert!(short.starts_with("...") && short.ends_with("Kislap/circuits"));
+    }
+
+    #[test]
+    fn what_the_sound_plays_through_keeps_its_beginning_and_fits_its_line() {
+        let room = "plays through ".chars().count() + DEVICE_FITS;
+        let (said, whole) = plays_through(Some("Speakers (Realtek Audio)"));
+        assert_eq!(said, "plays through Speakers (Realtek Audio)");
+        assert_eq!(whole, "Speakers (Realtek Audio)");
+        // A long name is cut at its end: what it is stands at its beginning.
+        let long = "Headphones (WH-1000XM4 Hands-Free AG Audio)";
+        let (said, whole) = plays_through(Some(long));
+        assert!(said.starts_with("plays through Headphones (WH-1000XM4") && said.ends_with("..."), "{said}");
+        assert!(said.chars().count() <= room, "{said}");
+        assert_eq!(whole, long);
+        // Without speakers the sentence is whole, and in the same room.
+        let (said, whole) = plays_through(None);
+        assert_eq!(said, "plays through nothing: Windows has no speakers");
+        assert!(said.chars().count() <= room && !said.contains("..."), "{said}");
+        assert!(whole.starts_with("Windows has no speakers"));
     }
 }

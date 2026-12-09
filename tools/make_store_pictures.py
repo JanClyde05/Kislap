@@ -6,7 +6,7 @@ Each screenshot is the application itself, operated by a few lines of script (se
 crates/kislap-app/src/script.rs) and photographed by itself while it fills the screen: the
 Store takes screenshots of 1366 by 768 dots or larger, and a window is smaller than that on
 the laptop Kislap is made on. The logos of the listing are drawn here, as tools/make_logo.py
-draws the icon. Everything goes into docs/pictures/store:
+draws the icon. Everything goes into store/pictures:
 
     01-home.png ... 08-practice.png    the screenshots, in the order the listing shows them
     tile-300.png                       the 1:1 "app tile icon" of the listing, 300 by 300
@@ -31,7 +31,7 @@ from PIL import Image, ImageDraw, ImageFont
 from make_logo import AMBER, CREATOR, FONTS, GREY, INK, NIGHT, draw_icon, draw_mark
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs" / "pictures" / "store"
+OUT = ROOT / "store" / "pictures"
 
 # The name of each screenshot, how the application is started for it, and what is done in
 # it before the picture is taken. The first is what somebody who is new sees; the board of

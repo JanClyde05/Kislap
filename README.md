@@ -14,7 +14,25 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-09: version 0.1.10.** What keeps up. Three of the circuits that come
+**State on 2026-12-09: version 0.1.11.** A scan for faults, and what Kislap takes of a
+computer. Nothing new to see: every circuit, page and window was looked at, eleven thousand
+circuit files with nonsense in them were opened, and Kislap itself was read as Windows sees
+it. It held 792 MB of memory with a small circuit on the screen and holds 184 MB; put away
+(minimised) its drawing took a fifth of a processor and takes a thirtieth; two graphics
+drivers that it loaded and never used are no longer loaded. A computer whose graphics card
+will not start now gets a Kislap drawn by the processor, which says so, and a fault inside
+Kislap is told and written down where it used to close without a word. What is handed out
+is built as one piece, and the folder `store` holds everything for the Microsoft Store, with
+`store/README.md` for how an update is sent. `docs/NEXT.md` has the figures and under what
+they were taken; `docs/LEARNED.md`, 61 to 70, what this pass found.
+
+![What Kislap holds of a computer's memory, and what it takes of a processor while nobody looks: version 0.1.10 beside 0.1.11](docs/pictures/0.1.11/what-it-takes.png)
+
+![A circuit drawn by the processor, on a computer whose graphics card will not start: the bar at the foot says so](docs/pictures/0.1.11/without-the-card.png)
+
+![The page an update is sent to the Microsoft Store from: four steps, each text and path behind a button that copies it](docs/pictures/0.1.11/store-update.png)
+
+**Version 0.1.10, also of 9 December 2026.** What keeps up. Three of the circuits that come
 with Kislap did not keep up with a watch on an ordinary laptop: two motors that an Arduino
 drives through an L298N ran at an eighth of its speed, a tone made by two transistors at a
 fifth, a motor on pulses at eight tenths. The solver now works with what is in its matrix
@@ -133,7 +151,7 @@ open to whom, by name), `club.rs` (asking the list) and `clubpage.rs` (the page)
 editor, the oscilloscope, the learn panel, the 3D and thermal views, the parts library, the
 practice problems, the radio bench, boards and chips that run real programs, the lessons to
 watch and the applications from the three books work and are tested (below). There is an
-installer (`dist/Kislap-Setup.exe`, not signed), a website (`site/`, deployed at
+installer (`dist/setup/Kislap-Setup.exe`, not signed), a website (`site/`, deployed at
 <https://kislap-circuit-lab.netlify.app>) and a film that shows the whole application
 (`videos/`, made by `tools/make_showcase.py`). `docs/NEXT.md` is the list of what was asked
 last and what was done about each thing; `docs/PLAN.md` is the longer plan. Thirty-three
@@ -203,12 +221,12 @@ lessons have changed since, and `tools/make_films.py` films all of them again (h
 - **An antenna in the copper of a board** (Radio > Design an antenna for a board): a
   quarter-wave trace, a meander or an inverted F, worked out by hand, drawn to scale and
   saved as a KiCad footprint (`pcbant.rs`; the file was read back by KiCad 9).
-- **An installer**: `dist/Kislap-Setup.exe`, made with Inno Setup. It is not signed.
+- **An installer**: `dist/setup/Kislap-Setup.exe`, made with Inno Setup. It is not signed.
 
 ## Run it
 
-The program is one file with nothing to install: `target\release\kislap.exe` (165 MB, of
-which 138 MB are the voice of the lessons). Copy it
+The program is one file with nothing to install: `target\release\kislap.exe` (170 MB, of
+which 140 MB are the voice of the lessons). Copy it
 to any Windows 10 or 11 PC and start it. It needs a graphics driver with Direct3D 12, Vulkan
 or OpenGL ES 3, which every laptop of the last ten years has. Windows will warn about it the
 first time, because the file is not signed: `docs/PLAN.md`, phase 9, says what can be done
@@ -234,8 +252,26 @@ To build it yourself you need Rust 1.95 or newer with the MSVC build tools:
 cargo build --release -p kislap-app
 ```
 
-The first build takes about six minutes on an i5-8250U; later ones about twenty seconds.
+The first build takes about six minutes on an i5-8250U; later ones about a minute and a half.
 `target\` holds only build output and can be deleted at any time.
+
+### If it does not open, or closes by itself
+
+- **Its window does not come.** Kislap draws with the graphics card, through Direct3D 12
+  (through Vulkan or OpenGL where the card has no Direct3D 12). If the card will not start,
+  Kislap starts itself once more and draws with the processor instead, more slowly; the bar
+  at its foot then says "drawn without the graphics card". If that fails too, a window of
+  Windows says what the graphics said. A newer driver for the graphics card usually mends
+  it. `kislap.exe --safe-graphics` asks for the processor from the start, and
+  `WGPU_BACKEND=vulkan` (or `gl`, or `dx12`) in the environment names another way to the card.
+- **It closes by itself.** That is a fault in Kislap. A window of Windows says so, and a
+  note of what went wrong is kept at `%APPDATA%\Kislap\last-fault.txt` (four lines: the
+  version, where in the program, what, and the graphics card). It is sent nowhere. Put it
+  in an issue and it can be mended.
+- **A circuit stands still.** If something in a circuit breaks the part of Kislap that
+  runs it, that part is started again, and Kislap says so. The same note is kept.
+
+"How it is built", below, says where everything is.
 
 ## Use it
 
@@ -443,29 +479,43 @@ assets/voice         the recordings of the lessons, one a step
 assets/pic           programs for the PICs, written for Kislap (tools/make_pic.py builds them with mikroC)
 assets/esp           the core, the libraries and the sketches of the ESP32 boards (tools/make_esp.py)
 club.json            where the Arcade Club keeps its list, and the page where one joins
-tools/check.ps1      the regular check: everything there is a test for
-tools/club           the script that goes on the club's sheet, how to put it there, and its test
-tools/make_logo.py   draws everything in assets/logo again (needs Python with Pillow)
-tools/make_voice.py  speaks the words of the lessons again (needs Kokoro; see the file)
-tools/check_voice.py listens to them with a speech recogniser and says what it heard
-tools/local.py       where the speech programs are on the computer Kislap is made on
-tools/make_films.py  films every lesson for YouTube and writes what to tell YouTube
-tools/make_showcase.py  films the presentation of the whole application, and writes what to tell YouTube
-tools/make_msix.py   makes the package for the Microsoft Store, dist/Kislap-1.1.10.0.msix
-tools/make_store_page.py  one page of everything Partner Center asks for, each text with a button that copies it
-tools/make_notices.py  writes down what Kislap is built on, with the licences that go with it
-tools/make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
-tools/make_setup.ps1 makes the installer, dist/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
-tools/make_site_pictures.py  takes the pictures of the website again, and makes its film
-tools/make_site.ps1  fills site/ with the fonts, the download, and what the download is
+store/               Kislap in the Microsoft Store
+    README.md        how an update is sent, step by step, and what the Store has now
+    update.cmd       double-click it: the package and the page of the steps (update.ps1 from a terminal)
+    LISTING.md       every word of the listing, the notes for those who certify it, what the package is
+    pictures/        the screenshots and the logos of the listing
+    upload/          what update.cmd makes: the package to upload and update.html (not kept in the repository)
+tools/               what checks, packs and makes it, beside cargo: tools/README.md says which is which
+    check.ps1        the regular check: everything there is a test for
+    tidy.ps1         frees what building leaves behind (it came to 80 GB in three days)
+    club/            the script that goes on the club's sheet, how to put it there, and its test
+    make_logo.py     draws everything in assets/logo again (needs Python with Pillow)
+    make_voice.py    speaks the words of the lessons again (needs Kokoro; see the file)
+    check_voice.py   listens to them with a speech recogniser and says what it heard
+    local.py         where the speech programs are on the computer Kislap is made on
+    make_films.py    films every lesson for YouTube and writes what to tell YouTube
+    make_showcase.py films the presentation of the whole application, and writes what to tell YouTube
+    make_msix.py     makes the package for the Microsoft Store, into store/upload
+    make_store_page.py      the page an update is sent from: four steps, each text with a button that copies it
+    make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
+    make_notices.py  writes down what Kislap is built on, with the licences that go with it
+    make_setup.ps1   makes the installer, dist/setup/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
+    make_site_pictures.py   takes the pictures of the website again, and makes its film
+    make_site.ps1    fills site/ with the fonts, the download, and what the download is
 site/                the website: one page
+dist/                what is made to hand out (not kept in the repository)
+    try/             the program by itself, the newest
+    setup/           the installer
+    old/             packages and programs of earlier versions
 videos/              the films (not kept in the repository)
+target-next/         where the work on the next version is built (not kept in the repository)
 docs/NEXT.md         what was asked, what is done, and what comes next
 docs/PLAN.md         where this is going, and what was decided on the way
 docs/DESIGN.md       how it is meant to look, move and sound, and why
 docs/PARTS.md        the ledger of parts: what there is, what is wanted
+docs/TESTS.md        every test there is, and what no test checks
+docs/LEARNED.md      the mistakes that were made, and the rule taken from each
 docs/PRIVACY.md      what Kislap keeps and what it sends
-docs/STORE.md        Kislap in the Microsoft Store: the package, the listing, the submission
 ```
 
 - **Engine.** Modified nodal analysis, advanced in time with TR-BDF2. The step size follows a
@@ -508,7 +558,7 @@ with the words it should say.
 powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 45 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  389 tests, seven minutes
+cargo test --release --workspace                                  415 tests, seven minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
                                                                   27 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
@@ -521,11 +571,13 @@ somebody who is not signed in to the Arcade Club, looks at every step of every l
 by itself, then all of them in a row), presses everything there is to press, works the
 application with the mouse, opens the page of a board in a real browser, tries the script
 of the club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
-this one is nobody's until somebody signs in, reads everything that is written for a long
-dash, and at the end asks cargo which tests there are and looks for each of them in what
-was printed: a test that was not run fails the check. Run it before a change is kept, and
-always before a version is packed. `.github/workflows/check.yml` runs the build, the unit
-tests and the lessons on GitHub at every push.
+this one is nobody's until somebody signs in and builds a circuit in it that works, reads
+everything that is written for a long dash, and at the end asks cargo which tests there are
+and looks for each of them in what was printed: a test that was not run fails the check.
+Run it before a change is kept, and always before a version is packed.
+`.github/workflows/check.yml` runs the build, the unit tests and the lessons on GitHub at
+every push. Among the unit tests, since 0.1.11: every circuit run for a good while, files
+with nonsense in them opened, and the thread of a circuit broken on purpose.
 
 `docs/TESTS.md` lists every test, says which step runs it and what a test of the look holds
 against a screen, and has a section **What no test checks**. `docs/LEARNED.md` is the other
@@ -565,21 +617,25 @@ kislap --script tests\e2e\interact.script --example led
 ## Handing it out
 
 ```
-cargo build --release -p kislap-app                               the Kislap that is handed out
-python tools\make_msix.py                                         dist\Kislap-1.1.10.0.msix, for the Microsoft Store
-powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\Kislap-Setup.exe
+powershell -ExecutionPolicy Bypass -File store\update.ps1         everything for the Microsoft Store, into store\upload
+cargo build --profile ship -p kislap-app --target-dir target-next  the Kislap that is handed out, by itself
+python tools\make_msix.py --program target-next\ship\kislap.exe   its package for the Store, by itself
+powershell -ExecutionPolicy Bypass -File tools\make_setup.ps1     dist\setup\Kislap-Setup.exe
 powershell -ExecutionPolicy Bypass -File tools\make_site.ps1      fills site\ for Netlify
 ```
 
-Both scripts that pack ask the program for its version (`kislap --version`) and take
-`-Program` or `--program` for a build that is somewhere else than `target\release`.
+What is handed out is built with the profile `ship`: the whole program as one piece, which
+takes the compiler some minutes longer and makes it faster by what `docs/NEXT.md` (0.1.11)
+says. The tests are built with the profile `release`, in pieces, so that a change is quick
+to try. The scripts that pack ask the program for its version (`kislap --version`) and take
+`-Program` or `--program` for a build that is somewhere else.
 
 **The Microsoft Store** signs what it is sent, so nothing is bought and Windows does not
-warn whoever installs it. `tools\make_msix.py` makes the MSIX with the name and the publisher
-that Partner Center shows for Kislap. The Store takes no version that begins with 0, so the
-package of Kislap 0.1.10 is 1.1.10.0. `docs/STORE.md` is the whole of it: what to fill in, the
-words of the listing, the screenshots (`tools\make_store_pictures.py` takes them), and what
-to write to those who certify it.
+warn whoever installs it. The folder `store` is the whole of it: `store/README.md` is how
+an update is sent, step by step; `store/update.cmd` makes the package and a page with the
+steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
+what to write to those who certify it. The Store takes no version that begins with 0, so
+the package of Kislap 0.1.11 is 1.1.11.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,

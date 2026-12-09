@@ -1,14 +1,18 @@
-"""Makes one page of everything Partner Center asks for when Kislap is sent to the Store.
+"""Makes the page an update of Kislap is sent to the Microsoft Store from.
 
     python tools/make_store_page.py
 
 The words of the listing, the notes for those who certify it and the reason for
-`runFullTrust` are in docs/STORE.md, each in a block of its own under its name. Sending
-Kislap in means pasting them into a dozen boxes of Partner Center, one after another, and
-choosing a dozen files. This writes dist/store-submission.html: the sections in the order
-Partner Center has them, what to choose in each, and every text and every path with a
-button that copies it. The page is made from docs/STORE.md and holds nothing of its own, so
-there is one place to change a word.
+`runFullTrust` are in store/LISTING.md, each in a block of its own under its name. Sending
+an update means choosing one file and pasting one text; sending Kislap in for the first
+time means pasting a dozen texts into as many boxes of Partner Center, and choosing a dozen
+files. This writes store/upload/update.html: the four steps of an update first, then
+everything, in the order Partner Center has it, and every text and every path with a
+button that copies it. The page is made from store/LISTING.md and holds nothing of its own,
+so there is one place to change a word.
+
+The package it names is the one of the version in Cargo.toml, which must be in
+store/upload already: tools/make_msix.py puts it there, and store/update.ps1 does both.
 
 It needs nothing but Python. The page works from the disk, with no network.
 """
@@ -19,15 +23,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STORE = ROOT / "docs" / "STORE.md"
-PICTURES = ROOT / "docs" / "pictures" / "store"
-OUT = ROOT / "dist" / "store-submission.html"
+STORE = ROOT / "store" / "LISTING.md"
+PICTURES = ROOT / "store" / "pictures"
+UPLOAD = ROOT / "store" / "upload"
+OUT = UPLOAD / "update.html"
 
 # A name in bold, whatever stands after it on its line, and the block under it.
 BLOCK = re.compile(r"\*\*([^*\n]+)\*\*[^\n]*\n(?:[^\n`]*\n)*?\n?```\n(.*?)\n```", re.S)
 # A row of the table of screenshots: the file, and what is written under it.
 SHOT = re.compile(r"^\| `([^`]+\.png)` \| (.+?) \|$", re.M)
-PACKAGE = re.compile(r"dist\\(Kislap-[0-9.]+\.msix)")
+VERSION = re.compile(r'^version\s*=\s*"(\d+)\.(\d+)\.(\d+)"', re.M)
 ADDRESS = re.compile(r"^- (Privacy policy URL|Website|Support contact)[^`]*`([^`]+)`", re.M | re.S)
 
 STYLE = """
@@ -47,6 +52,9 @@ button { border: 0; border-radius: 999px; padding: 6px 16px; background: #fbbf24
 button.done { background: #34d399; }
 .choose { border-left: 3px solid #fbbf24; padding: 2px 0 2px 14px; margin: 10px 0; }
 .choose b { color: #fff; }
+.step { display: inline-block; width: 26px; height: 26px; line-height: 26px; margin-right: 8px; border-radius: 50%; background: #fbbf24; color: #18181b; font-weight: 700; text-align: center; }
+details { margin-top: 44px; border-top: 1px solid #27272a; padding-top: 14px; }
+summary { cursor: pointer; font-size: 19px; color: #fbbf24; font-weight: 600; }
 .note { color: #a1a1aa; font-size: 13.5px; }
 a { color: #fbbf24; }
 """
@@ -94,12 +102,83 @@ def choose(*lines):
     return '<div class="choose">' + "".join(f"<p>{line}</p>" for line in lines) + "</div>"
 
 
+def versions():
+    """The version of Kislap, as Cargo.toml has it, and the version of its package."""
+    found = VERSION.search((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+    if not found:
+        raise SystemExit("Cargo.toml does not say the version of Kislap")
+    major, minor, patch = (int(number) for number in found.groups())
+    return f"{major}.{minor}.{patch}", f"{major + 1}.{minor}.{patch}.0"
+
+
+def update(version, package_file, blocks):
+    """The four steps of an update, each with what it needs behind a button."""
+    return [
+        f"<h1>Kislap {version}: updating it in the Microsoft Store</h1>",
+        '<p class="lead">Four steps, about ten minutes, most of them the upload. Press Copy, click the box in '
+        "Partner Center, press Ctrl+V. A path is pasted into the File name box of the window that asks for a file. "
+        "The words on Partner Center's buttons may differ a little from the ones here.</p>",
+
+        "<h2>Before the first step: is the Store ready for it?</h2>",
+        choose(
+            'Open <a href="https://partner.microsoft.com/dashboard/apps-and-games/overview">Partner Center, Apps and games</a> '
+            "and click <b>Kislap</b>.",
+            "If the last submission still says <b>In certification</b>, the Store takes nothing new: wait for the e-mail "
+            "that says it is published. One submission at a time is all it has.",
+            "When it says <b>In the Store</b>, go on.",
+        ),
+
+        '<h2><span class="step">1</span>Start the update</h2>',
+        choose(
+            "On the page of Kislap (Application overview), under <b>Product release</b>, click <b>Start update</b>. "
+            "The new submission begins as a copy of the last one: everything that was typed is still there.",
+        ),
+
+        '<h2><span class="step">2</span>Put the new package in</h2>',
+        choose(
+            "Click <b>Packages</b>.",
+            "Click <b>browse your files</b> (or drag the file in) and give it this file. It is "
+            f"{package_file.stat().st_size / 1e6:.0f} MB: the upload takes some minutes.",
+        ),
+        field("The package", str(package_file)),
+        choose(
+            "Wait until it says the package was validated.",
+            "The package that was there before may stay or go: at the end of its line are three dots, and <b>Remove</b> "
+            "is under them. The Store gives everybody the newest either way.",
+            "Click <b>Save</b>.",
+        ),
+
+        '<h2><span class="step">3</span>Say what is new</h2>',
+        choose(
+            "Click <b>Store listings</b>, then <b>English (United States)</b>.",
+            "Find the box <b>What's new in this version</b>. Click in it, press Ctrl+A to mark what is there, and paste "
+            "this over it.",
+        ),
+        field("What's new in this version", blocks["What's new in this version"], 1500),
+        choose(
+            "Nothing else on that page needs a change, unless store\\README.md says that the description or the "
+            "screenshots are new this time: then they are further down this page, each with its button.",
+            "Click <b>Save</b>.",
+        ),
+
+        '<h2><span class="step">4</span>Send it</h2>',
+        choose(
+            "Back on the overview every section says <b>Complete</b>. Click <b>Submit for certification</b> "
+            "(it may say <b>Submit to the Store</b>).",
+            "Certification takes up to three working days, and an update is usually quicker than the first time. "
+            "Partner Center writes an e-mail when it is published, or when something has to be changed: then send on "
+            "what it says, for it names the rule and what was seen.",
+            "Afterwards, write the day into the table at the head of store\\README.md, so that the next update knows "
+            "what the Store has.",
+        ),
+    ]
+
+
 def page():
     text = STORE.read_text(encoding="utf-8")
     blocks = {name.strip(): body for name, body in BLOCK.findall(text)}
     shots = SHOT.findall(text)
     addresses = dict(ADDRESS.findall(text))
-    package = PACKAGE.search(text)
     wanted = [
         "Product name", "Short description", "Description", "What's new in this version", "Product features",
         "Keywords", "Copyright and trademark info", "Additional license terms", "Developed by",
@@ -107,20 +186,26 @@ def page():
     ]
     missing = [name for name in wanted if name not in blocks]
     missing += [name for name in ("Privacy policy URL", "Website", "Support contact") if name not in addresses]
-    if missing or not shots or not package:
-        raise SystemExit(f"docs/STORE.md has no block for: {', '.join(missing) or 'the screenshots or the package'}")
-    package_file = ROOT / "dist" / package.group(1)
+    if missing or not shots:
+        raise SystemExit(f"store/LISTING.md has no block for: {', '.join(missing) or 'the screenshots'}")
+    version, packed = versions()
+    if f"Version {version}." not in blocks["What's new in this version"]:
+        raise SystemExit(
+            f'"What\'s new in this version" in store/LISTING.md does not begin with "Version {version}.": '
+            "it is still the text of the version before"
+        )
+    package_file = UPLOAD / f"Kislap-{packed}.msix"
     if not package_file.exists():
-        raise SystemExit(f"{package_file} is not there: make it first (tools/make_msix.py)")
+        raise SystemExit(f"{package_file} is not there: make it first (tools/make_msix.py, or store/update.ps1)")
     for name, _ in shots:
         if not (PICTURES / name).exists():
             raise SystemExit(f"{PICTURES / name} is not there: tools/make_store_pictures.py takes it")
 
-    parts = [
-        "<h1>Kislap: sending it to the Microsoft Store</h1>",
-        '<p class="lead">Everything Partner Center asks for, in the order it asks. Press Copy, click the box in '
-        "Partner Center, press Ctrl+V. A path is pasted into the File name box of the window that asks for a file. "
-        "The words on Partner Center's buttons may differ a little from the ones here.</p>",
+    parts = update(version, package_file, blocks)
+    parts += [
+        "<details><summary>Everything, as it is sent in the first time</summary>",
+        '<p class="lead">All that Partner Center asks for, in the order it asks. An update needs none of it but what '
+        "has changed.</p>",
 
         "<h2>0. Where to begin</h2>",
         choose(
@@ -226,11 +311,12 @@ def page():
             "Certification takes up to three working days. Partner Center writes an e-mail when it has passed or when "
             "something has to be changed. If it comes back, send what it says: it names the rule and what was seen.",
         ),
-        '<p class="note">Made by tools/make_store_page.py from docs/STORE.md. Change a word there, and make this page again.</p>',
+        "</details>",
+        '<p class="note">Made by tools/make_store_page.py from store/LISTING.md. Change a word there, and make this page again.</p>',
     ]
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-        "<title>Kislap: sending it to the Microsoft Store</title>"
+        f"<title>Kislap {version}: updating it in the Microsoft Store</title>"
         f"<style>{STYLE}</style></head><body><main>" + "\n".join(parts) + f"</main><script>{SCRIPT}</script></body></html>\n"
     )
 

@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **433 tests** in 12 programs of tests. 31 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **446 tests** in 12 programs of tests. 32 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -18,7 +18,7 @@ whether any slipped out (`python tools\tests_ledger.py --check target-next\check
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
-| browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in; no long dash | a few minutes |
+| browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in, and a circuit built in it works; no long dash | a few minutes |
 | every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
 
 ## What a test of the look holds against a screen
@@ -97,16 +97,31 @@ Said plainly, so that nobody takes a green check for more than it is.
   by the clock on the wall fails when the computer is busy. On the computer Kislap is
   made on, with other programs running, two of them were a little short of a watch
   when they were last timed (`docs/NEXT.md`, 0.1.10; `docs/LEARNED.md`, 51 to 59).
+  `what_this_build_does_with_a_second` (`looks.rs`) prints what a build does with a
+  second of the processor, for two builds to be compared by hand; it holds nothing.
+- **What Kislap keeps of the computer's memory, and what it takes of the processor
+  while nothing moves.** Both were read off the process for 0.1.11, with the numbers
+  Windows has for it (`docs/NEXT.md`, 0.1.11). No test reads them: they are looked at
+  again before a version goes out.
+- **A graphics card that will not start.** Which adapter is taken, and what the notes
+  and the windows say, is tested. That Kislap starts itself again without the card, and
+  says so when nothing helps, was tried by hand with a card that was made to fail: a
+  test cannot break the card of the computer it runs on.
+- **The Kislap that is handed out, test by test.** The tests run on a build made in
+  pieces (the profile `release`); what goes out is built as one piece (`ship`). The
+  step `ship` of the check starts that one, sees that it is nobody's, and builds a
+  circuit in it with mouse and keyboard. The rest is tried on the other build.
 
 ## Never run by the check
 
 - `esplive::tests::a_program_named_by_hand_draws_on_the_display` (kislap-app): a helper for the bench, not a test: it runs a compiled sketch that is named by hand in `KISLAP_TRY_ELF` and shows what it draws. Without that name it has nothing to run.
+- `looks::tests::what_this_build_does_with_a_second` (kislap-app): a measure for the bench, not a test: it prints what a build of Kislap does with a second of the processor (the solver, a chip, a frame), so that two builds can be compared. It holds nothing against anything, and what it prints depends on the computer.
 
 ## Every test, by where it is
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-252 tests.
+265 tests.
 
 **about**
 
@@ -217,6 +232,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - every example is on one shelf of the menu · _units_
 - every example is wired completely and simulates · _units_
+- no circuit goes wrong in a good while · _units_
 - no example asks more of the solver than it did · _units_
 - the blinker blinks · _units_
 - the blinker keeps blinking · _units_
@@ -280,12 +296,15 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **looks**
 
+- a circuit file with nonsense in it is refused or opened and breaks nothing · _units_
+- a circuit that breaks the thread it runs on is started again and it is said · _units_
 - a figure that changes legs is no jump · _units_
 - a hole in a sentence is told from figures set in columns · _units_
 - a line that comes and goes makes the lines under it jump · _units_
 - a line that loses and gains a digit wobbles · _units_
 - a reading that changes where it stands is no jump · _units_
 - a scroll is told from a change · _units_
+- a window that is put away is worked ten times a second unless something is heard or counted · _units_
 - no lesson is spoilt by the one before it · _lessons_
 - no sentence in the source has a hole in it · _units_
 - no wire runs through a name in any circuit · _units_
@@ -299,6 +318,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - the application draws without a window · _units_
 - the bars have room for everything in them · _units_
 - the cursors of the oscilloscope read what lies between them · _units_
+- the frequency response is put away by escape and by another circuit · _units_
 - the frequency response is swept and said · _units_
 - the last line coming and going is a jump of the end · _units_
 - the names over the board stay where they are · _units_
@@ -306,6 +326,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - the strings of a source are read as the compiler reads them · _units_
 - what is said of a part too quick to follow stays as it is · _units_
 - what switches too fast to follow is read as a meter reads it · _units_
+- what this build does with a second · _never run: see above_
 - words past the edge are cut and words on words are over · _units_
 
 **mascot**
@@ -316,6 +337,13 @@ Said plainly, so that nobody takes a green check for more than it is.
 **mathfmt**
 
 - a line of working is read as a formula · _units_
+
+**mishap**
+
+- a fault is read whether it was said in words or made up as it went · _units_
+- the note is kept in the folder it is given and the newest replaces the one before · _units_
+- the note of a fault says where and what and nothing of the user · _units_
+- whoever is told of a fault is told where the note is and that it goes nowhere · _units_
 
 **netlist**
 
@@ -408,6 +436,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 **shell**
 
 - a long path keeps its end · _units_
+- what the sound plays through keeps its beginning and fits its line · _units_
 
 **showcase**
 
@@ -431,6 +460,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a side of numbers is worked out · _units_
 - a sum that is right passes and one that is wrong is caught · _units_
 - every sum that is written is right · _units_
+
+**(the file itself)**
+
+- a real card is taken before the processor and direct3d before the other interfaces · _units_
+- direct3d is asked for alone where a real card has it and the others stay where none has · _units_
 
 **theme**
 

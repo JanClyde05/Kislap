@@ -11,16 +11,19 @@ Partner Center shows for the product under "Product identity". For Kislap that i
 They are what this script writes unless it is told otherwise. Build the Kislap that is to
 be handed out first, then:
 
-    cargo build --release -p kislap-app --target-dir target-next
-    python tools/make_msix.py --program target-next/release/kislap.exe
+    cargo build --profile ship -p kislap-app --target-dir target-next
+    python tools/make_msix.py --program target-next/ship/kislap.exe
 
-It writes dist\Kislap-1.1.10.0.msix for Kislap 0.1.10. Two things about its version:
+(store\update.ps1 does both, and makes the page an update is sent from.) It writes
+store\upload\Kislap-1.1.11.0.msix for Kislap 0.1.11, and moves a package of an earlier
+version that lies there to dist\old: what is in store\upload is what goes to the Store.
+Two things about its version:
 
 - The version of a package has four numbers, and the Store keeps the last for itself.
-- The Store takes no package whose version begins with 0. Kislap's does (0.1.10), so the
-  first number of the package is one more than Kislap's: Kislap 0.1.10 is the package
-  1.1.10.0, and Kislap 1.0.0 will be 2.0.0.0. What Kislap says of itself, in its window and
-  in the Store's listing, stays 0.1.10.
+- The Store takes no package whose version begins with 0. Kislap's does (0.1.11), so the
+  first number of the package is one more than Kislap's: Kislap 0.1.11 is the package
+  1.1.11.0, and Kislap 1.0.0 will be 2.0.0.0. What Kislap says of itself, in its window and
+  in the Store's listing, stays 0.1.11.
 
 The program is asked for its version (kislap.exe --version). One that was built for the
 tests (--features club-test) is not packed: it is signed in to the Arcade Club by an option
@@ -34,7 +37,7 @@ It needs makeappx.exe of the Windows SDK, and cargo. The logos in the sizes a pa
 carries are in assets\logo\store, made of assets\logo\kislap-icon.png; `--logos` makes
 them again (that needs Pillow).
 
-What to do with the package in Partner Center is in docs\STORE.md.
+What to do with the package in Partner Center is in store\README.md.
 """
 
 import argparse
@@ -168,7 +171,7 @@ def main():
     parser.add_argument("--publisher", default=PUBLISHER, help='Package/Identity/Publisher: "CN=..."')
     parser.add_argument("--publisher-name", default=PUBLISHER_NAME, help="PublisherDisplayName")
     parser.add_argument("--program", default=str(ROOT / "target" / "release" / "kislap.exe"))
-    parser.add_argument("--out", default=str(ROOT / "dist"))
+    parser.add_argument("--out", default=str(ROOT / "store" / "upload"))
     parser.add_argument("--layout", help="keep the folder the package is made of here, to try it without packing")
     args = parser.parse_args()
     store = ROOT / "assets" / "logo" / "store"
@@ -195,6 +198,14 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     package = out / f"Kislap-{version}.msix"
+    # What lies in the folder is what goes to the Store: a package of another version
+    # is put with the old ones, where it is kept and in nobody's way.
+    old = ROOT / "dist" / "old"
+    for other in sorted(out.glob("Kislap-*.msix")):
+        if other != package:
+            old.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(other), str(old / other.name))
+            print(f"{other.name} is of another version: it is in {old} now.")
     with tempfile.TemporaryDirectory() as folder:
         layout = Path(args.layout) if args.layout else Path(folder)
         if args.layout:
@@ -225,7 +236,7 @@ def main():
     print(f"{package}  ({package.stat().st_size / 1e6:.1f} MB)")
     print(f"Kislap {said} as the package {version}: {name}, {publisher}, published by {shown}")
     print(f"With its licence, and the notices of the {crates} crates it is built on ({texts} licence texts).")
-    print("Not signed: the Store signs it. What to do with it in Partner Center is in docs\\STORE.md.")
+    print("Not signed: the Store signs it. What to do with it in Partner Center is in store\\README.md.")
     return 0
 
 

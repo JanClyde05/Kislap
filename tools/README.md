@@ -1,0 +1,69 @@
+# The tools
+
+What builds, checks and packs Kislap, beside cargo. Each says at its head what it needs and
+what it leaves; this page says which one to reach for.
+
+## Checking
+
+| Tool | What it does |
+|---|---|
+| `tools/check.ps1` | The regular check: every test there is, in steps, about 45 minutes. `-Quick` for what needs no window. Run it before a version is packed |
+| `tools/tests_ledger.py` | Writes `docs/TESTS.md`, the list of every test, and tells the check when one was never run |
+| `tools/browser_check.py` | A real browser opens the page of an ESP32 board and speaks to it over a WebSocket |
+| `tools/club/check.js` | The script of the Arcade Club's sheet, tried without Google |
+| `tools/check_voice.py` | Listens to the voice of the lessons with a recogniser, and says where it heard other words than the step says |
+
+## Handing it out
+
+| Tool | What it does |
+|---|---|
+| `store/update.ps1` | Everything for an update in the Microsoft Store: the build, the package, the page of the steps. `store/README.md` is the whole of it |
+| `tools/make_msix.py` | The package for the Store, into `store/upload` |
+| `tools/make_store_page.py` | The page an update is sent from, `store/upload/update.html`, out of `store/LISTING.md` |
+| `tools/make_store_pictures.py` | The screenshots and the logos of the listing, into `store/pictures` |
+| `tools/make_notices.py` | The licences of everything Kislap is built on: they go with every copy |
+| `tools/make_setup.ps1` | The installer, `dist/setup/Kislap-Setup.exe`, from `tools/setup/kislap.iss` |
+| `tools/make_site.ps1`, `tools/make_site_pictures.py` | The website in `site/`, and its pictures |
+
+## Making what is built into the program
+
+Each of these writes files that are kept in git, so that building Kislap needs none of the
+programs they use. They are run when what they are made from has changed.
+
+| Tool | What it makes | From |
+|---|---|---|
+| `tools/make_voice.py` | The voice of the lessons, `assets/voice`, and the list of it | The words of the lessons in `tour.rs` |
+| `tools/make_firmware.py` | The programs of the Arduino boards, `assets/firmware` | The sketches there, with the Arduino compiler |
+| `tools/make_pic.py` | The programs of the PICs | Their sources, with mikroC |
+| `tools/make_esp.py` | The lists of the core and the libraries of the ESP32 family, and its sketches compiled again | `assets/esp`, with the compiler of the Arduino IDE |
+| `tools/make_logo.py` | The mark and the icon in every size | Drawn in code |
+| `tools/kicad_footprints.py` | `docs/FOOTPRINTS.md`: the cases of the parts against KiCad's | The footprint libraries of KiCad |
+
+## Films
+
+| Tool | What it does |
+|---|---|
+| `tools/make_films.py` | A film of every lesson, for YouTube, into `videos/` |
+| `tools/make_showcase.py` | The film that shows Kislap, for the website |
+
+## Keeping the computer tidy
+
+| Tool | What it does |
+|---|---|
+| `tools/tidy.ps1` | Frees what building leaves behind in `target-next`: it came to 80 GB in three days |
+| `tools/local.py` | Says where the programs are that are not part of the project (the voice, the ears): `tools/local.json`, which git does not keep |
+
+`tools/club/` is the script that goes on the club's sheet, and how it is put there.
+`tools/setup/` is what the installer is made of. `tools/gh/` and `tools/voice/` are programs
+of other people, fetched to this computer and not kept in git.
+
+## Where what they make goes
+
+| Folder | What is in it | In git |
+|---|---|---|
+| `store/upload/` | The package for the Store and the page of the steps: the newest, and nothing else | no |
+| `dist/try/` | The program by itself, the newest, to try or to hand to somebody | no |
+| `dist/setup/` | The installer | no |
+| `dist/old/` | Packages and programs of earlier versions | no |
+| `target-next/` | Where the work on the next version is built | no |
+| `target/` | Where the Kislap its owner runs was built: left alone | no |

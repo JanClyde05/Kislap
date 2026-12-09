@@ -1,5 +1,6 @@
-//! What reaches outside the application: the windows of Windows in which a file is chosen,
-//! the compilers of other people, the network.
+//! What reaches outside the application: the windows of Windows in which a file is chosen
+//! or something is said, the compilers of other people, Kislap started once more, the
+//! network.
 //!
 //! Each of them goes through here, and for one reason. A test presses everything there is
 //! to press (`looks.rs`), with nobody at the screen. A window of Windows that asks where to
@@ -73,14 +74,41 @@ pub(crate) fn pick_folder(dialog: rfd::FileDialog) -> Option<PathBuf> {
     dialog.pick_folder()
 }
 
+/// Says something in a window of Windows, and waits until it is read: what has gone
+/// wrong with Kislap itself, when its own window cannot say it (`mishap.rs`).
+pub(crate) fn tell(text: &str) {
+    if !may_ask() {
+        return;
+    }
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title("Kislap")
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+}
+
+/// Starts Kislap once more, as this run was started and with one thing more said to it.
+/// Whether that could be done. The run that asks ends, and the new one takes its place.
+pub(crate) fn start_again(with: &str) -> bool {
+    if !may_reach() {
+        return false;
+    }
+    let Ok(program) = std::env::current_exe() else {
+        return false;
+    };
+    std::process::Command::new(program).args(std::env::args_os().skip(1)).arg(with).spawn().is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// Nothing goes round this door. A window of Windows is asked for here and nowhere
-    /// else; another program is started only where a compiler is run or a film is made,
-    /// and the first of those asks here; the network is gone on only where the list of the
-    /// club is asked, which asks here too.
+    /// else, whether it asks for a file or says something; another program is started
+    /// only where a compiler is run or a film is made, and the first of those asks here,
+    /// and Kislap itself is started once more only from here; the network is gone on only
+    /// where the list of the club is asked, which asks here too.
     #[test]
     fn nothing_reaches_outside_by_another_way() {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -99,7 +127,7 @@ mod tests {
         assert!(files.len() > 50, "only {} files were read", files.len());
         // What is looked for, and the files it may be written in.
         let doors: [(&[&str], &[&str]); 3] = [
-            (&[".pick_file()", ".save_file()", ".pick_folder()", ".pick_files()"], &["outside.rs"]),
+            (&[".pick_file()", ".save_file()", ".pick_folder()", ".pick_files()", "MessageDialog"], &["outside.rs"]),
             (&["Command::new("], &["firmware.rs", "film.rs", "outside.rs"]),
             (&["ureq::", "TcpStream::connect("], &["club.rs", "esplive.rs", "outside.rs"]),
         ];
@@ -124,12 +152,14 @@ mod tests {
     }
 
     /// No test is ever given a window of Windows: it would wait for an answer for ever.
+    /// Neither one that asks where to save, nor one that says what has gone wrong.
     #[test]
     fn a_test_is_never_asked_where_to_save() {
         let before = refused();
         assert_eq!(pick_file(rfd::FileDialog::new()), None);
         assert_eq!(save_file(rfd::FileDialog::new()), None);
         assert_eq!(pick_folder(rfd::FileDialog::new()), None);
-        assert!(refused() >= before + 3);
+        tell("nobody is there to read this");
+        assert!(refused() >= before + 4);
     }
 }

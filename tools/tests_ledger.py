@@ -35,6 +35,11 @@ NEVER_RUN = {
         "a helper for the bench, not a test: it runs a compiled sketch that is named by hand in "
         "`KISLAP_TRY_ELF` and shows what it draws. Without that name it has nothing to run."
     ),
+    ("kislap", "looks::tests::what_this_build_does_with_a_second"): (
+        "a measure for the bench, not a test: it prints what a build of Kislap does with a second "
+        "of the processor (the solver, a chip, a frame), so that two builds can be compared. It "
+        "holds nothing against anything, and what it prints depends on the computer."
+    ),
 }
 
 # What each program of tests is, for somebody who reads the ledger.
@@ -78,7 +83,7 @@ whether any slipped out (`python tools\\tests_ledger.py --check target-next\\che
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
-| browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in; no long dash | a few minutes |
+| browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in, and a circuit built in it works; no long dash | a few minutes |
 | every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
 
 ## What a test of the look holds against a screen
@@ -157,6 +162,20 @@ Said plainly, so that nobody takes a green check for more than it is.
   by the clock on the wall fails when the computer is busy. On the computer Kislap is
   made on, with other programs running, two of them were a little short of a watch
   when they were last timed (`docs/NEXT.md`, 0.1.10; `docs/LEARNED.md`, 51 to 59).
+  `what_this_build_does_with_a_second` (`looks.rs`) prints what a build does with a
+  second of the processor, for two builds to be compared by hand; it holds nothing.
+- **What Kislap keeps of the computer's memory, and what it takes of the processor
+  while nothing moves.** Both were read off the process for 0.1.11, with the numbers
+  Windows has for it (`docs/NEXT.md`, 0.1.11). No test reads them: they are looked at
+  again before a version goes out.
+- **A graphics card that will not start.** Which adapter is taken, and what the notes
+  and the windows say, is tested. That Kislap starts itself again without the card, and
+  says so when nothing helps, was tried by hand with a card that was made to fail: a
+  test cannot break the card of the computer it runs on.
+- **The Kislap that is handed out, test by test.** The tests run on a build made in
+  pieces (the profile `release`); what goes out is built as one piece (`ship`). The
+  step `ship` of the check starts that one, sees that it is nobody's, and builds a
+  circuit in it with mouse and keyboard. The rest is tried on the other build.
 """
 
 
@@ -326,7 +345,8 @@ def main():
             print(f"  {line}")
         print(f"{ran} of {len(tests)} tests were seen to pass")
         raise SystemExit(1)
-    print(f"every test was run and passed: {ran} of {len(tests)}, and {len(NEVER_RUN)} that is never run, with its reason")
+    never = "1 that is never run, with its reason" if len(NEVER_RUN) == 1 else f"{len(NEVER_RUN)} that are never run, each with its reason"
+    print(f"every test was run and passed: {ran} of {len(tests)}, and {never}")
 
 
 if __name__ == "__main__":

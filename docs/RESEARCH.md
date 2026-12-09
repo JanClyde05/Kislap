@@ -555,7 +555,7 @@ What `docs/NEXT.md` ("One Kislap, a home page, and the Store") rests on.
   and a box of 1080 by 1080. The description may be 10,000 characters.
 - `runFullTrust` is a restricted capability: the submission asks why it is needed. A
   program with a sign-in is to be given to the testers with something to sign in with, in
-  the notes for certification. Both are written out in `docs/STORE.md`.
+  the notes for certification. Both are written out in `store/LISTING.md` (it was `docs/STORE.md` until 0.1.11).
 - A packaged desktop program writes what it keeps in `%APPDATA%` to a place of its own
   under `%LOCALAPPDATA%\Packages`, which goes when it is uninstalled. Not tried here: the
   package was not installed.

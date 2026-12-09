@@ -19,9 +19,13 @@ __pycache__/
 /tools/gh/
 # The films of the lessons: made by tools/make_films.py, kept on YouTube.
 /videos/
-# The set-up zip and the copy of it that the website offers: made by tools/make_setup.ps1.
+# What is made to hand out: the installer (tools/make_setup.ps1), the program by itself,
+# earlier packages. And the copy of the installer that the website offers.
 /dist/
 /site/downloads/
+# The package for the Microsoft Store and the page an update is sent from: made by
+# store/update.ps1, and too large for git.
+/store/upload/
 
 # Local Netlify folder
 .netlify

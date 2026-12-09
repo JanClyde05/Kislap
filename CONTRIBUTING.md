@@ -48,10 +48,11 @@ looked at as somebody sees it who is not signed in to the Arcade Club, every ste
 lesson is looked at, alone and with all the lessons in a row, everything there is to press
 is pressed, the application is worked with the mouse, a real browser opens the page of a
 board, the script of the club's sheet answers as it should, the Kislap that is handed out
-compiles without a warning, nothing that is written has a long dash in it, and at the end
-every test that cargo lists is looked for in what was printed: one that was not run fails
-the check. It takes about 35 minutes and opens windows. `-Quick` leaves out what
-needs a window; `-Only lessons,windows` runs the steps that are named. By hand it is:
+compiles without a warning and builds a circuit that works, nothing that is written has a
+long dash in it, and at the end every test that cargo lists is looked for in what was
+printed: one that was not run fails the check. It takes about 45 minutes and opens windows.
+`-Quick` leaves out what needs a window; `-Only lessons,windows` runs the steps that are
+named. By hand it is:
 
 ```
 cargo build --release -p kislap-app
@@ -59,7 +60,9 @@ cargo test --release --workspace
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored --test-threads 1
 ```
 
-The first build takes some minutes; later ones seconds. The last line opens windows: it
+The first build takes some minutes; later ones a minute or two. `tools/README.md` says
+what every tool is for, and `tools\tidy.ps1` frees what building leaves behind, which
+grows by gigabytes a day. The last line opens windows: it
 operates the application as a user would, with a Kislap that is signed in to the Arcade Club
 by an option of its command line (`--features club-test`; the one that is handed out has no
 such option). **A part, a circuit or a tile that is new is the club's**: what is open to
@@ -107,8 +110,10 @@ write a sentence that holds a reading of the running circuit, use `live_note` or
 - Words in the application are plain sentences for a beginner: what a thing does for the
   user, no capitals for effect, no jargon without its meaning. `docs/DESIGN.md` has the rest.
 - Comments say what the code does and why, in the same plain way.
-- A file keeps the line ends it has. Nothing in `target`, `dist` or `videos` is kept in the
-  repository.
+- A file keeps the line ends it has. Nothing in `target`, `dist`, `store/upload` or `videos`
+  is kept in the repository.
+- Data of any size that is built into the program is a `static`, not a `const`: a `const`
+  is written out anew wherever it is named (`docs/LEARNED.md`, 65).
 
 ## Where to ask
 
