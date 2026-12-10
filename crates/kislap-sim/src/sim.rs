@@ -26,7 +26,7 @@
 //!   solver not at all ([`crate::device::Device::stray`]).
 
 use crate::device::{
-    limit_junction, settle_junction, Circuit, DeviceKind, Extra, GMIN, OPAMP_CAP, OPAMP_CLAMP,
+    limit_junction, settle_junction, Circuit, DeviceKind, Extra, GMIN, OPAMP_CAP, OPAMP_CLAMP, OPAMP_OVER,
 };
 use crate::linalg::LuSolver;
 
@@ -181,8 +181,15 @@ struct DevRt {
     st: [StateElem; 2],
     /// Junction voltages of the previous Newton iteration, for limiting.
     vlim: [f64; 2],
-    /// Of a diode: the current and the slope it had there.
+    /// Of a diode: the current and the slope it had there. Of a regulator: where its input
+    /// was taken to be in the try before this one, and one more than the times it has been
+    /// set between two earlier tries since this solving began.
     memo: [f64; 2],
+    /// Of a regulator: the two voltages its input is known to lie between in this solving.
+    reach: [f64; 2],
+    /// Of a regulator: its input was set between two earlier tries in this one, and not
+    /// where the try before put it.
+    seeks: bool,
     /// Current flowing into the device at each pin, A.
     pin_i: [f64; MAX_PINS],
     /// Power turned into heat, W.
@@ -570,6 +577,52 @@ fn limit_reference(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> [f64; 2] {
     }
 }
 
+/// A try of Newton's method that moves the input of a regulator by more than this has
+/// leapt, V: from where it takes nothing to where it takes all it can, or back.
+const REG_LEAP: f64 = 0.25;
+/// How often the input of a regulator is set between two earlier tries in one solving.
+/// From twelve volts down to a thousandth of a volt are fourteen halvings.
+const REG_HALVINGS: f64 = 24.0;
+
+/// Where the input of a regulator is taken to be in this try of Newton's method.
+///
+/// What a regulator takes at its input does not change with the voltage there on three
+/// long stretches: below nothing it takes nothing, from a volt or two up it takes what it
+/// needs for itself, and above its dropout what its load takes. A source that can give all
+/// of that puts the input where it belongs at the first try. One that cannot (a large
+/// resistor before it, a switch that stands open, a motor that runs out) leaves the input
+/// between the stretches, and a try that sets out from a stretch has no slope to go by: it
+/// leaps to the far side of the answer, and the next try leaps back, for ever.
+///
+/// So a leap is remembered. The try it set out from is an end of where the answer lies:
+/// the lower end if the leap went up, the upper end if it went down. A try that lands
+/// outside the two ends is set down half way between them, which halves the distance each
+/// time, until a try lands inside and Newton's method goes on by itself. The ends are gone
+/// with the next solving. Other parts of a circuit move between tries too, and may move
+/// the answer out from between the ends: after so many halvings the ends are let go.
+fn between_tries(rt: &mut DevRt, raw: f64) -> f64 {
+    let [last, count] = rt.memo;
+    if count == 0.0 || count > REG_HALVINGS {
+        // The first try of a solving, or one that has halved long enough: as it is.
+        rt.memo = [raw, count.max(1.0)];
+        rt.seeks = false;
+        return raw;
+    }
+    let [mut low, mut high] = rt.reach;
+    if raw <= low || raw >= high || (raw - last).abs() > REG_LEAP {
+        if raw > last {
+            low = low.max(last);
+        } else if raw < last {
+            high = high.min(last);
+        }
+    }
+    let taken = if raw > low && raw < high { raw } else { 0.5 * (low + high) };
+    rt.reach = [low, high];
+    rt.seeks = taken != raw;
+    rt.memo = [taken, if rt.seeks { count + 1.0 } else { count }];
+    taken
+}
+
 /// The output stage of the op-amp: current delivered to the output node and its slope with
 /// respect to the voltage between the internal node and the output.
 fn opamp_output(model: &crate::device::OpAmpModel, drive: f64) -> (f64, f64) {
@@ -713,7 +766,8 @@ fn stamp_nonlinear(
         DeviceKind::Regulator(model) => {
             let (input, output, reference, enable) = (p[0], p[1], p[2], p[3]);
             let sign = if model.negative { -1.0 } else { 1.0 };
-            let vi = sign * (x[input] - x[reference]);
+            // Its input, where a try that leapt past the answer is set down again.
+            let vi = between_tries(rt, sign * (x[input] - x[reference]));
             let vo = sign * (x[output] - x[reference]);
             let ve = sign * (x[enable] - x[reference]);
             // Between shut and at its limit lie a few hundredths of a volt, and on either
@@ -738,7 +792,7 @@ fn stamp_nonlinear(
             } else {
                 short_raw
             };
-            let leapt = short != short_raw;
+            let leapt = short != short_raw || rt.seeks;
             rt.vlim = [short, if short == corner { stops + 1.0 } else { 0.0 }];
             let vo = vo + (short_raw - short);
             let at = model.eval(vi, vo, ve);
@@ -770,9 +824,14 @@ fn stamp_nonlinear(
             add(a, n, node, inn, g_in);
             rhs[node] += i_in - g_in * differential;
 
-            // The gain node cannot leave the output swing.
+            // The gain node cannot leave the output swing. What holds it there stands
+            // against all the input stage can give. With one conductance for every op-amp
+            // it did not: the output went on past where the sheet says it stops, by 30 mV
+            // for each volt a microsecond of slew rate, which is a volt and more for a fast
+            // one, and beyond its own supply for one that reaches its rails.
             let high = x[vcc] - model.drop_high;
             let low = x[vee] + model.drop_low;
+            let hold = OPAMP_CLAMP.max(model.i_max() / OPAMP_OVER);
             if high < low {
                 // Too little supply: the node is held between the rails.
                 add(a, n, node, node, OPAMP_CLAMP);
@@ -780,13 +839,13 @@ fn stamp_nonlinear(
                 add(a, n, node, vee, -0.5 * OPAMP_CLAMP);
                 rhs[node] += 0.5 * OPAMP_CLAMP * (model.drop_low - model.drop_high);
             } else if x[node] > high {
-                add(a, n, node, node, OPAMP_CLAMP);
-                add(a, n, node, vcc, -OPAMP_CLAMP);
-                rhs[node] -= OPAMP_CLAMP * model.drop_high;
+                add(a, n, node, node, hold);
+                add(a, n, node, vcc, -hold);
+                rhs[node] -= hold * model.drop_high;
             } else if x[node] < low {
-                add(a, n, node, node, OPAMP_CLAMP);
-                add(a, n, node, vee, -OPAMP_CLAMP);
-                rhs[node] += OPAMP_CLAMP * model.drop_low;
+                add(a, n, node, node, hold);
+                add(a, n, node, vee, -hold);
+                rhs[node] += hold * model.drop_low;
             }
 
             // Output stage: follows the gain node through the output resistance, current
@@ -993,6 +1052,8 @@ impl Simulator {
                 st: [StateElem::default(); 2],
                 vlim: [0.0; 2],
                 memo: [0.0; 2],
+                reach: [f64::NEG_INFINITY, f64::INFINITY],
+                seeks: false,
                 pin_i: [0.0; MAX_PINS],
                 heat: 0.0,
                 charge: [0.0; MAX_PINS],
@@ -1385,6 +1446,8 @@ impl Simulator {
         for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
             rt.vlim = limit_reference(kind, rt, &self.iter);
             rt.memo = [0.0; 2];
+            rt.reach = [f64::NEG_INFINITY, f64::INFINITY];
+            rt.seeks = false;
         }
 
         // Whether a shorter step can still be asked for, should this one not be solved.
@@ -1395,10 +1458,13 @@ impl Simulator {
         for iteration in 0..self.opts.max_newton {
             self.a.copy_from_slice(&self.cache[cache_index].matrix);
             self.rhs.copy_from_slice(&self.rhs_lin);
-            let mut limited = false;
+            // Whether a part held a voltage back, and whether one is halving its way to
+            // the answer: that one is not going round and round, whatever the rest says.
+            let (mut limited, mut seeking) = (false, false);
             for (kind, rt) in self.kinds.iter().zip(self.rt.iter_mut()) {
                 if kind.is_nonlinear() {
                     limited |= stamp_nonlinear(kind, rt, &self.iter, &mut self.a, &mut self.rhs, few);
+                    seeking |= rt.seeks;
                 }
             }
             pin_ground(&mut self.a, &mut self.rhs, few);
@@ -1437,15 +1503,18 @@ impl Simulator {
             if moved < 0.5 * nearest {
                 nearest = moved;
                 tries_since = 0;
-            } else {
+            } else if !seeking {
                 tries_since += 1;
                 if can_cut && tries_since >= STILL_TRIES {
                     break;
                 }
             }
 
-            // When the plain iteration keeps circling, shorten its steps.
-            let relax = if iteration >= 30 {
+            // When the plain iteration keeps circling, shorten its steps. Not those of a
+            // try that a part is halving in: it has to see where the try went, whole.
+            let relax = if seeking {
+                1.0
+            } else if iteration >= 30 {
                 0.25
             } else if iteration >= 15 {
                 0.5

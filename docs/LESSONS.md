@@ -1,21 +1,21 @@
 # Lessons: what there is, how one is made, and the way to five hundred
 
 Written on 8 December 2026, with Kislap 0.1.6, and counted again on 9 December 2026, with
-Kislap 0.1.9. The numbers in this file are counted from the source by the tests: when a
+Kislap 0.1.9, and on 11 December 2026, with Kislap 0.1.16. The numbers in this file are counted from the source by the tests: when a
 lesson is added, change them here in the same commit.
 
 ## What there is
 
 | | how many | where |
 |---|---|---|
-| Lessons to watch | **153**, in 1373 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
-| Practice problems | **43**, each with a worked lesson of its own (they are among the 153) | `crates/kislap-app/src/practice.rs` |
-| Applications | **25** real things to design, in 137 stages | `crates/kislap-app/src/apply.rs` |
+| Lessons to watch | **172**, in 1555 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
+| Practice problems | **43**, each with a worked lesson of its own (they are among the 172) | `crates/kislap-app/src/practice.rs` |
+| Applications | **33** real things to design, in 194 stages | `crates/kislap-app/src/apply.rs` |
 | Exercises of the radio bench | 7 | `crates/kislap-app/src/radio.rs` |
 | Circuits that run | 55 (25 for everybody, 30 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
 
-The owner asked for five hundred lessons. There are 153. This file says honestly how far
-that is, and gives the list of the 388 that would make it 541, chapter by chapter of
+The owner asked for five hundred lessons. There are 172. This file says honestly how far
+that is, and gives the list of the 363 that would make it 535, chapter by chapter of
 the three books, so that whoever writes the next one knows which.
 
 The shelves of the Watch page:
@@ -24,15 +24,15 @@ The shelves of the Watch page:
 |---|---|
 | Start here | 6 |
 | The basics, with pictures | 8 |
-| Parts: which one, and how to use it | 30 |
+| Parts: which one, and how to use it | 33 |
 | Build a module, step by step | 5 |
-| Boards and chips: programs that run | 17 |
+| Boards and chips: programs that run | 18 |
 | The oscilloscope and the meters | 3 |
 | Radio, from nothing | 7 |
 | Radio by hand: SWR, impedance, matching | 9 |
 | Antennas, one by one | 7 |
 | Communications: how a message gets through | 10 |
-| Design it: from a need to a circuit | 8 |
+| Design it: from a need to a circuit | 23 |
 | Practice problems, worked through | 43 |
 
 ## The four kinds of lesson, and what each is held to
@@ -51,6 +51,9 @@ ones that are there, and the check fails until it holds.
    numbers, solved a line at a time on a sheet beside it, then switched on.
 4. **A design lesson** (the shelf "Design it"): a need, the idea, every sum, the parts
    that are sold, the check, and at the end the circuit measured. It is 1 and 2 together.
+   Where there is a wrong choice that people make, the lesson makes it first and shows
+   what comes of it (0.1.16: the MOSFET board that burns under a brake lamp, the servo
+   that starts its board again), and then the right one.
 
 What the tests hold every lesson to:
 
@@ -63,8 +66,11 @@ What the tests hold every lesson to:
   else, the light where it is meant, and the same again with all the lessons in a row
   (`looks.rs`);
 - every step has a recording of exactly its words (`voice.rs`);
-- every lesson begins with a circuit that is open to everybody (`edition.rs`): all the
-  lessons can be watched without the Arcade Club.
+- a lesson that begins with a circuit of the Arcade Club is for its members, as the
+  circuit is, and how many there are is counted (`edition.rs`): 18 of the 172 since
+  0.1.16, each shown with a lock to whoever is not signed in. The other 154 begin with a
+  circuit that is open to everybody. Until 0.1.15 every lesson was open, because no
+  lesson began with a circuit of the club.
 
 And a worked problem, besides:
 
@@ -121,13 +127,13 @@ they count twice towards what there is to learn from and once towards the lesson
 | 10 Operational Amplifiers | opamp, opamp-kinds, design-amp; 6 problems | 3: the differential pair; offsets; common mode, and how much of it is rejected | 3 |  |
 | 11 Op-Amp Applications | opamp-circuits; in the 6 above | 5: sources that a voltage sets; the instrumentation amplifier; an active low-pass; an active high-pass; an active band-pass | 4 |  |
 | 12 Power Amplifiers | heat | 6: class A; class A with a transformer; class B and the push-pull pair; distortion; class C and class D; a heat sink, worked out | 4 | a problem that asks for a power into a load |
-| 13 Linear-Digital ICs | (circuits: threshold, timer) | 7: the comparator; from numbers to volts and back; the 555 as a clock; the 555 as a one-shot; an oscillator that a voltage sets; the phase-locked loop; joining logic to the world | 4 | lessons for the parts of the club |
+| 13 Linear-Digital ICs | timer-555 (circuits: threshold, timer) | 6: the comparator; from numbers to volts and back; the 555 as a one-shot; an oscillator that a voltage sets; the phase-locked loop; joining logic to the world | 4 |  |
 | 14 Feedback and Oscillators | tone, design-flasher | 7: what feedback does; the four ways of feeding back; the phase-shift oscillator; the Wien bridge; Colpitts and Hartley; the crystal oscillator; the unijunction oscillator | 3 |  |
-| 15 Power Supplies | supply-kinds, design-supply | 6: ripple, as a number; an RC filter after the capacitor; a regulator from a transistor in series; a regulator in shunt; the three-legged regulator; an adjustable regulator | 5 | lessons for the parts of the club |
+| 15 Power Supplies | supply-kinds, design-supply, regulator | 5: ripple, as a number; an RC filter after the capacitor; a regulator from a transistor in series; a regulator in shunt; an adjustable regulator | 5 |  |
 | 16 Other Two-Terminal Devices | sensors, ir-how, display-kinds, thermometer | 5: the varactor; solar cells; photodiodes; tunnel diodes; the Schottky diode, by itself |  |  |
-| 17 pnpn and Other Devices | (circuit: dimmer) | 6: the thyristor; the DIAC and the TRIAC; the unijunction transistor; the phototransistor and the opto-isolator; the programmable unijunction; dimming a lamp, by the numbers | 2 | lessons for the parts of the club |
+| 17 pnpn and Other Devices | design-mains (circuit: dimmer) | 4: the thyristor; the unijunction transistor; the phototransistor and the opto-isolator; the programmable unijunction | 2 |  |
 
-100 lessons and 69 problems to write.
+96 lessons and 69 problems to write.
 
 ### Frenzel and Tomasi (Electronic Systems and Technologies)
 
@@ -158,22 +164,22 @@ they count twice towards what there is to learn from and once towards the lesson
 
 | chapter | there is now | lessons to write | problems to write | needs first |
 |---|---|---|---|---|
-| The ESP32 family (11 circuits of the club) | nothing yet | 12: what an ESP32 is; a first sketch; its two buttons; a page it serves; a live page: WebSockets; boards on one Wi-Fi; board to board: ESP-NOW; the hour from the network; a display on two pins; two boards and a broker: MQTT; a motion sensor; a sine from pulses |  | spoken lessons for the club's circuits |
-| The parts of 0.1.5 (regulators, timers, relays, comparators, bridges, transformers, fuses, JFETs, thyristors) | nothing yet | 12: the three-legged regulator; the 555; the relay and its diode; the comparator; the bridge rectifier; the transformer; the fuse; the JFET; the thyristor and the TRIAC; a supply from the wall, part by part; a lamp dimmer, part by part; a comparator that decides, part by part |  | spoken lessons for the club's circuits |
+| The ESP32 family (11 circuits of the club) | esp32 (what it is, its first sketch, its two buttons), design-page, design-clock (the hour from the network, and a display on two pins), design-broker, design-tilt, design-sine | 3: a live page: WebSockets; boards on one Wi-Fi; board to board: ESP-NOW |  |  |
+| The parts of 0.1.5 (regulators, timers, relays, comparators, bridges, transformers, fuses, JFETs, thyristors) | regulator, timer-555, relay-diode, design-mains (the TRIAC and the DIAC, in a lamp dimmer part by part) | 8: the comparator; the bridge rectifier; the transformer; the fuse; the JFET; the thyristor; a supply from the wall, part by part; a comparator that decides, part by part |  |  |
 | More modules to build | night-light, thermometer, ir-module, tone | 10: a touch switch; a water-level alarm; a battery tester; a continuity tester; a clap switch; a simple intercom; a fan that follows the heat; a line-following sensor; a servo tester; a tone decoder |  |  |
-| What moves (motors, drivers and servos of 0.1.8 and 0.1.9; steppers and brushless motors to come) | h-bridge, servo | 8: a motor and the figures it is sold with; a motor on pulses, and the diode beside it; a robot's two motors, part by part; a knob and a servo, part by part; the stepper motor; the brushless motor and its controller; a supply for motors, and why a board resets; relay and MOSFET modules |  | spoken lessons for the club's circuits; the stepper and the brushless motor themselves |
-| A wire by its name, and radios on a bus (0.1.15) | spectrum, linkbudget, propagation, noise, digital, lora-chirp, monopole (what they are made of) | 6: a wire by its name; four wires to a chip; the nRF24L01+: a packet and its answer; a knob here and a light there, part by part; LoRa on a bus: from its registers to a line of text; a reading from far away, part by part |  | spoken lessons for the club's circuits |
+| What moves (motors, drivers, servos, steppers and brushless motors) | h-bridge, servo, design-robot, design-blind (the stepper), design-drone (the brushless motor and its controller), design-arm (a supply for motors, and why a board resets), design-relay and design-dimmer (relay and MOSFET modules) | 3: a motor and the figures it is sold with; a motor on pulses, and the diode beside it; a knob and a servo, part by part |  |  |
+| A wire by its name, and radios on a bus (0.1.15) | design-link (a packet and its answer; a knob here and a light there), design-tank (a reading from far away); and spectrum, linkbudget, propagation, noise, digital, lora-chirp, monopole (what they are made of) | 3: a wire by its name; four wires to a chip; LoRa on a bus: from its registers to a line of text |  |  |
 
-48 lessons to write.
+27 lessons to write. Twenty-one of the 48 that stood here were written in 0.1.16, in 18 lessons: one lesson can take two or three of these lines (the ESP32, the clock that sets itself, the link for thirty metres). The nineteenth of that version, a counter for a door, was on no line.
 
 ### The sum
 
 | | lessons |
 |---|---|
-| There are now | 153 |
-| To write, at the board and in the application | 252 |
+| There are now | 172 |
+| To write, at the board and in the application | 227 |
 | To write, as worked problems | 136 |
-| **Then** | **541** |
+| **Then** | **535** |
 
 ## What the program needs first
 

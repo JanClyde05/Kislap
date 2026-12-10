@@ -6,7 +6,7 @@ parts that are asked for too much get hot and fail the way real ones do. One cli
 schematic into the same circuit as real parts on a board, and another into what a thermal
 camera would see. A second bench is for radio: antennas, matching and the Smith chart, by
 button or by hand, and the same set-up in 3D with the antenna's pattern and its waves. And
-for those who would rather be shown than read, there are 153 lessons to watch:
+for those who would rather be shown than read, there are 172 lessons to watch:
 Kislap draws the idea on a board, then operates itself, while a voice says what it is doing.
 
 *Kislap* is Tagalog for a spark or a glint, said kis-LAP. It is a working title: say so if you
@@ -14,7 +14,58 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-10: version 0.1.15.** A wire by its name, and radios on a bus: for the
+**State on 2026-12-11: version 0.1.16.** Lessons that design a thing, and the sums of the
+textbook held against the bench. There are nineteen lessons more, 172 in all. Fifteen of
+them begin with a need and end in a circuit that runs: a switch for a lamp that a board
+works, a dimmer for a 12 V lamp, a blind that opens half way, a supply for a servo arm,
+one arm of a drone, the drive of a small robot, a dimmer for a lamp on the mains, a
+counter for a door, a radio link for thirty metres and one for three kilometres, a lamp
+that a phone switches, a switch and a lamp that do not know each other, a clock that sets
+itself, an alarm for a parcel that tilts, and a sine wave out of pulses. Each draws its
+idea first and does its sums with the numbers of the circuit, and where there is a wrong
+choice to make, it is made and seen to fail: the MOSFET board that is sold for the job
+burns under a brake lamp, and a servo on the 5 V of a board starts the board again and
+again. Four more are about a part or a board: the regulator with three legs, the 555, the
+relay and the diode across its coil, and the ESP32. The page of things to design has
+eight more (a lamp switched from a phone, a switch and a lamp that do not know each
+other, a clock that sets itself, a dimmer for a lamp on the mains, two wheels for a small
+robot, an alarm for a parcel that must stay upright, a count of who comes through a door,
+and a sine wave from a pin that knows on and off), which makes 33 real things to design,
+in 194 stages. A lesson that begins with a circuit of the Arcade Club is for its members,
+as the circuit is: 18 of the 172 carry a lock for whoever is not signed in, and a press
+on one leads to the page where a member signs in.
+
+A student held Kislap against another simulator with an inverting amplifier (10 kΩ and
+20 kΩ, a sine of 2 V from peak to peak), and got 28 mV where the other gave 3.99 V. The
+two were not the same circuit. In the other program the symbol of the op-amp had been
+turned over, and drawn in Kislap as it looked there, the two supplies came to the wrong
+pins. Wired as the other was, Kislap gives 3.98 V: the generator has 50 Ω of its own, so
+by hand it is 2 V × 20 000 / 10 050. What Kislap did wrong was to say nothing. An op-amp
+that is fed the wrong way round now says so in its panel and in the overview, its supply
+pins carry a plus and a minus, and after half a second it burns out as a real one does,
+with the reason. The question behind it, whether a circuit of the textbook gives in
+Kislap what the textbook says, is now asked by a check of its own (`byhand.rs`, the step
+`byhand` of `tools\check.ps1`): 483 sums in 299 circuits, each worked by hand in the test
+and measured on the simulator, from Ohm's law and Thévenin through diodes, rectifiers and
+their ripple, the bias and the gain of transistors, RC, RL and RLC in time and in
+frequency, the transformer, the 555 and the regulators to all 29 types of op-amp. Each
+holds within a tolerance that is written beside it, and `docs/CALCULATIONS.md` lists
+every one. Writing it found two faults, both mended: an op-amp of a fast type that was
+driven all the way went past the swing of its sheet (a TL072 by a quarter of a volt, an
+LM318 by more than a volt), and a regulator fed through next to nothing could not be
+solved at all, which froze the circuit of the brushless motor when its battery was taken
+out at full throttle. `docs/NEXT.md` has what is still open; `docs/LEARNED.md`, 107 to
+116, what went wrong on the way.
+
+![The amplifier of the comparison, wired as it should be: 2 V from peak to peak go in, and 3.98 V come out](docs/pictures/0.1.16/comparison-right.png)
+
+![The same amplifier with its two supplies the wrong way round: it has burnt out, and Kislap says why](docs/pictures/0.1.16/comparison-wrong-way.png)
+
+![A lesson that designs a dimmer for a lamp on the mains, at its sums: when in each half wave the switch closes, and what the lamp gets](docs/pictures/0.1.16/design-mains-drawn.png)
+
+![The same lesson at its circuit: the knob at nothing, and the lamp has nearly all of its 40 W](docs/pictures/0.1.16/design-mains-running.png)
+
+**Version 0.1.15, of 10 December 2026.** A wire by its name, and radios on a bus: for the
 members of the Arcade Club. A **net label** names the wire it sits on, and wires of one
 name are one wire, so a circuit with two boards and ten wires between them stays
 readable; a label whose name no other has is told of, and on the board in 3D the name is
@@ -33,7 +84,7 @@ what became of the last packet that passed it, and why. Two circuits (a knob her
 light there, on two Arduino Nanos; a reading from far away, on two ESP32-C3), six
 sketches, and two things to design that end in those circuits: a lamp that follows a
 knob thirty metres away, and a tank in a field that is read three kilometres away. That
-makes 25 real things to design, in 137 stages. `docs/RESEARCH.md`, 13, has the sheets and
+made 25 real things to design, in 137 stages. `docs/RESEARCH.md`, 13, has the sheets and
 what was fitted; `docs/NEXT.md` what is still open; `docs/LEARNED.md`, 95 to 106, what
 went wrong on the way.
 
@@ -457,8 +508,9 @@ Every word the bench uses has a lesson one click away: *Lessons for this* on eac
 exercise, *About this antenna*, and small buttons beside the readings (What comes back,
 SWR, Return loss, Decibels, Link budget, How waves travel).
 
-**Lessons to watch:** 153 lessons on 12 shelves of the Watch page, each one to three minutes
-long.
+**Lessons to watch:** 172 lessons on 12 shelves of the Watch page, each one to three minutes
+long. 154 of them are for everybody; 18 begin with a circuit of the Arcade Club, and are
+for its members.
 
 - *Start here* (6): a tour of the screen, your first circuit, reading a live circuit,
   signals and the oscilloscope, the page of things to design, and all of Kislap in five
@@ -466,18 +518,19 @@ long.
 - *The basics, with pictures* (8): voltage, current and resistance; why an LED needs a
   resistor; the voltage divider; the capacitor; the diode; the transistor and the MOSFET; the
   op-amp; the inductor.
-- *Parts: which one, and how to use it* (30): for resistors, capacitors, inductors, diodes,
+- *Parts: which one, and how to use it* (33): for resistors, capacitors, inductors, diodes,
   zeners, LEDs, transistors, MOSFETs and op-amps: their kinds, how to read them, how to
   choose one, and the circuits they are used in, with the sums done. The H-bridge that
-  turns a motor both ways, and the servo. Then heat, surface-mount parts, sensors, buzzers,
+  turns a motor both ways, and the servo. The regulator with three legs, the 555, and the
+  relay with the diode across its coil. Then heat, surface-mount parts, sensors, buzzers,
   supplies, switches, potentiometers, crystals, displays and sensor modules.
 - *Build a module, step by step* (5): a night light, a thermometer, infrared and an
   obstacle sensor, and a tone generator, each from "what is it for" through every sum to
   the circuit running.
-- *Boards and chips: programs that run* (17): what a microcontroller is, a first sketch,
+- *Boards and chips: programs that run* (18): what a microcontroller is, a first sketch,
   pins, a knob and a dimmer, a display on two wires, a voltmeter and a counter built with
-  one, writing a sketch of your own, and how a program gets into an ATtiny85 and into a PIC,
-  as on a bench.
+  one, writing a sketch of your own, how a program gets into an ATtiny85 and into a PIC,
+  as on a bench, and the ESP32: a board with a radio.
 - *The oscilloscope and the meters* (3): the scope control by control, measuring with it
   (peak, RMS, frequency, phase), and the voltmeter and ammeter.
 - *Radio, from nothing* (7): what a radio wave is; why an antenna must match; the Smith
@@ -492,10 +545,16 @@ long.
 - *Communications: how a message gets through* (10): the spectrum, how waves travel, the link
   budget, AM, FM, digital modulation, LoRa's chirps, noise and sensitivity, the superhet
   receiver, and the AM radio example part by part.
-- *Design it: from a need to a circuit* (8): how a circuit is designed, in five steps; then
-  seven things designed from what is needed to the circuit running: the antenna of a ship's
-  radar, a 5 V supply, a filter for a noisy line, an amplifier for a small signal, a warning
-  light that flashes, a temperature alarm and a battery gauge.
+- *Design it: from a need to a circuit* (23): how a circuit is designed, in five steps; then
+  twenty-two things designed from what is needed to the circuit running: the antenna of a
+  ship's radar, a 5 V supply, a filter for a noisy line, an amplifier for a small signal, a
+  warning light that flashes, a temperature alarm and a battery gauge; and, since 0.1.16, a
+  switch for a lamp worked by a board, a dimmer for a 12 V lamp, a blind that opens half
+  way, a supply for a servo arm, one arm of a drone, the drive of a small robot, a dimmer
+  for a lamp on the mains, a counter for a door, radio links for thirty metres and for
+  three kilometres, a lamp that a phone switches, a switch and a lamp that do not know each
+  other, a clock that sets itself, an alarm for a parcel that tilts, and a sine wave out of
+  pulses.
 - *Practice problems, worked through* (43): one for every practice problem.
 
 The order and the ideas of the radio shelves are those of a course in electronic
@@ -622,6 +681,7 @@ docs/PLAN.md         where this is going, and what was decided on the way
 docs/DESIGN.md       how it is meant to look, move and sound, and why
 docs/PARTS.md        the ledger of parts: what there is, what is wanted
 docs/TESTS.md        every test there is, and what no test checks
+docs/CALCULATIONS.md the sums of the textbook, each worked by hand and measured on the bench
 docs/LEARNED.md      the mistakes that were made, and the rule taken from each
 docs/PRIVACY.md      what Kislap keeps and what it sends
 ```
@@ -663,13 +723,14 @@ with the words it should say.
 ## Tests
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 45 minutes
+powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 55 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  480 tests, seven minutes
+cargo test --release --workspace                                  500 tests, twelve minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
                                                                   30 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
+python tools\byhand_ledger.py                                     writes docs\CALCULATIONS.md: every sum, by hand and measured
 python tools\browser_check.py                                     a real browser on the page of a board
 node tools\club\check.js                                          the script of the club's sheet, without Google
 ```
@@ -680,8 +741,9 @@ by itself, then all of them in a row), presses everything there is to press, ope
 files with nonsense in them of every circuit that comes with Kislap, works the application
 with the mouse, opens the page of a board in a real browser, tries the script of the
 club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
-this one is nobody's until somebody signs in and builds a circuit in it that works, reads
-everything that is written for a long dash, and at the end asks cargo which tests there are
+this one is nobody's until somebody signs in and builds a circuit in it that works, holds
+the sums of the textbook against the bench (483 of them, in 299 circuits, each worked by
+hand in the test and measured), reads everything that is written for a long dash, and at the end asks cargo which tests there are
 and looks for each of them in what was printed: a test that was not run fails the check.
 Run it before a change is kept, and always before a version is packed.
 `.github/workflows/check.yml` runs the build, the unit tests and the lessons on GitHub at
@@ -744,7 +806,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.15 is 1.1.15.0.
+the package of Kislap 0.1.16 is 1.1.16.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,

@@ -38,6 +38,15 @@ impl App {
 
     /// Does `action`, after asking about unsaved changes if there are any.
     pub(crate) fn request(&mut self, action: Leaving) {
+        // A lesson of the Arcade Club, and nobody is signed in: nothing is asked about what
+        // is unsaved, for nothing is going to be replaced. The page where a member signs in
+        // opens, and says why.
+        if let Leaving::Tour(index) = action {
+            if let Some(tour) = crate::tour::TOURS.get(index).filter(|tour| !crate::edition::has_lesson(tour)) {
+                self.club_only(&format!("The lesson \"{}\"", tour.title));
+                return;
+            }
+        }
         if self.dirty && self.asks {
             self.pending = Some(action);
             self.pending_since = self.clock;

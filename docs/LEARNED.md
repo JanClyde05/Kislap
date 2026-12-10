@@ -1280,6 +1280,119 @@ of a finger. A test presses and lets go in the same moment, and the sketch count
 passes. It has found the one case in which two things that are meant to follow each
 other arrive together. And what stands in for a hand is given the limits of a hand.
 
+### 0.1.16, 11 December 2026
+
+The last part of "the still not done section", lessons that design a thing, and the
+answer to a student who held Kislap against another simulator.
+
+**107. A circuit that was right, fed wrong, and no word of it.** A student drew the same
+inverting amplifier in Kislap and in another program, and got 28 mV here and 3.99 V
+there. In the other program the symbol of the op-amp had been turned over; drawn here as
+it looked there, the two supplies came to the wrong pins. Kislap worked out what such a
+circuit does, rightly, and said nothing: no mark at the supply pins, no line in the
+panel, and an amplifier that went on giving millivolts for ever, where a real one is
+dead in a moment.
+*Found by* the student, who took it for a fault of the simulator, and could not have
+known better.
+*Mended:* the supply pins carry a plus and a minus; the panel and the overview say that
+the supply is the wrong way round, by how many volts, and what to swap; after half a
+second the op-amp burns out, and the line at the foot gives the reason.
+*Rule:* a figure that is right is not an answer when the circuit is not the one that was
+meant. Whatever can be put in the wrong way round says so where it is put in, and does
+what the real part does.
+
+**108. Every op-amp was held at its swing by the same spring.** What keeps the output of
+an op-amp from going past its swing was as stiff for all 29 types as it had been made
+for the first. A type that turns its output fast pushes harder, and went past: 30 mV for
+every volt a microsecond. An LM741 was 15 mV out, a TL072 a quarter of a volt, an LM318
+more than a volt, and two types that swing from rail to rail stood beyond their own
+supply.
+*Found by* the check of the sums, on the day it was written: it was the first test that
+drove every type all the way and read where it stopped. The tests there were had tried
+one type.
+*Mended:* the spring is as stiff as the current the type can give asks for.
+*Rule:* what is tried for one of a family is tried for all of it, and a table of types
+is swept in a loop, not sampled.
+
+**109. A regulator that could not be solved, and a source that was always strong.** A
+regulator takes nothing below a threshold, then what its load takes, then more as it
+loses hold: a curve with flat stretches. Fed through 100 kΩ, the solver leapt from one
+stretch to the other and back, a million steps without one that settled. In the
+application that was the circuit of the brushless motor with its battery taken out at
+full throttle: it froze, and the controller burnt.
+*Found by* taking a battery out of a running circuit, which is the first thing a student
+does and no test did. Every test fed its regulator from a source that could feed it.
+*Mended:* the solver keeps the two tries between which the answer lies and closes in by
+halves. A test holds it against plain halving for a source that moves, and another
+takes the battery out at full throttle.
+*Rule:* a part is tried on a source that cannot feed it, and on none at all, as well as
+on one that can.
+
+**110. A pack of lithium cells that burnt at what it is made to give.** Every source
+lost its heat as a 9 V block does. A pack of three cells that gives a motor its 15 A
+warmed by hundreds of degrees in the reckoning, and burnt in the lesson that designs one
+arm of a drone.
+*Found by* the lesson, the first time it ran the motor at full throttle for longer than
+a test had.
+*Mended:* how much a source may lose goes with what it has inside, and the block is the
+measure at the small end.
+*Rule:* a number that was right for the one part it was written for is looked at again
+when a second kind of that part is added.
+
+**111. A burnt part under a new name.** The lesson on a dimmer burns the wrong board on
+purpose and puts the right one in its place. The right one was burnt too: the kind of
+the part had changed and its state had not.
+*Found by* the lesson, as it was written.
+*Mended:* another kind of a part is another part, and whole. The same kind again mends
+nothing: for that there is "Replace with a new one".
+*Rule:* what a lesson does with the application is what a student will do with it, and
+is done once by hand before the words are written.
+
+**112. A sum of the book that is rougher than the bench.** Two sums of the new check
+did not hold as closely as a measurement would, and neither was a fault: the ripple of a
+rectifier by the short formula is 9 to 14 per cent above what a capacitor does, since
+the formula has it emptying for the whole of the wave; and a 555 with a small first
+resistor runs one per cent slower than 1.44 / ((RA + 2 RB) C), since its discharge leg
+keeps a tenth of a volt. Each was looked into until its reason stood beside its
+tolerance, and for the 555 the finer sum agreed to a hundredth of a per cent.
+*Rule:* measure before the tolerance is written, and when the bench and the book
+differ, find out which of the two is rough before either is changed. A tolerance has
+its reason beside it, or it is a way of looking away.
+
+**113. A heading that one panel has and another has not.** Two of the new lessons put
+their light on "Its program", which is what the panel of an Arduino calls it. The panel
+of a board with a radio says "Its sketch", and the light lay on the whole panel.
+*Found by* the test that plays every lesson and holds a light to the part it names,
+before anybody saw it.
+*Mended:* the heading has a name of its own for a lesson to use.
+*Rule:* the one that was there since 0.1.5 (when a part of the screen moves, search the
+lessons for its name) has a second half: two panels that show the same thing under two
+headings are two names for a lesson.
+
+**114. A test that signed the whole run out.** The test that presses everything presses
+"Sign out". Who is signed in is one thing the whole program knows, and since this
+version it decides whether 18 lessons can be played. Run in one go with the test of the
+lessons, it left them locked, and each was reported as put away before it began.
+*Found by* running the three long tests in one command, where `tools/check.ps1` asks
+for each by its name.
+*Mended:* the test puts back who was signed in.
+*Rule:* a test that changes what the whole program knows puts it back. And when a new
+thing comes to depend on such a state, the tests that change the state are looked at
+again.
+
+**115. A name that was taken twice, again.** A helper that starts a long job was called
+`start`, and so was a variable that held a moment in time: the helper was gone for the
+rest of the session, and the job it was to start did not run.
+*Rule:* it is the rule of 0.1.5, kept this time by a list of the names that may not be
+used for anything else.
+
+**116. A check that shares the computer.** The regular check takes most of an hour and
+works the application with the mouse. A heavy job beside it, or a file of the source
+changed while it compiles, gives a failure that is no fault of the program, and an hour
+is gone.
+*Rule:* while the regular check runs, nothing heavy is started and no file it reads is
+changed. What can be done meanwhile is reading, and writing what it does not read.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -1431,6 +1544,23 @@ written, and each sketch that comes with Kislap is run by a test as its compiler
 it. A register the libraries never touch was left as a number that is kept. What a
 library does in an order no sheet shows (96, 102) was found because the library ran, and
 not a program written to suit the model.
+
+**A doubt that was turned into a test.** A student said that Kislap and another program
+did not agree. The answer could have been a sentence. It was made a test that builds his
+circuit both ways and holds 3.98 V and 28.0 mV, and then 483 sums more that hold the
+simulator to the textbook. The check found two faults on the day it was written (108,
+109), in parts that every earlier test had passed.
+
+**A sum is printed with what it was held against.** Every sum of that check prints one
+line: what it is, the circuit, the answer by hand, what was measured, how far apart they
+are and how far they may be. A tool makes `docs/CALCULATIONS.md` of those lines, and the
+check fails when the file is not what the run printed. Whoever doubts a figure of Kislap
+can read the page before reading the code.
+
+**A lesson that makes the mistake first.** The lessons that design a thing choose the
+wrong part where people do, and let it fail in the circuit: the board that burns, the
+board that starts again and again. Two faults of the program were found that way (110,
+111), because a lesson does with the application what a student does with it.
 
 ## What is still done by eye
 

@@ -92,6 +92,7 @@ whether any slipped out (`python tools\\tests_ledger.py --check target-next\\che
 |---|---|---|
 | units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
+| byhand | the sums of the textbook against the bench: 483 sums in 299 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
@@ -137,6 +138,13 @@ enough for all of them at once.
   design is counted against what there is.
 - What a lesson says a driver keeps and a servo takes is read off its sheet and measured
   on the part (`units.rs`).
+- The sums of the textbook are held against the bench (`byhand.rs`, since 0.1.16): Ohm's
+  law to Thévenin, diodes and rectifiers, the bias and the gain of transistors, RC, RL
+  and RLC in time and in frequency, the transformer, the 555, the regulators, and all 29
+  types of op-amp. Each circuit is built of the parts of Kislap and run in its
+  simulator, each sum is worked by hand in the test, and the two are held together
+  within a tolerance that has its reason beside it. `docs/CALCULATIONS.md` lists every
+  one as the last run printed it (`python tools/byhand_ledger.py` writes it).
 
 ## What no test checks
 
@@ -158,6 +166,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **The 3D view where there is no graphics card.** On such a computer (the one that checks
   on GitHub is one) the views show a sentence in place of the board, and the tests of the
   board say that they did not look.
+- **A real part on a real bench.** The sums of the textbook are held against the
+  simulator (`docs/CALCULATIONS.md`), with every part at the value that is printed on
+  it. That a part as it is bought, with its spread and at its temperature, gives the
+  same on a bench was measured by nobody. Another simulator was held against Kislap once, by a
+  student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.

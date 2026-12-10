@@ -430,6 +430,40 @@ fn amplifier_output_stops_short_of_the_rail() {
     assert_close(sim.node_voltage(output), -13.5, 0.02, "saturated output");
 }
 
+/// An op-amp that is driven all the way stops where its sheet says, however fast it is. The
+/// one conductance that held every op-amp at its swing gave way by 30 mV for each volt a
+/// microsecond of slew rate: an LM318 went 1.2 V further than the 2 V short of the rail it
+/// is good for, and one that reaches its rails went past its own supply.
+#[test]
+fn a_fast_amplifier_stops_where_a_slow_one_does() {
+    for (slew, short) in [(0.5e6, 1.5), (13e6, 1.5), (70e6, 2.0), (3e6, 0.03)] {
+        let model = OpAmpModel {
+            slew,
+            drop_high: short,
+            drop_low: short,
+            ..OpAmpModel::lm741()
+        };
+        for way in [1.0, -1.0] {
+            let mut circuit = Circuit::new();
+            let plus = circuit.node();
+            let minus = circuit.node();
+            let input = circuit.node();
+            let output = circuit.node();
+            circuit.add(dc_source(12.0), &[plus, GND]);
+            circuit.add(dc_source(-12.0), &[minus, GND]);
+            circuit.add(dc_source(0.5 * way), &[input, GND]);
+            circuit.add(DeviceKind::Resistor { ohms: 1e6 }, &[output, GND]);
+            circuit.add(DeviceKind::OpAmp(model), &[input, GND, output, plus, minus]);
+            let mut sim = Simulator::new(&circuit, options(1e-6)).unwrap();
+            sim.run_until(2e-3, 1_000_000).unwrap();
+            let out = sim.node_voltage(output);
+            assert!((out - way * (12.0 - short)).abs() < 5e-3, "{slew} V/s, {short} V short of the rail: it stops at {out} V");
+            assert!(out.abs() <= 12.0, "it is at {out} V on a supply of 12 V");
+            assert_eq!(sim.stats().nonconverged, 0, "{:?}", sim.stats());
+        }
+    }
+}
+
 #[test]
 fn amplifier_slews_at_its_rated_speed() {
     // A follower given a 5 V step moves at 0.5 V/µs, however large the step.
@@ -653,6 +687,125 @@ fn a_regulator_without_headroom_drops_out_and_one_overloaded_limits() {
     // One ohm asks for five amperes: it gives its ampere and a half, and the voltage falls.
     let (out, drawn, _) = regulated(model, 9.0, 1.0);
     assert!((out - 1.5).abs() < 0.03 && (drawn - 1.505).abs() < 0.03, "{out} V, {drawn} A");
+}
+
+/// A regulator that is fed through next to nothing: a switch that stands open before it, a
+/// battery that was taken out with only the leak of something else left. Nothing comes
+/// out, and the solver finds that at once. What the regulator takes for itself begins at
+/// nothing and is all there a volt above it, and below nothing it takes nothing at all:
+/// two stretches on which its current does not change with the voltage, with a corner
+/// between them. A guess on the lower one leapt hundreds of volts up, to the upper one,
+/// and from there millions of volts down again.
+#[test]
+fn a_regulator_fed_through_next_to_nothing_gives_nothing_and_is_solved() {
+    for ohms in [1e5, 1e7, 1e8, 4e10] {
+        for volts in [12.0, -12.0] {
+            let mut circuit = Circuit::new();
+            let fed = circuit.node();
+            let input = circuit.node();
+            let output = circuit.node();
+            circuit.add(dc_source(volts), &[fed, GND]);
+            circuit.add(DeviceKind::Resistor { ohms }, &[fed, input]);
+            circuit.add(DeviceKind::Regulator(RegModel::fixed(5.0)), &[input, output, GND, input]);
+            circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[output, GND]);
+            circuit.add(DeviceKind::Capacitor { farads: 10e-6 }, &[output, GND]);
+            let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+            sim.run_until(20e-3, 1_000_000).unwrap();
+            let (at_input, at_output) = (sim.node_voltage(input), sim.node_voltage(output));
+            assert_eq!(sim.stats().nonconverged, 0, "{volts} V through {ohms} Ω: {at_input} V at its input");
+            // What gets through is what the resistor lets through: far less than it needs.
+            assert!(at_input.abs() <= volts.abs() && at_output.abs() < 1e-3, "{volts} V through {ohms} Ω: {at_input} V in, {at_output} V out");
+            if volts > 0.0 {
+                assert!(at_input < 0.1, "{volts} V through {ohms} Ω leaves {at_input} V at its input");
+            }
+        }
+    }
+}
+
+/// The same with a source that moves, up through nothing and down through it again, and
+/// with resistors from one a regulator does not notice to one that lets nothing through.
+/// There is nothing in the circuit that stores, so at every moment the answer is the one
+/// the equations of the regulator give by themselves, found here by halving alone.
+#[test]
+fn a_regulator_fed_through_a_resistor_follows_a_source_that_moves() {
+    let model = RegModel::fixed(5.0);
+    let load = 100.0;
+    // What is at its output for what is at its input, and from that what is at its input
+    // for what the source stands at: both by halving, with nothing of Newton's in it.
+    let out_for = |vi: f64| {
+        let (mut low, mut high) = (-1.0, model.volts + 1.0);
+        for _ in 0..100 {
+            let middle = 0.5 * (low + high);
+            if model.eval(vi, middle, vi).pass - middle / load > 0.0 {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        0.5 * (low + high)
+    };
+    let by_halving = |source: f64, ohms: f64| {
+        let (mut low, mut high) = (source.min(0.0) - 1.0, source.max(0.0) + 1.0);
+        for _ in 0..100 {
+            let middle = 0.5 * (low + high);
+            let at = model.eval(middle, out_for(middle), middle);
+            if at.pass + at.own - (source - middle) / ohms > 0.0 {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+        let vi = 0.5 * (low + high);
+        (vi, out_for(vi))
+    };
+    let waves = [
+        Waveform::Sine {
+            offset: 0.0,
+            amplitude: 12.0,
+            freq: 50.0,
+            phase_deg: 0.0,
+        },
+        Waveform::Triangle {
+            offset: 3.0,
+            amplitude: 9.0,
+            freq: 50.0,
+        },
+        Waveform::Sine {
+            offset: 0.5,
+            amplitude: 1.0,
+            freq: 200.0,
+            phase_deg: 90.0,
+        },
+    ];
+    for ohms in [0.5, 47.0, 470.0, 1e3, 1e4, 1e6, 1e9] {
+        for wave in waves {
+            let mut circuit = Circuit::new();
+            let fed = circuit.node();
+            let input = circuit.node();
+            let output = circuit.node();
+            circuit.add(DeviceKind::VoltageSource { wave, series_ohms: 0.0 }, &[fed, GND]);
+            circuit.add(DeviceKind::Resistor { ohms }, &[fed, input]);
+            circuit.add(DeviceKind::Regulator(model), &[input, output, GND, input]);
+            circuit.add(DeviceKind::Resistor { ohms: load }, &[output, GND]);
+            let mut sim = Simulator::new(&circuit, options(2e-4)).unwrap();
+            let mut worst: f64 = 0.0;
+            while sim.time() < 45e-3 {
+                sim.step().unwrap();
+                let source = wave.value(sim.time());
+                let (vi, vo) = by_halving(source, ohms);
+                let (found_in, found_out) = (sim.node_voltage(input), sim.node_voltage(output));
+                let off = (found_in - vi).abs().max((found_out - vo).abs());
+                assert!(
+                    off < 2e-3 + 2e-3 * vi.abs(),
+                    "{ohms} Ω, source at {source} V: {found_in} V in and {found_out} V out, for {vi} V and {vo} V"
+                );
+                worst = worst.max(off);
+            }
+            assert_eq!(sim.stats().nonconverged, 0, "{ohms} Ω, {wave:?}: off by {worst} V at most");
+            // And it did not get there by steps of next to nothing.
+            assert!(sim.stats().steps < 40_000, "{ohms} Ω, {wave:?}: {:?}", sim.stats());
+        }
+    }
 }
 
 #[test]

@@ -53,7 +53,11 @@ pub fn name() -> &'static str {
 }
 
 /// What a member has that others do not, in a sentence.
-pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors, radios on a bus (nRF24L01+ and LoRa), labels that join wires by name and forty-nine more tiles of parts, and thirty more circuits to open.";
+pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors, radios on a bus (nRF24L01+ and LoRa), labels that join wires by name and forty-nine more tiles of parts, thirty more circuits to open, and eighteen lessons that begin with them.";
+
+/// How many of the lessons to watch begin with a circuit of the club, as FOR_MEMBERS says.
+#[cfg(test)]
+const CLUB_LESSONS: usize = 18;
 
 /// The tiles of the palette that are open to everybody: those of 0.1.0, by the names on them.
 pub const PUBLIC_TILES: [&str; 45] = [
@@ -132,6 +136,17 @@ pub fn has_example(id: &str) -> bool {
     club() || PUBLIC_EXAMPLES.contains(&id)
 }
 
+/// Whether a lesson is one of the Arcade Club, whoever sits here: it begins with a circuit
+/// that is the club's, and so it cannot be watched without that circuit.
+pub fn club_lesson(tour: &crate::tour::Tour) -> bool {
+    matches!(tour.start, crate::tour::Start::Example(id) if !PUBLIC_EXAMPLES.contains(&id))
+}
+
+/// Whether a lesson is open to whoever sits here.
+pub fn has_lesson(tour: &crate::tour::Tour) -> bool {
+    club() || !club_lesson(tour)
+}
+
 /// Why a circuit cannot be opened, when it cannot: it holds parts that are the club's, and
 /// nobody is signed in.
 pub fn refuses(doc: &Doc) -> Option<String> {
@@ -178,13 +193,30 @@ mod tests {
                 assert!(doc.parts.iter().any(|part| !public_part(&part.kind)), "{} could be open to everybody", example.id);
             }
         }
-        // Every lesson that begins with a circuit begins with one that is open: all the
-        // lessons can be watched by everybody.
+        // A lesson that begins with a circuit of the club is the club's, and carries a lock
+        // where nobody is signed in. Every other lesson can be watched by everybody: what it
+        // opens and what it picks from the palette on its way is open to all.
+        let mut club_lessons = 0;
         for tour in crate::tour::TOURS.iter() {
-            if let crate::tour::Start::Example(id) = tour.start {
-                assert!(PUBLIC_EXAMPLES.contains(&id), "the lesson {} begins with {id}", tour.id);
+            if club_lesson(tour) {
+                club_lessons += 1;
+                continue;
+            }
+            for step in tour.steps {
+                for command in crate::script::parse(step.act).expect("a lesson is written in commands") {
+                    match command {
+                        crate::script::Command::Example(id) => {
+                            assert!(PUBLIC_EXAMPLES.contains(&id.as_str()), "the lesson {} opens the circuit {id}", tour.id);
+                        }
+                        crate::script::Command::Pick(title) => {
+                            assert!(PUBLIC_TILES.contains(&title.as_str()), "the lesson {} picks the tile {title}", tour.id);
+                        }
+                        _ => {}
+                    }
+                }
             }
         }
+        assert_eq!(club_lessons, CLUB_LESSONS, "FOR_MEMBERS says how many lessons are the club's");
         // What is said to be for members is what there is.
         let club_tiles = tiles.iter().filter(|(kind, name)| !(PUBLIC_TILES.contains(name) && public_part(kind))).count();
         assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (49, 30), "FOR_MEMBERS says forty-nine tiles and thirty circuits");

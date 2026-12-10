@@ -1196,7 +1196,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &["V = L × {ΔI|Δt}", "a 1N4007: 1000 V backwards, 1 A forwards"],
                 &[(B, "2.13")],
             )
-            .watch("inductor")
+            .watch("relay-diode")
             .open("relay"),
             stage(
                 "A gap of light, for a pin that must stay safe",
@@ -1213,6 +1213,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &["each relay that is on: 71 mA + 3 mA for its light", "four of them: 4 × 74 mA = 296 mA, of the 500 mA a USB plug gives", "the contact: 10 A at 250 V AC"],
                 &[(B, "3.8")],
             )
+            .watch("design-relay")
             .open("relay-board"),
         ],
     },
@@ -1264,6 +1265,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &["analogWrite(9, analogRead(A0) / 4)", "V_DS = 1.5 A × 4.25 mΩ = 6 mV"],
                 &[(B, "7.15")],
             )
+            .watch("design-dimmer")
             .open("fet-board"),
         ],
     },
@@ -1324,6 +1326,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &["half open: 0.5 × 7133 = 3566 steps", "motor.step(3566 − where)", "at rest, all four pins low: 0 mA"],
                 &[(B, "4.16")],
             )
+            .watch("design-blind")
             .open("stepper"),
         ],
     },
@@ -1353,7 +1356,7 @@ pub const APPLICATIONS: &[Application] = &[
                 ],
                 &[(B, "15.1"), (B, "15.6")],
             )
-            .watch("supply-kinds")
+            .watch("regulator")
             .open("brownout"),
             stage(
                 "What a servo takes as it starts",
@@ -1416,6 +1419,7 @@ pub const APPLICATIONS: &[Application] = &[
                 ],
                 &[(B, "15.7")],
             )
+            .watch("design-arm")
             .open("brownout"),
         ],
     },
@@ -1518,6 +1522,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &["the pulse: about 1460 µs", "the speed: about 4000 turns a minute", "from the battery: about 2.5 A, and four times that for the drone"],
                 &[(B, "13.7")],
             )
+            .watch("design-drone")
             .open("brushless")
             .lacking("Kislap has one arm on the bench, and no drone that flies. What holds four of them level is a program that reads a motion sensor some hundreds of times a second and corrects each motor: that is another application."),
         ],
@@ -1604,6 +1609,7 @@ pub const APPLICATIONS: &[Application] = &[
                 &["at 30 m: about −80 dBm arrives, 5 dB more than it needs", "at 45 m the answers stop: all 85 dB are spent", "for a lamp that must not fail: 250 kbit/s, and 14 dB to spare"],
                 &[(F, "9-7"), (F, "21-8")],
             )
+            .watch("design-link")
             .open("nrf-link")
             .lacking("The two sketches that come with Kislap send a million bits a second. For 250 kbit/s, change BITRATE1MBPS to BITRATE250KBPS in both and compile them again, which needs the Arduino IDE on the computer."),
         ],
@@ -1712,8 +1718,606 @@ pub const APPLICATIONS: &[Application] = &[
                 ],
                 &[(F, "9-7"), (T, "14-12")],
             )
+            .watch("design-tank")
             .open("lora-link")
             .lacking("The radios of Kislap stand on one line, and the way between two of them is a sum. A hill, a wet wood and the curve of the earth between two low antennas are not in it, and neither is the rule of a country for how long a radio may send in an hour."),
+        ],
+    },
+    Application {
+        id: "web-lamp",
+        title: "A lamp switched from a phone",
+        brief: "A lamp in a room is to be switched from any phone in the house, with no app and no wire: only a page with two buttons. Choose the board, say what address its page has and what a press of a button sends, how far from the router the board may stand, and what it takes from its supply.",
+        hero: Hero::Part(|| crate::examples::esp("ESP32-C3-SuperMini", "esp-web")),
+        stages: &[
+            stage(
+                "A board with a radio of its own",
+                "An ESP32-C3 is a computer and a Wi-Fi radio in one chip, on a board the size of a thumbnail. Its pins are at 3.3 V where those of an Arduino are at 5 V, and 5 V on one of them ends the chip. A light on a pin has its resistor worked out for that voltage.",
+                "The resistor takes what the LED leaves of the 3.3 V.",
+                &["I = {3.3 V − 1.9 V|220 Ω} = 6.4 mA", "the most a pin stands: 3.6 V"],
+                &[(B, "1.16")],
+            )
+            .watch("esp32")
+            .open("esp-blink"),
+            stage(
+                "An address on the network",
+                "The router of a house gives every device that joins it an address of four numbers. The first three name the network and are the same for all of them; the last is the device. Whoever is on the same network and knows the address of the board can ask it for something.",
+                "Count what the last number can be: 256, less the two that are kept back.",
+                &["2^8 − 2 = 254 devices on one network", "the phone: 192.168.1.23, the board: 192.168.1.57"],
+                &[(F, "12-1"), (T, "21-10")],
+            )
+            .open("esp-web"),
+            stage(
+                "A server waits, a client asks",
+                "The board is a server: it listens at port 80, the door at which web pages are asked for, and does nothing until somebody asks. The browser of the phone is a client: it asks in a line of plain text, and the board answers with a line that says how it went, and the page after it. Then the two part. Every asking is a new one.",
+                "Read what is asked and what is answered as the text it is.",
+                &["asked: GET /on HTTP/1.1", "answered: HTTP/1.1 303 See Other, with the way back to the page", "asked again: GET / HTTP/1.1, and answered: 200 OK, with the page"],
+                &[(F, "15-1"), (T, "21-5"), (T, "21-3")],
+            )
+            .open("esp-web"),
+            stage(
+                "A page is text, and text is bytes",
+                "The page is not kept anywhere. The sketch writes it afresh for every asking, line by line: some six hundred letters that say what stands where, with the word on or off put in as the light is. Each letter is a byte, and bytes are what goes through the air.",
+                "Bits are bytes times eight, and the time is the bits over the speed.",
+                &["600 letters × 8 = 4800 bits", "at 1 Mbit/s, the slowest Wi-Fi there is: {4800|1 000 000} s = 4.8 ms"],
+                &[(T, "22-2"), (F, "15-2")],
+            )
+            .open("esp-web"),
+            stage(
+                "How far from the router",
+                "Wi-Fi is at 2.4 GHz, and a house is a hard place for it: every wall takes its share, and what is left arrives by more than one way. Indoors the loss grows by about 35 dB for every tenfold of the distance, where empty space has 20. And the faster the bits, the stronger the signal has to be.",
+                "The loss over the first metre, then 35 times the logarithm of the metres. What is sent, less the loss, is what arrives.",
+                &[
+                    "first metre: 20 log {4π × 2437 MHz|c} = 40.2 dB",
+                    "20 m through a house: 40.2 dB + 35 × log 20 = 85.7 dB",
+                    "arrives: 20 dBm − 85.7 dB = −65.7 dBm",
+                    "at 54 Mbit/s it reads down to −75 dBm: −65.7 − (−75) = 9.3 dB to spare",
+                ],
+                &[(F, "21-1"), (T, "14-11"), (T, "14-12")],
+            )
+            .watch("linkbudget"),
+            stage(
+                "What it takes from its supply",
+                "A radio that listens all the time takes current all the time: about 80 mA for this board, with bursts of 350 mA for the moments it sends. The regulator on the board makes its 3.3 V from the 5 V of the plug and turns the difference into heat. A lamp on a plug does not mind. One that runs on a battery does.",
+                "Heat is what the regulator drops times the current; hours are the capacity over the current.",
+                &["(5 V − 3.3 V) × 80 mA = 136 mW of heat", "a burst: 350 mA, of the 500 mA a USB plug gives", "on a power bank: {10 000 mAh|80 mA} = 125 h"],
+                &[(B, "15.6"), (F, "21-8")],
+            )
+            .watch("supply-kinds"),
+            stage(
+                "The finished lamp",
+                "The board joins the Wi-Fi, says its address on its serial port and serves its page. Each of the two buttons of the page is a link, to /on and to /off: the board switches GPIO 4 and sends the browser back to the page, which now says what the light is. For a lamp on the mains, the pin goes to a relay board in place of the LED.",
+                "Open the page, press its buttons, and read what the serial port says of each asking.",
+                &["LED1: {3.3 V − 1.9 V|220 Ω} = 6.4 mA", "a press: two askings, one that switches and one for the page", "a lamp on the mains: a relay board on GPIO 4"],
+                &[(B, "13.7"), (F, "15-1")],
+            )
+            .watch("design-page")
+            .open("esp-web")
+            .lacking("In Kislap the Wi-Fi of the place lets any name and any password in, gives the board the address 10.77.0.11, and the page opens in the browser of this computer. On a board of your own, the name and the password of your Wi-Fi go into the first lines of the sketch, and the phone has to be on the same network."),
+        ],
+    },
+    Application {
+        id: "broker-pair",
+        title: "A switch and a lamp that do not know each other",
+        brief: "A switch in one room is to work a lamp in another, and tomorrow a phone and a second switch are to work the same lamp, without the lamp being told about any of them. Choose how the boards find each other, what is sent, and what becomes of a board that comes late or drops off the network.",
+        hero: Hero::Sign(Icon::Link),
+        stages: &[
+            stage(
+                "Each to each does not grow",
+                "A switch that sends straight to the lamp has to know the address of the lamp, and the lamp has to be told of everything that may switch it. With every device that is added, every other one has to be told. The pairs grow with the square of the number of devices.",
+                "Count the pairs among so many devices, and the links to one broker.",
+                &["pairs = {n × (n − 1)|2}", "10 devices: {10 × 9|2} = 45 pairs", "through a broker: 10 links, and one address to know"],
+                &[(T, "21-9"), (T, "21-10")],
+            )
+            .open("esp-mqtt"),
+            stage(
+                "A topic is a name, not an address",
+                "Everything connects to one broker. Whoever has something to say publishes it on a topic, which is a name with strokes in it, like a path. Whoever wants to hear it subscribes to that name. The broker hands each message to all who subscribed, and the two ends never learn of each other.",
+                "Write the topics down before any code: who publishes on which, and who subscribes.",
+                &[
+                    "kislap/lamp/set: the switch publishes, the lamp subscribes",
+                    "kislap/lamp/state: the lamp publishes, the switch subscribes",
+                    "kislap/lamp/online: the lamp says yes, and the broker says no for it",
+                ],
+                &[(F, "11-8"), (T, "21-3")],
+            )
+            .open("esp-mqtt"),
+            stage(
+                "What a message costs",
+                "A message of MQTT is small: two bytes that say what it is and how long, two for the length of the topic, the topic itself, and what is said. That is why it suits a small chip and a poor network. Under it the network wraps every packet once more.",
+                "Add up the bytes of one message, then the forty of the two layers under it.",
+                &["\"toggle\" on kislap/lamp/set: 2 + 2 + 15 + 6 = 25 bytes", "with TCP and IP: 25 + 20 + 20 = 65 bytes", "65 × 8 = 520 bits: 0.52 ms at 1 Mbit/s"],
+                &[(T, "23-2"), (F, "11-3")],
+            )
+            .open("esp-mqtt"),
+            stage(
+                "A message that is kept, and a last will",
+                "A board that comes late has missed what was said before it came. So the lamp publishes its state as a message to be kept: the broker hands the last one to whoever subscribes later. And when the lamp connects it leaves a last will with the broker, to be published in its name should it drop off without a goodbye.",
+                "Say for each topic whether its last message is kept, and what the will says.",
+                &[
+                    "kislap/lamp/state, kept: on or off, for whoever comes later",
+                    "kislap/lamp/online, kept: yes, for as long as the lamp is there",
+                    "the will: no, published by the broker once the lamp is gone",
+                ],
+                &[(F, "11-8"), (T, "22-4")],
+            )
+            .open("esp-mqtt"),
+            stage(
+                "Are you still there?",
+                "A connection on which nothing is said may be alive or dead, and neither end can tell. So a board promises the broker a sign of life within so many seconds, and sends a tiny message when it has nothing else to say. A broker that hears nothing for one and a half times that long takes the board for gone, and publishes its will.",
+                "One and a half times the promised interval is the longest a dead board goes unnoticed.",
+                &["the library promises a sign of life every 15 s", "noticed after 1.5 × 15 s = 22.5 s at the most", "the sign of life itself: 2 bytes"],
+                &[(T, "23-2"), (F, "11-7")],
+            )
+            .open("esp-mqtt"),
+            stage(
+                "With no network at all",
+                "Where there is no router, two boards of this family still talk. Each has an address of six bytes burnt into its radio, and ESP-NOW sends a frame of up to 250 bytes straight to such an address, or to everybody who listens. Nothing is kept and nothing is handed on, and a third device cannot join in later without being told of. It is the pair again, without the wire.",
+                "Hold the two ways against each other by what each needs and what each gives.",
+                &["ESP-NOW: no router, 250 bytes a frame, 6 bytes of address", "MQTT: a router and a broker, and any number of listeners"],
+                &[(F, "21-2"), (T, "23-12")],
+            )
+            .open("esp-now"),
+            stage(
+                "The finished pair",
+                "Two boards, and the broker of the place. A click on SW1 makes the second board publish toggle. The first hears it, switches LED1 and publishes what its lamp now is, and the second lights LED2 to match. Open the broker and publish on, off or toggle yourself: the lamp obeys you as it obeys the button. Press Reset on the first board, and the broker speaks its will.",
+                "Follow one press through the topics, in the list the broker keeps.",
+                &["a press: \"toggle\" on kislap/lamp/set", "the lamp answers: \"on\" on kislap/lamp/state, kept", "three devices, three links, and no address but the broker's"],
+                &[(F, "15-1"), (T, "21-10")],
+            )
+            .watch("design-broker")
+            .open("esp-mqtt")
+            .lacking("In Kislap the broker is part of the Wi-Fi of the place. On your own bench it is a program such as Mosquitto on a computer of the network, or a broker on the internet, and its address goes into the sketch. A broker on the internet is open to everybody unless it asks for a name and a password."),
+        ],
+    },
+    Application {
+        id: "net-clock",
+        title: "A clock that sets itself",
+        brief: "A clock on a shelf is to show the hour of Manila to the second and never be set by hand, after a power cut either. Say where a chip gets the hour from, how wrong it goes between two askings, and how the figures get onto a small display over two wires.",
+        hero: Hero::Sign(Icon::Clock),
+        stages: &[
+            stage(
+                "A chip counts, it does not know",
+                "A chip has no idea what day it is. It has a counter that a crystal steps on, and when its supply comes it begins at nought. Computers agreed long ago to count the seconds since the first moment of 1970, and a date is that count turned into a calendar. Kept in four bytes with a sign, the count runs out in January 2038.",
+                "The largest count that four bytes with a sign hold, in years.",
+                &["2^31 − 1 = 2 147 483 647 s", "{2 147 483 647|31 556 952} = 68.05 years after 1970"],
+                &[(B, "14.9")],
+            )
+            .open("esp-time"),
+            stage(
+                "How wrong a crystal goes",
+                "The crystal of such a board is good to about twenty parts in a million: it may be that much fast or slow, and more when it is warm. That sounds like nothing. Over a day it is nearly two seconds, and over a month nearly a minute. A clock that is to stay right has to be put right again and again.",
+                "The drift is the share that the crystal is off, times the time that passes.",
+                &["a day: 86 400 s × {20|1 000 000} = 1.7 s", "a month: 30 × 1.7 s = 51 s", "between two askings an hour apart: 3600 s × {20|1 000 000} = 0.07 s"],
+                &[(B, "14.9")],
+            )
+            .watch("crystal-kinds"),
+            stage(
+                "Asking a server for the hour",
+                "On the network there are servers that keep the time of atomic clocks. A board asks one, and the answer takes a little while to come: when it arrives it is already old. So the board notes when it asked and when the answer came, and takes half of the trip as the age of the answer.",
+                "The answer is taken to be half the trip old.",
+                &[
+                    "asked at 0 ms, answered at 60 ms: the trip took 60 ms",
+                    "the answer is taken to be {60 ms|2} = 30 ms old",
+                    "had one way taken 40 ms and the other 20 ms: 10 ms wrong, and never more than half the trip",
+                ],
+                &[(F, "15-2"), (T, "21-3")],
+            )
+            .open("esp-time"),
+            stage(
+                "The hour of a place",
+                "The servers give one time for the whole world, that of Greenwich. A place adds its own offset: Manila is eight hours ahead all the year round, and has no summer time. The sketch says that once, in seconds, and every date it asks for afterwards is that of Manila.",
+                "The offset in seconds is the hours times 3600.",
+                &["8 × 3600 s = 28 800 s", "noon in Greenwich is eight in the evening in Manila", "configTime(8 * 3600, 0, \"pool.ntp.org\")"],
+                &[(F, "15-1")],
+            )
+            .open("esp-time"),
+            stage(
+                "A display on two wires",
+                "The small display has 128 by 64 points, and each of them is one bit: lit or dark. The board sends the whole picture over two wires, a clock and a wire for the data, to the address the display answers to. On this family any two pins can be those wires: the sketch names them.",
+                "The bits of a picture, with the ninth bit that answers every byte, over the speed of the bus.",
+                &["128 × 64 = 8192 points, which is 1024 bytes", "on the wires: 1024 × 9 = 9216 bits", "at 400 kHz: {9216|400 000} s = 23 ms a picture"],
+                &[(F, "7-2"), (T, "21-8")],
+            )
+            .watch("i2c-oled")
+            .open("esp-oled"),
+            stage(
+                "3.3 V on both sides",
+                "The wires of this bus are held up to the supply by two resistors on the display, and whoever speaks only ever pulls them down. So they rise to whatever the display is supplied with. Supplied with 5 V they would rise to 5 V, which the pins of this chip do not stand: the display takes its supply from the 3V3 pin.",
+                "The current through one of those resistors while its wire is held low, and what the display takes.",
+                &["a resistor of 4.7 kΩ held low: {3.3 V|4.7 kΩ} = 0.7 mA", "the display with half its points lit: about 10 mA", "the 3V3 pin gives 500 mA"],
+                &[(B, "13.7")],
+            )
+            .open("esp-oled"),
+            stage(
+                "The finished clock",
+                "The board joins the Wi-Fi, asks for the hour, and draws the time of Manila in large figures once a second, with the date over it and a bar that fills with the seconds. Take the wire off VCC and the display goes dark; put it back and press Reset, and it is drawn on again. After a power cut it asks for the hour anew. Nobody sets it.",
+                "Select DS1 to see the display large, and read the serial port of U1.",
+                &["a picture a second: 23 ms of every 1000 ms on the bus", "the drift between two askings an hour apart: 0.07 s"],
+                &[(T, "22-11"), (F, "15-1")],
+            )
+            .watch("design-clock")
+            .open("esp-oled")
+            .lacking("In Kislap the hour comes from the clock of this computer, with or without the internet, and the answer of the server takes no time at all. When to ask again is left to the library, which does so once an hour."),
+        ],
+    },
+    Application {
+        id: "mains-dimmer",
+        title: "A dimmer for a lamp on the mains",
+        brief: "A lamp of 40 W on the 220 V of the wall is to be dimmed by a knob, from full down to a glow, without a resistor that would have to burn off what the lamp does not get. Choose the switch, say when in each half wave it is to close, and work out the parts that decide it.",
+        hero: Hero::Part(|| PartKind::unit("BT136-600E")),
+        stages: &[
+            stage(
+                "Why not a resistor",
+                "A resistor in series dims a lamp by taking part of the voltage, and what it takes times the current is heat in the resistor. To leave a lamp of 40 W a quarter of its power, the resistor burns as much as the lamp still gets, all the time, in a box in the wall.",
+                "Take the lamp as the resistance it has when it is hot, and halve its voltage.",
+                &[
+                    "the lamp: {40 W|220 V} = 0.18 A",
+                    "its resistance, hot: {(220 V)^2|40 W} = 1210 Ω",
+                    "at half the voltage: {(110 V)^2|1210 Ω} = 10 W in the lamp",
+                    "and in the resistor: 110 V × {110 V|1210 Ω} = 10 W of heat",
+                ],
+                &[(B, "17.1")],
+            )
+            .watch("heat"),
+            stage(
+                "A switch that stays closed by itself",
+                "A thyristor is a switch with a gate. A short pulse of current into the gate closes it, and it then stays closed for as long as current flows through it, with about a volt across it. It opens by itself when the current falls to nothing, which on the mains happens at the end of every half wave. A TRIAC is two of them back to back, one for each half.",
+                "Hold what the lamp takes against what the TRIAC is made for, and work out the heat of the volt it keeps.",
+                &["BT136-600E: 4 A, 600 V, closed by 5 mA into its gate", "the peak of the mains: 220 V × √(2) = 311 V", "heat: 1.4 V × 0.18 A = 0.25 W"],
+                &[(B, "17.2"), (B, "17.3"), (B, "17.11")],
+            )
+            .open("dimmer"),
+            stage(
+                "Brightness is where in the wave it closes",
+                "Closed at the start of each half wave, the TRIAC gives the lamp all of it. Closed half way, at the peak, it gives the lamp the second half of each: half the power. Closed late, a sliver. Nothing is burnt off. For the part of the wave the lamp does not get, no current flows at all.",
+                "The share of the power for the angle at which it closes, counted from the start of the half wave.",
+                &[
+                    "a half wave: {1|2 × 60 Hz} = 8.33 ms, which is 180°",
+                    "share = 1 − {α|180°} + {sin 2α|2π}",
+                    "closed at 90°, 4.17 ms in: half, 20 W",
+                    "closed at 135°, 6.25 ms in: 9 %, 3.6 W",
+                ],
+                &[(B, "17.5")],
+            )
+            .open("dimmer"),
+            stage(
+                "What closes it: a capacitor and a DIAC",
+                "The gate wants a short, firm pulse, at a moment the knob chooses. A capacitor fills through the knob from the start of each half wave. A DIAC between the capacitor and the gate passes nothing until it has 32 V across it. Then it gives way all at once, and empties the capacitor into the gate.",
+                "What the capacitor holds at 32 V, against what the gate needs.",
+                &[
+                    "DB3: gives way at 32 V, either way round",
+                    "the capacitor then holds {1|2} × 100 nF × (32 V)^2 = 51 µJ",
+                    "the gate needs 5 mA at about 1 V for 50 µs: 5 mA × 1 V × 50 µs = 0.25 µJ",
+                ],
+                &[(B, "17.10"), (B, "17.9")],
+            )
+            .open("dimmer"),
+            stage(
+                "The knob sets the moment",
+                "How fast the capacitor fills is the resistance in its way times its capacitance. With the knob at nothing only R1 is left, and the capacitor follows the mains almost at once: it fires as soon as the mains itself has passed 32 V. With more of the knob in its way the capacitor lags, and reaches 32 V later in the half wave. It still gets there, because the mains that fills it rises to ten times that.",
+                "The time constant at each end of the knob, against the 8.33 ms of a half wave; and the most that R1 lets into the gate.",
+                &[
+                    "knob at nothing: 4.7 kΩ × 100 nF = 0.47 ms",
+                    "knob all in: 254.7 kΩ × 100 nF = 25 ms, three half waves long",
+                    "R1 at the peak: {311 V|4.7 kΩ} = 66 mA, and no more ever reaches the gate",
+                ],
+                &[(B, "17.11"), (B, "17.10")],
+            )
+            .open("dimmer"),
+            stage(
+                "What a dimmer does to its neighbours",
+                "A current that is switched on in the middle of a wave rises in a millionth of a second. Such an edge is a burst of radio, a hundred and twenty times a second, into the wiring of the house: an old radio near by buzzes. A dimmer that is sold has a coil and a capacitor to round the edge off. And a lamp whose filament is cold has about a tenth of its resistance: the first half wave is the hardest on the switch.",
+                "What the cold lamp takes, against the surge the TRIAC stands.",
+                &["cold: {1210 Ω|10} = 121 Ω", "switched on at the peak: {311 V|121 Ω} = 2.6 A for a moment", "the BT136 stands 25 A for one half wave"],
+                &[(B, "17.4")],
+            )
+            .open("dimmer"),
+            stage(
+                "The finished dimmer",
+                "The lamp, the TRIAC, the knob with its resistor, the capacitor and the DIAC, on the 220 V of the wall. Turn RV1: the trace across the TRIAC shows the part of each half wave that the lamp does not get, and the lamp is as bright as the rest. The same circuit works a fan or a soldering iron. It does not work an LED lamp, whose electronics take their current in a way of their own.",
+                "Read what the lamp takes at three places of the knob, and hold it against the share of the wave it is given.",
+                &["knob at nothing: the lamp takes 39 W of its 40 W", "knob half in: 28 W", "knob all in: 6 W, a glow"],
+                &[(B, "17.11")],
+            )
+            .watch("design-mains")
+            .open("dimmer")
+            .lacking("The mains kills, and so does a dimmer on a breadboard: all of this circuit is at 220 V, its knob included. Build this one in Kislap, and buy the one for the wall."),
+        ],
+    },
+    Application {
+        id: "robot-drive",
+        title: "Two wheels for a small robot",
+        brief: "A robot the size of a shoe is to drive forwards and backwards on two wheels, turn on the spot, and go slowly when it is told to. It has a board, two of the yellow gear motors, and two lithium cells. Choose what stands between the board and the motors, and say how fast it goes and how long the cells last.",
+        hero: Hero::Part(|| PartKind::unit("TT 1:48")),
+        stages: &[
+            stage(
+                "What a pin cannot do",
+                "The yellow gear motor of every robot kit takes 0.16 A with nothing on its wheel and 1.5 A when it is held, and a pin of a board gives 0.02 A. Something has to stand between them that the pin only tells, and that passes the current of the motor from a supply of the motor's own.",
+                "Hold what the motor takes against what a pin gives.",
+                &["running free: {160 mA|20 mA} = 8 times what a pin gives", "held still: {1.5 A|20 mA} = 75 times"],
+                &[(B, "3.7")],
+            )
+            .watch("q-switch")
+            .open("motor"),
+            stage(
+                "Speed is a share of the time",
+                "A motor goes by what its voltage is on average. Switched on and off five hundred times a second, it gets the supply for a share of the time, and turns as if it had that share of the voltage. That holds for a motor that works. One that runs free coasts through the gaps, and loses less of its speed than the share says.",
+                "The share is the number given to analogWrite over 255; the average is that share of the voltage.",
+                &["analogWrite(9, 160): {160|255} = 63 % of the time", "working hard: 0.63 × 5.8 V = 3.7 V on average", "running free in Kislap: 164 turns a minute, where full is 194"],
+                &[(F, "7-4")],
+            )
+            .watch("pwm-adc")
+            .open("motor"),
+            stage(
+                "Both ways: four switches",
+                "To turn a motor back, its two wires change places. Four switches do that without a hand: two of them, crosswise, send the current one way through the motor, and the other two send it back. Both lower ones together join the two ends of the motor, which brakes it. Two on the same side would join the supply to ground, and the chip sees to it that this cannot be asked for.",
+                "Write down what the two inputs of one bridge ask for.",
+                &["IN1 high, IN2 low: one way", "IN1 low, IN2 high: the other way", "both the same: the two ends joined, and the wheel braked"],
+                &[(B, "4.16")],
+            )
+            .watch("h-bridge")
+            .open("bridge"),
+            stage(
+                "What the bridge keeps",
+                "The switches of an L298N are transistors of the older kind, and two of them are always in the way of the current. Together they keep 1.5 V at a small motor and 2.6 V at an ampere. That is why a motor made for 6 V is given two lithium cells, 7.4 V, and not four AA cells. What the bridge keeps, times the current, is heat in the bridge.",
+                "The supply less what the bridge keeps is what the motor gets; the heat is what it keeps times the current.",
+                &[
+                    "7.4 V − 1.5 V = 5.9 V for a motor that takes 0.16 A",
+                    "heat for the two motors: 2 × 1.5 V × 0.16 A = 0.48 W",
+                    "and the board of the bridge for itself: 7.4 V × 38 mA = 0.28 W",
+                ],
+                &[(B, "12.7"), (B, "3.8")],
+            )
+            .watch("heat")
+            .open("bridge"),
+            stage(
+                "How fast, and how far it turns",
+                "A wheel rolls its own rim along the floor with every turn. So the speed of the robot is the turns of the wheel in a second times the length of the rim. To turn on the spot the two wheels run against each other, and each rolls along a circle whose width is the distance between them.",
+                "The rim is pi times the width of the wheel; the speed is turns a second times the rim.",
+                &[
+                    "a wheel of 65 mm: π × 65 mm = 204 mm a turn",
+                    "at 194 turns a minute: {194|60} × 0.204 m = 0.66 m/s",
+                    "once round on the spot, wheels 13 cm apart: π × 13 cm = 41 cm for each wheel, two turns",
+                ],
+                &[(B, "4.11")],
+            )
+            .open("robot"),
+            stage(
+                "The cells",
+                "Two lithium cells in a row give 7.4 V, and hold about two ampere-hours. Driving, the two motors, the bridge and the board take a third of an ampere from them. Held against a wall, each motor takes its 1.5 A, and the cells and the bridge get warm: a robot that pushes at something is switched off by its program.",
+                "The hours are the capacity over the current.",
+                &["driving: 2 × 0.16 A + 0.04 A = 0.36 A", "{2000 mAh|360 mA} = 5.6 h", "held against a wall: 2 × 1.5 A = 3 A, for a moment and no longer"],
+                &[(B, "15.2")],
+            )
+            .watch("supply-kinds"),
+            stage(
+                "One ground",
+                "A pin that says high says it against its own ground, and the bridge reads it against its own. Only when the two grounds are joined do they mean the same thing. The two supplies stay apart: the cells feed the motors, the cable feeds the board, and the one wire they share is the ground.",
+                "Hold what a pin gives against what the bridge takes for high.",
+                &["a pin says high with 5 V", "the L298N takes anything above 2.3 V for high", "with the grounds apart: no voltage between them means anything"],
+                &[(B, "13.7")],
+            )
+            .watch("pins")
+            .open("robot"),
+            stage(
+                "The finished drive",
+                "A board, the red module with its two bridges, two motors and two cells. The program drives forwards for two seconds, lets go, turns on the spot, lets go and drives back, and says each on its serial port. Select a motor and put a load on its shaft: it slows, takes more, and the bridge keeps more.",
+                "Read the three moves off the sketch as shares of the time.",
+                &["forwards, 255: all of the time", "the turn, 160 and −160: 63 %, one wheel each way", "backwards, −200: {200|255} = 78 %"],
+                &[(B, "4.19")],
+            )
+            .watch("design-robot")
+            .open("robot")
+            .lacking("The two motors of Kislap stand on a bench. There is no floor, no wheel that slips and no robot that turns: how far it really turns in a second and a half is found on the floor, and then written into the sketch."),
+        ],
+    },
+    Application {
+        id: "tilt-alarm",
+        title: "An alarm for a parcel that must stay upright",
+        brief: "A parcel with a plant in it must stay upright on its way. A small board inside is to light a lamp as soon as the parcel is tilted by more than 30 degrees, and to tell a tilt from a bump of the road. Choose a sensor, read it over two wires, and turn what it says into an angle.",
+        hero: Hero::Part(|| PartKind::unit("MPU-6050 mini")),
+        stages: &[
+            stage(
+                "What feels a tilt",
+                "An accelerometer is a speck of silicon on springs, etched into a chip, and it measures how hard it is pulled along each of three axes. At rest the only pull is that of the earth. Lying flat, all of it is along Z. Tilted, part of it moves to X or to Y, and from how much, the tilt can be worked out.",
+                "Split the pull of the earth along the axes for a tilt of 30 degrees.",
+                &["flat: x 0 g, y 0 g, z 1 g", "tilted 30°: z is cos 30° of the pull, 0.87 g", "and along the slope: sin 30°, 0.5 g"],
+                &[(B, "11.5")],
+            )
+            .open("esp-motion"),
+            stage(
+                "Counts, not volts",
+                "The chip measures and turns what it measures into a number by itself: sixteen bits with a sign for each axis. Set to its finest range, two g either way, one g is 16 384 counts. A program divides by that and has the pull in g.",
+                "Half of what sixteen bits hold stands for the two g; one g is half of that again.",
+                &["2^15 = 32 768 counts for 2 g", "{32 768|2} = 16 384 counts for 1 g", "8192 counts: {8192|16 384} = 0.5 g"],
+                &[(F, "7-3")],
+            )
+            .watch("pwm-adc"),
+            stage(
+                "Asked over two wires",
+                "The sensor does not speak until it is asked. The board names its address, 0x68, and the number of the register it wants to read from, 0x3B, and the sensor sends the six bytes that begin there: X, Y and Z, each in two bytes with the upper one first. Any two pins of this board can be the two wires.",
+                "Put an upper and a lower byte together as one number.",
+                &["counts = upper × 256 + lower", "an upper byte of 32 and a lower of 0: 32 × 256 + 0 = 8192 counts", "six bytes, with the ninth bit of each: 6 × 9 = 54 beats of the clock"],
+                &[(F, "7-2"), (T, "22-11")],
+            )
+            .watch("i2c-oled")
+            .open("esp-motion"),
+            stage(
+                "From three pulls to an angle",
+                "The tilt is the angle between the Z of the sensor and the way the earth pulls. The pull of the earth is the three readings taken together, and its length is the root of the sum of their squares. Z over that length is the cosine of the tilt.",
+                "The length of the pull first, then the angle whose cosine is Z over it.",
+                &["tilt = arccos {z|√(x^2 + y^2 + z^2)}", "x 0.5 g, y 0 g, z 0.87 g: √(0.25 + 0 + 0.757) = 1.0 g", "the angle whose cosine is 0.87: 30°"],
+                &[(F, "7-5")],
+            )
+            .open("esp-motion"),
+            stage(
+                "A bump is not a tilt",
+                "A bump of the road adds its own pull for a moment, and one reading in the middle of it says nonsense. Two things tell a tilt from a bump. At rest the length of the pull is one g whichever way the parcel lies: a length far from one g is a bump, and is thrown away. And a tilt stays: an alarm waits for several readings in a row.",
+                "Check the length of the pull first, and count the readings that agree.",
+                &[
+                    "at rest: √(x^2 + y^2 + z^2) = 1 g, whichever way it lies",
+                    "a bump of half a g: the length is 1.5 g for some thousandths of a second",
+                    "three readings in a row, half a second apart: tilted for a second, and no bump lasts that long",
+                ],
+                &[(F, "7-5"), (F, "7-3")],
+            )
+            .open("esp-motion"),
+            stage(
+                "Its supply and its pins",
+                "The sensor takes 3.9 mA and the board, with its radio off, about 25 mA. On a small lithium cell that is a day and a half, which is enough for a parcel. The wires of the bus are held up to 3.3 V, which is what the pins of this board stand.",
+                "The hours are the capacity over what the two take together.",
+                &["25 mA + 3.9 mA = 28.9 mA", "{1000 mAh|28.9 mA} = 35 h"],
+                &[(B, "15.6")],
+            )
+            .watch("supply-kinds"),
+            stage(
+                "The finished alarm",
+                "The board asks the sensor twice a second, prints the three pulls and which side is up, and lights LED1 when the tilt is more than 30 degrees. Select the sensor and turn it with the sliders of its panel. Then shake it with the third slider, and see the readings jump. Take the wire off its VCC and press Reset on the board: the sketch says that nobody answers.",
+                "Turn the sensor past 30 degrees and back, and read the serial port.",
+                &["LED1: {3.3 V − 1.9 V|220 Ω} = 6.4 mA", "rolled 20°: dark. Rolled 40°: lit", "flat: about 0 g, 0 g and 1 g, and +Z is up"],
+                &[(B, "13.7")],
+            )
+            .watch("design-tilt")
+            .open("esp-motion")
+            .lacking("The sketch of Kislap lights its lamp on one reading: the two tests of the stage before are left for you to write into it. The sensor also measures how fast it turns, which this sketch does not ask for."),
+        ],
+    },
+    Application {
+        id: "door-counter",
+        title: "Count who comes through a door",
+        brief: "A shop wants to know how many people came in today. Something at the door is to count each of them as they pass, without touching them and without a gate, and show the count. Choose what sees a person, turn what it sees into a level a board can read, and count each person once.",
+        hero: Hero::Part(|| PartKind::IrPair { near: 0.0 }),
+        stages: &[
+            stage(
+                "Light that nobody sees",
+                "An infrared LED gives light that the eye does not see, and a phototransistor beside it passes a current that grows with the infrared light that falls on it. With nothing in front, the light of the LED goes away and none comes back. A person in front sends some of it back. The LED is an LED: it has its resistor.",
+                "The resistor takes what the LED leaves of the 5 V.",
+                &["I = {5 V − 1.2 V|220 Ω} = 17 mA"],
+                &[(B, "16.7"), (B, "17.13")],
+            )
+            .watch("ir-how")
+            .open("ir"),
+            stage(
+                "From a current to a voltage",
+                "A pin reads voltages, and the phototransistor gives a current. A resistor up to 5 V turns the one into the other: with no current through it, its lower end is at 5 V, and every bit of current pulls that end down.",
+                "The voltage is the supply less the current times the resistor.",
+                &["V = 5 V − I × 10 kΩ", "nothing there: 5 V − 0 mA × 10 kΩ = 5 V", "a hand near: 5 V − 0.4 mA × 10 kΩ = 1 V"],
+                &[(B, "17.13"), (B, "4.3")],
+            )
+            .open("ir"),
+            stage(
+                "High or low, and nothing between",
+                "A pin of the board takes anything below 1.5 V for low and anything above 3 V for high. Between the two it promises nothing, and a hand that comes slowly nearer passes through that band. The module that is sold has a comparator and a small screw: the screw sets how near is near, and the comparator says it all at once.",
+                "The two limits of a pin are shares of its supply.",
+                &["low: below 0.3 × 5 V = 1.5 V", "high: above 0.6 × 5 V = 3 V", "between: either, and it may flicker"],
+                &[(B, "13.2")],
+            )
+            .watch("ir-module")
+            .open("ir"),
+            stage(
+                "Count the moment, not the level",
+                "The program looks at the pin fifty times a second. Somebody who stands in the beam for half a second is seen twenty-five times, and a program that adds one whenever it sees somebody would count twenty-five. So it remembers what it saw the last time, and adds one only at the moment that nobody becomes somebody.",
+                "How often it looks in a second, and how often it sees one person.",
+                &["it looks every 20 ms: {1 s|20 ms} = 50 times a second", "in the beam for 0.5 s: seen {0.5 s|20 ms} = 25 times, counted once"],
+                &[(B, "13.7")],
+            )
+            .watch("ir-counter")
+            .open("counter"),
+            stage(
+                "How fast may they pass?",
+                "What is in the beam for less than the time between two looks may never be seen. A person is slow and thick: no risk. A ball that is thrown is neither. And two people side by side are one somebody to a single beam. A counter is right for what it was made for, and its maker says what that is.",
+                "The time in the beam is the depth of the thing over its speed.",
+                &["a person: {0.3 m|1.5 m/s} = 0.2 s in the beam, 10 looks", "a ball: {0.07 m|10 m/s} = 7 ms, between two looks", "two side by side: one count"],
+                &[(F, "7-3")],
+            )
+            .open("counter"),
+            stage(
+                "Sunlight",
+                "The sun is full of infrared light, thousands of times what the small LED gives. At a door that faces the afternoon, the phototransistor is flooded and reads somebody all day long. A tube round it and a place in the shade help. What really cures it is to flash the LED and to believe only what flashes with it: that is how a remote control gets through a sunny room.",
+                "Hold a steady light against one that flashes at a pace of its own.",
+                &["sunlight: thousands of times the light of the LED, and steady", "a remote control: 38 000 flashes a second, and a receiver that hears only those"],
+                &[(F, "21-5")],
+            )
+            .watch("sensor-kinds"),
+            stage(
+                "The finished counter",
+                "The sensor, its two resistors, a board and a display. Roll the wheel of the mouse over IR1, in and out: that is somebody passing. Pin 2 goes low, the light on pin 13 is on for as long as somebody is there, and the count on the display is one more. The count lives in the chip, and is gone when its supply goes.",
+                "Pass a hand five times, and read the display.",
+                &["IR1 near: pin 2 low, and the count one more", "IR1 far: pin 2 high, and the count as it was", "five times in and out: 5"],
+                &[(B, "13.7")],
+            )
+            .watch("design-counter")
+            .open("counter")
+            .lacking("One beam cannot tell which way somebody walked. For people in and people out there are two beams side by side, and the order in which they are broken says the way."),
+        ],
+    },
+    Application {
+        id: "pin-sine",
+        title: "A sine wave from a pin that knows on and off",
+        brief: "A board is to give a smooth sine wave of a few hertz to try an amplifier with, and its pins know two levels only: 0 V and 3.3 V. Make any voltage between out of pulses, decide how fast the pulses must be and how fine, and choose the two parts that turn pulses into a smooth line.",
+        hero: Hero::Sign(Icon::Pulse),
+        stages: &[
+            stage(
+                "A voltage that is a share of the time",
+                "A pin of this chip is at 0 V or at 3.3 V, and at nothing between. Switched fast, and on for a share of the time, it is at that share of 3.3 V on average. Whatever is slow enough behind it sees the average, and not the pulses.",
+                "The average is the share times 3.3 V.",
+                &["on half the time: 0.5 × 3.3 V = 1.65 V", "on a quarter of the time: 0.25 × 3.3 V = 0.83 V"],
+                &[(F, "7-4")],
+            )
+            .watch("pwm-adc")
+            .open("esp-sine"),
+            stage(
+                "How fine: ten bits",
+                "How finely the share can be set decides how smooth a wave can be. This sketch divides every pulse into 1024 steps, so the average moves in steps of three thousandths of a volt: far finer than the eye sees on a scope.",
+                "Ten bits are 1024 steps, and one step is 3.3 V over that.",
+                &["2^10 = 1024 steps", "one step: {3.3 V|1024} = 3.2 mV"],
+                &[(B, "13.3"), (F, "7-3")],
+            )
+            .open("esp-sine"),
+            stage(
+                "How fast: what the clock allows",
+                "The timer that makes the pulses counts at the pace of a clock of 80 MHz, and one pulse is one count from nought to the top. The finer the steps, the longer a pulse takes. With 1024 steps there is room for some 78 000 pulses in a second, and the sketch asks for 20 000: far above what anybody hears, and easy to smooth away.",
+                "The pulses in a second are the clock over the steps of one pulse.",
+                &["{80 000 000|1024} = 78 125 pulses a second at the most", "asked for: 20 000 pulses a second, each 50 µs long"],
+                &[(B, "13.4")],
+            )
+            .open("esp-sine"),
+            stage(
+                "A wave is a table of shares",
+                "To draw a sine wave the share follows a sine: the middle of the range, and 45 % of it up and down. The sketch works out where in the wave it is from the clock of the chip, some two thousand times a second, and sets the share to match. It stays 5 % away from both ends.",
+                "The top and the bottom of the wave are the largest and the smallest share times 3.3 V.",
+                &["share = 0.5 + 0.45 × sin(2π × phase)", "top: 0.95 × 3.3 V = 3.14 V", "bottom: 0.05 × 3.3 V = 0.17 V"],
+                &[(F, "7-5")],
+            )
+            .open("esp-sine"),
+            stage(
+                "Keep the average, let the pulses go",
+                "A resistor and a capacitor after the pin are a tank with a narrow pipe: the capacitor cannot follow the pulses, and settles at their average. How slow it is, is the resistor times the capacitor. What is left of the pulses is a ripple, and the larger that product, the smaller the ripple.",
+                "The time constant, the corner that goes with it, and the ripple at half share.",
+                &["R1 × C1 = 1 kΩ × 2.2 µF = 2.2 ms", "the corner: {1|2π × 2.2 ms} = 72 Hz", "ripple at half share: {3.3 V × 50 µs|4 × 2.2 ms} = 19 mV"],
+                &[(B, "15.4"), (F, "2-3")],
+            )
+            .watch("design-filter")
+            .open("esp-sine"),
+            stage(
+                "How fast a wave may be",
+                "The same two parts that take the pulses away take something of the wave too, when the wave comes near their corner. A wave of 5 Hz passes whole. One of 50 Hz loses a fifth. So the corner is put well above the fastest wave that is wanted, and well below the pulses: here there is room for both.",
+                "What is left of a wave is one over the root of one plus the square of its frequency over the corner.",
+                &["at 5 Hz: {1|√(1 + ({5|72})^2)} = 0.998", "at 50 Hz: {1|√(1 + ({50|72})^2)} = 0.82", "pulses to one wave of 5 Hz: {20 000|5} = 4000"],
+                &[(B, "15.4")],
+            )
+            .watch("design-filter")
+            .open("esp-sine"),
+            stage(
+                "The finished generator",
+                "The board pulses GPIO 5, and R1 and C1 smooth it. Channel 1 of the scope is the pin: pulses that grow wider and narrower. Channel 2 is after the resistor: the sine. Select U1 and type 5 into its serial monitor for five waves a second, and then 100, and see the wave shrink as it nears the corner.",
+                "Read the top and the bottom of the wave off the scope, and hold them against the sum.",
+                &["channel 1: pulses of 3.3 V, 20 000 a second", "channel 2: a sine between 0.17 V and 3.14 V", "typed 100: {1|√(1 + ({100|72})^2)} = 0.58 of that"],
+                &[(B, "13.3")],
+            )
+            .watch("design-sine")
+            .open("esp-sine")
+            .lacking("What comes after the resistor can give almost no current: a load of 10 kΩ already takes a tenth of the voltage away. A follower with an op-amp after the capacitor hands the wave on to whatever needs it."),
         ],
     },
 ];
@@ -2069,6 +2673,9 @@ impl App {
             self.settings.save();
         }
         match doing {
+            // A lesson of the Arcade Club, where nobody is signed in: the page stays, and the
+            // one where a member signs in opens over it.
+            Some(Doing::Watch(lesson)) if !crate::edition::has_lesson(&crate::tour::TOURS[lesson]) => self.request(Leaving::Tour(lesson)),
             Some(Doing::Watch(lesson)) => {
                 self.apply_open = false;
                 self.request(Leaving::Tour(lesson));
@@ -2275,7 +2882,13 @@ impl App {
                 heading(ui, Icon::Play, "Do it in Kislap");
                 ui.spacing_mut().item_spacing.y = 5.0;
                 if let Some(lesson) = stage.lesson.and_then(crate::tour::lesson) {
-                    if doing_row(ui, Icon::Play, "Watch the lesson", crate::tour::TOURS[lesson].title).clicked() {
+                    // A lesson of the Arcade Club says so to somebody who is not signed in.
+                    let (sign, lead) = if crate::edition::has_lesson(&crate::tour::TOURS[lesson]) {
+                        (Icon::Play, "Watch the lesson")
+                    } else {
+                        (Icon::Lock, "Watch the lesson: for members of the Arcade Club")
+                    };
+                    if doing_row(ui, sign, lead, crate::tour::TOURS[lesson].title).clicked() {
                         *doing = Some(Doing::Watch(lesson));
                     }
                 }
@@ -2460,7 +3073,7 @@ mod tests {
         }
         println!("{used} of the {all} sections of the three books are put to use");
         assert_eq!(all, 683, "the three books have another number of sections than is written in docs/NEXT.md");
-        assert!(used >= 142, "{used} sections are put to use, and there were 142");
+        assert!(used >= 165, "{used} sections are put to use, and there were 165");
     }
 
     #[test]

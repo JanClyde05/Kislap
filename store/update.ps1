@@ -7,7 +7,7 @@
 #
 # What it leaves:
 #
-#   store\upload\Kislap-1.1.15.0.msix   the package to give to Partner Center (for Kislap 0.1.15)
+#   store\upload\Kislap-1.1.16.0.msix   the package to give to Partner Center (for Kislap 0.1.16)
 #   store\upload\update.html            the four steps, each text and path behind a Copy button
 #   dist\try\kislap.exe                 the same program by itself, to try before it is sent
 #
@@ -16,7 +16,7 @@
 # else. store\update.cmd is this with -Open, for a double click.
 #
 # It does not run the check. For a version that is to go out, run tools\check.ps1 first: it
-# takes three quarters of an hour and tries everything there is a test for.
+# takes nearly an hour and tries everything there is a test for.
 param(
     [switch]$Open,
     [switch]$NoBuild,

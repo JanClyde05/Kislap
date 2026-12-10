@@ -621,8 +621,11 @@ pub struct OpAmpModel {
 
 /// The compensation capacitor of the macromodel, F.
 pub(crate) const OPAMP_CAP: f64 = 30e-12;
-/// Conductance that holds the internal node at a rail when the output saturates, S.
+/// Conductance that holds the internal node at a rail when the output saturates, S: the
+/// least there is, and what holds the node of an op-amp that has too little supply.
 pub(crate) const OPAMP_CLAMP: f64 = 1e-3;
+/// How far past its swing the internal node may be pushed by all the input stage gives, V.
+pub(crate) const OPAMP_OVER: f64 = 1e-3;
 
 impl OpAmpModel {
     pub fn lm741() -> Self {
@@ -802,8 +805,10 @@ impl RegModel {
         let d_pass = (1.0 - tanh * tanh) * d_pushed;
 
         // What it draws for itself rises with the input over the first volt.
+        // At nothing exactly it has the slope it has just above: a circuit that sets out
+        // from nothing then knows which way to go.
         let fed = vi.max(0.0).tanh();
-        let d_fed = if vi > 0.0 { 1.0 - fed * fed } else { 0.0 };
+        let d_fed = if vi >= 0.0 { 1.0 - fed * fed } else { 0.0 };
         RegPoint {
             pass: on * pass,
             own: on * self.quiescent * fed,

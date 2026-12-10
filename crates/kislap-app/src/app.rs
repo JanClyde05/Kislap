@@ -131,6 +131,8 @@ pub struct PartState {
     pub live: PartLive,
     /// Seconds spent beyond what the part survives.
     pub overheat: f32,
+    /// Seconds its supply has been the wrong way round: an op-amp does not survive that.
+    pub wrong_way: f32,
     /// For a regulator: it has shut itself down because it is too hot, and waits to cool.
     pub shut: bool,
     /// The circuit (by its number) that has been told so.
@@ -149,6 +151,7 @@ impl Default for PartState {
                 ..PartLive::default()
             },
             overheat: 0.0,
+            wrong_way: 0.0,
             shut: false,
             shut_told: 0,
             warmest: AMBIENT_C as f32,
@@ -824,8 +827,16 @@ impl App {
             Some((part.id, kind.part))
         });
         if let Some((id, kind)) = made {
+            // Another kind of a part is another part: one that had burnt out goes with the
+            // old one, and the new one is whole.
+            let mut renewed = false;
             if let Some(part) = self.doc.part_mut(id) {
+                renewed = part.burnt && part.kind != kind;
+                part.burnt = part.burnt && !renewed;
                 part.kind = kind;
+            }
+            if renewed {
+                self.states.remove(&id);
             }
             self.rebuild(true);
             return;
@@ -1789,6 +1800,23 @@ impl App {
                         }
                     } else {
                         state.overheat = (state.overheat - dt).max(0.0);
+                    }
+                }
+                // An op-amp whose supply is the wrong way round ends, as a real one does:
+                // nothing in it stands that. Until this was said, an amplifier that was
+                // drawn right and fed wrong gave a few millivolts and no word of why.
+                PartKind::OpAmp { .. } if !part.burnt => {
+                    let supply = f64::from(live.volts[3] - live.volts[4]);
+                    if supply < -0.6 {
+                        state.wrong_way += dt;
+                        if state.wrong_way > 0.5 {
+                            destroyed = Some(format!(
+                                "Its supply was the wrong way round: the pin marked + stood {} below the pin marked -. Swap what feeds the two, then replace it.",
+                                format_si(-supply, "V")
+                            ));
+                        }
+                    } else {
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                 }
                 _ => {}
@@ -3830,6 +3858,8 @@ impl App {
         state["card_aside"] = serde_json::json!(self.card_aside);
         state["tiles"] = serde_json::json!(catalog().into_iter().flat_map(|(_, tiles)| tiles).filter(|(kind, name)| crate::edition::has_tile(kind, name)).map(|(_, name)| name).collect::<Vec<_>>());
         state["examples"] = serde_json::json!(examples::shown().iter().map(|(_, example)| example.id).collect::<Vec<_>>());
+        // What is being said at the foot of the window: why a part burnt, what went wrong.
+        state["toasts"] = serde_json::json!(self.toasts.iter().map(|toast| toast.text.as_str()).collect::<Vec<_>>());
         // The broker the boards of the ESP32 family meet at, and its window.
         let broker = &self.snap.broker;
         state["broker_open"] = serde_json::Value::Bool(self.broker_open);

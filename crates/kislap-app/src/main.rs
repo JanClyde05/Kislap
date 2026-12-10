@@ -33,6 +33,8 @@ mod apply;
 mod audit;
 mod bands;
 mod brokerwin;
+#[cfg(test)]
+mod byhand;
 mod chips;
 mod clip;
 mod club;

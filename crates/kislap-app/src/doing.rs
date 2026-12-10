@@ -369,6 +369,43 @@ pub fn doing(kind: &PartKind, live: &PartLive, heard: bool) -> Option<Doing> {
                 rests("Its gate is high enough, but nothing can flow through it: that loop is open.")
             }
         }
+        PartKind::OpAmp { model } => {
+            // IN+, IN-, OUT, V+, V-. What it gives at its output it makes out of its
+            // supply: the first thing to look at when an amplifier that is drawn right
+            // gives nothing.
+            let spec = model.model();
+            let (upper, lower, out) = (volts(3), volts(4), volts(2));
+            let supply = upper - lower;
+            if supply < -0.6 {
+                wrong(format!(
+                    "Its supply is the wrong way round: the pin marked + is {} below the pin marked -. Swap what feeds the two. A real one does not survive that.",
+                    v(-supply)
+                ))
+            } else if supply < spec.drop_high + spec.drop_low + 1.0 {
+                wrong(format!(
+                    "It has no supply to work from: {} between its two supply pins. Its output is made out of its supply. Feed the pin marked + from the plus of a battery, and the pin marked - from the minus of one or from ground.",
+                    v(supply)
+                ))
+            } else if out > upper - spec.drop_high - 0.05 {
+                works(format!(
+                    "Its output is as high as it goes: {}, which is {} below its supply. Asked for more than that, it clips.",
+                    v(out),
+                    v(upper - out)
+                ))
+            } else if out < lower + spec.drop_low + 0.05 {
+                works(format!(
+                    "Its output is as low as it goes: {}, which is {} above its lower supply. Asked for less than that, it clips.",
+                    v(out),
+                    v(out - lower)
+                ))
+            } else {
+                works(format!(
+                    "Working: its output is at {}, and its two inputs are {} apart.",
+                    v(out),
+                    v((volts(0) - volts(1)).abs())
+                ))
+            }
+        }
         PartKind::Unit { number, .. } => crate::units::doing(crate::units::def(number), live),
         _ => None,
     }
@@ -659,6 +696,54 @@ mod tests {
         doing.as_ref().map(|doing| doing.mood)
     }
 
+    /// An op-amp says what is wrong with its supply: the wrong way round, or none. That is
+    /// the mistake behind "the same circuit gives another answer here": copied from a
+    /// program in which the symbol had been turned over, its two supply pins are the other
+    /// way, the amplifier gives a few millivolts, and until it said so nobody knew why.
+    #[test]
+    fn an_op_amp_says_when_its_supply_is_wrong() {
+        let kind = PartKind::OpAmp { model: crate::doc::OpAmpType::Lm741 };
+        // A follower of 1 V. Its supply is two batteries of 15 V about ground: the right
+        // way, the wrong way round, or not there at all.
+        let look = |right: bool, fed: bool| {
+            let mut rig = Rig::new();
+            let (above, ground) = rig.supply(15.0);
+            let (_, below) = rig.put(PartKind::Battery { volts: 15.0, ohms: 0.1 });
+            rig.tie(&[ground, below[0]]);
+            let (_, signal) = rig.put(PartKind::Battery { volts: 1.0, ohms: 0.1 });
+            rig.tie(&[ground, signal[1]]);
+            let (part, pins) = rig.put(kind.clone());
+            let (_, load) = rig.put(PartKind::Resistor { ohms: 10_000.0, watts: 0.25, make: Default::default() });
+            rig.tie(&[signal[0], pins[0]]);
+            rig.tie(&[pins[2], pins[1], load[0]]);
+            rig.tie(&[ground, load[1]]);
+            if fed {
+                let (upper, lower) = if right { (above, below[1]) } else { (below[1], above) };
+                rig.tie(&[upper, pins[3]]);
+                rig.tie(&[lower, pins[4]]);
+            } else {
+                // Its two supply pins on ground, and each battery on a resistor of its own.
+                rig.tie(&[ground, pins[3], pins[4]]);
+                for end in [above, below[1]] {
+                    let (_, idle) = rig.put(PartKind::Resistor { ohms: 10_000.0, watts: 0.25, make: Default::default() });
+                    rig.tie(&[end, idle[0]]);
+                    rig.tie(&[ground, idle[1]]);
+                }
+            }
+            let ran = rig.run(5e-3);
+            (ran.volts(pins[2]), doing(&kind, &ran.live(part, &pins), true))
+        };
+        let (out, says) = look(true, true);
+        assert!((out - 1.0).abs() < 0.01 && mood(&says) == Some(Mood::Works), "{out} V: {says:?}");
+        let (out, says) = look(false, true);
+        assert!(out.abs() < 0.1, "{out} V out with its supply the wrong way round");
+        let said = says.as_ref().map_or("", |doing| doing.says.as_str());
+        assert!(mood(&says) == Some(Mood::Wrong) && said.contains("wrong way round") && said.contains("30"), "{says:?}");
+        let (_, says) = look(true, false);
+        let said = says.as_ref().map_or("", |doing| doing.says.as_str());
+        assert!(mood(&says) == Some(Mood::Wrong) && said.contains("no supply"), "{says:?}");
+    }
+
     #[test]
     fn every_part_of_the_list_does_something_in_its_smallest_circuit() {
         let mut elsewhere = Vec::new();
@@ -761,6 +846,8 @@ mod tests {
                         rig.tie(&[pins[2], pins[1], load[0]]);
                         let ran = rig.run(5e-3);
                         assert!((ran.volts(pins[2]) - 2.0).abs() < 0.05, "{label}: {} V out", ran.volts(pins[2]));
+                        let part = rig.doc.parts.iter().find(|part| part.kind == kind).expect("the amplifier").id;
+                        assert_eq!(mood(&doing(&kind, &ran.live(part, &pins), true)), Some(Mood::Works), "{label}");
                     }
                     PartKind::Buzzer { active: true, .. } => {
                         // Straight across a battery, the right way round, it has the

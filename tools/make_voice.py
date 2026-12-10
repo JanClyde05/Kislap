@@ -69,6 +69,33 @@ SPOKEN = [
     (r"\bIR(\d)\b", r"I R \1"),
     (r"\bLED(\d)\b", r"L E D \1"),
     (r"\bSchottky\b", "shot key"),
+    # Parts and words of the lessons that design a thing. The parts are said as those who
+    # buy them say them; what a sketch or a browser writes is said as it is read aloud.
+    (r"\b28BYJ-48\b", "twenty eight B Y J forty eight"),
+    (r"\b78L05\b", "seventy eight L oh five"),
+    (r"\b7805\b", "seventy eight oh five"),
+    (r"\bD4184\b", "D forty one eighty four"),
+    (r"\bIRF520\b", "I R F five twenty"),
+    (r"\bULN2003\b", "U L N two thousand and three"),
+    (r"\bLED_BUILTIN\b", "L E D built in"),
+    (r"\bsetSpeed\b", "set speed"),
+    (r"\bGPIO\b", "G P I O"),
+    (r"\bTRIACs\b", "try acks"),
+    (r"\bTRIAC\b", "try ack"),
+    (r"\bDIAC\b", "die ack"),
+    (r"\bBOOT\b", "boot"),
+    (r"\bGET\b", "get"),
+    # The three ends of the contact of a relay, as they are printed on it.
+    (r"\bCOM\b", "com"),
+    (r"\bNC\b", "N C"),
+    (r"\bNO\b", "N O"),
+    # What a brushless motor is sold by: said as two letters, it is not a kilovolt.
+    (r"\bkV\b", "K V"),
+    (r"(?<=\s)/on\b", "slash on"),
+    (r"(?<=\s)/off\b", "slash off"),
+    (r"\bkislap/lamp/set\b", "Kislap slash lamp slash set"),
+    # A level below nought is written with the sign of the printer, which the voice passes over.
+    (r"−(\d)", r"minus \1"),
     # KiCad is said "key cad" by those who make it; JIECEP as its members say it.
     (r"\bKiCad\b", "key cad"),
     (r"\bJIECEP\b", "Jaysep"),

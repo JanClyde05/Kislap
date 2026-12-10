@@ -580,6 +580,12 @@ pub fn draw_part(
             let thin_solid = Stroke::new(width * 0.8, color);
             sym.line_with(&[(-1.7, -1.0), (-1.26, -1.0)], thin_solid);
             sym.plus(-1.48, 1.0);
+            // Which supply pin is which: a small plus beside the one, a small minus beside
+            // the other. Turned or mirrored, the marks go with their pins.
+            let mark = 0.17;
+            sym.line_with(&[(0.5 - mark, -1.55), (0.5 + mark, -1.55)], thin_solid);
+            sym.line_with(&[(0.5, -1.55 - mark), (0.5, -1.55 + mark)], thin_solid);
+            sym.line_with(&[(0.5 - mark, 1.55), (0.5 + mark, 1.55)], thin_solid);
         }
         PartKind::IrPair { near } => {
             // The case, with the two parts in it: the LED on the left, the transistor that

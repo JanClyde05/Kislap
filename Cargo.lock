@@ -1569,7 +1569,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kislap-app"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "bytemuck",
  "cpal",
@@ -1596,26 +1596,26 @@ dependencies = [
 
 [[package]]
 name = "kislap-avr"
-version = "0.1.15"
+version = "0.1.16"
 
 [[package]]
 name = "kislap-esp"
-version = "0.1.15"
+version = "0.1.16"
 
 [[package]]
 name = "kislap-mascot"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "image",
 ]
 
 [[package]]
 name = "kislap-pic"
-version = "0.1.15"
+version = "0.1.16"
 
 [[package]]
 name = "kislap-sim"
-version = "0.1.15"
+version = "0.1.16"
 
 [[package]]
 name = "libc"

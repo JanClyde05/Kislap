@@ -3161,6 +3161,49 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
+    /// Another kind of a part is another part. One that has burnt out goes with the old
+    /// one: whoever puts the module that suits the load where the wrong one burnt has a
+    /// whole part there, not a burnt one under another name. The same kind again does not
+    /// mend it: for that there is "Replace with a new one".
+    #[test]
+    fn another_kind_of_a_burnt_part_is_a_whole_one() {
+        crate::outside::keep_hands_off();
+        let mut stage = Stage::new(Args { example: Some("fet-board".to_owned()), ..Args::default() }, WINDOW);
+        stage.draw();
+        let burnt = |stage: &Stage| stage.app.doc.parts.iter().find(|part| part.name == "Q1").expect("the module").burnt;
+        stage.app.doc.parts.iter_mut().find(|part| part.name == "Q1").expect("the module").burnt = true;
+        stage.app.apply_set("Q1", "IRF520 module");
+        assert!(burnt(&stage), "the same kind again is the same part");
+        stage.app.apply_set("Q1", "D4184 module");
+        assert!(!burnt(&stage), "another kind is another part");
+        stage.draw();
+    }
+
+    /// An op-amp fed the wrong way round says so, and then ends as a real one does. The
+    /// amplifier of the examples with its two supplies turned is the circuit a student
+    /// copied from a program in which the symbol had been turned over: it gave 28 mV where
+    /// 4 V were due, and nothing was said of why.
+    #[test]
+    fn an_op_amp_fed_the_wrong_way_round_says_so_and_burns() {
+        crate::outside::keep_hands_off();
+        let mut stage = Stage::new(Args { example: Some("opamp".to_owned()), ..Args::default() }, WINDOW);
+        stage.draw();
+        for part in &mut stage.app.doc.parts {
+            if let crate::doc::PartKind::Battery { volts, .. } = &mut part.kind {
+                *volts = -*volts;
+            }
+        }
+        stage.app.rebuild(false);
+        let frames = stage.watch(2.0);
+        let amplifier = stage.app.doc.parts.iter().find(|part| matches!(part.kind, crate::doc::PartKind::OpAmp { .. })).expect("the amplifier");
+        assert!(amplifier.burnt, "it is fed the wrong way round, and is whole");
+        let said: Vec<&str> = stage.app.toasts.iter().map(|toast| toast.text.as_str()).collect();
+        assert!(said.iter().any(|text| text.contains("burnt out: Its supply was the wrong way round")), "{said:?}");
+        // And before it ended, the overview said what was wrong, with no part selected.
+        let warned = frames.iter().any(|frame| frame.words.iter().any(|words| words.text.contains("Its supply is the wrong way round")));
+        assert!(warned, "nothing was said before it burnt");
+    }
+
     /// The circuit that was kept by a Kislap which is gone is opened again at the next
     /// start, as a circuit that is not saved, and it is said. Not where something else
     /// was asked for, and not the copy of a Kislap that still runs beside this one.
@@ -3650,6 +3693,11 @@ mod tests {
         for note in found.notes() {
             eprintln!("worth a look: {note}");
         }
+        // Among what was pressed is "Sign out", and who is signed in is one thing known to
+        // the whole program: it is put back as a run of the tests finds it. Left as it
+        // was, every lesson of the club was locked for whatever test ran after this one
+        // in the same run, and each of them was reported as put away before it began.
+        crate::edition::set_member(std::env::var_os("KISLAP_GUEST").is_none());
         let faults = found.faults();
         assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
     }

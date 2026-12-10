@@ -3253,6 +3253,51 @@ mod tests {
         assert!(view.supply.falls == 0 && (view.supply.rail - 5.0).abs() < 0.05, "{:?}", view.supply);
         assert_eq!(view.serial.matches("Throttle at zero").count(), 1, "{}", view.serial);
         assert_eq!(bench.unsettled(), 0);
+        // And the pack stands that: what it loses inside it at fifteen amperes leaves it
+        // cool. Reckoned as a 9 V block, as every source once was, it burnt within two
+        // seconds of full throttle, and the controller after it.
+        let pack = doc.parts.iter().find(|part| part.name == "BT1").expect("the battery");
+        let PartKind::Battery { ohms, .. } = pack.kind else {
+            panic!("BT1 is a source");
+        };
+        let thermal = pack.kind.thermal().expect("a source warms");
+        let warm = 25.0 + gives * gives * ohms * thermal.kelvin_per_watt;
+        assert!(warm < thermal.rated_c, "the pack would be at {warm:.0} °C");
+    }
+
+    /// The battery is taken out of the drawing at full throttle. The controller and the
+    /// motor go on as they were, and all that is left on the battery wires of the controller
+    /// is its own regulator and the motor that runs out behind switches that have let go.
+    /// A regulator fed through next to nothing was a thing the solver could not solve: it
+    /// stood still at the moment the battery went, with 706 V the wrong way round on the
+    /// wires, and for that the controller burnt.
+    #[test]
+    fn a_battery_taken_out_at_full_throttle_leaves_a_controller_that_is_off() {
+        use crate::units::{BRUSHLESS_NOW, ESC_DOES, ESC_DRIVES, ESC_MINUS, ESC_OFF, ESC_PLUS};
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+        let mut doc = (find_any("brushless").expect("the circuit").build)();
+        let (esc, motor, knob, battery) = (named(&doc, "U1"), named(&doc, "M1"), named(&doc, "RV1"), named(&doc, "BT1"));
+        let full = PartKind::Potentiometer {
+            ohms: 10_000.0,
+            wiper: 1.0,
+        };
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(2.5);
+        bench.change(knob, &full);
+        bench.run(4.0);
+        let turns = bench.shown(motor)[BRUSHLESS_NOW];
+        assert!(bench.shown(esc)[ESC_DOES] == ESC_DRIVES && turns > 6000.0, "{turns} turns a minute");
+
+        doc.parts.iter_mut().find(|part| part.id == knob).expect("the knob").kind = full;
+        doc.remove_part(battery);
+        let mut bench = bench.goes_on(&doc);
+        assert!(bench.run_within(2.0, 60.0), "the solver is stuck at {} s: {:?}", bench.time(), bench.sim().stats());
+        assert_eq!(bench.unsettled(), 0);
+        let controller = doc.part(esc).expect("the controller");
+        let across = bench.volts(controller.pin_pos(ESC_PLUS)) - bench.volts(controller.pin_pos(ESC_MINUS));
+        assert!(across.abs() < 1.0, "{across} V on the battery wires, and no battery");
+        let (does, turns) = (bench.shown(esc)[ESC_DOES], bench.shown(motor)[BRUSHLESS_NOW]);
+        assert!(does == ESC_OFF && turns < 0.5 * 6000.0, "it does {does}, and the motor turns {turns} times a minute");
     }
 
     /// Two boards with a radio each, and no wire between them: what the knob of the first

@@ -1,0 +1,353 @@
+{
+  "title": "The amplifier of the comparison",
+  "about": "An inverting amplifier as a student drew it to hold Kislap against another simulator: 10 kΩ and 20 kΩ, a sine of 2 V from peak to peak at 1 kHz, an LM741 on two batteries of 15 V. The gain is -R2 / R1, and the generator's own 50 Ω adds to R1: 2 V x 20 000 / 10 050 = 3.98 V.",
+  "parts": [
+    {
+      "id": 1,
+      "kind": {
+        "FunctionGen": {
+          "shape": "Sine",
+          "amplitude": 1.0,
+          "offset": 0.0,
+          "freq": 1000.0,
+          "duty": 0.5,
+          "ohms": 50.0,
+          "tone": 1000.0,
+          "depth": 0.6
+        }
+      },
+      "pos": {
+        "x": 0,
+        "y": 2
+      },
+      "rot": 1,
+      "flip": false,
+      "name": "VG1",
+      "burnt": false
+    },
+    {
+      "id": 2,
+      "kind": {
+        "Resistor": {
+          "ohms": 10000.0,
+          "watts": 0.25,
+          "make": "CarbonFilm"
+        }
+      },
+      "pos": {
+        "x": 4,
+        "y": -1
+      },
+      "rot": 0,
+      "flip": false,
+      "name": "R1",
+      "burnt": false
+    },
+    {
+      "id": 3,
+      "kind": {
+        "Resistor": {
+          "ohms": 20000.0,
+          "watts": 0.25,
+          "make": "CarbonFilm"
+        }
+      },
+      "pos": {
+        "x": 10,
+        "y": -5
+      },
+      "rot": 0,
+      "flip": false,
+      "name": "R2",
+      "burnt": false
+    },
+    {
+      "id": 4,
+      "kind": {
+        "OpAmp": {
+          "model": "Lm741"
+        }
+      },
+      "pos": {
+        "x": 10,
+        "y": 0
+      },
+      "rot": 0,
+      "flip": false,
+      "name": "U1",
+      "burnt": false
+    },
+    {
+      "id": 5,
+      "kind": {
+        "Resistor": {
+          "ohms": 10000.0,
+          "watts": 0.25,
+          "make": "CarbonFilm"
+        }
+      },
+      "pos": {
+        "x": 18,
+        "y": 2
+      },
+      "rot": 1,
+      "flip": false,
+      "name": "R3",
+      "burnt": false
+    },
+    {
+      "id": 6,
+      "kind": {
+        "Battery": {
+          "volts": 15.0,
+          "ohms": 0.5
+        }
+      },
+      "pos": {
+        "x": 20,
+        "y": -1
+      },
+      "rot": 1,
+      "flip": false,
+      "name": "BT1",
+      "burnt": false
+    },
+    {
+      "id": 7,
+      "kind": {
+        "Battery": {
+          "volts": 15.0,
+          "ohms": 0.5
+        }
+      },
+      "pos": {
+        "x": 20,
+        "y": 3
+      },
+      "rot": 1,
+      "flip": false,
+      "name": "BT2",
+      "burnt": false
+    },
+    {
+      "id": 8,
+      "kind": "Ground",
+      "pos": {
+        "x": 0,
+        "y": 4
+      },
+      "rot": 0,
+      "flip": false,
+      "name": "GND",
+      "burnt": false
+    },
+    {
+      "id": 9,
+      "kind": "Ground",
+      "pos": {
+        "x": 7,
+        "y": 3
+      },
+      "rot": 0,
+      "flip": false,
+      "name": "GND",
+      "burnt": false
+    },
+    {
+      "id": 10,
+      "kind": "Ground",
+      "pos": {
+        "x": 18,
+        "y": 4
+      },
+      "rot": 0,
+      "flip": false,
+      "name": "GND",
+      "burnt": false
+    },
+    {
+      "id": 11,
+      "kind": "Ground",
+      "pos": {
+        "x": 22,
+        "y": 1
+      },
+      "rot": 0,
+      "flip": false,
+      "name": "GND",
+      "burnt": false
+    }
+  ],
+  "wires": [
+    {
+      "a": {
+        "x": 0,
+        "y": 0
+      },
+      "b": {
+        "x": 0,
+        "y": -1
+      }
+    },
+    {
+      "a": {
+        "x": 0,
+        "y": -1
+      },
+      "b": {
+        "x": 2,
+        "y": -1
+      }
+    },
+    {
+      "a": {
+        "x": 6,
+        "y": -1
+      },
+      "b": {
+        "x": 7,
+        "y": -1
+      }
+    },
+    {
+      "a": {
+        "x": 6,
+        "y": -1
+      },
+      "b": {
+        "x": 6,
+        "y": -5
+      }
+    },
+    {
+      "a": {
+        "x": 6,
+        "y": -5
+      },
+      "b": {
+        "x": 8,
+        "y": -5
+      }
+    },
+    {
+      "a": {
+        "x": 12,
+        "y": -5
+      },
+      "b": {
+        "x": 14,
+        "y": -5
+      }
+    },
+    {
+      "a": {
+        "x": 14,
+        "y": -5
+      },
+      "b": {
+        "x": 14,
+        "y": 0
+      }
+    },
+    {
+      "a": {
+        "x": 13,
+        "y": 0
+      },
+      "b": {
+        "x": 18,
+        "y": 0
+      }
+    },
+    {
+      "a": {
+        "x": 7,
+        "y": 1
+      },
+      "b": {
+        "x": 7,
+        "y": 3
+      }
+    },
+    {
+      "a": {
+        "x": 10,
+        "y": -2
+      },
+      "b": {
+        "x": 10,
+        "y": -3
+      }
+    },
+    {
+      "a": {
+        "x": 10,
+        "y": -3
+      },
+      "b": {
+        "x": 20,
+        "y": -3
+      }
+    },
+    {
+      "a": {
+        "x": 10,
+        "y": 2
+      },
+      "b": {
+        "x": 10,
+        "y": 7
+      }
+    },
+    {
+      "a": {
+        "x": 10,
+        "y": 7
+      },
+      "b": {
+        "x": 20,
+        "y": 7
+      }
+    },
+    {
+      "a": {
+        "x": 20,
+        "y": 7
+      },
+      "b": {
+        "x": 20,
+        "y": 5
+      }
+    },
+    {
+      "a": {
+        "x": 20,
+        "y": 1
+      },
+      "b": {
+        "x": 22,
+        "y": 1
+      }
+    }
+  ],
+  "probes": [
+    {
+      "at": {
+        "x": 1,
+        "y": -1
+      },
+      "channel": 0
+    },
+    {
+      "at": {
+        "x": 16,
+        "y": 0
+      },
+      "channel": 1
+    }
+  ],
+  "next_id": 12,
+  "timebase": 0.0002,
+  "speed": 0.001,
+  "as_bought": false
+}

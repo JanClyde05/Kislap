@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **517 tests** in 12 programs of tests. 37 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **536 tests** in 12 programs of tests. 37 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -15,6 +15,7 @@ whether any slipped out (`python tools\tests_ledger.py --check target-next\check
 |---|---|---|
 | units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
+| byhand | the sums of the textbook against the bench: 483 sums in 299 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
@@ -60,6 +61,13 @@ enough for all of them at once.
   design is counted against what there is.
 - What a lesson says a driver keeps and a servo takes is read off its sheet and measured
   on the part (`units.rs`).
+- The sums of the textbook are held against the bench (`byhand.rs`, since 0.1.16): Ohm's
+  law to Thévenin, diodes and rectifiers, the bias and the gain of transistors, RC, RL
+  and RLC in time and in frequency, the transformer, the 555, the regulators, and all 29
+  types of op-amp. Each circuit is built of the parts of Kislap and run in its
+  simulator, each sum is worked by hand in the test, and the two are held together
+  within a tolerance that has its reason beside it. `docs/CALCULATIONS.md` lists every
+  one as the last run printed it (`python tools/byhand_ledger.py` writes it).
 
 ## What no test checks
 
@@ -81,6 +89,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **The 3D view where there is no graphics card.** On such a computer (the one that checks
   on GitHub is one) the views show a sentence in place of the board, and the tests of the
   board say that they did not look.
+- **A real part on a real bench.** The sums of the textbook are held against the
+  simulator (`docs/CALCULATIONS.md`), with every part at the value that is printed on
+  it. That a part as it is bought, with its spread and at its temperature, gives the
+  same on a bench was measured by nobody. Another simulator was held against Kislap once, by a
+  student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.
@@ -136,7 +149,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-311 tests.
+327 tests.
 
 **about**
 
@@ -168,6 +181,20 @@ Said plainly, so that nobody takes a green check for more than it is.
 - what a client listens to is a sentence · _units_
 - what is said under a message names who and how many · _units_
 
+**byhand**
+
+- a 555 and a regulator do what their formulas say · _units_
+- a comparator and a trigger switch where reckoned · _units_
+- a tone comes through as large and as late as reckoned · _units_
+- an op amp adds subtracts integrates and clips as reckoned · _units_
+- capacitors and coils take the time the sum gives · _units_
+- diodes drop what the book says and rectifiers give what is reckoned · _units_
+- every op amp amplifies by its two resistors · _units_
+- every op amp is as fast and swings as far as its sheet says · _units_
+- steady currents are what ohm and kirchhoff say · _units_
+- the amplifier of the comparison gives what the other program gives · _units_
+- transistors switch and are biased as reckoned · _units_
+
 **clip**
 
 - a part is copied pasted and made again with the keys · _units_
@@ -189,6 +216,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - a document survives saving and loading · _units_
 - a label off its tile is called by its own designator and one that is named keeps its name · _units_
+- a large source stands what a small one does not · _units_
 - a part made as a chip is saved as one and rated by its size · _units_
 - chip resistors are marked as they are in the shop · _units_
 - designators count up per prefix · _units_
@@ -202,6 +230,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a resistor in a circuit that blinks is not said to be left out · _units_
 - a transistor says whether it is on · _units_
 - an led that is dark says why · _units_
+- an op amp says when its supply is wrong · _units_
 - every part of the list does something in its smallest circuit · _units_
 - figures are taken out of what is said · _units_
 - what a part does by turns is said once and stays · _units_
@@ -246,6 +275,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **examples**
 
+- a battery taken out at full throttle leaves a controller that is off · _units_
 - a knob is sent by radio and a light follows it · _units_
 - a knob is the throttle of a brushless motor · _units_
 - a line is sent by lora and a higher spreading factor reaches further · _units_
@@ -342,6 +372,8 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a reading that changes where it stands is no jump · _units_
 - a scroll is told from a change · _units_
 - a window that is put away is worked ten times a second unless something is heard or counted · _units_
+- an op amp fed the wrong way round says so and burns · _units_
+- another kind of a burnt part is a whole one · _units_
 - no lesson is spoilt by the one before it · _lessons_
 - no sentence in the source has a hole in it · _units_
 - no wire runs through a name in any circuit · _units_
@@ -824,7 +856,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-sim: the circuit simulator
 
-64 tests.
+67 tests.
 
 **device**
 
@@ -858,11 +890,14 @@ Said plainly, so that nobody takes a green check for more than it is.
 **(the file itself)**
 
 - a coupling steps the voltage down and the current up · _units_
+- a fast amplifier stops where a slow one does · _units_
 - a gauge reads the mean and the root of the mean square · _units_
 - a junction asked for far less comes down in a few tries · _units_
 - a negative regulator is the same turned round · _units_
 - a phototransistor given more light than its resistor lets through settles · _units_
 - a reflective sensor passes current as light comes back · _units_
+- a regulator fed through a resistor follows a source that moves · _units_
+- a regulator fed through next to nothing gives nothing and is solved · _units_
 - a regulator holds its voltage whatever it is given above it · _units_
 - a regulator is switched by its enable leg · _units_
 - a regulator without headroom drops out and one overloaded limits · _units_

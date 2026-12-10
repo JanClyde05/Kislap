@@ -2513,6 +2513,39 @@ impl Bench {
         Self { worker, netlist }
     }
 
+    /// The circuit as it goes on after its drawing was changed while it ran: a part taken
+    /// out, a wire moved. As the application does it, capacitors keep their charge and
+    /// coils their current, part by part, and every unit begins as it was.
+    pub(crate) fn goes_on(&self, doc: &crate::doc::Doc) -> Self {
+        let netlist = crate::netlist::Netlist::build(doc);
+        let states = self
+            .netlist
+            .part_device
+            .iter()
+            .filter_map(|(part, &device)| {
+                let value = self.sim().state(device)?;
+                Some((*netlist.part_device.get(part)?, value))
+            })
+            .collect();
+        let was: std::collections::HashMap<crate::doc::PartId, crate::unitlive::Shown> =
+            self.netlist.units.iter().zip(&self.worker.units).map(|(link, unit)| (link.part, unit.shown())).collect();
+        let mut worker = Worker::new();
+        worker.handle(Command::Load {
+            circuit: netlist.circuit.clone(),
+            probes: Vec::new(),
+            dt_max: doc.timebase / 25.0,
+            bin: doc.timebase / BINS_PER_DIV,
+            states,
+            boards: board_setups(doc, &netlist),
+            chips: chip_setups(doc, &netlist),
+            buzzers: Vec::new(),
+            units: crate::unitlive::unit_setups(&netlist, &was),
+            esps: crate::esplive::esp_setups(doc, &netlist),
+            displays: crate::esplive::display_setups(&netlist),
+        });
+        Self { worker, netlist }
+    }
+
     /// What an Arduino board is doing.
     pub(crate) fn board(&mut self, part: crate::doc::PartId) -> BoardView {
         let index = self.netlist.boards.iter().position(|link| link.part == part).expect("it is a board");
@@ -2637,6 +2670,19 @@ impl Bench {
             assert!(self.worker.error.is_none(), "the simulation stopped: {:?}", self.worker.error);
         }
         self.time() >= until
+    }
+
+    /// Lets the circuit run until this moment of its own time, and no further: the step
+    /// that would pass it is cut to end there, so that what is read then is read at that
+    /// moment exactly.
+    pub(crate) fn run_to(&mut self, time: f64) {
+        if let Some(sim) = &mut self.worker.sim {
+            sim.set_stop(Some(time));
+        }
+        let seconds = time - self.time();
+        if seconds > 0.0 {
+            self.run(seconds);
+        }
     }
 
     /// Lets it run for so many seconds, a little at a time, and calls `see` after each.

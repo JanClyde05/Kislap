@@ -28,8 +28,8 @@ fn section(ui: &mut Ui, title: &str) {
 
 /// The names a lesson calls the parts of the panel by. Each is a heading and what stands
 /// under it, down to the next heading.
-pub(crate) const PANEL_PARTS: [&str; 12] = [
-    "now", "values", "which", "formulas", "its-program", "it-says", "its-legs", "uploading", "holds", "software", "how", "to-check",
+pub(crate) const PANEL_PARTS: [&str; 13] = [
+    "now", "values", "which", "formulas", "its-program", "its-sketch", "it-says", "its-legs", "uploading", "holds", "software", "how", "to-check",
 ];
 
 /// The name of a part of the panel, from its heading.
@@ -40,6 +40,7 @@ fn part_name(title: &str) -> Option<&'static str> {
         "Which one" => "which",
         "Formulas" => "formulas",
         "Its program" => "its-program",
+        "Its sketch" => "its-sketch",
         "What it says" => "it-says",
         "Its legs" => "its-legs",
         "Upload" => "uploading",
@@ -1325,6 +1326,27 @@ impl App {
             if let Some((name, warmth)) = named.and_then(|(id, warmth)| Some((self.doc.part(id)?.name.clone(), warmth))) {
                 note(ui, format!("Warmest part: {name}, about {warmth:.0} °C."));
             }
+            // What should be changed is said without anybody asking: a part that says of
+            // itself that something is wrong is named here, the first two of them, so
+            // that it is seen with no part selected.
+            let wrong: Vec<crate::doing::Doing> = self
+                .doc
+                .parts
+                .iter()
+                .filter(|part| !part.burnt)
+                .filter_map(|part| {
+                    let says = self.said.get(&part.id)?.says()?;
+                    (says.mood == crate::doing::Mood::Wrong).then(|| crate::doing::Doing {
+                        mood: says.mood,
+                        says: format!("{}: {}", part.name, says.says),
+                    })
+                })
+                .take(2)
+                .collect();
+            for (place, doing) in wrong.iter().enumerate() {
+                ui.add_space(4.0);
+                verdict(ui, doing, self.clock, if place == 0 { "the first that is wrong" } else { "the second that is wrong" });
+            }
             let burnt: Vec<PartId> = self
                 .doc
                 .parts
@@ -1530,10 +1552,12 @@ impl App {
             kind,
             PartKind::Ground | PartKind::PushButton { .. } | PartKind::Voltmeter | PartKind::Ammeter
         );
+        let mut picked = false;
         if let Some((title, kinds)) = crate::variety::kinds_of(&kind) {
             let chosen = crate::variety::chosen(&kind, &kinds);
             let mut open = self.kinds_open;
             if let Some(place) = kinds_picker(ui, &mut open, title, &kinds, chosen) {
+                picked = kinds[place].part != kind;
                 kind = kinds[place].part.clone();
                 edit.begin = true;
                 edit.changed = true;
@@ -1914,10 +1938,19 @@ impl App {
             self.checkpoint();
         }
         if edit.changed {
+            // Another kind of a part is another part: one that had burnt out goes with the
+            // old one, and the new one is whole.
+            let renewed = picked && self.doc.part(id).is_some_and(|part| part.burnt);
             if let Some(target) = self.doc.part_mut(id) {
                 target.kind = kind.clone();
+                target.burnt = target.burnt && !renewed;
             }
-            self.update_part(id);
+            if renewed {
+                self.states.remove(&id);
+                self.rebuild(true);
+            } else {
+                self.update_part(id);
+            }
         }
         if let Some(chip) = remade {
             self.checkpoint();

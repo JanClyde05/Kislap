@@ -1363,7 +1363,12 @@ impl PartKind {
             PartKind::OpAmp { .. } => spec(100.0, 100.0, 160.0),
             PartKind::Inductor { .. } => spec(100.0, 105.0, 180.0),
             PartKind::Potentiometer { .. } => spec(170.0, 100.0, 180.0),
-            PartKind::Battery { .. } => spec(18.0, 55.0, 95.0),
+            // What a source can lose as heat goes with its size, and its size shows in what
+            // it has inside: a pack that gives tens of amperes is large, a 9 V block is
+            // small. The block, with 1.5 Ω inside, is the measure: four watts end it. A
+            // lithium pack of three cells gives its 15 A to a motor and stays cool, and
+            // still burns when it is shorted.
+            PartKind::Battery { ohms, .. } => spec((12.0 * ohms).clamp(0.1, 18.0), 55.0, 95.0),
             PartKind::FunctionGen { .. } => spec(15.0, 60.0, f64::INFINITY),
             PartKind::Unit { number, .. } => crate::units::def(number).thermal(),
             _ => None,
@@ -2199,5 +2204,31 @@ mod tests {
         // And it is kept in a file as it is.
         let back = Doc::from_json(&doc.to_json()).expect("it reads what it wrote");
         assert_eq!(back.parts, doc.parts);
+    }
+
+    /// What a source stands goes with its size, and its size shows in what it has inside.
+    /// A pack of three lithium cells gives a brushless motor its 15 A and stays cool, and
+    /// gives the 40 A of its label; shorted, it burns. A 9 V block is done for at four
+    /// watts, as it always was.
+    #[test]
+    fn a_large_source_stands_what_a_small_one_does_not() {
+        let warm = |ohms: f64, amps: f64| {
+            let thermal = PartKind::Battery { volts: 11.1, ohms }.thermal().expect("a source warms");
+            (25.0 + amps * amps * ohms * thermal.kelvin_per_watt, thermal)
+        };
+        let (at, thermal) = warm(0.03, 15.2);
+        assert!(at < 30.0 && at < thermal.rated_c, "{at} °C at full throttle");
+        let (at, thermal) = warm(0.03, 40.0);
+        assert!(at < thermal.fail_c, "{at} °C at what its label allows");
+        let (at, thermal) = warm(0.03, 11.1 / 0.03);
+        assert!(at > thermal.fail_c, "{at} °C shorted");
+        let (at, thermal) = warm(1.5, 1.7);
+        assert!(thermal.kelvin_per_watt == 18.0 && at > thermal.fail_c, "{at} °C: a 9 V block at more than four watts");
+        // No source is so small that it cannot lose what a block loses, and none loses
+        // heat for nothing.
+        for (_, _, _, ohms) in crate::variety::SUPPLIES {
+            let (_, thermal) = warm(ohms, 0.0);
+            assert!((0.1..=18.0).contains(&thermal.kelvin_per_watt), "{ohms} Ω: {} K/W", thermal.kelvin_per_watt);
+        }
     }
 }

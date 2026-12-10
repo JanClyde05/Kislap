@@ -1,7 +1,7 @@
 # The regular check of Kislap: one command that tries everything there is a test for, and
 # says at the end what is well and what is not.
 #
-#   tools\check.ps1              everything (about 45 minutes; it opens windows)
+#   tools\check.ps1              everything (about 55 minutes; it opens windows)
 #   tools\check.ps1 -Quick       what needs no window: it builds, and runs the unit tests
 #   tools\check.ps1 -Only lessons,windows     only the steps that are named
 #
@@ -10,6 +10,10 @@
 #   units     every unit test of the six crates, and how each screen looks at every size
 #   guest     what somebody sees who is not signed in to the Arcade Club: the home page, the
 #             page where a member signs in, the locks on what is the club's
+#   byhand    the sums of the textbook against the bench: each circuit a student reckons
+#             by hand is built from the parts of Kislap, run, and held against its sum
+#             (byhand.rs). What was held is counted, and docs\CALCULATIONS.md has to
+#             list it as it stands (tools\byhand_ledger.py)
 #   lessons   every step of every lesson, played and looked at: nothing cut off, nothing
 #             over anything else, every light where it is meant. Then all of them once
 #             more, one after another in one application, as somebody watches them: what
@@ -63,7 +67,7 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 # The Kislap that is handed out, and the one the tests are run on.
 $program = Join-Path $root "$TargetDir\ship\kislap.exe"
 $forTests = Join-Path $root "$TargetDir\release\kislap.exe"
-$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'club', 'build', 'words') } else { @('units', 'guest', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'build', 'ship', 'words', 'every') }
+$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'byhand', 'club', 'build', 'words') } else { @('units', 'guest', 'byhand', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'build', 'ship', 'words', 'every') }
 # What an earlier run printed is not what this one found: a full run begins with no logs.
 if ($Only.Count -eq 0 -and -not $Quick) { Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue }
 $results = [System.Collections.Generic.List[object]]::new()
@@ -129,6 +133,22 @@ foreach ($step in $steps) {
             $looked = @($lines | Where-Object { $_ -match 'looked at as somebody who is not signed in' }).Count
             $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 4) -and ($looked -eq 1)
             Note $step $well "$($counts[0]) passed, $($counts[1]) failed$(if ($looked -ne 1) { ': the pages were not looked at' })" ((Get-Date) - $began).TotalSeconds
+        }
+        'byhand' {
+            # The units run these too, and a sum that is not held fails there. Here they
+            # are counted: a check that has quietly stopped holding anything is seen, and
+            # so is a sum that was added and not written down.
+            $lines = Cargo 'byhand' "test --release -p kislap-app --target-dir $TargetDir --bin kislap byhand:: -- --nocapture"
+            $counts = Count $lines
+            $held = @($lines | Where-Object { $_ -match '^held: ' }).Count
+            $not = @($lines | Where-Object { $_ -match '^NOT held: ' }).Count
+            $ledger = Join-Path $logs 'byhand-ledger.txt'
+            cmd /c "python tools\byhand_ledger.py --check `"$(Join-Path $logs 'byhand.txt')`" > `"$ledger`" 2>&1"
+            $listed = ($LASTEXITCODE -eq 0)
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 11) -and ($held -ge 450) -and ($not -eq 0) -and $listed
+            $says = "$held sums held against the bench, $not not held"
+            if (-not $listed) { $says += ': see byhand-ledger.txt' }
+            Note $step $well $says ((Get-Date) - $began).TotalSeconds
         }
         'lessons' {
             $env:KISLAP_LOOKS = 'all'

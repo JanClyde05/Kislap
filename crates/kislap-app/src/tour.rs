@@ -205,15 +205,15 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
     // lessons there are about what it is made of and what it is used for.
     let ids: &[&str] = if lower.contains("lora") {
         // The radios on a bus: what there is about what they send and how far it goes.
-        &["lora-chirp", "linkbudget", "propagation", "noise", "db", "monopole"]
+        &["design-tank", "lora-chirp", "linkbudget", "propagation", "noise", "db", "monopole"]
     } else if lower.contains("ghz radio") {
-        &["digital", "linkbudget", "propagation", "db", "pcb-antenna", "spectrum"]
+        &["design-link", "digital", "linkbudget", "propagation", "db", "pcb-antenna", "spectrum"]
     } else if lower.contains("label") {
         &["screen", "reading"]
     } else if lower.contains("regulator") {
-        &["zener", "supply-kinds", "heat"]
+        &["regulator", "design-arm", "zener", "supply-kinds", "heat"]
     } else if lower.contains("555") {
-        &["capacitor", "signal", "scope-measure"]
+        &["timer-555", "capacitor", "signal", "scope-measure"]
     } else if lower.contains("comparator") {
         &["opamp", "opamp-kinds", "divider"]
     } else if lower.contains("bridge") {
@@ -225,37 +225,37 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
     } else if lower.contains("jfet") {
         &["transistor", "fet-kinds"]
     } else if lower.contains("thyristor") || lower.contains("triac") || lower.contains("diac") {
-        &["diode", "q-switch", "d-kinds"]
+        &["design-mains", "diode", "q-switch", "d-kinds"]
     } else if lower.contains("optocoupler") {
         &["ir-how", "led", "q-switch"]
     } else if lower.contains("relay") {
-        &["q-switch", "switch-kinds", "inductor"]
+        &["relay-diode", "design-relay", "q-switch", "switch-kinds", "inductor"]
     } else if lower.contains("lamp") {
         &["ohm", "heat", "led-uses"]
     } else if lower.contains("brushless") {
-        &["servo", "inductor", "pwm-adc", "supply-kinds"]
+        &["design-drone", "servo", "inductor", "pwm-adc", "supply-kinds"]
     } else if lower.contains("speed controller") {
-        &["servo", "pwm-adc", "supply-kinds", "first-sketch"]
+        &["design-drone", "servo", "pwm-adc", "supply-kinds", "first-sketch"]
     } else if lower.contains("servo") {
-        &["servo", "pwm-adc", "first-sketch"]
+        &["servo", "design-arm", "pwm-adc", "first-sketch"]
     } else if lower.contains("darlington array") || lower.contains("stepper driver") {
-        &["q-switch", "inductor", "pins"]
+        &["design-blind", "q-switch", "inductor", "pins"]
     } else if lower.contains("stepper") {
-        &["inductor", "q-switch", "first-sketch"]
+        &["design-blind", "inductor", "q-switch", "first-sketch"]
     } else if lower.contains("driver") {
-        &["h-bridge", "q-switch", "pwm-adc"]
+        &["design-robot", "h-bridge", "q-switch", "pwm-adc"]
     } else if lower.contains("motor") {
-        &["q-switch", "h-bridge", "inductor", "pwm-adc"]
+        &["q-switch", "h-bridge", "design-robot", "inductor", "pwm-adc"]
     } else if lower.contains("esp32") {
-        &["mcu", "first-sketch", "pins", "pwm-adc", "i2c-oled", "mcu-pick"]
+        &["esp32", "design-page", "design-broker", "design-clock", "mcu", "first-sketch", "pins", "pwm-adc"]
     } else if lower.contains("motion") {
-        &["sensors", "sensor-kinds", "i2c-oled"]
+        &["design-tilt", "sensors", "sensor-kinds", "i2c-oled"]
     } else if lower.contains("arduino") {
         &["mcu", "first-sketch", "pins", "pwm-adc", "sketch-ide", "mcu-pick"]
     } else if lower.contains("oled") {
         &["i2c-oled", "display-kinds", "voltmeter"]
     } else if lower.contains("infrared") {
-        &["ir-how", "ir-module", "ir-counter", "sensor-kinds"]
+        &["ir-how", "ir-module", "ir-counter", "design-counter", "sensor-kinds"]
     } else if lower.contains("attiny") {
         &["tiny-what", "tiny-program", "mcu-pick"]
     } else if lower.contains("pickit") || lower.contains("mikroprog") {
@@ -289,7 +289,8 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
     } else if lower.contains("diode") || lower.contains("rectifier") {
         &["diode", "d-kinds", "d-uses"]
     } else if lower.contains("mosfet") {
-        &["transistor", "fet-kinds"]
+        // The lesson of the club comes after those that are open to everybody.
+        &["transistor", "fet-kinds", "design-dimmer"]
     } else if lower.contains("transistor") || lower.contains("npn") || lower.contains("pnp") {
         &["transistor", "q-kinds", "q-switch", "q-amp"]
     } else if lower.contains("op-amp") || lower.contains("amplifier") {
@@ -337,47 +338,48 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "display" => &["i2c-oled", "display-kinds", "sketch-ide"],
         "voltmeter" => &["voltmeter", "pwm-adc", "i2c-oled"],
         "ir" => &["ir-module", "ir-how", "sensor-kinds"],
-        "counter" => &["ir-counter", "ir-how", "i2c-oled"],
+        "counter" => &["ir-counter", "design-counter", "ir-how", "i2c-oled"],
         "tiny" => &["tiny-program", "tiny-what", "mcu-pick"],
         "pic" => &["pic-program", "pic-what", "pic-code", "crystal-kinds"],
         "pic84" => &["pic-pins", "pic-program", "pic-what"],
         "icsp" => &["pic-icsp", "pic-program", "pic-code"],
         "tone" => &["tone", "buzzer-kinds", "buzzer-pick"],
         "bell" => &["buzzer-kinds", "buzzer-pick", "switch-kinds"],
-        // The circuits of 0.1.1, with the lessons there are until their own are spoken.
-        "regulator" => &["zener", "heat", "supply-kinds"],
+        // The circuits of 0.1.1: the lesson that is spoken about each first, where there
+        // is one, and then the lessons about what it is made of.
+        "regulator" => &["regulator", "zener", "heat", "supply-kinds"],
         "supply" => &["diode", "d-uses", "c-uses"],
-        "timer" => &["capacitor", "signal", "scope-measure"],
-        "relay" => &["q-switch", "inductor", "switch-kinds"],
+        "timer" => &["timer-555", "capacitor", "signal", "scope-measure"],
+        "relay" => &["relay-diode", "q-switch", "inductor", "switch-kinds"],
         "threshold" => &["opamp", "divider", "sensors"],
-        "dimmer" => &["signal", "scope", "d-kinds"],
-        "motor" => &["q-switch", "pwm-adc", "inductor", "h-bridge"],
-        "bridge" => &["h-bridge", "q-switch", "inductor"],
-        "robot" => &["h-bridge", "pwm-adc", "first-sketch"],
-        "servo" => &["servo", "pwm-adc", "first-sketch"],
-        "relay-board" => &["q-switch", "pins", "switch-kinds", "inductor"],
-        "fet-board" => &["pwm-adc", "fet-kinds", "transistor"],
-        "stepper" => &["inductor", "q-switch", "first-sketch", "sketch-ide"],
-        "esp-servo" => &["servo", "pwm-adc", "first-sketch", "pins"],
-        "esp-blink" => &["first-sketch", "mcu", "pins", "mcu-pick"],
-        "esp-button" => &["pins", "switch-kinds", "first-sketch", "mcu"],
-        "esp-motion" => &["i2c-oled", "sensors", "sensor-kinds"],
-        "esp-sine" => &["pwm-adc", "signal", "scope-measure"],
-        // The circuits with Wi-Fi: the lessons there are, until their own are spoken.
-        "esp-web" | "esp-mirror" => &["first-sketch", "pins", "wave", "spectrum"],
-        "esp-socket" => &["pwm-adc", "divider", "first-sketch", "pins"],
-        "esp-now" => &["first-sketch", "wave", "digital", "pins"],
-        "esp-time" => &["first-sketch", "mcu", "wave"],
-        "esp-mqtt" => &["first-sketch", "pins", "digital", "wave"],
-        "esp-oled" => &["i2c-oled", "display-kinds", "first-sketch"],
+        "dimmer" => &["design-mains", "signal", "scope", "d-kinds"],
+        "motor" => &["q-switch", "pwm-adc", "inductor", "h-bridge", "design-robot"],
+        "bridge" => &["h-bridge", "design-robot", "q-switch", "inductor"],
+        "robot" => &["design-robot", "h-bridge", "pwm-adc", "first-sketch"],
+        "servo" => &["servo", "design-arm", "pwm-adc", "first-sketch"],
+        "relay-board" => &["design-relay", "relay-diode", "q-switch", "pins", "switch-kinds"],
+        "fet-board" => &["design-dimmer", "pwm-adc", "fet-kinds", "transistor"],
+        "stepper" => &["design-blind", "inductor", "q-switch", "first-sketch", "sketch-ide"],
+        "esp-servo" => &["servo", "esp32", "pwm-adc", "first-sketch", "pins"],
+        "esp-blink" => &["esp32", "first-sketch", "mcu", "pins", "mcu-pick"],
+        "esp-button" => &["esp32", "pins", "switch-kinds", "first-sketch", "mcu"],
+        "esp-motion" => &["design-tilt", "i2c-oled", "sensors", "sensor-kinds"],
+        "esp-sine" => &["design-sine", "pwm-adc", "signal", "scope-measure"],
+        // The circuits with Wi-Fi.
+        "esp-web" | "esp-mirror" => &["design-page", "esp32", "first-sketch", "pins"],
+        "esp-socket" => &["design-page", "esp32", "pwm-adc", "divider"],
+        "esp-now" => &["esp32", "first-sketch", "digital", "pins"],
+        "esp-time" => &["design-clock", "esp32", "first-sketch", "mcu"],
+        "esp-mqtt" => &["design-broker", "esp32", "first-sketch", "pins"],
+        "esp-oled" => &["design-clock", "i2c-oled", "display-kinds", "first-sketch"],
         // The circuits of a supply that gives way.
-        "brownout" => &["supply-kinds", "servo", "heat", "mcu"],
-        "esp-coin" => &["supply-kinds", "mcu", "wave", "first-sketch"],
+        "brownout" => &["design-arm", "regulator", "supply-kinds", "servo", "heat"],
+        "esp-coin" => &["supply-kinds", "design-arm", "esp32", "mcu"],
         // A brushless motor is told what a servo is told, and lives on a battery.
-        "brushless" => &["servo", "pwm-adc", "supply-kinds", "first-sketch"],
+        "brushless" => &["design-drone", "servo", "pwm-adc", "supply-kinds", "first-sketch"],
         // Two boards and the air between them.
-        "nrf-link" => &["digital", "linkbudget", "propagation", "first-sketch", "pins"],
-        "lora-link" => &["lora-chirp", "linkbudget", "noise", "propagation", "first-sketch"],
+        "nrf-link" => &["design-link", "digital", "linkbudget", "propagation", "first-sketch"],
+        "lora-link" => &["design-tank", "lora-chirp", "linkbudget", "noise", "propagation"],
         _ => &[],
     };
     ids.iter().filter_map(|id| lesson(id)).collect()
@@ -575,6 +577,12 @@ impl App {
             self.tour_wanted = Some(index);
             return;
         }
+        // A lesson of the Arcade Club begins with a circuit of the club: where nobody is
+        // signed in, the page where a member signs in opens in its place.
+        if !crate::edition::has_lesson(tour) {
+            self.club_only(&format!("The lesson \"{}\"", tour.title));
+            return;
+        }
         self.audio.hush();
         self.practice = None;
         self.about_open = false;
@@ -583,9 +591,11 @@ impl App {
         self.apply_open = false;
         self.dark = false;
         // A window with a sketch in it, left open, would cover what the lesson shows; and
-        // so would the plot of a frequency response.
+        // so would the plot of a frequency response, and the window of the broker that a
+        // lesson before this one opened.
         self.ide = None;
         self.close_response();
+        self.broker_open = false;
         match tour.start {
             Start::New => {
                 self.path = None;
@@ -1256,7 +1266,8 @@ impl App {
         let part = if about(&["serial.print", "prints"]) {
             Some("it-says")
         } else if about(&["sketch", "the program"]) {
-            Some("its-program")
+            // A board with a radio heads its program "Its sketch".
+            Some(if self.spot_rect("its-sketch").is_some() { "its-sketch" } else { "its-program" })
         } else if about(&["formula"]) && !about(&["right now", "is doing"]) {
             Some("formulas")
         } else if about(&["part number", "its type", "which one", "its kind"]) && self.spot_rect("which").is_some() {
@@ -1816,6 +1827,7 @@ impl App {
                             // Where to go on: the first lesson that has not been watched.
                             let next = TOURS.iter().position(|tour| {
                                 tour.course != Course::Practice
+                                    && crate::edition::has_lesson(tour)
                                     && !self.settings.watched.iter().any(|id| id == tour.id)
                             });
                             if let Some(next) = next {
@@ -1910,7 +1922,14 @@ impl App {
                                         let row = place - place % columns as usize;
                                         let high = under[row..(row + columns as usize).min(under.len())].iter().copied().fold(0.0, f32::max);
                                         let watched = self.settings.watched.iter().any(|id| id == tour.id);
-                                        if lesson_card(ui, tour, place + 1, watched, card, high, self.clock).clicked() {
+                                        let locked = !crate::edition::has_lesson(tour);
+                                        let pressed = lesson_card(ui, tour, place + 1, watched, locked, egui::vec2(card, high), self.clock);
+                                        let pressed = if locked {
+                                            pressed.on_hover_text("For the members of the Arcade Club. Sign in, and it opens.")
+                                        } else {
+                                            pressed
+                                        };
+                                        if pressed.clicked() {
                                             chosen = Some(*index);
                                         }
                                     }
@@ -1957,12 +1976,17 @@ impl App {
             painter.rect_filled(rect, 10.0, theme::mix(theme::PANEL_RAISED, theme::PANEL_HOVER, hover));
             let disc = Pos2::new(rect.left() + 23.0, rect.center().y);
             painter.circle_filled(disc, 12.0, theme::mix(Color32::WHITE, theme::GOLD, hover));
-            icons::paint(
-                &painter,
-                Rect::from_center_size(disc + egui::vec2(0.8, 0.0), egui::vec2(9.5, 9.5)),
-                Icon::Play,
-                theme::CANVAS,
-            );
+            if crate::edition::has_lesson(tour) {
+                icons::paint(
+                    &painter,
+                    Rect::from_center_size(disc + egui::vec2(0.8, 0.0), egui::vec2(9.5, 9.5)),
+                    Icon::Play,
+                    theme::CANVAS,
+                );
+            } else {
+                // A lesson of the Arcade Club, where nobody is signed in.
+                icons::paint(&painter, Rect::from_center_size(disc, egui::vec2(9.5, 10.5)), Icon::Lock, theme::CANVAS);
+            }
             // What it is a lesson about, and how long it takes: one line, which ends in
             // three dots should it ever not fit.
             let left = rect.left() + 44.0;
@@ -1977,10 +2001,12 @@ impl App {
             painter.galley(Pos2::new(left, rect.top() + 8.0), above, theme::TEXT_DIM);
             painter.galley(Pos2::new(left, rect.top() + 23.0), below, Color32::WHITE);
         }
-        if response
-            .on_hover_text("Kislap explains it, with drawings and a voice. What you have here is asked about first.")
-            .clicked()
-        {
+        let says = if crate::edition::has_lesson(tour) {
+            "Kislap explains it, with drawings and a voice. What you have here is asked about first."
+        } else {
+            "A lesson for the members of the Arcade Club. Sign in, and it opens."
+        };
+        if response.on_hover_text(says).clicked() {
             self.request(Leaving::Tour(index));
         }
     }
@@ -2013,7 +2039,10 @@ impl App {
                 let level = rect.top() + 11.5;
                 let disc = Pos2::new(rect.left() + 23.0, level);
                 let watched = self.settings.watched.iter().any(|id| id == tour.id);
-                if watched {
+                if !crate::edition::has_lesson(tour) {
+                    // A lesson of the Arcade Club, where nobody is signed in.
+                    icons::paint(&painter, Rect::from_center_size(disc, egui::vec2(8.5, 9.5)), Icon::Lock, theme::mix(theme::GOLD, Color32::WHITE, hover));
+                } else if watched {
                     painter.circle_filled(disc, 6.0, theme::GREEN);
                     icons::paint(&painter, Rect::from_center_size(disc, egui::vec2(7.0, 7.0)), Icon::Check, theme::CANVAS);
                 } else {
@@ -2280,6 +2309,7 @@ fn light_caption(name: &str) -> Option<(Icon, String)> {
         "which" => (Icon::Sliders, "Which one: the kind it is"),
         "formulas" => (Icon::Formula, "Formulas, with this circuit's numbers"),
         "its-program" => (Icon::Chip, "Its program"),
+        "its-sketch" => (Icon::Formula, "Its sketch"),
         "it-says" => (Icon::Chart, "What its program prints"),
         "its-legs" => (Icon::Pulse, "Its legs, one by one"),
         "uploading" => (Icon::Link, "Upload: the wires, and the button"),
@@ -2410,9 +2440,10 @@ fn card_words(ui: &Ui, tour: &Tour, number: usize, width: f32) -> CardWords {
 
 /// The card of a lesson on the page of lessons: its drawing, which moves while the pointer
 /// is on it, how long it takes, a tick once it has been watched, and under those its
-/// number on the shelf, its name and what it shows. `under` is how tall it is under its
-/// picture: what the words of the tallest card of its row take.
-fn lesson_card(ui: &mut Ui, tour: &Tour, number: usize, watched: bool, width: f32, under: f32, clock: f64) -> egui::Response {
+/// number on the shelf, its name and what it shows. `size` is how wide it is, and how
+/// tall under its picture: what the words of the tallest card of its row take.
+fn lesson_card(ui: &mut Ui, tour: &Tour, number: usize, watched: bool, locked: bool, size: egui::Vec2, clock: f64) -> egui::Response {
+    let (width, under) = (size.x, size.y);
     let picture_high = (0.46 * width).round();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, picture_high + under), Sense::click());
     if ui.is_rect_visible(rect) {
@@ -2435,15 +2466,27 @@ fn lesson_card(ui: &mut Ui, tour: &Tour, number: usize, watched: bool, width: f3
             tour.cover.1,
             if response.hovered() { clock } else { 0.0 },
         );
-        // The sign for playing, and how long it takes.
+        // The sign for playing, and how long it takes. A lesson of the Arcade Club has a
+        // lock in its place where nobody is signed in, and its drawing goes faint.
         let disc = picture.left_bottom() + egui::vec2(21.0, -21.0);
-        painter.circle_filled(disc, 14.0, theme::mix(Color32::from_rgb(52, 52, 58), Color32::WHITE, hover));
-        icons::paint(
-            &painter,
-            Rect::from_center_size(disc + egui::vec2(1.0, 0.0), egui::vec2(10.5, 10.5)),
-            Icon::Play,
-            theme::mix(Color32::WHITE, theme::CANVAS, hover),
-        );
+        if locked {
+            painter.rect_filled(picture, 8.0, Color32::from_black_alpha(120));
+            painter.circle_filled(disc, 14.0, theme::mix(Color32::from_rgb(52, 52, 58), theme::GOLD, hover));
+            icons::paint(
+                &painter,
+                Rect::from_center_size(disc, egui::vec2(11.0, 12.0)),
+                Icon::Lock,
+                theme::mix(theme::GOLD, theme::CANVAS, hover),
+            );
+        } else {
+            painter.circle_filled(disc, 14.0, theme::mix(Color32::from_rgb(52, 52, 58), Color32::WHITE, hover));
+            icons::paint(
+                &painter,
+                Rect::from_center_size(disc + egui::vec2(1.0, 0.0), egui::vec2(10.5, 10.5)),
+                Icon::Play,
+                theme::mix(Color32::WHITE, theme::CANVAS, hover),
+            );
+        }
         let long = painter.layout_no_wrap(minutes(tour), theme::medium(10.5), Color32::WHITE);
         let badge = Rect::from_min_max(
             picture.right_bottom() - egui::vec2(long.size().x + 20.0, 28.0),
@@ -2480,8 +2523,13 @@ fn lesson_card(ui: &mut Ui, tour: &Tour, number: usize, watched: bool, width: f3
 /// The lesson to go on to after this one: the next on its shelf, or the first of the next
 /// shelf. The worked problems are not gone on to: each belongs to its problem.
 pub fn next_lesson(index: usize) -> Option<usize> {
-    let next = index + 1;
-    (TOURS.get(index)?.course != Course::Practice && TOURS.get(next)?.course != Course::Practice).then_some(next)
+    if TOURS.get(index)?.course == Course::Practice {
+        return None;
+    }
+    // A lesson of the Arcade Club is passed over where nobody is signed in.
+    (index + 1..TOURS.len())
+        .take_while(|next| TOURS[*next].course != Course::Practice)
+        .find(|next| crate::edition::has_lesson(&TOURS[*next]))
 }
 
 /// The bar once a lesson is over: that it is, what the watcher can do now, and the lesson

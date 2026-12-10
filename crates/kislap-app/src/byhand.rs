@@ -1,0 +1,1614 @@
+//! The sums of the textbook, held against the bench.
+//!
+//! `sums.rs` works every sum that is written anywhere again, and `practice.rs` builds every
+//! practice problem and holds its answer by hand against what its circuit does. Both are
+//! about steady circuits and about figures somebody typed. What a student reckons by hand
+//! goes further: how fast a capacitor charges, what a filter leaves of a tone, where a coil
+//! and a capacitor ring, what a rectifier gives and how much it ripples, how fast a 555
+//! blinks, and what an op-amp makes of its two resistors. If Kislap disagreed with one of
+//! those sums, a student who trusts the sum would be told by the screen that the sum is
+//! wrong, and one who trusts the screen would learn a wrong sum.
+//!
+//! So each of them is tried here. The circuit is built from the parts of the application
+//! as they come off the list (a 1N4148, an LM741, an NE555), wired pin to pin, and run as
+//! the application runs it. What is measured is measured as the application measures: a
+//! voltage between two points, the current into a leg, and of what moves the readings of
+//! the oscilloscope itself (`kislap_sim::analyze`), or the part of a trace that is a sine
+//! of the frequency that was fed in, with its phase. The sum is worked out beside it, from
+//! the values of the parts, in the way the book has it. The two have to agree to within
+//! what is said with each: a thousandth where the sum is exact, a few hundredths where the
+//! book rounds (a diode drops 0.7 V), and that room is written down with it.
+//!
+//! Every sum that was held prints a line that begins with `held:`. `tools\check.ps1` counts
+//! them in its step `byhand`, and `tools\byhand_ledger.py` writes them into
+//! `docs/CALCULATIONS.md`, where they can be read: the circuit, the sum, what it comes to
+//! by hand, what the bench gave, and how far apart the two were.
+
+use crate::doc::{Doc, LedColor, OpAmpType, PartId, PartKind, WaveShape, Wire, P};
+use crate::library;
+use crate::live::Bench;
+use crate::netlist::{Issue, Netlist};
+use kislap_sim::{analyze, format_reading, DeviceKind, WaveStats};
+use std::f64::consts::{PI, SQRT_2, TAU};
+
+/// The sums of one kind, as they are held: each a line, and those that were not.
+struct Ledger {
+    about: &'static str,
+    held: usize,
+    wrong: Vec<String>,
+}
+
+/// What stands for a figure in a line of the ledger.
+fn written(value: f64, unit: &str) -> String {
+    match unit {
+        "°" => format!("{value:.2}°"),
+        "×" => format!("{value:.4} times"),
+        "%" => format!("{:.2} %", 100.0 * value),
+        _ => format_reading(value, unit).trim().to_owned(),
+    }
+}
+
+/// An angle as the smallest turn that gives it: between half a turn back and half a turn on.
+fn turn(degrees: f64) -> f64 {
+    let within = degrees.rem_euclid(360.0);
+    if within > 180.0 {
+        within - 360.0
+    } else {
+        within
+    }
+}
+
+impl Ledger {
+    fn new(about: &'static str) -> Self {
+        Self {
+            about,
+            held: 0,
+            wrong: Vec::new(),
+        }
+    }
+
+    fn note(&mut self, well: bool, circuit: &str, sum: &str, by_hand: String, measured: String, apart: String) {
+        let line = format!("{} | {circuit} | {sum} | {by_hand} | {measured} | {apart}", self.about);
+        if well {
+            println!("held: {line}");
+            self.held += 1;
+        } else {
+            println!("NOT held: {line}");
+            self.wrong.push(line);
+        }
+    }
+
+    /// Holds what the bench gave to what the sum gives, to within `room` as a share of it.
+    fn hold(&mut self, circuit: &str, sum: &str, by_hand: f64, measured: f64, unit: &str, room: f64) {
+        let apart = (measured - by_hand).abs() / by_hand.abs().max(1e-30);
+        self.note(
+            apart <= room,
+            circuit,
+            sum,
+            written(by_hand, unit),
+            written(measured, unit),
+            format!("{:.2} % apart, {} % allowed", 100.0 * apart, 100.0 * room),
+        );
+    }
+
+    /// The same where a share says nothing, an angle or a thing that should be nought: to
+    /// within `room` of the unit itself.
+    fn hold_near(&mut self, circuit: &str, sum: &str, by_hand: f64, measured: f64, unit: &str, room: f64) {
+        // An angle is the same a whole turn on: it is shown as the one nearest the sum.
+        let measured = if unit == "°" { by_hand + turn(measured - by_hand) } else { measured };
+        let apart = (measured - by_hand).abs();
+        self.note(
+            apart <= room,
+            circuit,
+            sum,
+            written(by_hand, unit),
+            written(measured, unit),
+            format!("{} apart, {} allowed", written(apart, unit), written(room, unit)),
+        );
+    }
+
+    /// Holds what the bench gave to a bound: it may be anything below it.
+    fn hold_below(&mut self, circuit: &str, sum: &str, bound: f64, measured: f64, unit: &str) {
+        self.note(
+            measured.abs() <= bound,
+            circuit,
+            sum,
+            format!("at most {}", written(bound, unit)),
+            written(measured, unit),
+            "below it".to_owned(),
+        );
+    }
+
+    fn close(self) {
+        assert!(
+            self.wrong.is_empty(),
+            "{} of the {} sums of {} are not what the bench does:\n{}",
+            self.wrong.len(),
+            self.wrong.len() + self.held,
+            self.about,
+            self.wrong.join("\n")
+        );
+        assert!(self.held > 0, "nothing was held of {}", self.about);
+    }
+}
+
+/// A circuit of parts tied pin to pin by wires that run straight between them, the parts
+/// far enough apart, and on a curve, so that no wire passes over a pin by chance.
+struct Rig {
+    doc: Doc,
+}
+
+impl Rig {
+    /// `shortest` is the shortest thing the circuit does, s: the time of one turn of what
+    /// feeds it, or the time a capacitor takes. No step of the solver is longer than a
+    /// two-hundredth of it.
+    fn new(shortest: f64) -> Self {
+        let doc = Doc { timebase: shortest / 8.0, ..Doc::default() };
+        Self { doc }
+    }
+
+    /// Puts a part down and returns it with where its pins are.
+    fn put(&mut self, kind: PartKind) -> (PartId, Vec<P>) {
+        let count = self.doc.parts.len() as i32;
+        let at = P::new(53 * count * count + 7 * count, 40 * count);
+        let id = self.doc.add_part(kind, at, 0, false);
+        (id, self.doc.part(id).unwrap().pin_positions())
+    }
+
+    /// Joins every one of these points to the first of them.
+    fn tie(&mut self, points: &[P]) {
+        for point in &points[1..] {
+            self.doc.wires.push(Wire { a: points[0], b: *point });
+        }
+    }
+
+    /// A part with two legs between two points: its first leg at the first of them.
+    fn between(&mut self, kind: PartKind, first: P, second: P) -> PartId {
+        let (id, pins) = self.put(kind);
+        self.tie(&[first, pins[0]]);
+        self.tie(&[second, pins[1]]);
+        id
+    }
+
+    /// A part with two legs with its first leg at a point: itself, and where its other leg is.
+    fn from(&mut self, kind: PartKind, first: P) -> (PartId, P) {
+        let (id, pins) = self.put(kind);
+        self.tie(&[first, pins[0]]);
+        (id, pins[1])
+    }
+
+    /// The ground symbol at a point.
+    fn ground(&mut self, at: P) {
+        let (_, ground) = self.put(PartKind::Ground);
+        self.tie(&[at, ground[0]]);
+    }
+
+    /// A source with its minus on ground: itself, where its plus is, and where ground is.
+    fn source(&mut self, kind: PartKind) -> (PartId, P, P) {
+        let (id, pins) = self.put(kind);
+        self.ground(pins[1]);
+        (id, pins[0], pins[1])
+    }
+
+    /// Two batteries either side of ground: where the upper rail, ground and the lower rail are.
+    fn rails(&mut self, volts: f64, ohms: f64) -> (P, P, P) {
+        let (_, up, ground) = self.source(battery(volts, ohms));
+        let (_, lower) = self.put(battery(volts, ohms));
+        self.tie(&[ground, lower[0]]);
+        (up, ground, lower[1])
+    }
+
+    /// The circuit as the application starts it. It is wired as meant, or that is said.
+    fn start(&self) -> Bench {
+        let netlist = Netlist::build(&self.doc);
+        let open: Vec<&Issue> = netlist.issues.iter().filter(|issue| matches!(issue, Issue::OpenPin { .. } | Issue::NoGround { .. })).collect();
+        assert!(open.is_empty(), "the rig is not wired as meant: {open:?}");
+        Bench::new(&self.doc)
+    }
+
+    /// The circuit after so many seconds of its own time, with every step of the solver settled.
+    fn settled(&self, seconds: f64) -> Bench {
+        let mut bench = self.start();
+        bench.run(seconds);
+        assert_eq!(bench.unsettled(), 0, "the solver did not settle");
+        bench
+    }
+}
+
+fn battery(volts: f64, ohms: f64) -> PartKind {
+    PartKind::Battery { volts, ohms }
+}
+
+fn resistor(ohms: f64) -> PartKind {
+    PartKind::Resistor {
+        ohms,
+        watts: 0.25,
+        make: Default::default(),
+    }
+}
+
+/// A capacitor as a book draws it: exact, and it loses nothing.
+fn capacitor(farads: f64) -> PartKind {
+    PartKind::Capacitor {
+        farads,
+        polarized: false,
+        volts: 50.0,
+        make: Default::default(),
+    }
+}
+
+fn coil(henries: f64, ohms: f64) -> PartKind {
+    PartKind::Inductor {
+        henries,
+        ohms,
+        make: Default::default(),
+    }
+}
+
+/// A function generator: so many volts either side of `offset`, with `ohms` of its own.
+fn generator(shape: WaveShape, amplitude: f64, offset: f64, hertz: f64, ohms: f64) -> PartKind {
+    PartKind::FunctionGen {
+        shape,
+        amplitude,
+        offset,
+        freq: hertz,
+        duty: 0.5,
+        ohms,
+        tone: 1000.0,
+        depth: 0.6,
+    }
+}
+
+fn diode(number: &str) -> PartKind {
+    assert_eq!(library::diode(number).number, number, "there is no {number} on the list");
+    PartKind::Diode { part: number.to_owned() }
+}
+
+/// The heat a part of one device gives off, W.
+fn heat(bench: &Bench, part: PartId) -> f64 {
+    bench.sim().heat_power(bench.netlist.part_device[&part])
+}
+
+/// What is read off a running circuit, `count` times, `every` seconds apart, from now on:
+/// each thing that is read as a trace of its own.
+fn readings<const N: usize>(bench: &mut Bench, every: f64, count: usize, mut read: impl FnMut(&Bench) -> [f64; N]) -> [Vec<f32>; N] {
+    let begins = bench.time();
+    let mut taken: [Vec<f32>; N] = std::array::from_fn(|_| Vec::with_capacity(count));
+    for index in 1..=count {
+        bench.run_to(begins + every * index as f64);
+        for (trace, value) in taken.iter_mut().zip(read(bench)) {
+            trace.push(value as f32);
+        }
+    }
+    taken
+}
+
+/// How many readings are taken of each turn of a tone.
+const EACH_TURN: usize = 100;
+
+/// The part of each thing read that is a sine of `hertz`, over so many whole turns of it
+/// from now on: how large it is, and how many degrees it is ahead of the sine that began
+/// with the circuit.
+fn sines<const N: usize>(bench: &mut Bench, hertz: f64, turns: usize, read: impl FnMut(&Bench) -> [f64; N]) -> [(f64, f64); N] {
+    let begins = bench.time();
+    let every = 1.0 / (hertz * EACH_TURN as f64);
+    let taken = readings(bench, every, EACH_TURN * turns, read);
+    taken.map(|trace| {
+        let (mut with_sine, mut with_cosine) = (0.0, 0.0);
+        for (index, &reading) in trace.iter().enumerate() {
+            let angle = TAU * hertz * (begins + every * (index + 1) as f64);
+            with_sine += f64::from(reading) * angle.sin();
+            with_cosine += f64::from(reading) * angle.cos();
+        }
+        let count = trace.len() as f64;
+        let (along, across) = (2.0 * with_sine / count, 2.0 * with_cosine / count);
+        (along.hypot(across), across.atan2(along).to_degrees())
+    })
+}
+
+/// What the oscilloscope reads of a voltage, over so many turns of what the circuit does.
+fn scope(bench: &mut Bench, period: f64, turns: usize, mut read: impl FnMut(&Bench) -> f64) -> WaveStats {
+    let every = period / 400.0;
+    let [taken] = readings(bench, every, 400 * turns, |bench| [read(bench)]);
+    analyze(&taken, every)
+}
+
+#[test]
+fn steady_currents_are_what_ohm_and_kirchhoff_say() {
+    let mut ledger = Ledger::new("steady currents");
+
+    // One resistor across a supply.
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(9.0, 0.0));
+    let load = rig.between(resistor(1000.0), plus, ground);
+    let bench = rig.settled(5e-3);
+    ledger.hold("9 V across 1 kΩ", "I = V / R", 9.0 / 1000.0, bench.amps(load, 0), "A", 0.001);
+    ledger.hold("9 V across 1 kΩ", "P = V × I = V² / R", 81.0 / 1000.0, heat(&bench, load), "W", 0.001);
+
+    // Three in a row: the same current through each, and the voltage shared out by their sizes.
+    let ohms = [1000.0, 2200.0, 3300.0];
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(12.0, 0.0));
+    let (first, a) = rig.from(resistor(ohms[0]), plus);
+    let (_, b) = rig.from(resistor(ohms[1]), a);
+    rig.between(resistor(ohms[2]), b, ground);
+    let bench = rig.settled(5e-3);
+    let current = 12.0 / ohms.iter().sum::<f64>();
+    let row = "12 V over 1 kΩ, 2.2 kΩ and 3.3 kΩ in a row";
+    ledger.hold(row, "I = V / (R1 + R2 + R3)", current, bench.amps(first, 0), "A", 0.001);
+    ledger.hold(row, "V1 = I × R1", current * ohms[0], bench.volts(plus) - bench.volts(a), "V", 0.001);
+    ledger.hold(row, "V2 = I × R2", current * ohms[1], bench.volts(a) - bench.volts(b), "V", 0.001);
+    ledger.hold(row, "V3 = I × R3", current * ohms[2], bench.volts(b) - bench.volts(ground), "V", 0.001);
+
+    // Three side by side: the same voltage across each, and the currents add.
+    let ohms = [1000.0, 2200.0, 4700.0];
+    let mut rig = Rig::new(1e-3);
+    let (source, plus, ground) = rig.source(battery(12.0, 0.0));
+    let branches: Vec<PartId> = ohms.iter().map(|&each| rig.between(resistor(each), plus, ground)).collect();
+    let bench = rig.settled(5e-3);
+    let together = 1.0 / ohms.iter().map(|each| 1.0 / each).sum::<f64>();
+    let side = "12 V over 1 kΩ, 2.2 kΩ and 4.7 kΩ side by side";
+    ledger.hold(side, "I = V / R with 1 / R = 1 / R1 + 1 / R2 + 1 / R3", 12.0 / together, -bench.amps(source, 0), "A", 0.001);
+    let taken: f64 = branches.iter().map(|&branch| bench.amps(branch, 0)).sum();
+    ledger.hold(side, "what leaves the source is what the three take together", taken, -bench.amps(source, 0), "A", 0.001);
+
+    // A divider, with nothing on it and with a load.
+    let divider = |load: Option<f64>| {
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(battery(10.0, 0.0));
+        let (_, middle) = rig.from(resistor(3300.0), plus);
+        rig.between(resistor(4700.0), middle, ground);
+        if let Some(load) = load {
+            rig.between(resistor(load), middle, ground);
+        }
+        rig.settled(5e-3).volts(middle)
+    };
+    ledger.hold("10 V over 3.3 kΩ and 4.7 kΩ", "Vout = V × R2 / (R1 + R2)", 10.0 * 4700.0 / 8000.0, divider(None), "V", 0.001);
+    let lower = 1.0 / (1.0 / 4700.0 + 1.0 / 10_000.0);
+    ledger.hold(
+        "the same with 10 kΩ on its output",
+        "Vout = V × Rp / (R1 + Rp), Rp = R2 and RL side by side",
+        10.0 * lower / (3300.0 + lower),
+        divider(Some(10_000.0)),
+        "V",
+        0.001,
+    );
+
+    // Thévenin: 12 V behind 6 kΩ and 3 kΩ is 4 V behind 2 kΩ, whatever is put on it.
+    let behind = |load: f64| {
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(battery(12.0, 0.0));
+        let (_, middle) = rig.from(resistor(6000.0), plus);
+        rig.between(resistor(3000.0), middle, ground);
+        rig.between(resistor(load), middle, ground);
+        rig.settled(5e-3).volts(middle)
+    };
+    for load in [2000.0, 1000.0, 470.0] {
+        ledger.hold(
+            &format!("12 V over 6 kΩ and 3 kΩ, with {} on it", written(load, "Ω")),
+            "V = Vth × RL / (Rth + RL), Vth = 4 V, Rth = 2 kΩ",
+            4.0 * load / (2000.0 + load),
+            behind(load),
+            "V",
+            0.001,
+        );
+    }
+
+    // Two sources on one point, each through its own resistor.
+    let mut rig = Rig::new(1e-3);
+    let (_, first, ground) = rig.source(battery(9.0, 0.0));
+    let (_, second, _) = rig.source(battery(5.0, 0.0));
+    let (_, joint) = rig.from(resistor(1000.0), first);
+    rig.between(resistor(2200.0), second, joint);
+    rig.between(resistor(3300.0), joint, ground);
+    let bench = rig.settled(5e-3);
+    ledger.hold(
+        "9 V through 1 kΩ and 5 V through 2.2 kΩ on one point, with 3.3 kΩ to ground",
+        "V = (V1 / R1 + V2 / R2) / (1 / R1 + 1 / R2 + 1 / R3)",
+        (9.0 / 1000.0 + 5.0 / 2200.0) / (1.0 / 1000.0 + 1.0 / 2200.0 + 1.0 / 3300.0),
+        bench.volts(joint),
+        "V",
+        0.001,
+    );
+
+    // A bridge, in balance and out of it.
+    let bridge = |last: f64| {
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(battery(10.0, 0.0));
+        let (_, left) = rig.from(resistor(1000.0), plus);
+        rig.between(resistor(2000.0), left, ground);
+        let (_, right) = rig.from(resistor(1500.0), plus);
+        rig.between(resistor(last), right, ground);
+        let bench = rig.settled(5e-3);
+        bench.volts(left) - bench.volts(right)
+    };
+    ledger.hold_near("a bridge on 10 V: 1 kΩ over 2 kΩ, and 1.5 kΩ over 3 kΩ", "R1 / R2 = R3 / R4: nothing across it", 0.0, bridge(3000.0), "V", 1e-6);
+    ledger.hold(
+        "the same with 3.3 kΩ for the 3 kΩ",
+        "Vab = V × (R2 / (R1 + R2) - R4 / (R3 + R4))",
+        10.0 * (2000.0 / 3000.0 - 3300.0 / 4800.0),
+        bridge(3300.0),
+        "V",
+        0.001,
+    );
+
+    // A battery has a resistance of its own.
+    let cell = |load: f64| {
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(battery(9.0, 1.5));
+        let part = rig.between(resistor(load), plus, ground);
+        let bench = rig.settled(5e-3);
+        (bench.volts(plus), heat(&bench, part))
+    };
+    ledger.hold("a 9 V battery with 1.5 Ω of its own, feeding 10 Ω", "V = E × R / (R + r)", 9.0 * 10.0 / 11.5, cell(10.0).0, "V", 0.001);
+    ledger.hold("the same feeding 1.5 Ω, as much as it has itself", "P = E² / (4 r): the most it can give", 81.0 / 6.0, cell(1.5).1, "W", 0.001);
+
+    // A knob as a divider.
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+    let (_, knob) = rig.put(PartKind::Potentiometer { ohms: 10_000.0, wiper: 0.3 });
+    rig.tie(&[plus, knob[0]]);
+    rig.tie(&[ground, knob[1]]);
+    rig.between(PartKind::Voltmeter, knob[2], ground);
+    let bench = rig.settled(5e-3);
+    ledger.hold("a 10 kΩ knob across 5 V, three tenths of the way down from its top", "V = 5 V × (1 - 0.3)", 3.5, bench.volts(knob[2]), "V", 0.001);
+
+    // What a meter does to what it measures.
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(10.0, 0.0));
+    let (_, middle) = rig.from(resistor(1e6), plus);
+    rig.between(resistor(1e6), middle, ground);
+    rig.between(PartKind::Voltmeter, middle, ground);
+    let bench = rig.settled(5e-3);
+    let lower = 1.0 / (1.0 / 1e6 + 1.0 / 10e6);
+    ledger.hold(
+        "a voltmeter of 10 MΩ across the lower of two 1 MΩ on 10 V",
+        "it reads V × Rp / (R + Rp), Rp = 1 MΩ and 10 MΩ side by side: not 5 V",
+        10.0 * lower / (1e6 + lower),
+        bench.volts(middle),
+        "V",
+        0.001,
+    );
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+    let (meter, after) = rig.from(PartKind::Ammeter, plus);
+    rig.between(resistor(100.0), after, ground);
+    let bench = rig.settled(5e-3);
+    ledger.hold("an ammeter in a row with 100 Ω on 5 V", "I = V / (R + 0.1 Ω of the meter)", 5.0 / 100.1, bench.amps(meter, 0), "A", 0.001);
+
+    ledger.close();
+}
+
+#[test]
+fn diodes_drop_what_the_book_says_and_rectifiers_give_what_is_reckoned() {
+    let mut ledger = Ledger::new("diodes");
+
+    // A diode and a resistor on a supply: by the rule of thumb, and by the curve of the diode.
+    for (number, thumb, volts, ohms, room) in [("1N4148", 0.7, 5.0, 1000.0, 0.03), ("1N4007", 0.7, 12.0, 100.0, 0.03), ("1N5819", 0.3, 5.0, 100.0, 0.05)] {
+        let kind = diode(number);
+        let Some(DeviceKind::Diode(curve)) = kind.device(1, false, false) else {
+            panic!("{number} is a diode");
+        };
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(battery(volts, 0.0));
+        let (_, anode) = rig.from(resistor(ohms), plus);
+        let part = rig.between(kind, anode, ground);
+        let bench = rig.settled(5e-3);
+        let circuit = format!("a {number} and {} on {}", written(ohms, "Ω"), written(volts, "V"));
+        ledger.hold(&circuit, &format!("I = (V - {thumb} V) / R"), (volts - thumb) / ohms, bench.amps(part, 0), "A", room);
+        // The current at which the diode and the resistor take the whole supply between them.
+        let (mut low, mut high) = (0.0, volts / ohms);
+        for _ in 0..80 {
+            let middle = 0.5 * (low + high);
+            if curve.volts_at(middle) + middle * ohms > volts {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+        ledger.hold(&circuit, "the same by the curve of the diode itself", 0.5 * (low + high), bench.amps(part, 0), "A", 0.002);
+    }
+
+    // An LED of every colour, with the resistor reckoned for 20 mA, and on 9 V with 470 Ω.
+    for color in LedColor::ALL {
+        let forward = color.forward_volts();
+        for (volts, ohms, room) in [(5.0, (5.0 - forward) / 0.02, 0.01), (9.0, 470.0, 0.02)] {
+            let mut rig = Rig::new(1e-3);
+            let (_, plus, ground) = rig.source(battery(volts, 0.0));
+            let (_, anode) = rig.from(resistor(ohms), plus);
+            let part = rig.between(PartKind::Led { color }, anode, ground);
+            let bench = rig.settled(5e-3);
+            ledger.hold(
+                &format!("an LED, {}, with {} on {}", color.name().to_lowercase(), written(ohms, "Ω"), written(volts, "V")),
+                &format!("I = (V - {forward} V) / R"),
+                (volts - forward) / ohms,
+                bench.amps(part, 0),
+                "A",
+                room,
+            );
+        }
+    }
+
+    // A zener behind a resistor, by itself and with a load.
+    for volts in [3.3, 5.1, 9.1, 12.0] {
+        let supply = volts + 7.0;
+        let across = |load: Option<f64>| {
+            let mut rig = Rig::new(1e-3);
+            let (_, plus, ground) = rig.source(battery(supply, 0.0));
+            let (_, top) = rig.from(resistor(1400.0), plus);
+            let (_, zener) = rig.put(PartKind::Zener { volts });
+            rig.tie(&[top, zener[1]]);
+            rig.tie(&[ground, zener[0]]);
+            if let Some(load) = load {
+                rig.between(resistor(load), top, ground);
+            }
+            rig.settled(5e-3).volts(top)
+        };
+        let circuit = format!("a {volts} V zener behind 1.4 kΩ on {supply} V");
+        ledger.hold(&circuit, "Vout = Vz, with (V - Vz) / R = 5 mA through it", volts, across(None), "V", 0.01);
+        ledger.hold(&format!("{circuit}, with a load that takes 2 mA"), "Vout = Vz still: 3 mA are left to the zener", volts, across(Some(volts / 2e-3)), "V", 0.01);
+    }
+
+    // Half a wave: a diode between 20 V of alternating voltage, 50 Hz, and 1 kΩ.
+    let mains = || generator(WaveShape::Sine, 20.0, 0.0, 50.0, 0.0);
+    let half = |farads: Option<f64>| {
+        let mut rig = Rig::new(0.02);
+        let (_, fed, ground) = rig.source(mains());
+        let (_, top) = rig.from(diode("1N4007"), fed);
+        rig.between(resistor(1000.0), top, ground);
+        if let Some(farads) = farads {
+            rig.between(capacitor(farads), top, ground);
+        }
+        let mut bench = rig.start();
+        bench.run(0.1);
+        let read = scope(&mut bench, 0.02, 4, |bench| bench.volts(top));
+        assert_eq!(bench.unsettled(), 0);
+        read
+    };
+    let plain = half(None);
+    let circuit = "20 V of alternating voltage, 50 Hz, through a 1N4007 into 1 kΩ";
+    ledger.hold(circuit, "the peak: Vp - 0.7 V", 19.3, plain.max, "V", 0.02);
+    ledger.hold(circuit, "its mean: (Vp - 0.7 V) / π", 19.3 / PI, plain.mean, "V", 0.03);
+    ledger.hold(circuit, "it comes once in every turn: 50 Hz", 50.0, plain.frequency.unwrap_or(0.0), "Hz", 0.005);
+    let smoothed = half(Some(470e-6));
+    let circuit = "the same with 470 µF across the 1 kΩ";
+    // The sum lets the capacitor empty for the whole of the time between two peaks, and at
+    // the current it has at the peak: it gives a little too much, as the books say it does.
+    ledger.hold(circuit, "the ripple: I / (f C), I = (Vp - 0.7 V) / R", 19.3e-3 / (50.0 * 470e-6), smoothed.peak_to_peak, "V", 0.15);
+    ledger.hold(circuit, "its mean: the peak less half the ripple", 19.3 - 0.5 * 19.3e-3 / (50.0 * 470e-6), smoothed.mean, "V", 0.01);
+
+    // The whole wave: four diodes, or a bridge in one piece.
+    let full = |unit: Option<&str>, farads: Option<f64>| {
+        let mut rig = Rig::new(0.02);
+        let (_, source) = rig.put(mains());
+        let (_, load) = rig.put(resistor(1000.0));
+        let (plus, minus) = (load[0], load[1]);
+        rig.ground(minus);
+        match unit {
+            Some(number) => {
+                let (_, pins) = rig.put(PartKind::unit(number));
+                rig.tie(&[source[0], pins[0]]);
+                rig.tie(&[source[1], pins[1]]);
+                rig.tie(&[plus, pins[2]]);
+                rig.tie(&[minus, pins[3]]);
+            }
+            None => {
+                rig.between(diode("1N4007"), source[0], plus);
+                rig.between(diode("1N4007"), source[1], plus);
+                rig.between(diode("1N4007"), minus, source[0]);
+                rig.between(diode("1N4007"), minus, source[1]);
+            }
+        }
+        if let Some(farads) = farads {
+            rig.between(capacitor(farads), plus, minus);
+        }
+        let mut bench = rig.start();
+        bench.run(0.1);
+        let read = scope(&mut bench, 0.02, 4, |bench| bench.volts(plus));
+        assert_eq!(bench.unsettled(), 0);
+        read
+    };
+    let plain = full(None, None);
+    let circuit = "the same 20 V through four 1N4007 as a bridge into 1 kΩ";
+    ledger.hold(circuit, "the peak: Vp - 2 × 0.7 V", 18.6, plain.max, "V", 0.02);
+    ledger.hold(circuit, "its mean: 2 (Vp - 1.4 V) / π", 2.0 * 18.6 / PI, plain.mean, "V", 0.05);
+    ledger.hold(circuit, "it comes twice in every turn: 100 Hz", 100.0, plain.frequency.unwrap_or(0.0), "Hz", 0.005);
+    let smoothed = full(None, Some(470e-6));
+    ledger.hold("the bridge with 470 µF across the 1 kΩ", "the ripple: I / (2 f C), I = (Vp - 1.4 V) / R", 18.6e-3 / (100.0 * 470e-6), smoothed.peak_to_peak, "V", 0.15);
+    let piece = full(Some("W10M"), None);
+    ledger.hold("the same 20 V through a W10M bridge into 1 kΩ", "the peak: Vp - 2 × 0.7 V", 18.6, piece.max, "V", 0.02);
+
+    ledger.close();
+}
+
+#[test]
+fn transistors_switch_and_are_biased_as_reckoned() {
+    let mut ledger = Ledger::new("transistors");
+    let npn = |number: &str| {
+        assert_eq!(library::transistor(number, true).number, number, "there is no {number} on the list");
+        PartKind::Npn { part: number.to_owned() }
+    };
+
+    // A switch: the base is given far more than the load needs.
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+    let (load, collector) = rig.from(resistor(220.0), plus);
+    let (feed, base) = rig.from(resistor(1000.0), plus);
+    let (_, pins) = rig.put(npn("2N2222A"));
+    rig.tie(&[collector, pins[0]]);
+    rig.tie(&[base, pins[1]]);
+    rig.tie(&[ground, pins[2]]);
+    let bench = rig.settled(5e-3);
+    let circuit = "a 2N2222A switching 220 Ω on 5 V, its base fed through 1 kΩ";
+    ledger.hold(circuit, "IC = (VCC - 0.2 V) / RC", 4.8 / 220.0, bench.amps(load, 0), "A", 0.05);
+    ledger.hold(circuit, "IB = (VCC - 0.7 V) / RB", 4.3 / 1000.0, bench.amps(feed, 0), "A", 0.03);
+    ledger.hold_below(circuit, "it is all the way on: VCE under 0.3 V", 0.3, bench.volts(collector), "V");
+
+    // The same from above: a PNP between the supply and the load.
+    assert_eq!(library::transistor("2N3906", false).number, "2N3906");
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+    let (_, pins) = rig.put(PartKind::Pnp { part: "2N3906".to_owned() });
+    rig.tie(&[plus, pins[2]]);
+    let load = rig.between(resistor(220.0), pins[0], ground);
+    rig.between(resistor(1000.0), pins[1], ground);
+    let bench = rig.settled(5e-3);
+    ledger.hold("a 2N3906 above 220 Ω on 5 V, its base pulled down through 1 kΩ", "IC = (VCC - 0.2 V) / RC", 4.8 / 220.0, bench.amps(load, 0), "A", 0.05);
+
+    // One resistor to the base: the gain of the transistor sets everything.
+    let gain = library::transistor("2N3904", true).gain;
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(12.0, 0.0));
+    let (load, collector) = rig.from(resistor(2200.0), plus);
+    let (feed, base) = rig.from(resistor(1e6), plus);
+    let (_, pins) = rig.put(npn("2N3904"));
+    rig.tie(&[collector, pins[0]]);
+    rig.tie(&[base, pins[1]]);
+    rig.tie(&[ground, pins[2]]);
+    let bench = rig.settled(5e-3);
+    let circuit = "a 2N3904 on 12 V with 1 MΩ to its base and 2.2 kΩ to its collector";
+    let into_base = 11.3 / 1e6;
+    ledger.hold(circuit, "IB = (VCC - 0.7 V) / RB", into_base, bench.amps(feed, 0), "A", 0.01);
+    ledger.hold(circuit, &format!("IC = β × IB, β = {gain}"), gain * into_base, bench.amps(load, 0), "A", 0.02);
+    ledger.hold(circuit, "VC = VCC - IC × RC", 12.0 - gain * into_base * 2200.0, bench.volts(collector), "V", 0.02);
+
+    // A divider at the base and a resistor at the emitter: the gain hardly matters.
+    let stage = |rig: &mut Rig| {
+        let (_, plus, ground) = rig.source(battery(12.0, 0.0));
+        let (_, base) = rig.from(resistor(10_000.0), plus);
+        rig.between(resistor(2200.0), base, ground);
+        let (_, collector) = rig.from(resistor(3300.0), plus);
+        let (_, pins) = rig.put(PartKind::Npn { part: "2N3904".to_owned() });
+        rig.tie(&[collector, pins[0]]);
+        rig.tie(&[base, pins[1]]);
+        let below = rig.between(resistor(1000.0), pins[2], ground);
+        (base, collector, pins[2], below, ground)
+    };
+    let at_base = 12.0 * 2200.0 / 12_200.0;
+    let at_emitter = at_base - 0.7;
+    let through = at_emitter / 1000.0;
+    let mut rig = Rig::new(1e-3);
+    let (base, collector, emitter, below, _) = stage(&mut rig);
+    let bench = rig.settled(5e-3);
+    let circuit = "a 2N3904 on 12 V: 10 kΩ over 2.2 kΩ to its base, 3.3 kΩ above it, 1 kΩ below";
+    ledger.hold(circuit, "VB = VCC × R2 / (R1 + R2)", at_base, bench.volts(base), "V", 0.02);
+    ledger.hold(circuit, "VE = VB - 0.7 V", at_emitter, bench.volts(emitter), "V", 0.03);
+    ledger.hold(circuit, "IC = IE = VE / RE", through, bench.amps(below, 0), "A", 0.03);
+    ledger.hold(circuit, "VC = VCC - IC × RC", 12.0 - through * 3300.0, bench.volts(collector), "V", 0.02);
+
+    // The same as an amplifier of a small tone, with and without a capacitor round the emitter resistor.
+    let within = 0.026 / through;
+    for (bypass, amplitude, by_hand, sum, room, turned, degrees) in [
+        (None, 0.01, 3300.0 / (1000.0 + within), "Av = -RC / (RE + re), re = 26 mV / IE", 0.02, "and turned over: half a turn", 3.0),
+        (
+            Some(100e-6),
+            0.001,
+            3300.0 / within,
+            "Av = -RC / re, re = 26 mV / IE, with 100 µF round RE",
+            0.03,
+            "and turned over: half a turn, less the few degrees the 100 µF takes at 1 kHz",
+            8.0,
+        ),
+    ] {
+        let hertz = 1000.0;
+        let mut rig = Rig::new(1.0 / hertz);
+        let (base, collector, emitter, _, ground) = stage(&mut rig);
+        let (_, fed, _) = rig.source(generator(WaveShape::Sine, amplitude, 0.0, hertz, 0.0));
+        rig.between(capacitor(10e-6), fed, base);
+        if let Some(farads) = bypass {
+            rig.between(capacitor(farads), emitter, ground);
+        }
+        let mut bench = rig.start();
+        bench.run(0.3);
+        let [given, taken] = sines(&mut bench, hertz, 8, |bench| [bench.volts(fed), bench.volts(collector)]);
+        assert_eq!(bench.unsettled(), 0);
+        let circuit = format!("the same amplifying {} at 1 kHz", written(amplitude, "V"));
+        ledger.hold(&circuit, sum, by_hand, taken.0 / given.0, "×", room);
+        ledger.hold_near(&circuit, turned, 180.0, taken.1 - given.1, "°", degrees);
+    }
+
+    // A follower: what is at the base, less a diode, is at the emitter.
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(12.0, 0.0));
+    let (_, drive, _) = rig.source(battery(5.0, 0.0));
+    let (_, pins) = rig.put(npn("2N3904"));
+    rig.tie(&[plus, pins[0]]);
+    rig.tie(&[drive, pins[1]]);
+    rig.between(resistor(1000.0), pins[2], ground);
+    let bench = rig.settled(5e-3);
+    ledger.hold("a 2N3904 as a follower: 5 V at its base, 1 kΩ below its emitter", "VE = VB - 0.7 V", 4.3, bench.volts(pins[2]), "V", 0.02);
+
+    // A MOSFET as a switch: it is a small resistor when it is on, and nothing below its threshold.
+    for (number, volts, ohms) in [("2N7000", 12.0, 100.0), ("IRLZ44N", 12.0, 6.0), ("IRF520", 12.0, 12.0)] {
+        let sheet = library::mosfet(number, true);
+        assert_eq!(sheet.number, number, "there is no {number} on the list");
+        let through = |gate: f64| {
+            let mut rig = Rig::new(1e-3);
+            let (_, plus, ground) = rig.source(battery(volts, 0.0));
+            let (_, drive, _) = rig.source(battery(gate, 0.0));
+            let (load, drain) = rig.from(resistor(ohms), plus);
+            let (_, pins) = rig.put(PartKind::Nmos { part: number.to_owned() });
+            rig.tie(&[drain, pins[0]]);
+            rig.tie(&[drive, pins[1]]);
+            rig.tie(&[ground, pins[2]]);
+            rig.settled(5e-3).amps(load, 0)
+        };
+        let gate = 10.0;
+        let on = 1.0 / (sheet.k * (gate - sheet.threshold));
+        let circuit = format!("{number} switching {} on {}, 10 V at its gate", written(ohms, "Ω"), written(volts, "V"));
+        ledger.hold(&circuit, "I = V / (R + RDS), RDS = 1 / (k (VGS - Vth))", volts / (ohms + on), through(gate), "A", 0.005);
+        ledger.hold(&circuit, "by the rule of thumb, a switch that is shut: I = V / R", volts / ohms, through(gate), "A", 0.05);
+        ledger.hold_below(&format!("{number} with half its threshold at its gate"), "it is off: nothing passes", 1e-6, through(0.5 * sheet.threshold), "A");
+    }
+
+    // A MOSFET that is only partly on: the square law.
+    let sheet = library::mosfet("2N7000", true);
+    let (gate, supply, ohms, lambda) = (2.0, 5.0, 270.0, 0.02);
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(supply, 0.0));
+    let (_, drive, _) = rig.source(battery(gate, 0.0));
+    let (load, drain) = rig.from(resistor(ohms), plus);
+    let (_, pins) = rig.put(PartKind::Nmos { part: "2N7000".to_owned() });
+    rig.tie(&[drain, pins[0]]);
+    rig.tie(&[drive, pins[1]]);
+    rig.tie(&[ground, pins[2]]);
+    let bench = rig.settled(5e-3);
+    let square = 0.5 * sheet.k * (gate - sheet.threshold).powi(2);
+    let circuit = "a 2N7000 with 2 V at its gate and 270 Ω to 5 V";
+    ledger.hold(circuit, "ID = k / 2 × (VGS - Vth)²", square, bench.amps(load, 0), "A", 0.03);
+    ledger.hold(
+        circuit,
+        "the same with what the drain voltage adds: × (1 + λ VDS), λ = 0.02 / V",
+        square * (1.0 + lambda * supply) / (1.0 + square * lambda * ohms),
+        bench.amps(load, 0),
+        "A",
+        0.005,
+    );
+
+    // A JFET: all it passes with its gate on its source, and what is left of that when a
+    // resistor at its source pushes its gate below it. Shockley's equation.
+    let Some(crate::units::Model::Jfet { idss, pinch, .. }) = crate::units::UNITS.iter().find(|unit| unit.number == "2N5457").map(|unit| unit.model) else {
+        panic!("there is no 2N5457 on the list");
+    };
+    let slope = 0.01;
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+    let (load, drain) = rig.from(resistor(1000.0), plus);
+    let (_, pins) = rig.put(PartKind::unit("2N5457"));
+    rig.tie(&[drain, pins[0]]);
+    rig.tie(&[ground, pins[1], pins[2]]);
+    let bench = rig.settled(5e-3);
+    let circuit = "a 2N5457 with its gate on its source, and 1 kΩ to 5 V";
+    ledger.hold(circuit, "ID = IDSS", idss, bench.amps(load, 0), "A", 0.03);
+    ledger.hold(
+        circuit,
+        "the same with what the drain voltage adds: × (1 + λ VDS), λ = 0.01 / V",
+        idss * (1.0 + slope * 5.0) / (1.0 + idss * slope * 1000.0),
+        bench.amps(load, 0),
+        "A",
+        0.005,
+    );
+    let (supply, above, below) = (12.0, 2200.0, 470.0);
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(battery(supply, 0.0));
+    let (load, drain) = rig.from(resistor(above), plus);
+    let (_, pins) = rig.put(PartKind::unit("2N5457"));
+    rig.tie(&[drain, pins[0]]);
+    rig.between(resistor(1e6), pins[1], ground);
+    rig.between(resistor(below), pins[2], ground);
+    let bench = rig.settled(5e-3);
+    // The current that Shockley's equation and the resistor at the source agree on, by halving.
+    let agreed = |with_drain: bool| {
+        let (mut low, mut high) = (0.0, pinch / below);
+        for _ in 0..80 {
+            let middle = 0.5 * (low + high);
+            let drain_adds = if with_drain { 1.0 + slope * (supply - middle * (above + below)) } else { 1.0 };
+            if idss * (1.0 - middle * below / pinch).powi(2) * drain_adds > middle {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        0.5 * (low + high)
+    };
+    let circuit = "a 2N5457 on 12 V with 2.2 kΩ above it and 470 Ω below, its gate to ground";
+    ledger.hold(circuit, "ID = IDSS (1 - VGS / VP)², with VGS = -ID × RS", agreed(false), bench.amps(load, 0), "A", 0.06);
+    ledger.hold(circuit, "VGS = -ID × RS", -agreed(false) * below, bench.volts(pins[1]) - bench.volts(pins[2]), "V", 0.06);
+    ledger.hold(circuit, "the same with what the drain voltage adds: × (1 + λ VDS), λ = 0.01 / V", agreed(true), bench.amps(load, 0), "A", 0.005);
+
+    ledger.close();
+}
+
+#[test]
+fn capacitors_and_coils_take_the_time_the_sum_gives() {
+    let mut ledger = Ledger::new("charging");
+
+    // A capacitor charges through a resistor.
+    let (ohms, farads, volts) = (10_000.0, 100e-9, 5.0);
+    let tau = ohms * farads;
+    let mut rig = Rig::new(tau);
+    let (_, plus, ground) = rig.source(battery(volts, 0.0));
+    let (_, top) = rig.from(resistor(ohms), plus);
+    rig.between(capacitor(farads), top, ground);
+    let mut bench = rig.start();
+    for taus in [1.0_f64, 2.0, 3.0, 5.0] {
+        bench.run_to(taus * tau);
+        ledger.hold(
+            "5 V into 100 nF through 10 kΩ",
+            &format!("after {taus} τ: V (1 - e^-{taus}), τ = R C = 1 ms"),
+            volts * (1.0 - (-taus).exp()),
+            bench.volts(top),
+            "V",
+            0.003,
+        );
+    }
+    assert_eq!(bench.unsettled(), 0);
+
+    // And empties through one: a switch takes the supply away.
+    let mut rig = Rig::new(tau);
+    let (_, plus, ground) = rig.source(battery(volts, 0.0));
+    let (switch, top) = rig.from(PartKind::Switch { closed: true }, plus);
+    rig.between(capacitor(farads), top, ground);
+    rig.between(resistor(ohms), top, ground);
+    let mut bench = rig.start();
+    bench.run(5.0 * tau);
+    bench.change(switch, &PartKind::Switch { closed: false });
+    let opened = bench.time();
+    for taus in [1.0_f64, 2.0, 3.0] {
+        bench.run_to(opened + taus * tau);
+        ledger.hold(
+            "100 nF at 5 V, left to 10 kΩ",
+            &format!("after {taus} τ: V e^-{taus}"),
+            volts * (-taus).exp(),
+            bench.volts(top),
+            "V",
+            0.005,
+        );
+    }
+    assert_eq!(bench.unsettled(), 0);
+
+    // Two capacitors side by side are their sum; in a row they are less than either.
+    for (side_by_side, together, sum) in [(true, 2.0 * farads, "C = C1 + C2: after one τ = R C, 63.2 % of V"), (false, 0.5 * farads, "C = C1 C2 / (C1 + C2): after one τ = R C, 63.2 % of V")] {
+        let tau = ohms * together;
+        let mut rig = Rig::new(tau);
+        let (_, plus, ground) = rig.source(battery(volts, 0.0));
+        let (_, top) = rig.from(resistor(ohms), plus);
+        if side_by_side {
+            rig.between(capacitor(farads), top, ground);
+            rig.between(capacitor(farads), top, ground);
+        } else {
+            let (_, middle) = rig.from(capacitor(farads), top);
+            rig.between(capacitor(farads), middle, ground);
+        }
+        let mut bench = rig.start();
+        bench.run_to(tau);
+        let circuit = if side_by_side { "two 100 nF side by side, charged through 10 kΩ" } else { "two 100 nF in a row, charged through 10 kΩ" };
+        ledger.hold(circuit, sum, volts * (1.0 - (-1.0_f64).exp()), bench.volts(top), "V", 0.003);
+    }
+
+    // A coil lets its current come up as slowly.
+    for (own, circuit) in [(0.0, "5 V into 10 mH through 100 Ω"), (20.0, "the same with a coil that has 20 Ω of its own")] {
+        let (ohms, henries) = (100.0, 10e-3);
+        let tau = henries / (ohms + own);
+        let mut rig = Rig::new(tau);
+        let (_, plus, ground) = rig.source(battery(volts, 0.0));
+        let (_, joint) = rig.from(resistor(ohms), plus);
+        let part = rig.between(coil(henries, own), joint, ground);
+        let mut bench = rig.start();
+        for taus in [1.0_f64, 3.0] {
+            bench.run_to(taus * tau);
+            ledger.hold(
+                circuit,
+                &format!("after {taus} τ: V / R × (1 - e^-{taus}), τ = L / R"),
+                volts / (ohms + own) * (1.0 - (-taus).exp()),
+                bench.amps(part, 0),
+                "A",
+                0.003,
+            );
+        }
+        assert_eq!(bench.unsettled(), 0);
+    }
+
+    // A coil and a capacitor ring when they are struck.
+    let (ohms, henries, farads): (f64, f64, f64) = (10.0, 10e-3, 100e-9);
+    let fall = ohms / (2.0 * henries);
+    let free = 1.0 / (henries * farads).sqrt();
+    let rings = (free * free - fall * fall).sqrt();
+    let period = TAU / rings;
+    let mut rig = Rig::new(period);
+    let (_, plus, ground) = rig.source(battery(volts, 0.0));
+    let (_, a) = rig.from(resistor(ohms), plus);
+    let (_, b) = rig.from(coil(henries, 0.0), a);
+    rig.between(capacitor(farads), b, ground);
+    let mut bench = rig.start();
+    let read = scope(&mut bench, period, 10, |bench| bench.volts(b));
+    assert_eq!(bench.unsettled(), 0);
+    let circuit = "5 V into 10 mH and 100 nF in a row, through 10 Ω";
+    ledger.hold(circuit, "it rings at f = 1 / (2 π) × √(1 / (L C) - (R / 2 L)²)", rings / TAU, read.frequency.unwrap_or(0.0), "Hz", 0.01);
+    ledger.hold(circuit, "and first swings to V (1 + e^(-π R / (2 L ω)))", volts * (1.0 + (-fall * PI / rings).exp()), read.max, "V", 0.01);
+
+    ledger.close();
+}
+
+#[test]
+fn a_tone_comes_through_as_large_and_as_late_as_reckoned() {
+    let mut ledger = Ledger::new("tones");
+    let tone = |hertz: f64| generator(WaveShape::Sine, 1.0, 0.0, hertz, 0.0);
+
+    // What a capacitor and a coil let through of a tone, each by itself.
+    let hertz = 1000.0;
+    for (part, by_hand, ahead, circuit, sum, turned) in [
+        (capacitor(100e-9), TAU * hertz * 100e-9, 90.0, "100 nF across 1 V at 1 kHz", "I = V / Xc, Xc = 1 / (2 π f C)", "the current is a quarter turn ahead of the voltage"),
+        (coil(10e-3, 0.0), 1.0 / (TAU * hertz * 10e-3), -90.0, "10 mH across 1 V at 1 kHz", "I = V / XL, XL = 2 π f L", "the current is a quarter turn behind the voltage"),
+    ] {
+        let mut rig = Rig::new(1.0 / hertz);
+        let (_, fed, ground) = rig.source(tone(hertz));
+        let part = rig.between(part, fed, ground);
+        let mut bench = rig.start();
+        bench.run(2.0 / hertz);
+        let [(amps, angle)] = sines(&mut bench, hertz, 8, |bench| [bench.amps(part, 0)]);
+        assert_eq!(bench.unsettled(), 0);
+        ledger.hold(circuit, sum, by_hand, amps, "A", 0.005);
+        ledger.hold_near(circuit, turned, ahead, angle, "°", 1.0);
+    }
+
+    // A resistor and a capacitor as a filter, either way round, below, at and above its corner.
+    let (ohms, farads) = (1000.0, 100e-9);
+    let corner = 1.0 / (TAU * ohms * farads);
+    for low_pass in [true, false] {
+        for share in [0.1, 1.0, 10.0] {
+            let hertz = share * corner;
+            let mut rig = Rig::new(1.0 / hertz);
+            let (_, fed, ground) = rig.source(tone(hertz));
+            let (first, second) = if low_pass { (resistor(ohms), capacitor(farads)) } else { (capacitor(farads), resistor(ohms)) };
+            let (_, out) = rig.from(first, fed);
+            rig.between(second, out, ground);
+            let mut bench = rig.start();
+            bench.run(10.0 * ohms * farads + 2.0 / hertz);
+            let [(size, angle)] = sines(&mut bench, hertz, 8, |bench| [bench.volts(out)]);
+            assert_eq!(bench.unsettled(), 0);
+            let (by_hand, turned, sum) = if low_pass {
+                (1.0 / (1.0 + share * share).sqrt(), -share.atan().to_degrees(), "Vout / Vin = 1 / √(1 + (f / fc)²), fc = 1 / (2 π R C)")
+            } else {
+                (share / (1.0 + share * share).sqrt(), 90.0 - share.atan().to_degrees(), "Vout / Vin = (f / fc) / √(1 + (f / fc)²), fc = 1 / (2 π R C)")
+            };
+            let circuit = format!(
+                "1 kΩ and 100 nF as a {} filter, at {} its corner of {}",
+                if low_pass { "low-pass" } else { "high-pass" },
+                if share < 1.0 { "a tenth of" } else if share > 1.0 { "ten times" } else { "just" },
+                written(corner, "Hz")
+            );
+            ledger.hold(&circuit, sum, by_hand, size, "×", 0.005);
+            ledger.hold_near(&circuit, if low_pass { "and late by atan(f / fc)" } else { "and early by 90° - atan(f / fc)" }, turned, angle, "°", 1.0);
+        }
+    }
+
+    // A resistor and a coil do the same: fc = R / (2 π L).
+    let (ohms, henries) = (100.0, 10e-3);
+    let corner = ohms / (TAU * henries);
+    let mut rig = Rig::new(1.0 / corner);
+    let (_, fed, ground) = rig.source(tone(corner));
+    let (_, out) = rig.from(coil(henries, 0.0), fed);
+    rig.between(resistor(ohms), out, ground);
+    let mut bench = rig.start();
+    bench.run(10.0 * henries / ohms + 2.0 / corner);
+    let [(size, angle)] = sines(&mut bench, corner, 8, |bench| [bench.volts(out)]);
+    let circuit = "10 mH and 100 Ω as a low-pass filter, at its corner";
+    ledger.hold(circuit, "Vout / Vin = 1 / √2 at fc = R / (2 π L)", 1.0 / SQRT_2, size, "×", 0.005);
+    ledger.hold_near(circuit, "and late by an eighth of a turn", -45.0, angle, "°", 1.0);
+
+    // A coil, a capacitor and a resistor in a row: where they resonate, and either side of it.
+    let (ohms, henries, farads): (f64, f64, f64) = (100.0, 10e-3, 100e-9);
+    let resonance = 1.0 / (TAU * (henries * farads).sqrt());
+    let quality = (henries / farads).sqrt() / ohms;
+    let half_power = resonance * ((1.0 + 1.0 / (4.0 * quality * quality)).sqrt() - 1.0 / (2.0 * quality));
+    for (hertz, at) in [(resonance, "at its resonance"), (0.5 * resonance, "at half its resonance"), (2.0 * resonance, "at twice its resonance"), (half_power, "at the lower edge of its band")] {
+        let mut rig = Rig::new(1.0 / hertz);
+        let (_, fed, ground) = rig.source(tone(hertz));
+        let (_, a) = rig.from(coil(henries, 0.0), fed);
+        let (_, b) = rig.from(capacitor(farads), a);
+        rig.between(resistor(ohms), b, ground);
+        let mut bench = rig.start();
+        bench.run(5e-3 + 2.0 / hertz);
+        let [(across_resistor, angle), (across_capacitor, _)] = sines(&mut bench, hertz, 8, |bench| [bench.volts(b), bench.volts(a) - bench.volts(b)]);
+        assert_eq!(bench.unsettled(), 0);
+        let reactance = TAU * hertz * henries - 1.0 / (TAU * hertz * farads);
+        let circuit = format!("10 mH, 100 nF and 100 Ω in a row, {at}: {}", written(hertz, "Hz"));
+        ledger.hold(&circuit, "VR / Vin = R / √(R² + (XL - Xc)²)", ohms / ohms.hypot(reactance), across_resistor, "×", 0.005);
+        if hertz == resonance {
+            ledger.hold_near(&circuit, "f0 = 1 / (2 π √(L C)): the current is in step with the voltage", 0.0, angle, "°", 1.0);
+            ledger.hold(&circuit, "and the capacitor has Q times what is fed in, Q = √(L / C) / R", quality, across_capacitor, "×", 0.01);
+        }
+    }
+
+    // What a meter reads of a wave: its root mean square.
+    for (shape, by_hand, sum) in [
+        (WaveShape::Sine, 10.0 / SQRT_2, "Vrms = Vp / √2"),
+        (WaveShape::Square, 10.0, "Vrms = Vp"),
+        (WaveShape::Triangle, 10.0 / 3.0_f64.sqrt(), "Vrms = Vp / √3"),
+    ] {
+        let mut rig = Rig::new(1e-3);
+        let (_, fed, ground) = rig.source(generator(shape, 10.0, 0.0, 1000.0, 0.0));
+        let load = rig.between(resistor(1000.0), fed, ground);
+        let mut bench = rig.start();
+        bench.run(2e-3);
+        let [volts, watts] = readings(&mut bench, 1e-3 / 400.0, 2000, |bench| [bench.volts(fed), heat(bench, load)]);
+        let read = analyze(&volts, 1e-3 / 400.0);
+        let circuit = format!("a {} of 10 V at 1 kHz across 1 kΩ", shape.name().to_lowercase());
+        ledger.hold(&circuit, sum, by_hand, read.rms, "V", 0.005);
+        let mean = watts.iter().map(|&each| f64::from(each)).sum::<f64>() / watts.len() as f64;
+        ledger.hold(&circuit, "P = Vrms² / R", by_hand * by_hand / 1000.0, mean, "W", 0.01);
+    }
+
+    // A transformer: the mains of 220 V down to 12 V.
+    for (load, by_hand, circuit, sum) in [
+        (12.0, 12.0, "220 V of mains into a transformer of 220 V to 12 V, 1 A, with 12 Ω on it", "Vs = Vp × Ns / Np = 12 V, at the 1 A it is made for"),
+        (100_000.0, 13.8, "the same with nothing on it", "fifteen hundredths more than it is named for, as its sheet says of one of 12 VA"),
+    ] {
+        let mut rig = Rig::new(1.0 / 60.0);
+        let (_, live, ground) = rig.source(generator(WaveShape::Sine, 311.0, 0.0, 60.0, 0.5));
+        let (_, pins) = rig.put(PartKind::unit("220/12V 1A"));
+        rig.tie(&[live, pins[0]]);
+        rig.tie(&[ground, pins[1], pins[3]]);
+        rig.between(resistor(load), pins[2], pins[3]);
+        let mut bench = rig.start();
+        bench.run(0.5);
+        let read = scope(&mut bench, 1.0 / 60.0, 6, |bench| bench.volts(pins[2]));
+        assert_eq!(bench.unsettled(), 0);
+        ledger.hold(circuit, sum, by_hand, read.ac_rms, "V", 0.01);
+    }
+
+    ledger.close();
+}
+
+#[test]
+fn a_555_and_a_regulator_do_what_their_formulas_say() {
+    use crate::units::{REG_IN, REG_OUT, REG_REF, TIMER_CTRL, TIMER_DISCH, TIMER_GND, TIMER_OUT, TIMER_RESET, TIMER_THRES, TIMER_TRIG, TIMER_VCC};
+    let mut ledger = Ledger::new("timers and regulators");
+
+    // A 555 that runs by itself: two resistors and a capacitor set how fast.
+    for (number, upper, lower, farads) in [("NE555", 1000.0, 10_000.0, 100e-9), ("NE555", 10_000.0, 100_000.0, 10e-6), ("TLC555", 4700.0, 47_000.0, 10e-9)] {
+        let by_hand = 1.44 / ((upper + 2.0 * lower) * farads);
+        let period = 1.0 / by_hand;
+        let mut rig = Rig::new(period);
+        let (_, plus, ground) = rig.source(battery(9.0, 0.0));
+        let (_, pins) = rig.put(PartKind::unit(number));
+        rig.tie(&[plus, pins[TIMER_VCC], pins[TIMER_RESET]]);
+        rig.tie(&[ground, pins[TIMER_GND]]);
+        let (_, discharge) = rig.from(resistor(upper), plus);
+        rig.tie(&[discharge, pins[TIMER_DISCH]]);
+        let (_, timing) = rig.from(resistor(lower), discharge);
+        rig.tie(&[timing, pins[TIMER_THRES], pins[TIMER_TRIG]]);
+        rig.between(capacitor(farads), timing, ground);
+        rig.between(capacitor(10e-9), pins[TIMER_CTRL], ground);
+        rig.between(resistor(10_000.0), pins[TIMER_OUT], ground);
+        let mut bench = rig.start();
+        bench.run(3.0 * period);
+        let read = scope(&mut bench, period, 12, |bench| bench.volts(pins[TIMER_OUT]));
+        assert_eq!(bench.unsettled(), 0);
+        let circuit = format!("{number} on 9 V: {} to the supply, {} below it, and {}", written(upper, "Ω"), written(lower, "Ω"), written(farads, "F"));
+        ledger.hold(&circuit, "f = 1.44 / ((RA + 2 RB) C)", by_hand, read.frequency.unwrap_or(0.0), "Hz", 0.03);
+        // The leg that empties the capacitor is a switch of 12 Ω, and the upper resistor
+        // feeds it all the while: it keeps a little voltage, and the capacitor empties
+        // towards that and not towards nothing. With a small upper resistor that shows.
+        let keeps = 9.0 * 12.0 / (upper + 12.0);
+        let up = (upper + lower) * farads * 2.0_f64.ln();
+        let down = (lower + 1.0 / (1.0 / upper + 1.0 / 12.0)) * farads * ((6.0 - keeps) / (3.0 - keeps)).ln();
+        ledger.hold(&circuit, "the same with what its discharge leg keeps while it empties the capacitor", 1.0 / (up + down), read.frequency.unwrap_or(0.0), "Hz", 0.005);
+        ledger.hold(&circuit, "it is high for (RA + RB) / (RA + 2 RB) of the time", (upper + lower) / (upper + 2.0 * lower), read.duty.unwrap_or(0.0), "%", 0.03);
+    }
+
+    // A 555 that gives one pulse when it is pushed.
+    let (ohms, farads) = (100_000.0, 1e-6);
+    let mut rig = Rig::new(0.02);
+    let (_, plus, ground) = rig.source(battery(9.0, 0.0));
+    let (_, pins) = rig.put(PartKind::unit("NE555"));
+    rig.tie(&[plus, pins[TIMER_VCC], pins[TIMER_RESET]]);
+    rig.tie(&[ground, pins[TIMER_GND]]);
+    let (_, timing) = rig.from(resistor(ohms), plus);
+    rig.tie(&[timing, pins[TIMER_THRES], pins[TIMER_DISCH]]);
+    rig.between(capacitor(farads), timing, ground);
+    let (_, trigger) = rig.from(resistor(10_000.0), plus);
+    rig.tie(&[trigger, pins[TIMER_TRIG]]);
+    let button = rig.between(PartKind::PushButton { pressed: false }, trigger, ground);
+    rig.between(capacitor(10e-9), pins[TIMER_CTRL], ground);
+    rig.between(resistor(10_000.0), pins[TIMER_OUT], ground);
+    let mut bench = rig.start();
+    bench.run(0.02);
+    bench.press(button, true);
+    let pushed = bench.time();
+    bench.run(2e-3);
+    bench.press(button, false);
+    let every = 2e-4;
+    let [out] = readings(&mut bench, every, 1000, |bench| [bench.volts(pins[TIMER_OUT])]);
+    assert_eq!(bench.unsettled(), 0);
+    assert!(out[0] > 4.5, "it did not start: {} V at its output", out[0]);
+    let fell = out.iter().position(|&volts| volts < 4.5).expect("its pulse ends");
+    let lasted = bench.time() - every * (out.len() - fell) as f64 - pushed;
+    ledger.hold("an NE555 with 100 kΩ and 1 µF, pushed once", "its pulse lasts 1.1 × R × C", 1.1 * ohms * farads, lasted, "s", 0.01);
+
+    // A regulator holds its voltage, falls out without headroom, and turns the rest into heat.
+    let regulated = |number: &str, input: f64, load: f64| {
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(battery(input, 0.0));
+        let (part, pins) = rig.put(PartKind::unit(number));
+        rig.tie(&[plus, pins[REG_IN]]);
+        rig.tie(&[ground, pins[REG_REF]]);
+        rig.between(resistor(load), pins[REG_OUT], ground);
+        let bench = rig.settled(0.02);
+        (bench.volts(pins[REG_OUT]), bench.heat(part))
+    };
+    for input in [9.0, 12.0, 24.0] {
+        ledger.hold(&format!("a 7805 fed {input} V, with 100 Ω on it"), "Vout = 5 V, whatever it is fed above 7 V", 5.0, regulated("7805", input, 100.0).0, "V", 0.01);
+    }
+    ledger.hold("a 7805 fed 6 V, with 100 Ω on it", "it needs 2 V for itself: Vout = Vin - 2 V", 4.0, regulated("7805", 6.0, 100.0).0, "V", 0.01);
+    ledger.hold("a 7805 fed 12 V, with 10 Ω on it", "the heat: P = (Vin - Vout) × I", 7.0 * 0.5, regulated("7805", 12.0, 10.0).1, "W", 0.03);
+    ledger.hold("an AMS1117-3.3 fed 5 V, with 33 Ω on it", "Vout = 3.3 V", 3.3, regulated("AMS1117-3.3", 5.0, 33.0).0, "V", 0.01);
+
+    // One that is set by two resistors.
+    for second in [720.0, 1500.0] {
+        let first = 240.0;
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(battery(15.0, 0.0));
+        let (_, pins) = rig.put(PartKind::unit("LM317T"));
+        rig.tie(&[plus, pins[REG_IN]]);
+        rig.between(resistor(first), pins[REG_OUT], pins[REG_REF]);
+        rig.between(resistor(second), pins[REG_REF], ground);
+        rig.between(resistor(1000.0), pins[REG_OUT], ground);
+        let bench = rig.settled(0.02);
+        let simple = 1.25 * (1.0 + second / first);
+        let circuit = format!("an LM317T with 240 Ω and {} on 15 V", written(second, "Ω"));
+        ledger.hold(&circuit, "Vout = 1.25 V × (1 + R2 / R1)", simple, bench.volts(pins[REG_OUT]), "V", 0.015);
+        ledger.hold(&circuit, "the same with the 50 µA of its third leg: + 50 µA × R2", simple + 50e-6 * second, bench.volts(pins[REG_OUT]), "V", 0.005);
+    }
+
+    // And one for the rail below ground.
+    let mut rig = Rig::new(1e-3);
+    let (_, cell) = rig.put(battery(9.0, 0.0));
+    rig.ground(cell[0]);
+    let (_, pins) = rig.put(PartKind::unit("7905"));
+    rig.tie(&[cell[1], pins[REG_IN]]);
+    rig.ground(pins[REG_REF]);
+    let (_, ground) = rig.put(PartKind::Ground);
+    rig.between(resistor(100.0), pins[REG_OUT], ground[0]);
+    let bench = rig.settled(0.02);
+    ledger.hold("a 7905 fed -9 V, with 100 Ω on it", "Vout = -5 V", -5.0, bench.volts(pins[REG_OUT]), "V", 0.01);
+
+    // A whole supply: the mains through a transformer, a bridge and a capacitor into a 7805.
+    let mut rig = Rig::new(1.0 / 60.0);
+    let (_, live, ground) = rig.source(generator(WaveShape::Sine, 311.0, 0.0, 60.0, 0.5));
+    let (_, windings) = rig.put(PartKind::unit("220/12V 1A"));
+    rig.tie(&[live, windings[0]]);
+    rig.tie(&[ground, windings[1]]);
+    let (_, bridge) = rig.put(PartKind::unit("W10M"));
+    rig.tie(&[windings[2], bridge[0]]);
+    rig.tie(&[windings[3], bridge[1]]);
+    rig.ground(bridge[3]);
+    rig.between(capacitor(1000e-6), bridge[2], bridge[3]);
+    let (_, pins) = rig.put(PartKind::unit("7805"));
+    rig.tie(&[bridge[2], pins[REG_IN]]);
+    rig.tie(&[bridge[3], pins[REG_REF]]);
+    rig.between(resistor(100.0), pins[REG_OUT], bridge[3]);
+    let mut bench = rig.start();
+    bench.run(0.5);
+    let read = scope(&mut bench, 1.0 / 60.0, 6, |bench| bench.volts(bridge[2]));
+    assert_eq!(bench.unsettled(), 0);
+    let circuit = "220 V of mains, a transformer to 12 V, a W10M bridge and 1000 µF, feeding a 7805 with 100 Ω on it";
+    ledger.hold(
+        circuit,
+        "at the capacitor: Vs × √2 - 2 × 0.7 V, Vs = 13.8 V with next to nothing taken",
+        13.8 * SQRT_2 - 1.4,
+        read.max,
+        "V",
+        // The capacitor is filled in short pulses of several times what the regulator takes,
+        // and in those the winding and the diodes drop more than they do at rest.
+        0.06,
+    );
+    ledger.hold(circuit, "and 5 V behind the regulator", 5.0, bench.volts(pins[REG_OUT]), "V", 0.01);
+
+    ledger.close();
+}
+
+/// The supplies an op-amp is tried on, either side of ground: what its sheet lets it have.
+fn rails_for(model: OpAmpType) -> f64 {
+    match model {
+        OpAmpType::Mcp6001 | OpAmpType::Mcp6002 | OpAmpType::Mcp6004 | OpAmpType::Lmv358 => 2.5,
+        OpAmpType::Tlc272 | OpAmpType::Lmc6482 => 5.0,
+        _ => 12.0,
+    }
+}
+
+/// An op-amp between its two supplies: where its legs are.
+struct Amp {
+    plus: P,
+    minus: P,
+    out: P,
+    ground: P,
+}
+
+fn amp(rig: &mut Rig, model: OpAmpType, rails: f64) -> Amp {
+    let (up, ground, down) = rig.rails(rails, 0.0);
+    let (_, pins) = rig.put(PartKind::OpAmp { model });
+    rig.tie(&[up, pins[3]]);
+    rig.tie(&[down, pins[4]]);
+    Amp {
+        plus: pins[0],
+        minus: pins[1],
+        out: pins[2],
+        ground,
+    }
+}
+
+/// How an op-amp is wired with its two resistors.
+#[derive(Clone, Copy, PartialEq)]
+enum Wired {
+    /// The signal through the first resistor to the inverting input.
+    Inverting,
+    /// The signal at the other input, the first resistor to ground.
+    NonInverting,
+    /// The output straight back: no resistors.
+    Follower,
+}
+
+/// An amplifier of a tone, with a light load: where the tone goes in and where it comes out.
+fn amplifier(model: OpAmpType, wired: Wired, hertz: f64, amplitude: f64, first: f64, second: f64) -> (Rig, P, P) {
+    let mut rig = Rig::new(1.0 / hertz);
+    let (_, fed, _) = rig.source(generator(WaveShape::Sine, amplitude, 0.0, hertz, 0.0));
+    let amp = amp(&mut rig, model, rails_for(model));
+    match wired {
+        Wired::Inverting => {
+            rig.between(resistor(first), fed, amp.minus);
+            rig.between(resistor(second), amp.minus, amp.out);
+            rig.tie(&[amp.ground, amp.plus]);
+        }
+        Wired::NonInverting => {
+            rig.tie(&[fed, amp.plus]);
+            rig.between(resistor(first), amp.minus, amp.ground);
+            rig.between(resistor(second), amp.out, amp.minus);
+        }
+        Wired::Follower => {
+            rig.tie(&[fed, amp.plus]);
+            rig.tie(&[amp.out, amp.minus]);
+        }
+    }
+    rig.between(resistor(100_000.0), amp.out, amp.ground);
+    (rig, fed, amp.out)
+}
+
+/// What an amplifier makes of its tone: how many times larger it comes out, and how many
+/// degrees ahead of what went in.
+fn gain_of(rig: &Rig, hertz: f64, input: P, output: P) -> (f64, f64) {
+    let mut bench = rig.start();
+    bench.run(20.0 / hertz);
+    let [fed, given] = sines(&mut bench, hertz, 8, |bench| [bench.volts(input), bench.volts(output)]);
+    assert_eq!(bench.unsettled(), 0, "the solver did not settle");
+    (given.0 / fed.0, turn(given.1 - fed.1))
+}
+
+#[test]
+fn every_op_amp_amplifies_by_its_two_resistors() {
+    let mut ledger = Ledger::new("op-amps");
+    for model in OpAmpType::ALL {
+        let rails = rails_for(model);
+        let amplitude = if rails < 3.0 { 0.5 } else { 1.0 };
+        let name = model.name();
+        let (rig, fed, out) = amplifier(model, Wired::Inverting, 1000.0, amplitude, 10_000.0, 20_000.0);
+        let (gain, angle) = gain_of(&rig, 1000.0, fed, out);
+        let circuit = format!("{name} on ±{rails} V, 10 kΩ and 20 kΩ, inverting, {} at 1 kHz", written(amplitude, "V"));
+        ledger.hold(&circuit, "Vout / Vin = -R2 / R1", 2.0, gain, "×", 0.005);
+        ledger.hold_near(&circuit, "and turned over: half a turn", 180.0, angle, "°", 1.0);
+
+        let (rig, fed, out) = amplifier(model, Wired::NonInverting, 1000.0, amplitude, 10_000.0, 20_000.0);
+        let (gain, angle) = gain_of(&rig, 1000.0, fed, out);
+        let circuit = format!("{name} on ±{rails} V, 10 kΩ and 20 kΩ, not inverting");
+        ledger.hold(&circuit, "Vout / Vin = 1 + R2 / R1", 3.0, gain, "×", 0.005);
+        ledger.hold_near(&circuit, "and in step", 0.0, angle, "°", 1.0);
+
+        let (rig, fed, out) = amplifier(model, Wired::Follower, 1000.0, amplitude, 0.0, 0.0);
+        let (gain, _) = gain_of(&rig, 1000.0, fed, out);
+        ledger.hold(&format!("{name} on ±{rails} V as a follower"), "Vout = Vin", 1.0, gain, "×", 0.005);
+    }
+    ledger.close();
+}
+
+#[test]
+fn every_op_amp_is_as_fast_and_swings_as_far_as_its_sheet_says() {
+    let mut ledger = Ledger::new("op-amps, their limits");
+    for model in OpAmpType::ALL {
+        let (sheet, rails, name) = (model.model(), rails_for(model), model.name());
+
+        // As far as its output goes, either way, with next to nothing on it.
+        for up in [true, false] {
+            let mut rig = Rig::new(1e-4);
+            let (_, drive, _) = rig.source(battery(0.5, 0.0));
+            let amp = amp(&mut rig, model, rails);
+            let (driven, held) = if up { (amp.plus, amp.minus) } else { (amp.minus, amp.plus) };
+            rig.tie(&[drive, driven]);
+            rig.tie(&[amp.ground, held]);
+            rig.between(resistor(1e6), amp.out, amp.ground);
+            let bench = rig.settled(2e-3);
+            let (by_hand, sum) = if up {
+                (rails - sheet.drop_high, format!("as high as it goes: {} short of its upper rail", written(sheet.drop_high, "V")))
+            } else {
+                (sheet.drop_low - rails, format!("as low as it goes: {} short of its lower rail", written(sheet.drop_low, "V")))
+            };
+            ledger.hold_near(&format!("{name} on ±{rails} V, driven all the way"), &sum, by_hand, bench.volts(amp.out), "V", 0.005);
+        }
+
+        // How much it amplifies at a tenth of its gain-bandwidth, set for ten times.
+        let hertz = sheet.gbw / 10.0;
+        let (rig, fed, out) = amplifier(model, Wired::NonInverting, hertz, 0.01, 1000.0, 9000.0);
+        let (gain, angle) = gain_of(&rig, hertz, fed, out);
+        let circuit = format!("{name} set for ten times, at {}", written(hertz, "Hz"));
+        ledger.hold(&circuit, &format!("at GBW / 10 the gain is down to 10 / √2, GBW = {}", written(sheet.gbw, "Hz")), 10.0 / SQRT_2, gain, "×", 0.02);
+        ledger.hold_near(&circuit, "and an eighth of a turn late", -45.0, angle, "°", 2.5);
+
+        // How fast its output moves when its input leaps.
+        let step = if rails < 3.0 {
+            2.0
+        } else if rails < 6.0 {
+            4.0
+        } else {
+            10.0
+        };
+        let ramp = step / sheet.slew;
+        let period = 40.0 * ramp;
+        let mut rig = Rig::new(ramp);
+        let (_, fed, _) = rig.source(generator(WaveShape::Square, 0.5 * step, 0.0, 1.0 / period, 0.0));
+        let amp = amp(&mut rig, model, rails);
+        rig.tie(&[fed, amp.plus]);
+        rig.tie(&[amp.out, amp.minus]);
+        rig.between(resistor(100_000.0), amp.out, amp.ground);
+        let mut bench = rig.start();
+        // The second leap, downwards: the first sets out from nothing, and is half a leap.
+        bench.run_to(0.5 * period - 0.2 * ramp);
+        let began = bench.time();
+        let every = ramp / 200.0;
+        let [out] = readings(&mut bench, every, 600, |bench| [bench.volts(amp.out)]);
+        assert_eq!(bench.unsettled(), 0);
+        let passes = |level: f64| {
+            let index = out.iter().position(|&volts| f64::from(volts) <= level).unwrap_or_else(|| panic!("{name} never came down to {level} V"));
+            let (before, after) = (f64::from(out[index.saturating_sub(1)]), f64::from(out[index]));
+            let part = if (before - after).abs() > 1e-12 { (before - level) / (before - after) } else { 1.0 };
+            began + every * (index as f64 + part)
+        };
+        let (first, second) = (passes(0.5 * step - 0.2 * step), passes(0.5 * step - 0.6 * step));
+        ledger.hold(
+            &format!("{name} as a follower, its input leaping by {step} V"),
+            &format!("its output moves at its slew rate: {} a microsecond", written(sheet.slew * 1e-6, "V")),
+            sheet.slew,
+            0.4 * step / (second - first),
+            "V/s",
+            0.02,
+        );
+    }
+    ledger.close();
+}
+
+#[test]
+fn an_op_amp_adds_subtracts_integrates_and_clips_as_reckoned() {
+    let mut ledger = Ledger::new("op-amps, what they are built into");
+    for model in [OpAmpType::Lm741, OpAmpType::Lm358, OpAmpType::Tl072] {
+        let (sheet, name) = (model.model(), model.name());
+
+        // Two voltages added, each by its own resistor.
+        let mut rig = Rig::new(1e-3);
+        let (_, first, _) = rig.source(battery(1.0, 0.0));
+        let (_, second, _) = rig.source(battery(0.5, 0.0));
+        let amp_ = amp(&mut rig, model, 12.0);
+        rig.between(resistor(10_000.0), first, amp_.minus);
+        rig.between(resistor(20_000.0), second, amp_.minus);
+        rig.between(resistor(20_000.0), amp_.minus, amp_.out);
+        rig.tie(&[amp_.ground, amp_.plus]);
+        rig.between(resistor(100_000.0), amp_.out, amp_.ground);
+        let bench = rig.settled(5e-3);
+        ledger.hold(
+            &format!("{name} adding 1 V through 10 kΩ and 0.5 V through 20 kΩ, with 20 kΩ back"),
+            "Vout = -(Rf / R1 × V1 + Rf / R2 × V2)",
+            -(2.0 * 1.0 + 1.0 * 0.5),
+            bench.volts(amp_.out),
+            "V",
+            0.005,
+        );
+
+        // The difference of two voltages.
+        let mut rig = Rig::new(1e-3);
+        let (_, lower, _) = rig.source(battery(1.0, 0.0));
+        let (_, upper, _) = rig.source(battery(1.5, 0.0));
+        let amp_ = amp(&mut rig, model, 12.0);
+        rig.between(resistor(10_000.0), lower, amp_.minus);
+        rig.between(resistor(20_000.0), amp_.minus, amp_.out);
+        rig.between(resistor(10_000.0), upper, amp_.plus);
+        rig.between(resistor(20_000.0), amp_.plus, amp_.ground);
+        rig.between(resistor(100_000.0), amp_.out, amp_.ground);
+        let bench = rig.settled(5e-3);
+        ledger.hold(
+            &format!("{name} taking 1 V from 1.5 V, 10 kΩ and 20 kΩ on either side"),
+            "Vout = R2 / R1 × (V2 - V1)",
+            2.0 * 0.5,
+            bench.volts(amp_.out),
+            "V",
+            0.005,
+        );
+
+        // A square wave made into a triangle.
+        let (ohms, farads, hertz) = (10_000.0, 100e-9, 1000.0);
+        let mut rig = Rig::new(1.0 / hertz);
+        let (_, fed, _) = rig.source(generator(WaveShape::Square, 1.0, 0.0, hertz, 0.0));
+        let amp_ = amp(&mut rig, model, 12.0);
+        rig.between(resistor(ohms), fed, amp_.minus);
+        rig.between(capacitor(farads), amp_.minus, amp_.out);
+        rig.tie(&[amp_.ground, amp_.plus]);
+        rig.between(resistor(100_000.0), amp_.out, amp_.ground);
+        let mut bench = rig.start();
+        bench.run(2.0 / hertz);
+        let read = scope(&mut bench, 1.0 / hertz, 5, |bench| bench.volts(amp_.out));
+        assert_eq!(bench.unsettled(), 0);
+        ledger.hold(
+            &format!("{name} integrating a square wave of 1 V at 1 kHz, 10 kΩ and 100 nF"),
+            "the triangle is Vp × (T / 2) / (R C) from foot to top",
+            1.0 * (0.5 / hertz) / (ohms * farads),
+            read.peak_to_peak,
+            "V",
+            0.02,
+        );
+
+        // Asked for more than its supply has, it stops short of the rails.
+        let (rig, _, out) = amplifier(model, Wired::Inverting, 1000.0, 2.0, 10_000.0, 100_000.0);
+        let mut bench = rig.start();
+        bench.run(2e-3);
+        let read = scope(&mut bench, 1e-3, 5, |bench| bench.volts(out));
+        assert_eq!(bench.unsettled(), 0);
+        let circuit = format!("{name} on ±12 V set for ten times, fed 2 V");
+        ledger.hold(&circuit, &format!("it clips {} short of its upper rail", written(sheet.drop_high, "V")), 12.0 - sheet.drop_high, read.max, "V", 0.01);
+        ledger.hold(&circuit, &format!("and {} short of its lower rail", written(sheet.drop_low, "V")), sheet.drop_low - 12.0, read.min, "V", 0.01);
+    }
+    ledger.close();
+}
+
+#[test]
+fn a_comparator_and_a_trigger_switch_where_reckoned() {
+    let mut ledger = Ledger::new("comparators");
+    // Where a trace that falls through a level on its way down, or rises through it, does
+    // so, and what the other trace is at that moment.
+    let at_crossing = |trace: &[f32], other: &[f32], level: f64, rising: bool| {
+        let index = (1..trace.len())
+            .find(|&index| {
+                let (before, after) = (f64::from(trace[index - 1]), f64::from(trace[index]));
+                if rising {
+                    before < level && after >= level
+                } else {
+                    before > level && after <= level
+                }
+            })
+            .expect("it switches");
+        let (before, after) = (f64::from(trace[index - 1]), f64::from(trace[index]));
+        let part = (level - before) / (after - before);
+        f64::from(other[index - 1]) + part * f64::from(other[index] - other[index - 1])
+    };
+
+    // A comparator with an open collector: a divider says where, a resistor pulls its output up.
+    let mut rig = Rig::new(2e-3);
+    let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+    let (_, level) = rig.from(resistor(10_000.0), plus);
+    rig.between(resistor(15_000.0), level, ground);
+    let (_, fed, _) = rig.source(generator(WaveShape::Triangle, 2.5, 2.5, 10.0, 0.0));
+    let (_, pins) = rig.put(PartKind::unit("LM393"));
+    rig.tie(&[fed, pins[0]]);
+    rig.tie(&[level, pins[1]]);
+    rig.tie(&[plus, pins[3]]);
+    rig.tie(&[ground, pins[4]]);
+    rig.between(resistor(10_000.0), plus, pins[2]);
+    let mut bench = rig.start();
+    let [input, out] = readings(&mut bench, 2e-5, 5000, |bench| [bench.volts(fed), bench.volts(pins[2])]);
+    assert_eq!(bench.unsettled(), 0);
+    let by_hand = 5.0 * 15_000.0 / 25_000.0;
+    let circuit = "an LM393 on 5 V, 10 kΩ over 15 kΩ at one input, a slow triangle at the other, 10 kΩ pulling its output up";
+    ledger.hold(circuit, "it lets go where the triangle passes V × R2 / (R1 + R2) on its way up", by_hand, at_crossing(&out, &input, 2.5, true), "V", 0.005);
+    ledger.hold(circuit, "and pulls down again where it passes it on its way down", by_hand, at_crossing(&out, &input, 2.5, false), "V", 0.005);
+    let highest = out.iter().copied().fold(f32::MIN, f32::max);
+    let lowest = out.iter().copied().fold(f32::MAX, f32::min);
+    ledger.hold(circuit, "let go, its output is at the supply", 5.0, f64::from(highest), "V", 0.005);
+    ledger.hold_below(circuit, "pulling down, it is under 0.4 V", 0.4, f64::from(lowest), "V");
+
+    // An op-amp that feeds a part of its output back to its other input: two levels, one
+    // for each way.
+    let (first, second, rails) = (10_000.0, 100_000.0, 12.0);
+    let sheet = OpAmpType::Lm741.model();
+    let mut rig = Rig::new(2e-3);
+    let (_, fed, _) = rig.source(generator(WaveShape::Triangle, 2.0, 0.0, 10.0, 0.0));
+    let amp = amp(&mut rig, OpAmpType::Lm741, rails);
+    rig.tie(&[fed, amp.minus]);
+    rig.between(resistor(first), amp.plus, amp.ground);
+    rig.between(resistor(second), amp.out, amp.plus);
+    let mut bench = rig.start();
+    bench.run(0.1);
+    let [input, out] = readings(&mut bench, 2e-5, 5000, |bench| [bench.volts(fed), bench.volts(amp.out)]);
+    assert_eq!(bench.unsettled(), 0);
+    let share = first / (first + second);
+    let circuit = "an LM741 on ±12 V, a slow triangle at its inverting input, 10 kΩ and 100 kΩ from its output to the other";
+    ledger.hold(
+        circuit,
+        "it goes low where the triangle passes +Vsat × R1 / (R1 + R2), Vsat = 10.5 V",
+        (rails - sheet.drop_high) * share,
+        at_crossing(&out, &input, 0.0, false),
+        "V",
+        0.01,
+    );
+    ledger.hold(
+        circuit,
+        "and high again where it passes -Vsat × R1 / (R1 + R2)",
+        -(rails - sheet.drop_low) * share,
+        at_crossing(&out, &input, 0.0, true),
+        "V",
+        0.01,
+    );
+
+    ledger.close();
+}
+
+/// The amplifier a student built in Kislap and in another program, and found unlike: an
+/// LM741 with 10 kΩ and 20 kΩ, fed 2 V from peak to peak at 1 kHz, which should give 4 V.
+/// The other program gave 3.99 V. Kislap gave 28 mV, and that was the wiring: the symbol
+/// of the other program had been turned over, which puts the leg for its negative supply
+/// at the top, and the picture was copied as it looked. In Kislap the upper leg is V+,
+/// and it had been given the negative battery.
+///
+/// Built here from the parts as they come off the list (a generator with 50 Ω of its own,
+/// batteries with 1.5 Ω), wired right it gives what the sum gives and what the other
+/// program gives; wired as in the picture it gives the 28 mV again. What Kislap owed was
+/// to say why: `doing.rs` says it now, and the amplifier ends as a real one does.
+#[test]
+fn the_amplifier_of_the_comparison_gives_what_the_other_program_gives() {
+    let mut ledger = Ledger::new("the amplifier of the comparison");
+    let swing = |rails: f64, own: f64, turned: bool| {
+        let mut rig = Rig::new(1e-3);
+        let (_, fed, ground) = rig.source(generator(WaveShape::Sine, 1.0, 0.0, 1000.0, own));
+        let (up, _, down) = rig.rails(rails, 1.5);
+        let (_, pins) = rig.put(PartKind::OpAmp { model: OpAmpType::Lm741 });
+        let (above, below) = if turned { (down, up) } else { (up, down) };
+        rig.tie(&[above, pins[3]]);
+        rig.tie(&[below, pins[4]]);
+        rig.tie(&[ground, pins[0]]);
+        rig.between(resistor(10_000.0), fed, pins[1]);
+        rig.between(resistor(20_000.0), pins[1], pins[2]);
+        let mut bench = rig.start();
+        bench.run(3e-3);
+        let read = scope(&mut bench, 1e-3, 5, |bench| bench.volts(pins[2]));
+        assert_eq!(bench.unsettled(), 0);
+        read.peak_to_peak
+    };
+    let circuit = "an LM741 with 10 kΩ and 20 kΩ, fed 2 V from peak to peak at 1 kHz, on two batteries of 15 V";
+    ledger.hold(circuit, "Vout = Vin × R2 / R1 = 4 V from peak to peak", 4.0, swing(15.0, 50.0, false), "V", 0.01);
+    ledger.hold(circuit, "with the 50 Ω of the generator beside R1: Vin × R2 / (R1 + 50 Ω)", 2.0 * 20_000.0 / 10_050.0, swing(15.0, 50.0, false), "V", 0.002);
+    ledger.hold("the same on ±12 V, as the other program had it", "what the other program shows: 3.99 V", 3.99, swing(12.0, 50.0, false), "V", 0.005);
+    ledger.hold("the same on ±12 V with a generator that has no resistance, as the other program's has", "what the other program shows: 3.99 V", 3.99, swing(12.0, 0.0, false), "V", 0.005);
+    ledger.hold_below(
+        "the same with its two supplies changed over, as it was copied from the picture",
+        "it does not amplify: a few hundredths of a volt",
+        0.05,
+        swing(15.0, 50.0, true),
+        "V",
+    );
+    ledger.close();
+}

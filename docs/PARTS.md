@@ -309,6 +309,25 @@ their own: **150 part numbers in 25 families** now.
   SX1278; an nRF24L01+ sketch for the ESP32 among those that come with Kislap; radios
   that stand anywhere but on one line; lessons with a voice for these parts.
 
+**In 0.1.16 (11 December 2026) no part was added: 150 part numbers in 25 families still.
+What changed in the parts that are there, each tried by a test:**
+- **An op-amp that is fed the wrong way round says so**: in its panel, in the overview
+  and by a plus and a minus at its two supply pins. After half a second it burns out,
+  and says why. Only the op-amp does: a comparator, a timer or a regulator that is fed
+  so is as it was.
+- **An op-amp of a fast type stops at the swing of its sheet.** Driven all the way, a
+  TL072 went a quarter of a volt past it and an LM318 more than a volt.
+- **A regulator that is fed through next to nothing** gives nothing, and the circuit
+  goes on: it could not be solved before, and a circuit with one stood still.
+- **What a source stands goes with its size**: a pack of lithium cells gives its 15 A
+  and stays cool, and a 9 V block is done for at four watts, as it was.
+- **Another kind of a part put where one burnt is a whole part.**
+- **The sums of the textbook hold for them**: `docs/CALCULATIONS.md` lists 483 sums in
+  299 circuits, each worked by hand and measured, with all 29 types of op-amp, ten
+  colours of LED, four regulators, two makes of the 555 and three MOSFETs among them.
+- Lessons with a voice for the parts of the club: the regulator, the 555, the relay, the
+  ESP32, and fifteen that design a thing with them (`docs/LESSONS.md` has what is left).
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:

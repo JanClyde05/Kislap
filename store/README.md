@@ -20,9 +20,9 @@ knows where things stand.
 | Kislap | Package | Sent in | What became of it |
 |---|---|---|---|
 | 0.1.9 | `Kislap-1.1.9.0.msix` | 9 December 2026, at noon | Being certified. Nothing can be sent until the e-mail about it comes |
-| 0.1.15 | `Kislap-1.1.15.0.msix` | Not yet | Ready in `store/upload`: it goes in as the update when 0.1.9 is published |
+| 0.1.16 | `Kislap-1.1.16.0.msix` | Not yet | Ready in `store/upload`: it goes in as the update when 0.1.9 is published |
 
-0.1.10 to 0.1.14 were packed and never sent: 0.1.15 has all of them. Each package
+0.1.10 to 0.1.15 were packed and never sent: 0.1.16 has all of them. Each package
 has a higher version than the one before, which is all the Store asks of an update.
 
 ## Sending an update

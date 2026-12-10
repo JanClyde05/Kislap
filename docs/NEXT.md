@@ -7,12 +7,16 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 10 December 2026** Kislap is 0.1.15: one program for everybody, which opens on a home
+**On 11 December 2026** Kislap is 0.1.16: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.15 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). The eleven sections after this
-one say what was asked and what was done: first 0.1.15 (a wire by its name, the four-wire
+at noon of 9 December and waits for its certification; 0.1.16 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). The twelve sections after this
+one say what was asked and what was done: first 0.1.16 (nineteen lessons, fifteen of which
+design a thing from the need to the circuit measured; eight things more to design; a lock
+on the lessons of the club; his comparison with another simulator answered; and a check
+that holds 483 sums of the textbook against the bench: the last part of "the still not
+done section", and what is left of it), then 0.1.15 (a wire by its name, the four-wire
 bus on both families of chips, the nRF24L01+ and LoRa with an air between them, and two
 things to design that end in those circuits; it is the third part of "the still not done
 section", and says what follows), then 0.1.14 (what feeds a board and what
@@ -57,6 +61,255 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.16: lessons that design a thing, and the sums of the textbook held against the bench (the twelfth message, and a thirteenth)
+
+The twelfth message stands: "dont stop until you finish the still not done section. and
+include those app lessons. specially the application types which tackles an application
+problem where it introduces concepts and solving along the way until you finally build
+the finish one." This is L1, the last part of what was still not done, written as he
+asked for it: a lesson that begins with a need, brings in each idea and each sum where
+it is wanted, and ends with the thing built and measured.
+
+On 10 December he sent a thirteenth, with a picture of two programs side by side that he
+had written "di nagtutugma" on (they do not agree): "can you also check this comparison?
+is it really not a match? also try to add to the verification check all of the circuit
+calculations if it is actually working as intended." Both halves are answered here. He
+has not said A, B or C for the voice (G8): it is as it was, and the 182 new steps are
+spoken in the voice the others have.
+
+### The comparison: the two agree, and the circuits were not the same one
+
+His picture is an inverting amplifier: R1 10 kΩ, R2 20 kΩ, a sine of 1 kHz and 2 V from
+peak to peak. The other program, with its op-amp of five terminals on ±12 V, shows 3.99 V
+from peak to peak at the output. Kislap, with an LM741 on two batteries of 15 V, showed
+28.0 mV.
+
+- **Where they differ.** In the other program the symbol of the op-amp had been turned
+  over, so that its lower supply pin is the positive one. Kislap draws the positive pin
+  above and the negative below, and the circuit was drawn as the picture looked: the
+  battery that should feed V+ fed it with −15 V, and V− had +15 V.
+- **Measured**, by a test that stays in the suite
+  (`byhand::the_amplifier_of_the_comparison_gives_what_the_other_program_gives`), with
+  the parts as they come off the palette. Wired as the other program is, on ±15 V and on
+  ±12 V: 3.98 V. By hand it is 2 V × 20 000 / 10 050 = 3.9801 V, for the generator of
+  Kislap has 50 Ω of its own, as the one on a bench has. With a generator of no
+  resistance, as the other program's is: 4.00 V, which is the sum of the book. The other
+  program's 3.99 V lies between the two. With the two supplies exchanged: 28.0 mV, his
+  picture to the tenth of a millivolt.
+- **What was wrong with Kislap** was not a figure. It was that an amplifier drawn right
+  and fed wrong gave a few millivolts and no word of why. See the fourth line of what
+  was done.
+- **What was not done:** the other program was not run. Its figure is read off his
+  picture.
+
+`docs/pictures/0.1.16/the-amplifier-of-the-comparison.kislap` is the circuit, to open
+and try.
+
+### Done, each tried by a test
+
+- [x] **Nineteen lessons** (L1; `lessons.rs`, with their drawings as data). Fifteen
+      design a thing, each from the need to the circuit measured: a switch for a lamp
+      that a board works (`design-relay`, 12 steps), a dimmer for a 12 V lamp
+      (`design-dimmer`, 12), a blind that opens half way (`design-blind`, 9), a supply
+      for a servo arm (`design-arm`, 10), one arm of a drone (`design-drone`, 11), the
+      drive of a small robot (`design-robot`, 9), a dimmer for a lamp on the mains
+      (`design-mains`, 9), a counter for a door (`design-counter`, 8), a radio link for
+      thirty metres (`design-link`, 10) and one for three kilometres (`design-tank`, 10),
+      a lamp that a phone switches (`design-page`, 9), a switch and a lamp that do not
+      know each other (`design-broker`, 9), a clock that sets itself (`design-clock`, 9),
+      an alarm for a parcel that tilts (`design-tilt`, 9), and a sine wave out of pulses
+      (`design-sine`, 9). Four are about a part or a board: the regulator with three legs
+      (`regulator`, 10), the 555 (`timer-555`, 9), the relay and the diode across its
+      coil (`relay-diode`, 9), and the ESP32 (`esp32`, 9). That is 182 steps, and 172
+      lessons in 1555 steps now. Where there is a wrong choice that people make, the
+      lesson makes it and shows what comes of it: the red board with the IRF520 that is
+      sold for the job keeps too many volts at 5 V and burns under a brake lamp, and the
+      board with the D4184 is put in its place; a servo on the 5 V of a board pulls the
+      supply down until the board starts again, and a supply of its own cures it. Every
+      sum on a sheet is worked again by the machine (`sums.rs`), every step is played and
+      read (`looks.rs`), and every step has a recording of exactly its words
+      (`voice.rs`).
+- [x] **Eight things more to design** (`apply.rs`): a lamp switched from a phone (seven
+      stages), a switch and a lamp that do not know each other (seven), a clock that
+      sets itself (seven), a dimmer for a lamp on the mains (seven), two wheels for a
+      small robot (eight), an alarm for a parcel that must stay upright (seven), a count
+      of who comes through a door (seven), and a sine wave from a pin that knows on and
+      off (seven). Each stage has its idea, its method, its sums and where the three
+      books teach it, and leads to the lesson and the circuit it belongs to. 33 things
+      to design in 194 stages now, and 165 of the 683 sections of the three books put to
+      use, where there were 142.
+- [x] **A lock on the lessons of the club** (`club_lesson` and `has_lesson` in
+      `edition.rs`, `shell.rs`). A lesson that begins with a circuit of the Arcade Club
+      cannot be watched without that circuit, and is the club's as the circuit is: 18 of
+      the 172. Where nobody is signed in they are shown with a lock, and a press on one
+      opens the page where a member signs in and says which lesson asked for it; nothing
+      is asked about unsaved work, for nothing is going to be replaced. A test counts
+      them, and holds every other lesson to opening only circuits and tiles that are
+      open to all. `design-counter` is the one new lesson for everybody: its circuit is
+      open to all.
+- [x] **An op-amp that is fed the wrong way round says so, and ends** (`doing.rs`,
+      `inspector.rs`, `app.rs`, `symbols.rs`). Its panel says "Its supply is the wrong
+      way round: the pin marked + is 30.0 V below the pin marked -. Swap what feeds the
+      two. A real one does not survive that." The overview says it with no part
+      selected. The two supply pins of the symbol carry a plus and a minus. And after
+      half a second it burns out, as a real one does, and the line at the foot says
+      why. (`an_op_amp_says_when_its_supply_is_wrong`,
+      `an_op_amp_fed_the_wrong_way_round_says_so_and_burns`.)
+- [x] **The sums of the textbook, held against the bench** (`byhand.rs`: eleven tests; the
+      step `byhand` of `tools/check.ps1`, which is in the quick check too;
+      `tools/byhand_ledger.py`; `docs/CALCULATIONS.md`). 483 sums in 299 small circuits.
+      Each circuit is built of the parts of Kislap as they come off the palette and run
+      in the simulator Kislap runs; each sum is worked by hand in the test, as on paper,
+      and held against what is measured, within a tolerance that is written beside it
+      with its reason. Steady currents: Ohm's law, resistors in series and side by side,
+      the divider, Thévenin, two sources, the bridge, what a battery has inside, a knob,
+      a meter that loads what it measures. Diodes, LEDs of all ten colours, zeners, the
+      half-wave and the full-wave rectifier with their ripple, the bridge in one piece.
+      Transistors: the switch, the PNP, fixed bias and the divider, the gain of a
+      common-emitter stage with and without its bypass, the follower; MOSFETs as
+      switches (2N7000, IRLZ44N, IRF520) and by the square law; a JFET by Shockley's
+      equation. In time and in frequency: a capacitor and a coil that charge, capacitors
+      in series and side by side, a circuit that rings, reactances, RC and RL filters
+      with their phase, resonance and its sharpness, RMS of three shapes. A transformer
+      from 220 V to 12 V, loaded and open. The 555 as a clock (two makes) and as a
+      one-shot. The 7805, AMS1117, LM317T and 7905, and a whole supply from the wall. A
+      comparator and a Schmitt trigger. And every one of the 29 types of op-amp in six
+      sums (inverting, non-inverting, follower, how far its output swings, its gain a
+      tenth of the way to where it ends, how fast its output turns), with an adder, a
+      subtractor, an integrator and an amplifier that clips. Every sum that holds prints
+      one line; the step fails when fewer than 450 are held, when one is not, or when
+      the ledger is not what the run printed.
+- [x] **An op-amp of a fast type stops where its sheet says** (`OPAMP_OVER` in
+      `kislap-sim/src/device.rs`, the clamps in `sim.rs`;
+      `a_fast_amplifier_stops_where_a_slow_one_does`). The check above found it: driven
+      all the way, an op-amp went 30 mV past its swing for every volt a microsecond its
+      type can turn. An LM741 was 15 mV out, a TL072 a quarter of a volt, an LM318 more
+      than a volt, and an AD822 and an LMC6482 stood beyond their own supply. What holds
+      the output at its swing is now as stiff as the current the type can give asks for.
+- [x] **A regulator fed through next to nothing is solved** (`between_tries`, `reach` and
+      `seeks` in `kislap-sim/src/sim.rs`). The curve of what a regulator takes has flat
+      stretches, and the solver leapt from one to the other for ever: 12 V through
+      100 kΩ gave a million steps with none of them settled, and taking the battery out
+      of the circuit of the brushless motor at full throttle froze it and burnt the
+      controller. The solver now closes in on the input of such a regulator between the
+      two tries it has, by halves. (`a_regulator_fed_through_next_to_nothing_gives_nothing_and_is_solved`,
+      `a_regulator_fed_through_a_resistor_follows_a_source_that_moves`, which holds the
+      solver against plain halving; in the application
+      `a_battery_taken_out_at_full_throttle_leaves_a_controller_that_is_off`, which fails
+      without the mending with "the solver is stuck".)
+- [x] **Another kind of a burnt part is a whole one** (`apply_set` in `app.rs`;
+      `another_kind_of_a_burnt_part_is_a_whole_one`). Whoever put the board that suits
+      the load where the wrong one had burnt had a burnt part under a new name. The same
+      kind again does not mend it: for that there is "Replace with a new one".
+- [x] **What a source stands goes with its size** (`thermal` in `doc.rs`;
+      `a_large_source_stands_what_a_small_one_does_not`). Every battery lost its heat as
+      a 9 V block does, so a pack of three lithium cells burnt at the 15 A it is made to
+      give. How much a source may lose now goes with what it has inside: the pack gives
+      the 40 A of its label and burns when it is shorted, and the block is done for at
+      four watts, as it was.
+- [x] **A board with a radio heads its program "Its sketch", and a lesson can put its
+      light there** (`its-sketch` in `inspector.rs` and `tour.rs`). Two of the new
+      lessons named the heading the panel of an Arduino has, and their light lay on the
+      whole panel: the test that plays every lesson said so.
+- [x] **What Kislap said is in what a script reads** (`dump` in `app.rs`: `toasts`), so a
+      test or a tool can hold why a part burnt.
+- [x] **The test that presses everything leaves the run as it found it** (`looks.rs`).
+      Among what it presses is "Sign out", and who is signed in is one thing the whole
+      program knows: run in one go with the test of the lessons, it left the 18 lessons
+      of the club locked for it. It puts back who was signed in.
+- [x] **182 steps spoken** (`tools/make_voice.py`), with 22 words more that are said as
+      people say them (IRF520, D4184, ULN2003, 28BYJ-48, 7805, 78L05, GPIO, TRIAC, DIAC,
+      the three ends of a relay's contact, the kV of a motor, a level below nought).
+
+### How heavy it is
+
+No circuit was added: the nineteen lessons begin with circuits that were there, 55 as
+before, and the count of what each asks of the solver is as it was
+(`no_example_asks_more_of_the_solver_than_it_did`). A regulator that is fed well is
+solved as before; one that is starved takes up to 24 halvings in a step, where it took
+steps without end. The 299 circuits of the new check run in a second and a half.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check: 536 tests, of which 532 were seen to
+  pass and four are never run, each with its reason; the 483 sums of the textbook, each
+  held; every lesson by itself and all of them in a row; 184 places with everything in
+  them pressed (eight more than before); 2850 files with nonsense in them opened and
+  run; 30 tests in a real window; a real browser; the script of the club; the Kislap
+  that is handed out compiled without a warning, and a circuit built in it. All
+  thirteen steps were well the first time, in 54 minutes.
+- **Before that, the long tests one at a time**, and two of them found something. The
+  test that plays every lesson found the light of two new lessons on the whole panel
+  (`docs/LEARNED.md`, 113). And run in one go where the check runs them apart, the test
+  that presses everything left the lessons of the club locked for the one after it
+  (114).
+- **The compiler's own second look** (clippy), on the tests too: 89 remarks of style,
+  none of them a fault, and none of them new. Two that this version had added were
+  mended: the card of a lesson took eight things, and a line of the new check set a
+  value after the thing was made.
+- **By eye**: the four pictures of the README, the amplifier of the comparison wired
+  both ways, and a lesson at its sums and at its circuit.
+- **What they do in the application**, read off its state. The amplifier of the
+  comparison, wired right, shows 1.99 V going in and 3.98 V coming out. With its two
+  supplies exchanged its panel says so at once, and half a second later it has burnt
+  out with the line "U1 burnt out: Its supply was the wrong way round: the pin marked +
+  stood 30.0 V below the pin marked -. Swap what feeds the two, then replace it." What
+  is left then is three resistors: 499 mV at the output, which is 2 V × 10 000 / 40 050.
+  The battery of the brushless motor taken out at full throttle leaves the time
+  running, no step unsettled and nothing burnt. In the lesson on the dimmer for the
+  mains the lamp has 218 V and 183 mA with the knob at nothing, 97 per cent of its
+  light.
+- **The voice, by a recogniser** (`tools/check_voice.py`, on the 19 new lessons): 181 of
+  the 182 steps came back as their words. One, three clipped sentences in a row, came
+  back as other words; it was written plainer and spoken again, and came back right.
+- **The check on GitHub** for 0.1.15 (run 25) was well.
+- **What nobody has heard** is as it was: the sounds of 0.1.14, the two voices of G8,
+  and now the 182 new steps are his to listen to. This pass made no new sound.
+
+### What these lines still leave open, said plainly
+
+- **What the new check holds, and what it does not.** It holds the simulator against
+  the sums of the book, with the parts of Kislap as their sheets give them. It does not
+  hold Kislap against a real part on a real bench, and nothing here was measured with
+  an instrument. Every part in these sums has the value that is printed on it: with
+  "parts as they are bought" switched on, each is off by something within its
+  tolerance, and no sum is held then; and none drifts with heat. The 299 circuits are
+  small ones, each made for its sum; the 55 that come with Kislap have tests of their
+  own.
+  Where the sum of the book is itself rough, the tolerance is wide and says so: the
+  ripple of a rectifier by the short formula comes out 9 to 14 per cent above what a
+  capacitor really does, and a 555 with a small first resistor runs one per cent slower
+  than 1.44 / ((RA + 2 RB) C), because its discharge leg keeps a tenth of a volt. Noise,
+  distortion, what a chip's program does and the sums of the radio bench are not in
+  it; the last have tests of their own.
+- **Only the op-amp says that it is fed the wrong way round.** A comparator, a timer or
+  a regulator that is fed so is as it was. And the half second after which the op-amp
+  ends is by the clock of the window: with the circuit slowed a thousand times it burns
+  before one whole wave is drawn.
+- **The rest of L1**: 27 lessons, by name in `docs/LESSONS.md`. For the ESP32: a live
+  page (WebSockets), boards on one Wi-Fi, board to board (ESP-NOW). For the parts of
+  0.1.5: the comparator, the bridge rectifier, the transformer, the fuse, the JFET, the
+  thyristor, a supply from the wall and a comparator that decides, part by part. For
+  what moves: a motor and its figures, a motor on pulses with the diode beside it, a
+  knob and a servo. For the radios: a wire by its name, four wires to a chip, LoRa from
+  its registers to a line of text. And ten more modules to build.
+- **A lesson of the club cannot be watched by somebody who is not signed in**, not even
+  its first half at the board, which needs no circuit. It was the plainer rule, and it
+  is his to change.
+- **Nobody has listened to the 182 new steps.** A recogniser wrote them down and its
+  words were held against theirs: one of the 182 came back with other words, a sentence
+  too clipped to follow, which was written plainer and spoken again. How they sound is
+  his to judge, with the two voices of G8.
+- **The limits of 0.1.15 stand**: the air is one line over a flat earth, the bus is the
+  hardware one, no battery runs down.
+- **G8** waits for his answer, and **the installer and the website are still 0.1.0**, by
+  his word.
+
+### The next pass
+
+0.1.17: the 27 lessons that are left of L1, and a thing to design for each part that
+still has none.
 
 ## Version 0.1.15: a wire by its name, and radios on a bus (still the twelfth message)
 

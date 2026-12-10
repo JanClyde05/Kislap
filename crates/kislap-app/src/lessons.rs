@@ -1288,6 +1288,413 @@ const W_GAUGE: &[&str] = &[
     "one step = {5 V|1023} × 3 = 14.7 mV of the battery",
 ];
 
+// The figures of the lessons of 0.1.16: the things to design that end in a circuit of the
+// Arcade Club, and the parts those circuits are made of.
+const K_RELAY_TWO: &[Kind] = &[
+    Kind { glyph: Glyph::NanoBoard, name: "What decides", says: "a board on 5 V: a pin\ngives 20 mA" },
+    Kind { glyph: Glyph::Text("6 V"), name: "What works", says: "a lamp, a pump, a lock:\na supply of its own" },
+    Kind { glyph: Glyph::Relay, name: "A relay between", says: "a coil here throws\na contact there" },
+];
+
+const W_RELAY_COIL: &[&str] = &[
+    "the coil: I = {5 V|70 Ω} = 71 mA",
+    "a pin gives 20 mA: {71 mA|20 mA} = 3.6 times too little",
+    "through a transistor: I_B = {5 V − 0.7 V|1 kΩ} = 4.3 mA",
+    "gain asked for: {71 mA|4.3 mA} = 17, and it has 200",
+];
+
+const K_RELAY_BOARD: &[Kind] = &[
+    Kind { glyph: Glyph::To92, name: "A transistor", says: "the pin switches it,\nit switches the coil" },
+    Kind { glyph: Glyph::Flyback, name: "A diode", says: "the way round for\nthe kick of the coil" },
+    Kind { glyph: Glyph::Led, name: "A light", says: "lit for as long as\nthe coil is on" },
+];
+
+const W_RELAY_LOAD: &[&str] = &[
+    "the lamp: 6 V × 0.3 A = 1.8 W",
+    "the contact stands 10 A at 250 V AC",
+    "from the 5 V pin: 71 mA + 3 mA for the light = 74 mA",
+];
+
+const K_FET_SWITCH: &[Kind] = &[
+    Kind { glyph: Glyph::To220, name: "A MOSFET", says: "its gate takes a voltage,\nand no current" },
+    Kind { glyph: Glyph::Text("V_GS"), name: "How far it opens", says: "the higher its gate,\nthe less it resists" },
+    Kind { glyph: Glyph::Text("R_on"), name: "What it keeps", says: "current times its\nresistance, as heat" },
+];
+
+const T_FET_SHEET: Table = Table {
+    title: "Two boards, on the 5 V of a pin",
+    heads: &["", "IRF520", "D4184"],
+    rows: &[&["made for a gate of", "10 V", "2.5 V and more"], &["on 5 V it is", "0.5 Ω, and passes 1 A", "0.006 Ω"], &["a lamp of 5 W", "keeps 0.2 V", "keeps 0.003 V"], &["a lamp of 21 W", "half open: it burns", "keeps 0.01 V"]],
+};
+
+const W_FET_HEAT: &[&str] = &[
+    "the lamp: {5 W|12 V} = 0.42 A",
+    "IRF520 on 5 V: 0.42 A × 0.5 Ω = 0.21 V, and 0.09 W",
+    "a brake lamp: {21 W|12 V} = 1.75 A, more than it passes",
+    "D4184: (1.75 A)^2 × 6 mΩ = 18 mW",
+];
+
+const K_STEP_WHY: &[Kind] = &[
+    Kind { glyph: Glyph::Text("?"), name: "A plain motor", says: "runs while it has\ncurrent: how far?" },
+    Kind { glyph: Glyph::Text("1 2 3"), name: "A stepper", says: "one step for every\nchange of its coils" },
+    Kind { glyph: Glyph::Text("2038"), name: "Counting", says: "so many steps are\none turn of its shaft" },
+];
+
+const W_BLIND_STEPS: &[&str] = &[
+    "one turn is 2038 steps: one step is {360°|2038} = 0.18°",
+    "the rod turns 3.5 times: 3.5 × 2038 = 7133 steps",
+    "half open: 0.5 × 7133 = 3566 steps",
+];
+
+const W_BLIND_COIL: &[&str] = &[
+    "one coil: I = {5 V|50 Ω} = 100 mA, five times a pin",
+    "behind the ULN2003: {5 V − 1 V|50 Ω} = 80 mA",
+    "two coils on at a time: 2 × 80 mA = 160 mA",
+];
+
+const W_BLIND_PACE: &[&str] = &[
+    "12 turns a minute: {12 × 2038|60} = 408 steps a second",
+    "it starts at up to 650 steps a second",
+    "3.5 turns at 12 a minute: {3.5|12} × 60 s = 17.5 s",
+];
+
+const T_ARM_FAULT: Table = Table {
+    title: "Read the fault before you mend it",
+    heads: &["what is seen", "what it means"],
+    rows: &[&["the first line, again and again", "the program begins anew"], &["nobody presses reset", "then it is the supply"], &["it happens as the servo starts", "the servo pulls it down"]],
+};
+
+const W_ARM_SERVO: &[&str] = &[
+    "the servo, standing still: R = {6 V|2.5 A} = 2.4 Ω",
+    "on 5 V it asks for {5 V|2.4 Ω} = 2.1 A",
+    "the regulator of the board gives 0.8 A, and no more",
+    "they meet at 0.8 A × 2.4 Ω = 1.9 V, under the 2.7 V of the chip",
+];
+
+const W_ARM_CAP: &[&str] = &[
+    "a capacitor gives what is missing: ΔV = {I × t|C}",
+    "470 µF, 1.3 A too much, 2.3 V to lose",
+    "t = {470 µF × 2.3 V|1.3 A} = 0.8 ms",
+    "for a move of 0.2 s: C = {1.3 A × 0.2 s|2.3 V} = 0.11 F",
+];
+
+const K_ARM_CURE: &[Kind] = &[
+    Kind { glyph: Glyph::CellAa, name: "Its own cells", says: "four AA cells give\namperes, and gladly" },
+    Kind { glyph: Glyph::Text("GND"), name: "One ground", says: "both measure the\npulse against it" },
+    Kind { glyph: Glyph::DiodeSchottky, name: "A diode between", says: "nothing of the cells\ngets into the board" },
+];
+
+const W_DRONE_LIFT: &[&str] = &[
+    "the drone weighs 1200 g: {1200 g|4} = 300 g to each propeller",
+    "to climb and to turn: twice that, 600 g at full throttle",
+    "300 g is 0.3 × 9.81 = 2.94 N",
+];
+
+const W_DRONE_PROP: &[&str] = &[
+    "thrust = C_T × ρ × n^2 × D^4",
+    "a 10 × 4.5 propeller: 67 turns a second for 2.94 N",
+    "that is 4030 turns a minute",
+    "and it takes 20 W at its shaft",
+];
+
+const W_DRONE_MOTOR: &[&str] = &[
+    "1000 kV: 1000 turns a minute for each volt",
+    "4030 turns a minute generate 4.03 V",
+    "the winding and the wires lose 5.4 A × 0.19 Ω = 1.0 V",
+    "it is given {5.05 V|11.0 V} = 46 % of the battery",
+];
+
+const W_DRONE_BATTERY: &[&str] = &[
+    "from the battery: 0.46 × 5.4 A = 2.5 A for each motor",
+    "four of them: 4 × 2.5 A + 0.3 A = 10.3 A",
+    "{0.8 × 2.2 Ah|10.3 A} = 0.17 h, which is 10 minutes",
+];
+
+const K_LINK_PARTS: &[Kind] = &[
+    Kind { glyph: Glyph::NanoBoard, name: "A board", says: "reads the knob, and\ntells the radio" },
+    Kind { glyph: Glyph::RadioModule, name: "A radio chip", says: "makes the waves:\nnRF24L01+, 2.4 GHz" },
+    Kind { glyph: Glyph::Text("SPI"), name: "Four wires", says: "a clock, two for data,\none picks the chip" },
+];
+
+const W_LINK_PACKET: &[&str] = &[
+    "an address of 5 bytes, and 9 bytes of ours",
+    "bits = 8 + 5 × 8 + 9 + 9 × 8 + 8 = 137",
+    "at 1 Mbit/s: 137 µs in the air",
+    "no answer: sent again, up to 15 times",
+];
+
+const W_LINK_BUDGET: &[&str] = &[
+    "the first metre takes 40.3 dB",
+    "30 m near the ground: 40.3 dB + 27 × log 30 = 80.2 dB",
+    "arrives: 0 dBm − 80.2 dB = −80.2 dBm",
+    "it reads down to −85 dBm: 4.8 dB to spare",
+];
+
+const W_LINK_REACH: &[&str] = &[
+    "all 85 dB spent: log d = {85 − 40.3|27} = 1.66",
+    "d = 45 m at 1 Mbit/s",
+    "at 250 kbit/s it reads to −94 dBm: 97 m",
+];
+
+const W_TANK_NOISE: &[&str] = &[
+    "noise: −174 dBm + 10 log 125 000 + 6 dB = −117 dBm",
+    "SF 7 reads 7.5 dB under it: −124.5 dBm",
+    "SF 12 reads 20 dB under it: −137 dBm",
+];
+
+const W_TANK_PATH: &[&str] = &[
+    "the first metre at 433 MHz takes 25.2 dB",
+    "3 km over a field: 25.2 dB + 27 × log 3000 = 119.1 dB",
+    "arrives: 17 dBm − 119.1 dB = −102.1 dBm",
+    "to spare at SF 7: −102.1 − (−124.5) = 22.4 dB",
+];
+
+const W_TANK_COST: &[&str] = &[
+    "a symbol lasts {2^SF|125 kHz}: 1.02 ms at 7, 32.8 ms at 12",
+    "ten bytes: 41 ms at SF 7, 991 ms at SF 12",
+    "the radio takes 87 mA for all of that time",
+];
+
+const K_PAGE_PARTS: &[Kind] = &[
+    Kind { glyph: Glyph::Text("Wi-Fi"), name: "Join the network", says: "the router gives\nthe board an address" },
+    Kind { glyph: Glyph::Text(":80"), name: "Wait at a door", says: "a server listens until\nsomebody asks" },
+    Kind { glyph: Glyph::Text("GET"), name: "Answer in text", says: "what is asked and what\nis sent is plain text" },
+];
+
+const T_PAGE_ASK: Table = Table {
+    title: "One press of a button on the page",
+    heads: &["who", "says"],
+    rows: &[&["the phone", "GET /on HTTP/1.1"], &["the board", "303: go back to the page"], &["the phone", "GET / HTTP/1.1"], &["the board", "200 OK, and the page"]],
+};
+
+const W_PAGE_PIN: &[&str] = &[
+    "a pin of this board is at 3.3 V, not 5 V",
+    "the LED keeps 1.9 V: I = {3.3 V − 1.9 V|220 Ω} = 6.4 mA",
+];
+
+const W_PAGE_REACH: &[&str] = &[
+    "20 m through a house: 40.2 dB + 35 × log 20 = 85.7 dB",
+    "arrives: 20 dBm − 85.7 dB = −65.7 dBm",
+    "it reads to −75 dBm at full speed: 9.3 dB to spare",
+];
+
+const W_BROKER_PAIRS: &[&str] = &[
+    "each to each: pairs = {n × (n − 1)|2}",
+    "10 devices: {10 × 9|2} = 45 pairs",
+    "through a broker: 10 links, and one address to know",
+];
+
+const T_BROKER_TOPICS: Table = Table {
+    title: "Who says what, and where",
+    heads: &["topic", "who publishes", "who subscribes"],
+    rows: &[&["kislap/lamp/set", "the switch", "the lamp"], &["kislap/lamp/state", "the lamp", "the switch"], &["kislap/lamp/online", "the lamp, or the broker for it", "whoever cares"]],
+};
+
+const W_BROKER_COST: &[&str] = &[
+    "toggle on kislap/lamp/set: 2 + 2 + 15 + 6 = 25 bytes",
+    "kept: the last state, for whoever comes late",
+    "the last will: published when the lamp drops off",
+];
+
+const W_CLOCK_DRIFT: &[&str] = &[
+    "a crystal is good to 20 parts in a million",
+    "a day: 86 400 s × {20|1 000 000} = 1.7 s",
+    "a month: 30 × 1.7 s = 51 s",
+];
+
+const W_CLOCK_ASK: &[&str] = &[
+    "asked at 0 ms, answered at 60 ms",
+    "the answer is taken to be {60 ms|2} = 30 ms old",
+    "Manila: 8 × 3600 s = 28 800 s ahead of Greenwich",
+];
+
+const K_CLOCK_BUS: &[Kind] = &[
+    Kind { glyph: Glyph::Text("SCL"), name: "A clock wire", says: "says when to look\nat the data" },
+    Kind { glyph: Glyph::Text("SDA"), name: "A data wire", says: "one bit at every\ntick of the clock" },
+    Kind { glyph: Glyph::OledModule, name: "An address", says: "the display answers\nto 0x3C, and no other" },
+];
+
+const W_CLOCK_SCREEN: &[&str] = &[
+    "128 × 64 = 8192 points, one bit each",
+    "{8192|8} = 1024 bytes for a picture",
+    "at 400 kHz: {1024 × 9|400 000} s = 23 ms a picture",
+];
+
+const W_MAINS_WHY: &[&str] = &[
+    "the lamp: {40 W|220 V} = 0.18 A, and {(220 V)^2|40 W} = 1210 Ω",
+    "at half its voltage: {(110 V)^2|1210 Ω} = 10 W in the lamp",
+    "and the resistor burns the same 10 W, all the time",
+];
+
+const K_MAINS_PARTS: &[Kind] = &[
+    Kind { glyph: Glyph::To220, name: "A TRIAC", says: "a pulse closes it, till\nthe half wave ends" },
+    Kind { glyph: Glyph::CapFilm, name: "A capacitor", says: "fills through the knob\nin every half wave" },
+    Kind { glyph: Glyph::Text("32 V"), name: "A DIAC", says: "gives way at 32 V,\nand fires the gate" },
+];
+
+const W_MAINS_SHARE: &[&str] = &[
+    "a half wave: {1|2 × 60 Hz} = 8.33 ms",
+    "closed at 90°, 4.17 ms in: half the power, 20 W",
+    "closed at 135°, 6.25 ms in: 9 %, 3.6 W",
+];
+
+const W_MAINS_KNOB: &[&str] = &[
+    "knob at nothing: 4.7 kΩ × 100 nF = 0.47 ms",
+    "knob all in: 254.7 kΩ × 100 nF = 25 ms",
+    "R1 at the peak: {311 V|4.7 kΩ} = 66 mA at the most",
+];
+
+const W_ROBOT_NEED: &[&str] = &[
+    "the motor: 0.16 A running free, 1.5 A held still",
+    "a pin gives 0.02 A: {0.16 A|0.02 A} = 8 times too little",
+];
+
+const K_ROBOT_BRIDGE: &[Kind] = &[
+    Kind { glyph: Glyph::Text("IN1"), name: "One way", says: "two switches, crosswise:\nthe motor turns" },
+    Kind { glyph: Glyph::Text("IN2"), name: "The other way", says: "the other two:\nit turns back" },
+    Kind { glyph: Glyph::Text("ENA"), name: "How fast", says: "on for a share\nof the time" },
+];
+
+const W_ROBOT_KEEP: &[&str] = &[
+    "the L298N keeps 1.5 V: 7.4 V − 1.5 V = 5.9 V for the motor",
+    "heat: 2 × 1.5 V × 0.16 A = 0.48 W for the two motors",
+];
+
+const W_ROBOT_SPEED: &[&str] = &[
+    "a wheel of 65 mm: π × 65 mm = 204 mm a turn",
+    "at 194 turns a minute: {194|60} × 0.204 m = 0.66 m/s",
+    "the cells: {2000 mAh|360 mA} = 5.6 h of driving",
+];
+
+const K_TILT_AXES: &[Kind] = &[
+    Kind { glyph: Glyph::Text("Z"), name: "Lying flat", says: "all of the pull of the\nearth is along Z" },
+    Kind { glyph: Glyph::Text("X"), name: "Tilted", says: "part of it moves\nto X or to Y" },
+    Kind { glyph: Glyph::Text("g"), name: "At rest", says: "the three together\nare always one g" },
+];
+
+const W_TILT_COUNTS: &[&str] = &[
+    "16 bits with a sign: 2^15 = 32 768 counts for 2 g",
+    "one g: {32 768|2} = 16 384 counts",
+    "8192 counts are {8192|16 384} = 0.5 g",
+];
+
+const T_TILT_ASK: Table = Table {
+    title: "Asked over two wires",
+    heads: &["the board says", "the sensor answers"],
+    rows: &[&["its address: 0x68", "here"], &["the register: 0x3B", "six bytes: X, Y and Z"], &["upper × 256 + lower", "counts, with a sign"]],
+};
+
+const W_TILT_ANGLE: &[&str] = &[
+    "tilt = arccos {z|√(x^2 + y^2 + z^2)}",
+    "x 0.5 g, y 0 g, z 0.87 g: the pull is 1.0 g long",
+    "the angle whose cosine is 0.87 is 30°",
+];
+
+const K_COUNT_PARTS: &[Kind] = &[
+    Kind { glyph: Glyph::IrLed, name: "A light nobody sees", says: "an infrared LED\nshines ahead" },
+    Kind { glyph: Glyph::IrEye, name: "An eye for it", says: "passes a current when\nlight comes back" },
+    Kind { glyph: Glyph::NanoBoard, name: "A board", says: "counts each time\nsomebody comes" },
+];
+
+const W_COUNT_SUMS: &[&str] = &[
+    "the LED: I = {5 V − 1.2 V|220 Ω} = 17 mA",
+    "nothing there: 5 V − 0 mA × 10 kΩ = 5 V",
+    "a hand near: 5 V − 0.4 mA × 10 kΩ = 1 V",
+];
+
+const W_COUNT_EDGE: &[&str] = &[
+    "it looks every 20 ms: {1 s|20 ms} = 50 times a second",
+    "in the beam for 0.5 s: seen {0.5 s|20 ms} = 25 times",
+    "counted once: at the moment nobody becomes somebody",
+];
+
+const W_SINE_SHARE: &[&str] = &[
+    "a pin is at 0 V or at 3.3 V, and nothing between",
+    "on half the time: 0.5 × 3.3 V = 1.65 V on average",
+    "in 1024 steps: {3.3 V|1024} = 3.2 mV a step",
+];
+
+const W_SINE_RC: &[&str] = &[
+    "R1 × C1 = 1 kΩ × 2.2 µF = 2.2 ms",
+    "their corner: {1|2π × 2.2 ms} = 72 Hz",
+    "ripple left: {3.3 V × 50 µs|4 × 2.2 ms} = 19 mV",
+];
+
+const W_SINE_LIMIT: &[&str] = &[
+    "at 5 Hz: {1|√(1 + ({5|72})^2)} = 0.998",
+    "at 50 Hz: {1|√(1 + ({50|72})^2)} = 0.82",
+    "at 100 Hz: {1|√(1 + ({100|72})^2)} = 0.58",
+];
+
+const K_REG_LEGS: &[Kind] = &[
+    Kind { glyph: Glyph::To220, name: "7805", says: "three legs: in,\nground and out" },
+    Kind { glyph: Glyph::Text("5 V"), name: "What it holds", says: "its output, whatever\ngoes in" },
+    Kind { glyph: Glyph::Text("2 V"), name: "What it needs", says: "its input 2 V above\nits output" },
+    Kind { glyph: Glyph::Text("W"), name: "What it costs", says: "the difference,\nas heat" },
+];
+
+const W_REG_HEAT: &[&str] = &[
+    "it drops 12 V − 5 V = 7 V",
+    "at 13 mA: 7 V × 13 mA = 91 mW, which is nothing",
+    "at 0.5 A: 7 V × 0.5 A = 3.5 W",
+    "a bare case: 3.5 W × 65 °C/W = 228 °C above the room",
+];
+
+const T_REG_PICK: Table = Table {
+    title: "Three regulators for 5 V",
+    heads: &["", "needs above 5 V", "gives"],
+    rows: &[&["7805", "2 V", "1 A, with a heat sink"], &["78L05", "1.7 V", "0.1 A"], &["LM2940-5.0", "0.5 V", "1 A, from a low battery"]],
+};
+
+const K_555_IN: &[Kind] = &[
+    Kind { glyph: Glyph::Dip8, name: "NE555", says: "eight legs, and\nthree parts inside" },
+    Kind { glyph: Glyph::Comparator, name: "Two comparators", says: "at one third and two\nthirds of the supply" },
+    Kind { glyph: Glyph::Text("S R"), name: "A latch", says: "remembers which of\nthe two spoke last" },
+    Kind { glyph: Glyph::To92, name: "A switch", says: "empties the capacitor\nwhen the latch says" },
+];
+
+const W_555_TIME: &[&str] = &[
+    "high: 0.69 × (R1 + R2) × C1 = 0.69 × 78 kΩ × 10 µF = 0.54 s",
+    "low: 0.69 × R2 × C1 = 0.69 × 68 kΩ × 10 µF = 0.47 s",
+    "one blink: 0.54 s + 0.47 s = 1.01 s",
+    "f = {1.44|(10 kΩ + 2 × 68 kΩ) × 10 µF} = 0.99 Hz",
+];
+
+const W_555_TONE: &[&str] = &[
+    "C1 = 100 nF: {1.44|(10 kΩ + 2 × 68 kΩ) × 100 nF} = 99 Hz",
+    "the LED: {9 V − 1.5 V − 1.9 V|470 Ω} = 12 mA",
+];
+
+const K_RELAY_IN: &[Kind] = &[
+    Kind { glyph: Glyph::Relay, name: "A coil", says: "current through it\nmakes a magnet" },
+    Kind { glyph: Glyph::Text("COM"), name: "A contact", says: "the magnet pulls\nit across" },
+    Kind { glyph: Glyph::Text("NO"), name: "Normally open", says: "joined to COM while\nthe coil is on" },
+    Kind { glyph: Glyph::Text("NC"), name: "Normally closed", says: "joined to COM while\nthe coil is off" },
+];
+
+const W_RELAY_DRIVE: &[&str] = &[
+    "the coil: {5 V|70 Ω} = 71 mA",
+    "the base: {5 V − 0.7 V|1 kΩ} = 4.3 mA",
+    "V = L × {ΔI|Δt}: cut off at once, hundreds of volts",
+];
+
+const T_ESP_VS: Table = Table {
+    title: "Two boards for a first project",
+    heads: &["", "Arduino Nano", "ESP32-C3"],
+    rows: &[&["its pins are at", "5 V", "3.3 V"], &["its program may be", "32 kB", "4 MB"], &["its clock runs at", "16 MHz", "160 MHz"], &["its radio", "none", "Wi-Fi and Bluetooth"]],
+};
+
+const K_ESP_RULES: &[Kind] = &[
+    Kind { glyph: Glyph::Text("3.3"), name: "Never 5 V on a pin", says: "3.6 V is the most\na pin stands" },
+    Kind { glyph: Glyph::Text("mA"), name: "It is hungry", says: "80 mA with its radio,\n350 mA in bursts" },
+    Kind { glyph: Glyph::Text("GPIO"), name: "Pins by number", says: "GPIO 8 is its own\nlight, lit when LOW" },
+];
+
+const W_ESP_LED: &[&str] = &[
+    "on this board: I = {3.3 V − 1.9 V|220 Ω} = 6.4 mA",
+    "on an Arduino: I = {5 V − 1.9 V|220 Ω} = 14 mA",
+];
+
 pub const TOURS: &[Tour] = &[
     Tour {
         id: "screen",
@@ -2180,6 +2587,64 @@ pub const TOURS: &[Tour] = &[
         ],
     },
     Tour {
+        id: "regulator",
+        title: "The regulator with three legs",
+        gist: "What a 7805 holds, what it needs above its output, and why the volts it takes away must go somewhere.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_REG_LEGS), 3),
+        start: Start::Example("regulator"),
+        steps: &[
+            draw(Figure::Kinds(K_REG_LEGS), 1, "A chip wants a steady 5 V, and what there is, is an adapter of 12 V, or a battery that sags. A regulator with three legs stands between them. In goes whatever there is, and out come 5 V."),
+            draw(Figure::Kinds(K_REG_LEGS), 2, "It asks for one thing: its input must stay about 2 V above its output. Below that it cannot hold on, and the output follows the input down."),
+            draw(Figure::Kinds(K_REG_LEGS), 3, "And it has a price. All of the current flows through it, and the volts it takes away are turned into heat."),
+            draw(Figure::Working(W_REG_HEAT), 2, "From 12 V down to 5 V it drops 7 V. At the 13 mA of a small light that is a tenth of a watt: nothing."),
+            draw(Figure::Working(W_REG_HEAT), 4, "At half an ampere it is three and a half watts. A bare case rises 65 degrees for each watt: far too hot. It needs a heat sink, or less to drop."),
+            draw(Figure::Table(&T_REG_PICK), 2, "So a regulator is chosen by two numbers: how much it needs above its output, and how much current it gives. The small 78L05 is for a tenth of an ampere. A low-dropout kind holds 5 V from a battery of 5.5."),
+            step("Here is a 7805 on an adapter of 12 V. The first trace is what goes in, the second what comes out: 5 V.", "", "scope"),
+            step("The adapter is taken down to 6 V. Six is less than seven: the regulator lets go, and its output is two volts under its input.", "set BT1=6", "scope"),
+            step("Back to 12 V, and the switch is closed: half an ampere now, and three and a half watts in a bare case. Seen as heat, it shuts itself down, cools, and starts again.", "set BT1=12; set SW1=1; view thermal", "canvas"),
+            step("That is what its protection is for. The answer of a design is a heat sink, or an adapter of 9 V in place of 12: then it drops 4 V, and burns 2 W.", "set SW1=0; view schematic", "canvas"),
+        ],
+    },
+    Tour {
+        id: "timer-555",
+        title: "The 555: a timer in eight legs",
+        gist: "Two comparators, a latch and a switch round one capacitor, and the two resistors that set its pace.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_555_IN), 3),
+        start: Start::Example("timer"),
+        steps: &[
+            draw(Figure::Kinds(K_555_IN), 0, "Something is to blink, beep or wait, and there is no board to program. For fifty years the answer has been a chip with eight legs: the 555. It is a timer made of three simple parts."),
+            draw(Figure::Kinds(K_555_IN), 1, "Two comparators watch one voltage, that of a capacitor outside the chip. One speaks when it rises above two thirds of the supply, the other when it falls below one third."),
+            draw(Figure::Kinds(K_555_IN), 3, "A latch remembers which of them spoke last. When the upper one has, a switch empties the capacitor. When the lower one has, the switch lets go, and the capacitor fills again. So the chip swings by itself."),
+            draw(Figure::Working(W_555_TIME), 2, "The capacitor fills through two resistors, and empties through one of them. So the output is high for 0.69 times both resistors times the capacitor, and low for 0.69 times the second one alone."),
+            draw(Figure::Working(W_555_TIME), 4, "With 10 kΩ, 68 kΩ and 10 µF that is 0.54 seconds high and 0.47 low: one blink a second. In one formula: 1.44, over the first resistor plus twice the second, times the capacitor."),
+            step("Here it is. The first trace is the output, which lights the LED. The second is the capacitor: a sawtooth between one third and two thirds of the 9 V.", "", "scope"),
+            draw(Figure::Working(W_555_TONE), 1, "To change the pace, change the capacitor. A hundred times smaller is a hundred times faster: 99 Hz, which is a tone."),
+            step("C1 is made 100 nF. The LED now flickers too fast to see, and looks half bright. Put a buzzer where the LED is, and you hear the tone.", "set C1=100n", "scope"),
+            step("Back to 10 µF. Select the timer, and read what it is doing right now. Change R2, and both halves of the blink grow longer or shorter.", "set C1=10u; select U1", "now"),
+        ],
+    },
+    Tour {
+        id: "relay-diode",
+        title: "The relay, and the diode across its coil",
+        gist: "A switch worked by a magnet, the three ends of its contact, and what its coil does when it is let go.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_RELAY_IN), 3),
+        start: Start::Example("relay"),
+        steps: &[
+            draw(Figure::Kinds(K_RELAY_IN), 1, "A relay is a switch that is worked by a magnet. A coil of thin wire becomes a magnet when current flows through it, and the magnet pulls a contact across."),
+            draw(Figure::Kinds(K_RELAY_IN), 3, "The contact has three ends. COM is joined to NC while the coil is off, and to NO while it is on. What the contact switches is another circuit altogether: it shares no wire with the coil."),
+            draw(Figure::Working(W_RELAY_DRIVE), 2, "The coil of the small blue relay takes 71 mA at 5 V. A transistor switches it, and 4 mA into its base are plenty."),
+            step("Here it is. The button SW1 feeds the base of the transistor Q1 through R1. The lamp on the right has a battery of its own, 12 V, and touches nothing of the left.", "", "canvas"),
+            step("The button is held. The transistor closes, the coil takes about 70 mA, the contact goes over, and the lamp lights.", "set SW1=1", "part:LA1"),
+            draw(Figure::Working(W_RELAY_DRIVE), 3, "Now the button is to be let go. A coil does not let its current stop. Its voltage is its inductance times how fast the current changes, and a transistor cuts the current off at once."),
+            step("It is let go. The current of the coil circles through the diode D1 until it has died away. The trace is the collector of the transistor: it rises to the supply, and no further.", "set SW1=0", "scope"),
+            step("Now the same without the diode. D1 is taken out, and the button is pressed again. The lamp lights as before: while the coil is on, the diode does nothing.", "select D1; key Delete; set SW1=1", "part:LA1"),
+            step("It is let go. With no way round, the coil drives the collector far above the 40 V this transistor stands, and it does not survive. That is what the diode across every coil is for.", "set SW1=0", "part:Q1"),
+        ],
+    },
+    Tour {
         id: "night-light",
         title: "Build a night light: a light sensor module",
         gist: "Sense, decide, act: six parts, three sums, and an LED that comes on at dusk.",
@@ -2661,6 +3126,25 @@ pub const TOURS: &[Tour] = &[
             step("While it writes, the chip is stopped: 13 V on MCLR is what tells it to listen instead of run.", "", "part:U1"),
             step("Done, and the PICkit lets go. The program starts at once, and the lights blink.", "", "part:LED1"),
             step("Two things to mind on a board of your own. Keep RB6 and RB7 free of anything that loads them heavily. And give the board five pins in a row for the PICkit: a programming header.", "", ""),
+        ],
+    },
+    Tour {
+        id: "esp32",
+        title: "The ESP32: a board with a radio",
+        gist: "What it has that an Arduino lacks, and the three rules it brings: 3.3 V, its hunger, and pins by number.",
+        course: Course::Chips,
+        cover: (Figure::Table(&T_ESP_VS), 3),
+        start: Start::Example("esp-blink"),
+        steps: &[
+            draw(Figure::Table(&T_ESP_VS), 2, "An ESP32 is a whole computer and a radio in one chip, on a board the size of a thumbnail. Beside an Arduino Nano it is ten times as fast, and holds a program more than a hundred times as long."),
+            draw(Figure::Table(&T_ESP_VS), 3, "And it has what the Nano lacks: a radio for Wi-Fi and for Bluetooth. A board that can join a network can serve a page, ask for the hour, or talk to another board across a house."),
+            draw(Figure::Kinds(K_ESP_RULES), 0, "It has rules of its own. Its pins are at 3.3 V, and 3.6 V is the most one of them stands. A sensor that gives 5 V ends the chip."),
+            draw(Figure::Kinds(K_ESP_RULES), 2, "It is hungry: 80 mA while its radio listens, and bursts of 350 mA when it sends. And its pins go by numbers. On this small board GPIO 8 is its own blue light, which is lit while the pin is low."),
+            draw(Figure::Working(W_ESP_LED), 2, "An LED on a pin has its resistor worked out for 3.3 V. The 220 ohms that give 14 mA on an Arduino give 6.4 mA here: less bright, and still plenty."),
+            step("Here is the smallest board of the family, with an LED on GPIO 8. The sketch blinks that pin. The light of the board and the LED take turns: the one is lit while the pin is low, the other while it is high.", "", "part:U1"),
+            step("Select the board. Its sketch is the blink that an Arduino runs. LED_BUILTIN is the light each board has of its own, and on this one that is GPIO 8.", "select U1", "its-sketch"),
+            step("Its serial port says what the sketch prints. And every board of this family has two buttons: Reset starts the sketch anew, and BOOT is a button the sketch can read.", "", "it-says"),
+            step("Reset is pressed, and the sketch begins again from its first line. The circuits of the Arcade Club go on from here: a page it serves, the hour from the network, two boards and a broker.", "set U1=reset", "it-says"),
         ],
     },
     Tour {
@@ -3492,6 +3976,301 @@ pub const TOURS: &[Tour] = &[
             draw(Figure::Working(W_GAUGE), 4, "And how fine does it measure? One count is 5 V over 1023, times three: 14.7 millivolts of the battery. Fine enough to tell full from empty, which are 0.8 V apart."),
             step("Build it, and measure. This circuit is a voltmeter: a board that reads a pin, and writes the volts on its display. The knob stands in for the battery behind its divider.", "", "canvas"),
             step("At this position the pin has 4.2 V: a full battery. In the program, one line multiplies by three, and the display would say 12.6. Open the sketch of the board to see where.", "set RV1=0.84; select A1", "its-program"),
+        ],
+    },
+    Tour {
+        id: "design-relay",
+        title: "Design a switch for a lamp, worked by a board",
+        gist: "Two circuits that must not touch, what a coil asks for, and the small board that does it all.",
+        course: Course::Design,
+        cover: (Figure::Working(W_RELAY_COIL), 4),
+        start: Start::Example("relay-board"),
+        steps: &[
+            draw(Figure::Kinds(K_RELAY_TWO), 0, "A board is to switch a lamp, and later a pump or the lock of a door. The board lives on 5 V, and one of its pins gives twenty thousandths of an ampere. That is the circuit that decides."),
+            draw(Figure::Kinds(K_RELAY_TWO), 1, "The lamp is another circuit. It has a voltage of its own, and it takes amperes. The two must never touch."),
+            draw(Figure::Kinds(K_RELAY_TWO), 2, "Between them goes a relay. A coil on the one side throws a contact on the other, and the two sides share no wire."),
+            draw(Figure::Working(W_RELAY_COIL), 2, "What does the coil ask for? It is 70 ohms of wire, made for 5 V. Ohm's law gives 71 mA: three and a half times what a pin gives. A pin cannot drive it."),
+            draw(Figure::Working(W_RELAY_COIL), 4, "So the pin switches a transistor, and the transistor switches the coil. Through 1 kΩ the pin gives the base 4.3 mA. The coil then asks for a gain of 17, and the transistor has 200: it is driven hard, as a switch should be."),
+            draw(Figure::Kinds(K_RELAY_BOARD), 1, "A coil does not let its current stop. When the transistor opens, the coil drives its own end up by hundreds of volts, and that ends the transistor. A diode across the coil lets the current run round until it has died away."),
+            draw(Figure::Kinds(K_RELAY_BOARD), 2, "All of that is sold on one small board with three pins: the transistor, its resistor, the diode and a light. What is left for us is to check it against the lamp."),
+            draw(Figure::Working(W_RELAY_LOAD), 3, "The lamp takes 0.3 A at 6 V, and the contact stands 10 A: far more than enough. While it is on, the board takes 74 mA from the 5 V pin. Four of them would take 296 mA, still inside what a USB plug gives."),
+            step("Now build it, and measure. Here is the board, the relay module K1, and a lamp with four cells of its own. The lamp is dark: the contact is open.", "", "part:K1"),
+            step("The button is pressed. The program switches pin 13 over, the coil pulls its contact across, and the lamp lights from its own cells.", "set SW1=1", "part:LA1"),
+            step("It is let go, and the lamp stays on: the program acts on the press, not on how long it lasts. Select the relay, and read what it takes from the 5 V pin.", "set SW1=0; select K1", "now"),
+            step("Under Which one there is the other kind of relay board, the kind that is on while its pin is low. Change it and press the button: the same program switches the lamp the other way round.", "", "which"),
+        ],
+    },
+    Tour {
+        id: "design-dimmer",
+        title: "Design a dimmer for a 12 V lamp",
+        gist: "Brightness as a share of the time, a MOSFET as the switch, and why its sheet is read at 5 V.",
+        course: Course::Design,
+        cover: (Figure::Pwm, 2),
+        start: Start::Example("fet-board"),
+        steps: &[
+            draw(Figure::Pwm, 0, "A lamp on 12 V is to be as bright as a knob says. A resistor in series would do it, and burn what the lamp does not get. Instead the lamp is switched: on for a part of the time, and off for the rest."),
+            draw(Figure::Pwm, 2, "Switched faster than the eye follows, a lamp looks as bright as the share of the time it is on. A quarter, a half, three quarters. Nothing is lost in a resistor."),
+            draw(Figure::Pwm, 3, "On a board that is one line. analogWrite gives a pin a share between 0 and 255, and the pin goes high for that share, 490 times a second. But a pin gives 20 mA, and this lamp takes twenty times that."),
+            draw(Figure::Kinds(K_FET_SWITCH), 0, "So the pin only tells, and a MOSFET does the switching. Its gate takes no current to stay on. It is the voltage on the gate that opens it."),
+            draw(Figure::Kinds(K_FET_SWITCH), 2, "How far it opens depends on how high its gate is above a threshold. Fully open, it is a resistor of thousandths of an ohm. Half open it is a real resistor, and the current through it makes heat."),
+            draw(Figure::Table(&T_FET_SHEET), 1, "This is where a datasheet has to be read at the voltage you have. The red board with the IRF520 is sold for this, and its sheet promises a quarter of an ohm: with 10 V on the gate. A pin gives 5 V, and then it is twice that."),
+            draw(Figure::Working(W_FET_HEAT), 2, "For the small lamp of this circuit that is good enough. It takes 0.42 A, the IRF520 keeps a fifth of a volt, and turns a tenth of a watt into heat."),
+            step("Here it is. The knob RV1 is read on A0, pin 9 is high for that share of the time, and the lamp follows. The second trace is the lower end of the lamp: low while the MOSFET is on.", "set RV1=0.3", "scope"),
+            step("More of the knob, and the pulses grow wider: the lamp is brighter. Select the MOSFET, and read what it keeps.", "set RV1=0.9; select Q1", "now"),
+            draw(Figure::Working(W_FET_HEAT), 4, "Now the lamp is to be the brake lamp of a car: 21 W, 1.75 A. Half open, the IRF520 does not even pass that much, and what it keeps is volts. A MOSFET made for the levels of logic keeps 18 thousandths of a watt."),
+            step("Try it the wrong way first. The lamp is changed for the brake lamp, with the IRF520 still in its place. It gets hot, and it burns.", "set LA1=12V 21W", "part:Q1"),
+            step("And now the right part: the board with the D4184, which is fully open from 3.3 V. The same pin, the same program, and the brake lamp is as bright as the knob says.", "set Q1=D4184 module", "part:LA1"),
+        ],
+    },
+    Tour {
+        id: "design-blind",
+        title: "Design a blind that opens half way",
+        gist: "A motor that counts: steps to a turn, what switches its coils, and how fast it may be asked to go.",
+        course: Course::Design,
+        cover: (Figure::Working(W_BLIND_STEPS), 3),
+        start: Start::Example("stepper"),
+        steps: &[
+            draw(Figure::Kinds(K_STEP_WHY), 0, "A blind is to open half way when a program says so, and stop there. A plain motor runs for as long as it has current, and nobody knows how far it got."),
+            draw(Figure::Kinds(K_STEP_WHY), 2, "A stepper does not run: it steps. Every change of its coils moves the shaft by one small step, always the same. A program that counts its steps knows where the shaft is."),
+            draw(Figure::Working(W_BLIND_STEPS), 3, "The small 28BYJ-48 makes 2038 steps to a turn, so one step is less than a fifth of a degree. The rod of the blind turns three and a half times from shut to open: 7133 steps. Half open is 3566."),
+            draw(Figure::Working(W_BLIND_COIL), 3, "Each coil is 50 ohms: on 5 V that is 100 mA, five times what a pin gives. So a ULN2003 stands between them, a chip with seven switches. It keeps about a volt, and two coils are on at a time: 160 mA."),
+            draw(Figure::Working(W_BLIND_PACE), 3, "How fast may it go? Stepped faster than it can follow, a stepper does not slow down. It stands still and buzzes, and the count is wrong from then on. This one starts at up to 650 steps a second, and the program asks for 408."),
+            step("Here it is. The board switches the four inputs of the driver board U1 in turn, and the lights of U1 show the coils going round. The motor makes one turn, rests, and makes the turn back.", "", "part:U1"),
+            step("Select the motor, and read its pace and how far it has turned. While it steps it takes its current. While it rests, the program lets all four coils go, and it takes nothing.", "select M1", "now"),
+            step("Now a load on its shaft, a quarter of what stalls it. It still makes its turn. With half, it would stand still: that is the margin a design has to leave.", "set M1=load:25", "now"),
+            step("In the sketch the whole motor is three lines: the steps of one turn, its pins, and setSpeed. To open the blind half way it would step 3566, and remember where it is.", "set M1=load:0; select A1", "its-program"),
+        ],
+    },
+    Tour {
+        id: "design-arm",
+        title: "Design a supply for a servo arm",
+        gist: "A board that starts again and again: the fault read from its signs, found by a sum, and cured.",
+        course: Course::Design,
+        cover: (Figure::Working(W_ARM_SERVO), 4),
+        start: Start::Example("brownout"),
+        steps: &[
+            draw(Figure::Table(&T_ARM_FAULT), 0, "An arm with a servo twitches, and the serial monitor shows the first line of the program again and again. A program prints its first line when it begins. Something starts the chip anew."),
+            draw(Figure::Table(&T_ARM_FAULT), 2, "A chip starts anew when its reset is pressed, or when its supply falls below what it runs on. Nobody presses reset. And it happens each time the servo starts to move: the servo pulls the supply down."),
+            draw(Figure::Working(W_ARM_SERVO), 2, "Why? A motor that stands still is nothing but the resistance of its winding: 2.4 ohms for this servo. On 5 V it asks for more than two amperes in the first moment of every move."),
+            draw(Figure::Working(W_ARM_SERVO), 4, "The regulator on the board gives 0.8 A and no more. Past that its voltage falls until the two agree: at 1.9 V. The chip stops below 2.7 V. That is the fault, found by a sum."),
+            draw(Figure::Working(W_ARM_CAP), 4, "Every guide says: put a large capacitor across the servo. Count it. With 470 µF the voltage holds for eight tenths of a thousandth of a second. A move lasts two tenths of a second, and that would need a tenth of a farad."),
+            draw(Figure::Kinds(K_ARM_CURE), 2, "The cure is a supply that is made for amperes: four cells for the servo alone. The two grounds are joined, because the pulse on the signal wire is a voltage against ground. And a diode keeps the cells out of the board."),
+            step("This is the faulty arm. The board runs on its 9 V block, and the servo hangs on the 5 V of the board. Select the board and read its serial monitor: the program begins, again and again.", "select A1", "it-says"),
+            step("The second trace of the scope is that 5 V. Each time the servo starts, it falls, and the chip stops.", "", "scope"),
+            step("Now the switch is closed: the servo has four cells of its own. The 5 V of the board no longer moves, the program begins once, and the horn goes from end to end.", "set SW1=1", "part:SV1"),
+            step("Select the cells, and read what the servo takes from them as it moves. That is the current the regulator of the board was being asked for.", "select BT2", "now"),
+        ],
+    },
+    Tour {
+        id: "design-drone",
+        title: "Design one arm of a drone",
+        gist: "From the weight to the propeller, from the propeller to the motor, and how long the battery lasts.",
+        course: Course::Design,
+        cover: (Figure::Working(W_DRONE_MOTOR), 4),
+        start: Start::Example("brushless"),
+        steps: &[
+            draw(Figure::Working(W_DRONE_LIFT), 1, "A drone of 1.2 kg has four propellers. To hover, the four together push with exactly its weight: 300 grams each."),
+            draw(Figure::Working(W_DRONE_LIFT), 3, "That is not enough to fly. To climb, to turn and to stand against wind it needs as much again in hand. So each propeller is chosen to lift twice its share at full throttle: 600 grams."),
+            draw(Figure::Working(W_DRONE_PROP), 4, "How fast must a propeller turn for 300 grams? Its thrust goes with the square of its speed and the fourth power of its width. A propeller of ten inches needs 67 turns a second, and 20 W at its shaft."),
+            draw(Figure::Working(W_DRONE_MOTOR), 2, "Now the motor. A brushless motor is sold by its kV: the turns a minute it makes for each volt. A motor that turns is a generator too. At 4030 turns a minute this one makes 4 V against whatever drives it."),
+            draw(Figure::Working(W_DRONE_MOTOR), 4, "The current that makes the torque is 5.4 A, and the winding loses a volt on the way. So the motor is given 5 V of the 11 of its battery: 46 %. A speed controller gives it that share by switching, as a dimmer does."),
+            draw(Figure::Working(W_DRONE_BATTERY), 3, "From the battery each motor takes 2.5 A, and the four together 10.3 A. A lithium pack is run down to a fifth of its charge and no further. Its 2.2 ampere-hours last ten minutes in the air."),
+            step("One arm of the drone is on the bench: a board, the controller, the motor with its propeller, and three lithium cells. For its first three seconds the program sends zero throttle: a controller does nothing until it has seen that.", "", "part:U1"),
+            step("Then the knob is the throttle. It is turned to 46 %. Select the motor: it reads its speed, and what its propeller pushes with. That is the hover.", "set RV1=0.46; select M1", "now"),
+            step("Select the controller, and read what it takes from the battery: about 2.5 A, for one motor of four. The second trace is the battery, which sags as it is asked for more.", "select U1", "now"),
+            step("The knob goes to the top for a moment. The battery gives six times the current now, for not quite three times the push: the top of the throttle is dear. Its sheet allows the motor that for a minute, and no more.", "set RV1=1; select M1", "now"),
+            step("Back to the hover. One arm is designed. A drone is four of them, and a program that corrects each motor some hundreds of times a second to keep it level.", "set RV1=0.46", "canvas"),
+        ],
+    },
+    Tour {
+        id: "design-robot",
+        title: "Design the drive of a small robot",
+        gist: "Two motors, the bridge that turns them both ways, what it keeps, and how fast the robot goes.",
+        course: Course::Design,
+        cover: (Figure::Working(W_ROBOT_SPEED), 3),
+        start: Start::Example("robot"),
+        steps: &[
+            draw(Figure::Working(W_ROBOT_NEED), 2, "A robot the size of a shoe is to drive on two wheels. Each of its yellow gear motors takes 0.16 A when it runs free, and 1.5 A when it is held. A pin gives an eighth of the least of that."),
+            draw(Figure::Kinds(K_ROBOT_BRIDGE), 1, "And it must turn both ways. Four switches round the motor do that: two of them, crosswise, send the current one way, and the other two send it back. That is a bridge, and two pins say which pair is closed."),
+            draw(Figure::Kinds(K_ROBOT_BRIDGE), 2, "A third pin switches the bridge on for a share of the time. The motor goes by the average, so that share is its speed. Three pins for each motor: two for the way, one for how fast."),
+            draw(Figure::Working(W_ROBOT_KEEP), 2, "The red module of every kit has two such bridges. Its transistors are of the older kind, and keep a volt and a half. So a motor made for 6 V is fed from two lithium cells, 7.4 V, and gets 5.9."),
+            draw(Figure::Working(W_ROBOT_SPEED), 3, "How fast is that? A wheel of 65 mm rolls 204 mm with every turn. At 194 turns a minute the robot does two thirds of a metre in a second. And two cells of two ampere-hours last it five and a half hours."),
+            step("Here is the drive: the board, the module, two motors and the cells. The program drives forwards, lets go, turns on the spot and drives back. Its serial monitor says which.", "select A1", "it-says"),
+            step("Select a motor, and read its speed and what it takes. The module beside it reads what it keeps, and the heat that makes.", "select M1", "now"),
+            step("Now a load on its shaft, half of what stalls it: a wheel on a carpet. At full drive it crawls and takes five times the current. At less than full it stands still, and the module keeps more.", "set M1=load:50", "now"),
+            step("The grounds of the board and of the module are joined: a pin that says high says it against its own ground. The two supplies stay apart. That one wire is the rule for every motor you will ever drive.", "set M1=load:0", "canvas"),
+        ],
+    },
+    Tour {
+        id: "design-mains",
+        title: "Design a dimmer for a lamp on the mains",
+        gist: "A switch that closes late in every half wave, and the capacitor and the DIAC that say when.",
+        course: Course::Design,
+        cover: (Figure::Working(W_MAINS_SHARE), 3),
+        start: Start::Example("dimmer"),
+        steps: &[
+            draw(Figure::Working(W_MAINS_WHY), 3, "A lamp of 40 W on the mains is to be dimmed by a knob. A resistor that halves its voltage leaves the lamp 10 W, and burns another 10 W itself, all the time, in a box in the wall."),
+            draw(Figure::Kinds(K_MAINS_PARTS), 0, "So the lamp is switched instead. A TRIAC is a switch with a gate. A short pulse closes it, and it stays closed until the current falls to nothing, at the end of every half wave. Then it opens by itself."),
+            draw(Figure::Working(W_MAINS_SHARE), 3, "How bright the lamp is depends on when in each half wave the TRIAC is closed. At the start: all of it. Half way, at the peak: half the power. Late: a sliver. For the part the lamp does not get, no current flows at all."),
+            draw(Figure::Kinds(K_MAINS_PARTS), 2, "What chooses the moment? A capacitor fills through the knob from the start of each half wave. A DIAC passes nothing until it has 32 V across it. Then it gives way all at once, and empties the capacitor into the gate."),
+            draw(Figure::Working(W_MAINS_KNOB), 3, "The knob sets how fast the capacitor fills. With the knob at nothing, half a thousandth of a second: the TRIAC fires almost at once. With all of it in, the capacitor lags far behind, and fires late in the half wave."),
+            step("Here it is, on the 220 V of the wall, with the knob half in. The trace across the TRIAC shows the part of each half wave that the lamp does not get.", "", "scope"),
+            step("The knob at nothing: the TRIAC fires at the very start, and the lamp has nearly all of its 40 W. Select the lamp, and read it.", "set RV1=0; select LA1", "now"),
+            step("All of the knob in: it fires late, and the lamp only glows. About 6 W are left.", "set RV1=1", "now"),
+            step("Every part of this circuit is at 220 V, its knob included. Build it here, and buy the one for the wall. And it is for lamps with a filament: an LED lamp takes its current in a way of its own.", "set RV1=0.5", "canvas"),
+        ],
+    },
+    Tour {
+        id: "design-counter",
+        title: "Design a counter for a door",
+        gist: "Light that nobody sees, a current turned into a level, and a program that counts each visitor once.",
+        course: Course::Design,
+        cover: (Figure::Working(W_COUNT_EDGE), 3),
+        start: Start::Example("counter"),
+        steps: &[
+            draw(Figure::Kinds(K_COUNT_PARTS), 1, "A shop wants to know how many people came in today, with no gate, and without touching anybody. An infrared LED shines ahead, and an eye beside it passes a current when some of that light comes back."),
+            draw(Figure::Working(W_COUNT_SUMS), 1, "The LED is an LED: it has its resistor. 220 ohms on 5 V give 17 mA."),
+            draw(Figure::Working(W_COUNT_SUMS), 3, "A pin reads voltages, and the eye gives a current. A resistor up to 5 V turns the one into the other. With nothing there the pin sees 5 V. With a hand near, the current pulls it down to 1 V."),
+            draw(Figure::Working(W_COUNT_EDGE), 2, "Now the program. It looks at the pin fifty times a second. Somebody who stands in the beam for half a second is seen twenty-five times. Counting each look would count one person as twenty-five."),
+            draw(Figure::Working(W_COUNT_EDGE), 3, "So the program remembers what it saw the last time, and adds one only at the moment that nobody becomes somebody."),
+            step("Here is the counter: the sensor IR1 with its two resistors, the board, and a display for the count. The trace is pin 2: high, with nothing there.", "", "scope"),
+            step("Somebody passes. The pin goes low, the light of the board comes on, and the display counts one.", "set IR1=1", "part:DS1"),
+            step("They have gone by. The pin is high again, and the count stays. Roll the wheel of the mouse over the sensor, in and out, and count your own visitors.", "set IR1=0", "part:IR1"),
+        ],
+    },
+    Tour {
+        id: "design-link",
+        title: "Design a radio link for thirty metres",
+        gist: "A knob here and a lamp there: what is in a packet, what arrives at the far end, and where it ends.",
+        course: Course::Design,
+        cover: (Figure::Working(W_LINK_BUDGET), 4),
+        start: Start::Example("nrf-link"),
+        steps: &[
+            draw(Figure::Kinds(K_LINK_PARTS), 2, "A lamp at the gate is to follow a knob in the house, thirty metres away, with no wire between them. A board does not make radio waves. It tells a chip to, over a bus of four wires."),
+            draw(Figure::Working(W_LINK_PACKET), 3, "The chip wraps what it is given: an address, so that only the right receiver takes it, nine bytes of ours, and a check. That makes 137 bits, which are in the air for 137 millionths of a second."),
+            draw(Figure::Working(W_LINK_PACKET), 4, "The sender cannot hear whether it was heard. So the receiver answers every good packet at once. With no answer, the sender sends the same again, up to fifteen times, and then gives up and tells the sketch."),
+            draw(Figure::Working(W_LINK_BUDGET), 3, "Will it reach? What is sent thins out on its way. Near the ground it loses 40 dB over the first metre, and 27 more for every tenfold of the distance. At thirty metres that is 80 dB: a thousandth of a watt arrives as −80 dBm."),
+            draw(Figure::Working(W_LINK_BUDGET), 4, "The receiver reads a packet down to −85 dBm. So there are 5 dB to spare. That is not much: a person in the way takes a few decibels, and a wall takes more."),
+            draw(Figure::Working(W_LINK_REACH), 3, "Turn the sum round for the distance at which nothing is left: 45 metres. Sent four times as slowly, the same radio is read 9 dB fainter, and reaches 97 metres. Slower reaches further."),
+            step("Here is the link. The first board reads its knob ten times a second and hands nine bytes to its radio. The second radio hears them and answers, and its board makes the light LED2 as bright as the knob says.", "set RV1=0.8", "part:LED2"),
+            step("The second radio is carried 30 metres off. Select it: its panel says how strong the first arrives there, about −80 dBm, as the sum said. The light still follows the knob.", "set RF2=at:30; select RF2", "now"),
+            step("Now it is carried to 60 metres. Every packet is sent sixteen times and given up. The light LED1 of the sender, which is lit while answers come back, goes out, and LED2 after it.", "set RF2=at:60", "part:LED1"),
+            step("Back to 40 metres, and the answers come again. At 45 metres the signal is down at −85 dBm, the faintest this radio reads at this speed. One step further and nothing comes. A design keeps well inside that.", "set RF2=at:40", "now"),
+        ],
+    },
+    Tour {
+        id: "design-tank",
+        title: "Design a link for three kilometres",
+        gist: "A tank in a field read at the house: under the noise with LoRa, and what slow costs the battery.",
+        course: Course::Design,
+        cover: (Figure::Working(W_TANK_PATH), 4),
+        start: Start::Example("lora-link"),
+        steps: &[
+            draw(Figure::Budget, 0, "The level of a water tank in a field is to be read at the house, three kilometres away. There is no mains at the tank, and no network to pay for. The Wi-Fi of a board is gone after a hundred metres."),
+            draw(Figure::Budget, 3, "A link is added up in decibels. What is sent, plus what the antenna adds, less what the way takes, is what arrives."),
+            draw(Figure::Budget, 4, "What arrives must be above the weakest signal the receiver still reads, and the gap between the two is the margin. LoRa is made to read very weak signals: weaker than the noise."),
+            draw(Figure::Working(W_TANK_NOISE), 3, "Noise is everywhere. In a band of 125 kHz it adds up to −117 dBm. LoRa sends each symbol as a sweep across the band, and a sweep is found under the noise: 7.5 dB under it at a spreading factor of 7, and 20 dB under it at 12."),
+            draw(Figure::Working(W_TANK_PATH), 4, "Now the way. At 433 MHz the first metre takes 25 dB, and three kilometres over an open field take 119 dB in all. Of the 17 dBm that are sent, −102 dBm arrive: 22 dB above what the fastest setting reads."),
+            draw(Figure::Working(W_TANK_COST), 3, "Why not always the slowest setting, which reaches furthest? Every step up doubles the time in the air. Ten bytes take 41 ms at 7 and nearly a second at 12, and the radio takes 87 mA all the while. On two cells that matters."),
+            step("Here are the two ends. The first board sends a line every two seconds, and lights its blue lamp while the line is in the air. The trace is that lamp: a short nick, 41 ms long.", "", "scope"),
+            step("The second radio is put three kilometres off. Select the second board and read what it prints: every line still comes in, at about −102 dBm, as the sum said.", "set RF2=at:3000; select U2", "it-says"),
+            step("At thirty kilometres nothing comes. The signal is 12 dB under the noise, and at 7 the radio reads only 7.5 dB under it.", "set RF2=at:30000", "it-says"),
+            step("Both knobs go to the top: a spreading factor of 12 at both ends. Each line is now in the air for a second, and it arrives. That is the bargain of LoRa: slower reaches further.", "set RV1=1; set RV2=1", "scope"),
+        ],
+    },
+    Tour {
+        id: "design-page",
+        title: "Design a lamp that a phone switches",
+        gist: "A board on the Wi-Fi that serves a page of its own: an address, a server, and what a press sends.",
+        course: Course::Design,
+        cover: (Figure::Table(&T_PAGE_ASK), 3),
+        start: Start::Example("esp-web"),
+        steps: &[
+            draw(Figure::Kinds(K_PAGE_PARTS), 0, "A lamp is to be switched from any phone in the house, with no app: only a page with two buttons. The board for that has a Wi-Fi radio in its chip. First it joins the network, and the router gives it an address."),
+            draw(Figure::Kinds(K_PAGE_PARTS), 1, "Then it waits. A server listens at a door with a number, 80 for web pages, and does nothing until somebody asks. The browser of a phone is the one that asks."),
+            draw(Figure::Table(&T_PAGE_ASK), 1, "What is asked is a line of plain text: GET, and the name of what is wanted. A press on the button of the page asks for /on. The board switches its pin, and answers: go back to the page."),
+            draw(Figure::Table(&T_PAGE_ASK), 3, "So the browser asks again, for the page itself, and gets it: some six hundred letters that the sketch writes afresh each time, with the word on or off put in as the light now is."),
+            draw(Figure::Working(W_PAGE_PIN), 2, "The lamp of this circuit is an LED. The pins of this board are at 3.3 V, so its resistor is worked out for that: 220 ohms give 6.4 mA. A lamp on the mains would hang on a relay board in its place."),
+            draw(Figure::Working(W_PAGE_REACH), 3, "How far from the router may it stand? Indoors, every wall takes its share. Twenty metres through a house cost 86 dB, and what arrives is still 9 dB above what the board needs at full speed."),
+            step("Here is the board. Select it and read its serial port: it has joined the Wi-Fi, it says its address, and its web server is up.", "select U1", "it-says"),
+            step("The page is made by the sketch itself, line by line: two links, to /on and to /off, and a line that says how often it was asked.", "", "its-sketch"),
+            step("Now it is yours. Press Open its page in the panel: the page opens in the browser of this computer, and its two buttons switch the light on GPIO 4. Each press is printed on the serial port.", "", "panel"),
+        ],
+    },
+    Tour {
+        id: "design-broker",
+        title: "Design a switch and a lamp that do not know each other",
+        gist: "Why ten devices want a broker, what a topic is, and a message that is kept for whoever comes late.",
+        course: Course::Design,
+        cover: (Figure::Table(&T_BROKER_TOPICS), 2),
+        start: Start::Example("esp-mqtt"),
+        steps: &[
+            draw(Figure::Working(W_BROKER_PAIRS), 2, "A switch in one room is to work a lamp in another. Tomorrow a phone is to work it too, and a second switch. If each had to know each, ten devices would be 45 pairs to set up."),
+            draw(Figure::Working(W_BROKER_PAIRS), 3, "So nobody knows anybody. Everything connects to one broker, and needs one address: that of the broker."),
+            draw(Figure::Table(&T_BROKER_TOPICS), 1, "Whoever has something to say publishes it on a topic, which is a name like a path. Whoever wants to hear it subscribes to that name. The switch publishes on set. The lamp publishes what it now is on state."),
+            draw(Figure::Table(&T_BROKER_TOPICS), 2, "On a third topic the lamp says that it is there. And it leaves a last will with the broker: should it drop off without a goodbye, the broker publishes no in its name."),
+            draw(Figure::Working(W_BROKER_COST), 3, "A message is small: 25 bytes for toggle. The state is published to be kept, so a board that comes late is told at once what the lamp is."),
+            step("Here are two boards, and the broker of the place. The lower board has the button, the upper one the lamp. Both have joined the Wi-Fi and connected to the broker.", "", "canvas"),
+            step("The button is pressed. The lower board publishes toggle. The upper one hears it and switches its lamp, publishes that it is on, and the lower board lights its own to match.", "set SW1=1", "part:LED1"),
+            step("The button is let go. And here is the broker itself: every message in a list, with its topic, and a mark on those that are kept.", "set SW1=0; view broker", "broker-window"),
+            step("From here you can publish yourself: on, off or toggle on kislap/lamp/set. The lamp obeys you as it obeys the button, and does not know the difference. That is what a broker is for.", "", "broker-window"),
+        ],
+    },
+    Tour {
+        id: "design-clock",
+        title: "Design a clock that sets itself",
+        gist: "A chip that only counts, a crystal that drifts, the hour asked from the network, and a display on two wires.",
+        course: Course::Design,
+        cover: (Figure::Working(W_CLOCK_DRIFT), 3),
+        start: Start::Example("esp-oled"),
+        steps: &[
+            draw(Figure::Working(W_CLOCK_DRIFT), 1, "A clock on a shelf is to show the hour to the second, and never be set by hand. A chip has no idea what day it is. It counts the beats of a crystal, from the moment its supply comes."),
+            draw(Figure::Working(W_CLOCK_DRIFT), 3, "And a crystal is a little off: twenty parts in a million. That is nearly two seconds a day, and nearly a minute a month. A clock that is to stay right has to be put right again and again."),
+            draw(Figure::Working(W_CLOCK_ASK), 2, "So it asks. On the network there are servers that keep the time of atomic clocks. The answer takes a moment to come, so the board notes when it asked, and takes half of the trip as the age of the answer."),
+            draw(Figure::Working(W_CLOCK_ASK), 3, "The servers give the time of Greenwich. Manila is eight hours ahead all the year round, and the sketch says so once, in seconds."),
+            draw(Figure::Kinds(K_CLOCK_BUS), 2, "Now the display. It hangs on two wires: a clock, and a wire for the data. Many chips can share them, for each has a number of its own. This display answers to 0x3C."),
+            draw(Figure::Working(W_CLOCK_SCREEN), 3, "It has 128 by 64 points, and each is one bit: 1024 bytes for a whole picture. At the speed of this bus that takes 23 thousandths of a second, so a picture a second is easy."),
+            step("Here it is: the board, and the display on two of its pins, GPIO 7 for the data and GPIO 6 for the clock. On this family any two pins can be the bus. The display takes its supply from the 3.3 V pin.", "", "part:DS1"),
+            step("Select the display to see it large: the time of Manila, the date over it, and a bar that fills with the seconds.", "select DS1", "panel"),
+            step("The serial port of the board says the same, once a second. After a power cut it asks for the hour anew. Nobody sets this clock.", "select U1", "it-says"),
+        ],
+    },
+    Tour {
+        id: "design-tilt",
+        title: "Design an alarm for a parcel that tilts",
+        gist: "A sensor that feels which way is down: counts, three pulls, and the angle between them.",
+        course: Course::Design,
+        cover: (Figure::Working(W_TILT_ANGLE), 3),
+        start: Start::Example("esp-motion"),
+        steps: &[
+            draw(Figure::Kinds(K_TILT_AXES), 0, "A parcel with a plant in it must stay upright, and a board inside is to light a lamp when it is tilted by more than 30 degrees. What feels a tilt? A chip that measures how hard it is pulled, along three axes."),
+            draw(Figure::Kinds(K_TILT_AXES), 2, "At rest the only pull is that of the earth. Lying flat, all of it is along Z. Tilted, part of it moves to X or to Y. And whichever way it lies, the three together are one g."),
+            draw(Figure::Working(W_TILT_COUNTS), 3, "The chip gives numbers, not volts: sixteen bits with a sign for each axis. At its finest range one g is 16 384 counts. So 8192 counts are half a g."),
+            draw(Figure::Table(&T_TILT_ASK), 2, "It does not speak until it is asked. The board names its address and the register it wants to read from, and the sensor sends six bytes: two for each axis, the upper one first."),
+            draw(Figure::Working(W_TILT_ANGLE), 3, "From three pulls to an angle. The length of the pull is the root of the sum of the squares. Z over that length is the cosine of the tilt. With 0.87 g on Z, the tilt is 30 degrees."),
+            step("Here is the board of the parcel, with the sensor on two of its pins. Select the board and read its serial port: the three pulls, twice a second, and which side is up.", "select U1", "it-says"),
+            step("The sensor is rolled by 20 degrees. Part of the pull has moved to another axis, and the tilt is printed. The lamp stays dark.", "set U2=roll:20", "it-says"),
+            step("Rolled to 40 degrees: past the limit, and the lamp lights.", "set U2=roll:40", "part:LED1"),
+            step("A bump of the road is not a tilt. Shaken, the readings jump. A real alarm throws away a reading whose length is far from one g, and waits for three in a row. That is yours to write into the sketch.", "set U2=roll:0; set U2=shake:0.5", "it-says"),
+        ],
+    },
+    Tour {
+        id: "design-sine",
+        title: "Design a sine wave out of pulses",
+        gist: "A pin that knows on and off, an average that follows a sine, and two parts that let the pulses go.",
+        course: Course::Design,
+        cover: (Figure::Working(W_SINE_RC), 3),
+        start: Start::Example("esp-sine"),
+        steps: &[
+            draw(Figure::Working(W_SINE_SHARE), 2, "A board is to give a smooth sine wave, and its pins know two levels only: 0 V and 3.3 V. But a pin that is on for half the time is at half of 3.3 V, on average."),
+            draw(Figure::Working(W_SINE_SHARE), 3, "This sketch pulses a pin twenty thousand times a second, and sets the share of each pulse in 1024 steps: three thousandths of a volt for each. A share that follows a sine makes an average that is a sine."),
+            draw(Figure::Working(W_SINE_RC), 2, "What keeps the average and lets the pulses go? A resistor and a capacitor: a tank with a narrow pipe. Their product is how slow they are, 2.2 thousandths of a second, and that puts their corner at 72 Hz."),
+            draw(Figure::Working(W_SINE_RC), 3, "The pulses are far above that corner. What is left of them is a ripple of 19 thousandths of a volt, on a wave of three volts."),
+            draw(Figure::Working(W_SINE_LIMIT), 3, "The wave itself must stay well below the corner, or it is cut down too. A wave of five hertz passes whole. One of fifty loses a fifth, and one of a hundred nearly half."),
+            step("Here it is. Channel 1 of the scope is the pin: pulses that grow wider and narrower. Channel 2 is after the resistor: the sine, two waves a second.", "", "scope"),
+            step("Five is typed into the serial monitor of the board. Five waves a second now, and as tall as before.", "set U1=say:5", "scope"),
+            step("And a hundred. The wave is faster than the corner of the two parts, and it has shrunk to a little more than half. The sum said 0.58.", "set U1=say:100", "scope"),
+            step("To move the corner, change C1. A smaller one lets faster waves through, and more of the pulses with them. Every filter is that bargain.", "set U1=say:5; select C1", "values"),
         ],
     },
     Tour {
