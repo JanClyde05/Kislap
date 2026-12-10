@@ -1611,7 +1611,7 @@ mod tests {
     use super::*;
 
     /// The programs that come with Kislap for the ATmega328P, and for the ATtiny85.
-    const FOR_THE_MEGA: [&str; 12] = ["blink", "button", "fade", "isp", "motors", "nightlight", "obstacle", "oled", "servo-knob", "servo-sweep", "stepper", "voltmeter"];
+    const FOR_THE_MEGA: [&str; 14] = ["blink", "button", "esc-throttle", "fade", "isp", "motors", "nightlight", "obstacle", "oled", "servo-ends", "servo-knob", "servo-sweep", "stepper", "voltmeter"];
     const FOR_THE_TINY: [&str; 3] = ["tiny-blink", "tiny-breathe", "tiny-button"];
 
     /// Those two lists are every program there is: one that is added to `assets/firmware`
@@ -1629,6 +1629,30 @@ mod tests {
         let mut listed: Vec<String> = FOR_THE_MEGA.iter().chain(&FOR_THE_TINY).map(|name| (*name).to_owned()).collect();
         listed.sort();
         assert_eq!(there, listed);
+    }
+
+    /// A program that waits until what it has said has left the serial port goes on when
+    /// it has: `Serial.flush()` hung for ever while the flag it waits for was set at once,
+    /// for the Arduino core takes that flag back as it gives the port a byte. The sketch
+    /// writes twenty bytes at 9600 bits a second, waits, and only then goes on.
+    #[test]
+    fn a_program_that_waits_for_its_last_byte_to_leave_goes_on() {
+        let mut chip = flashed::<io::Io>("servo-ends", false);
+        let mut said = Vec::new();
+        let mut cycles = 0u64;
+        // Twenty bytes of ten bits at 9600 bits a second are a little under 21 ms. The
+        // first line is there at once; the second comes once the first has left.
+        while cycles < CLOCK / 10 && !String::from_utf8_lossy(&said).contains("To 180 degrees.") {
+            cycles += chip.run(1000).0;
+            said.extend(chip.take_serial());
+            if String::from_utf8_lossy(&said).contains("The program begins.") && cycles < CLOCK / 100 {
+                assert!(!String::from_utf8_lossy(&said).contains("To 180"), "it did not wait: {}", String::from_utf8_lossy(&said));
+            }
+        }
+        let text = String::from_utf8_lossy(&said).into_owned();
+        assert!(text.contains("The program begins.") && text.contains("To 180 degrees."), "after {cycles} cycles it had said: {text:?}");
+        let waited = cycles as f64 / CLOCK as f64;
+        assert!((0.018..0.03).contains(&waited), "it went on after {waited} s");
     }
 
     /// A chip with one of those programs in it. `plainly`, it reads every word each time

@@ -1338,6 +1338,8 @@ impl App {
             if let Some(view) = self.board_view(id) {
                 match &view.fault {
                     Some(fault) => lines.push((fault.clone(), theme::RED)),
+                    None if view.supply.restless => lines.push(("It begins again and again: its supply keeps giving way".to_owned(), theme::RED)),
+                    None if !view.supply.powered => lines.push((format!("Its chip has stopped: its 5 V is at {:.2} V", view.supply.rail.max(0.0)), theme::RED)),
                     None => lines.push((format!("Its program has run for {:.1} s", view.seconds), theme::TEXT)),
                 }
                 let driven = view.drives.iter().filter(|drive| **drive >= 2).count();
@@ -1351,7 +1353,9 @@ impl App {
                     crate::esplive::EspState::NoProgram(why) => lines.push((why.clone(), theme::RED)),
                     crate::esplive::EspState::Held => lines.push(("Held in reset".to_owned(), theme::TEXT_DIM)),
                     crate::esplive::EspState::Download => lines.push(("Started with BOOT held: it waits for a program".to_owned(), theme::GOLD)),
+                    _ if view.supply.restless => lines.push(("It starts again and again: its supply keeps giving way".to_owned(), theme::RED)),
                     crate::esplive::EspState::Restarting => lines.push(("Its sketch crashed: it is starting again".to_owned(), theme::RED)),
+                    crate::esplive::EspState::NoSupply => lines.push((format!("Its chip has stopped: its 3.3 V is at {:.2} V", view.supply.rail.max(0.0)), theme::RED)),
                     crate::esplive::EspState::Running => lines.push((format!("Its sketch has run for {:.1} s", view.seconds), theme::TEXT)),
                 }
                 let driven = view.drives.iter().filter(|drive| matches!(**drive, 2 | 3 | 5)).count();

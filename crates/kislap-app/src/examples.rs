@@ -23,9 +23,9 @@ pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
     (
         "Power, timing and switching",
         Icon::Clock,
-        &["regulator", "supply", "timer", "relay", "relay-board", "fet-board", "threshold", "dimmer"],
+        &["regulator", "supply", "timer", "relay", "relay-board", "fet-board", "threshold", "dimmer", "brownout"],
     ),
-    ("Things that move", Icon::Motor, &["motor", "bridge", "robot", "servo", "stepper"]),
+    ("Things that move", Icon::Motor, &["motor", "bridge", "robot", "servo", "stepper", "brushless"]),
     ("Sensors", Icon::Target, &["night", "thermo", "ir"]),
     (
         "A board and its program",
@@ -35,13 +35,13 @@ pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
     (
         "The ESP32 family",
         Icon::Antenna,
-        &["esp-blink", "esp-button", "esp-web", "esp-socket", "esp-servo", "esp-mirror", "esp-now", "esp-time", "esp-oled", "esp-mqtt", "esp-motion", "esp-sine"],
+        &["esp-blink", "esp-button", "esp-web", "esp-socket", "esp-servo", "esp-mirror", "esp-now", "esp-time", "esp-oled", "esp-mqtt", "esp-motion", "esp-sine", "esp-coin"],
     ),
     ("Chips to program", Icon::Chip, &["tiny", "pic", "pic84", "icsp"]),
     ("Radio", Icon::Antenna, &["radio"]),
 ];
 
-pub const EXAMPLES: [Example; 50] = [
+pub const EXAMPLES: [Example; 53] = [
     Example {
         id: "esp-blink",
         name: "ESP32: a first sketch",
@@ -418,6 +418,27 @@ pub const EXAMPLES: [Example; 50] = [
         hero: || PartKind::unit("28BYJ-48"),
         build: stepper,
     },
+    Example {
+        id: "brownout",
+        name: "A board that starts again",
+        gist: "A servo pulls the supply of its board down, and the board starts again.",
+        hero: || PartKind::unit("MG996R"),
+        build: brownout,
+    },
+    Example {
+        id: "esp-coin",
+        name: "A radio on a coin cell",
+        gist: "A coin cell runs the chip but not its radio: the chip says why it starts again.",
+        hero: || supply_of("Coin cell CR2032"),
+        build: esp_coin,
+    },
+    Example {
+        id: "brushless",
+        name: "A propeller and its throttle",
+        gist: "A knob is the throttle of a brushless motor, through the controller it needs.",
+        hero: || PartKind::unit("A2212 1000KV"),
+        build: brushless,
+    },
 ];
 
 /// A circuit that is open to whoever sits here, by its name. One of the Arcade Club is
@@ -513,7 +534,150 @@ pub(crate) fn esp(board: &str, sketch: &str) -> PartKind {
     PartKind::Esp {
         board: board.to_owned(),
         firmware: crate::doc::Firmware::built_in(sketch),
+        usb: true,
     }
+}
+
+/// A board with its cable out: it runs on what the circuit gives it.
+fn on_its_own(kind: PartKind) -> PartKind {
+    match kind {
+        PartKind::Board { firmware, .. } => PartKind::Board { firmware, usb: false },
+        PartKind::Esp { board, firmware, .. } => PartKind::Esp { board, firmware, usb: false },
+        other => other,
+    }
+}
+
+fn brownout() -> Doc {
+    let mut b = Builder::new(
+        "A board that starts again",
+        "Select A1: its serial monitor says \"The program begins.\" again and again, and the horn \
+         of SV1 gets nowhere. The cable of the board is out. It runs on the 9 V block BT1 \
+         through its own regulator, and the servo is on the 5 V of the board, through D1. With \
+         an arm on its horn, as its panel has it, a servo of this size takes more than an \
+         ampere for as long as it moves. The regulator passes 0.8 A: the 5 V falls, and below \
+         2.7 V the chip stops and begins its program again. \"Its supply\" counts how often, \
+         and the second trace is that 5 V. C1 carries the first thousandths of a second of a \
+         start, and no more. Now click SW1: the servo has four cells of its own, D1 lets \
+         nothing of them into the board, and the horn goes from end to end. The grounds stay \
+         joined.",
+        20e-3,
+        1.0,
+    );
+    b.part(on_its_own(board("servo-ends")), 0, 0, 0);
+    // What feeds the board, on its left: a 9 V block straight into VIN.
+    b.part(supply_of("9 V battery (PP3)"), -10, 8, 1);
+    b.wire(&[(-10, 6), (-5, 6)]);
+    // The servo on the right, its three wires towards the right, with four tenths of
+    // what stalls it on its horn: the 5 V of the board comes to it over the top through
+    // a diode, and its pulse over its own top.
+    b.flipped(
+        PartKind::Unit {
+            number: "MG996R".to_owned(),
+            set: vec![0.4, 0.0],
+        },
+        15,
+        -1,
+        0,
+    );
+    b.part(PartKind::diode("1N5822"), 10, -12, 0);
+    b.wire(&[(2, -10), (2, -12), (8, -12)]);
+    b.wire(&[(12, -12), (20, -12), (20, -1), (18, -1)]);
+    b.wire(&[(5, -2), (9, -2), (9, -5), (19, -5), (19, -2), (18, -2)]);
+    // The capacitor every guide puts across a servo, and four cells for the servo alone
+    // behind a switch that is open.
+    b.part(electrolytic(470e-6), 22, 3, 1);
+    b.part(PartKind::Switch { closed: false }, 24, -1, 0);
+    b.part(supply_of("Four AA cells"), 28, 1, 1);
+    b.wire(&[(20, -1), (22, -1), (22, 1)]);
+    b.wire(&[(26, -1), (28, -1)]);
+    // One ground for all of it, along the bottom.
+    b.wire(&[(-10, 10), (28, 10), (28, 3)]);
+    b.wire(&[(0, 8), (0, 10)]);
+    b.wire(&[(18, 0), (18, 10)]);
+    b.wire(&[(22, 5), (22, 10)]);
+    b.ground(9, 10);
+    b.probe(7, -2, 0);
+    b.probe(5, -12, 1);
+    b.doc
+}
+
+fn brushless() -> Doc {
+    let mut b = Builder::new(
+        "A propeller and its throttle",
+        "Roll the mouse wheel over RV1: it is the throttle of M1. A brushless motor has three \
+         wires and no brushes. The speed controller U1 switches the three in turn, and gives \
+         the motor as much of the battery as the pulses on pin 9 ask for: 1000 µs is nothing, \
+         2000 µs is everything. For its first three seconds the program sends 1000 µs whatever \
+         the knob says, because a controller does nothing until it has seen the throttle at \
+         zero. Then the propeller turns. Select M1 for its speed and for what its propeller \
+         pushes with; select U1 for what it takes from the battery. The second trace is that \
+         battery, three lithium cells, which sag as they are asked for more. The board has no \
+         cable: it runs on the 5 V the controller gives it. Move two of the three wires of M1 \
+         to each other's place, and it turns the other way.",
+        2e-3,
+        1.0,
+    );
+    b.part(on_its_own(board("esc-throttle")), 0, 0, 0);
+    // The throttle: a knob across the 5 V of the board, its wiper on A0.
+    b.flipped(
+        PartKind::Potentiometer {
+            ohms: 10_000.0,
+            wiper: 0.35,
+        },
+        -9,
+        5,
+        1,
+    );
+    b.wire(&[(-5, 5), (-7, 5)]);
+    supply_over_the_top(&mut b, -9, 3);
+    b.ground(-9, 7);
+    // The controller: its signal straight across from pin 9, the 5 V it gives up to
+    // the supply of the board, and its ground down to the ground of everything.
+    b.part(PartKind::unit("30A ESC"), 14, -1, 0);
+    b.wire(&[(5, -2), (10, -2)]);
+    b.wire(&[(10, -1), (8, -1), (8, -12), (2, -12)]);
+    b.wire(&[(10, 0), (10, 10)]);
+    // The motor, its three wires straight across from the three of the controller.
+    b.part(PartKind::unit("A2212 1000KV"), 24, -1, 0);
+    for y in [-2, -1, 0] {
+        b.wire(&[(18, y), (21, y)]);
+    }
+    // Three lithium cells: their plus over the top of the motor, their minus along
+    // the bottom, which is the ground of the board as well.
+    b.part(supply_of("LiPo, three cells"), 31, -1, 1);
+    b.wire(&[(31, -3), (31, -7), (14, -7), (14, -5)]);
+    b.wire(&[(31, 1), (31, 10), (0, 10), (0, 8)]);
+    b.wire(&[(14, 3), (14, 10)]);
+    b.ground(5, 10);
+    b.probe(7, -2, 0);
+    b.probe(22, -7, 1);
+    b.doc
+}
+
+fn esp_coin() -> Doc {
+    let mut b = Builder::new(
+        "ESP32: a radio on a coin cell",
+        "Select U1: its serial monitor says \"Brownout detector was triggered\" again and again. \
+         The cable of the board is out, and the coin cell BT1 is on its 3.3 V pin: 3 V, with 15 Ω \
+         inside it. The chip alone takes 23 mA, which leaves it 2.65 V, and it runs. Then its \
+         sketch switches the radio on, and for a moment that asks for a third of an ampere. The \
+         cell falls to a volt, the detector in the chip stops it below 2.51 V, and it starts \
+         again from the beginning: the trace is its 3.3 V. Select BT1 and change it for two AA \
+         cells under \"Which one\". They have 0.3 Ω inside, and the board joins the network. A \
+         coin cell is for what takes milliamperes, or sleeps nearly all the time.",
+        20e-3,
+        1.0,
+    );
+    b.part(on_its_own(esp("ESP32-C3-SuperMini", "esp-web")), 0, 0, 0);
+    // The cell on the right of the board: its plus to 3V3, its minus round the outside
+    // to the ground pin above that.
+    b.part(supply_of("Coin cell CR2032"), 10, 0, 1);
+    b.wire(&[(5, -2), (10, -2)]);
+    b.wire(&[(5, -3), (12, -3), (12, 2), (10, 2)]);
+    b.wire(&[(12, 2), (12, 3)]);
+    b.ground(12, 3);
+    b.probe(7, -2, 0);
+    b.doc
 }
 
 fn esp_blink() -> Doc {
@@ -840,6 +1004,7 @@ fn esp_sine() -> Doc {
 pub(crate) fn board(sketch: &str) -> PartKind {
     PartKind::Board {
         firmware: crate::doc::Firmware::built_in(sketch),
+        usb: true,
     }
 }
 
@@ -2766,6 +2931,78 @@ mod tests {
         assert_eq!(heaviest, ["tone", "robot", "motor"], "{:?}", &asked[..5]);
     }
 
+    /// The two circuits of a supply that gives way do what each is there for.
+    #[test]
+    fn a_supply_that_gives_way_is_seen_and_its_cure_cures_it() {
+        use crate::units::SERVO_ANGLE;
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+
+        // The servo on the 5 V of a board that runs on a 9 V block: the board begins
+        // again and again, and the horn does not get to either end.
+        let mut doc = (find_any("brownout").expect("the circuit").build)();
+        let (board, servo, switch) = (named(&doc, "A1"), named(&doc, "SV1"), named(&doc, "SW1"));
+        let mut bench = crate::live::Bench::new(&doc);
+        let (mut least, mut most) = (f32::MAX, f32::MIN);
+        bench.watch(3.0, 150, |bench| {
+            let angle = bench.shown(servo)[SERVO_ANGLE];
+            least = least.min(angle);
+            most = most.max(angle);
+        });
+        let view = bench.board(board);
+        // Six times a second: the servo pulls for the two hundredths of a second its
+        // last pulse lasts it, the chip waits 65 ms after its supply is back, and says
+        // its two lines before it asks the servo for anything.
+        assert!((15..=21).contains(&view.supply.falls), "it began again {} times: {:?}", view.supply.falls, view.supply);
+        assert!((2.0..2.68).contains(&view.supply.lowest), "{:?}", view.supply);
+        // It says so each time it begins: once at first, and once more after every fall
+        // but, it may be, the last.
+        let begun = view.serial.matches("The program begins.").count() as u32;
+        assert!(begun == view.supply.falls || begun == view.supply.falls + 1, "it began {begun} times and fell {}:\n{}", view.supply.falls, view.serial);
+        assert!(!view.serial.contains("To 0 degrees."), "{}", view.serial);
+        assert!(most - least < 5.0, "the horn went from {least} to {most}");
+        assert_eq!(bench.unsettled(), 0);
+
+        // SW1 gives the servo its own four cells: the program begins once, and the
+        // horn goes from end to end.
+        if let Some(PartKind::Switch { closed }) = doc.part_mut(switch).map(|part| &mut part.kind) {
+            *closed = true;
+        }
+        let mut bench = crate::live::Bench::new(&doc);
+        let (mut least, mut most) = (f32::MAX, f32::MIN);
+        bench.watch(5.5, 275, |bench| {
+            let angle = bench.shown(servo)[SERVO_ANGLE];
+            least = least.min(angle);
+            most = most.max(angle);
+        });
+        let view = bench.board(board);
+        assert_eq!(view.supply.falls, 0, "{:?}", view.supply);
+        assert_eq!(view.serial.matches("The program begins.").count(), 1, "{}", view.serial);
+        assert!(view.serial.contains("To 0 degrees.") && view.serial.matches("To 180 degrees.").count() >= 2, "{}", view.serial);
+        // With what is on its horn it is slower than its sheet says, and gets there.
+        assert!(least < 10.0 && most > 172.0, "the horn went from {least} to {most}");
+        assert!((view.supply.rail - 5.0).abs() < 0.05, "{:?}", view.supply);
+        assert_eq!(bench.unsettled(), 0);
+
+        // A radio on a coin cell: the chip says what stopped it, and never joins.
+        let doc = (find_any("esp-coin").expect("the circuit").build)();
+        let (board, cell) = (named(&doc, "U1"), named(&doc, "BT1"));
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(2.0);
+        let view = bench.esp(board);
+        assert!(view.serial.matches("Brownout detector was triggered").count() >= 3 && !view.serial.contains("The web server is up"), "{}", view.serial);
+        assert_eq!(bench.unsettled(), 0);
+        // On two AA cells it does.
+        let mut doc = doc;
+        let (_, kinds) = crate::variety::kinds_of(&doc.part(cell).expect("the cell").kind).expect("a source comes in kinds");
+        let cells = kinds.into_iter().find(|kind| kind.name == "Two AA cells").expect("two AA cells");
+        doc.part_mut(cell).expect("the cell").kind = cells.part;
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(2.5);
+        let view = bench.esp(board);
+        assert!(view.serial.contains("The web server is up") && view.supply.falls == 0, "{:?}\n{}", view.supply, view.serial);
+        assert_eq!(bench.unsettled(), 0);
+    }
+
     /// The three circuits of 0.1.13 do what each is there for. That a circuit is wired
     /// completely and that the solver takes it says nothing of a supply that is drawn the
     /// wrong way round: the stepper stood still so, with every other test passing.
@@ -2821,6 +3058,53 @@ mod tests {
         assert!((shown[FET_SHARE] - 0.6).abs() < 0.02 && (1.0 / shown[FET_ROUND] - 490.0).abs() < 3.0, "{shown:?}");
         let light = bench.shown(lamp)[LAMP_LIGHT];
         assert!((0.15..0.8).contains(&light), "the lamp is at {light} of its light");
+        assert_eq!(bench.unsettled(), 0);
+    }
+
+    /// The circuit of the brushless motor does what it is there for: the controller arms
+    /// on the three seconds of zero the program sends, the knob is the throttle after
+    /// that, and the board lives on the 5 V the controller gives it, whatever the motor
+    /// takes of the battery.
+    #[test]
+    fn a_knob_is_the_throttle_of_a_brushless_motor() {
+        use crate::units::{BRUSHLESS_NOW, ESC_ARMED, ESC_CELLS, ESC_DOES, ESC_DRIVE, ESC_DRIVES, ESC_PLUS};
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+        let doc = (find_any("brushless").expect("the circuit").build)();
+        let (board, esc, motor, knob) = (named(&doc, "A1"), named(&doc, "U1"), named(&doc, "M1"), named(&doc, "RV1"));
+        let mut bench = crate::live::Bench::new(&doc);
+        // Its first three seconds: the motor stands, and the controller has armed.
+        bench.run(2.5);
+        let view = bench.board(board);
+        assert!(view.supply.powered && (view.supply.rail - 5.0).abs() < 0.05 && !view.supply.plugged, "{:?}", view.supply);
+        assert!(view.serial.contains("Throttle at zero: the controller arms.") && !view.serial.contains("Armed."), "{}", view.serial);
+        let shown = bench.shown(esc);
+        assert_eq!((shown[ESC_DOES], shown[ESC_CELLS], bench.shown(motor)[BRUSHLESS_NOW]), (ESC_ARMED, 3.0, 0.0));
+        // The knob stands at 35 hundredths, and that is what the motor is given.
+        bench.run(3.0);
+        let shown = bench.shown(esc);
+        let turns = bench.shown(motor)[BRUSHLESS_NOW];
+        assert!(shown[ESC_DOES] == ESC_DRIVES && (shown[ESC_DRIVE] - 0.35).abs() < 0.011, "{shown:?}");
+        assert!((3000.0..3500.0).contains(&turns), "{turns} turns a minute");
+        let gentle = bench.amps(esc, ESC_PLUS);
+        assert!((1.0..1.6).contains(&gentle), "{gentle} A from the battery");
+        let view = bench.board(board);
+        assert!(view.serial.contains("Armed. The knob is the throttle.") && view.serial.contains("1349 us"), "{}", view.serial);
+        // All the way up: fifteen amperes from three cells, which sag by half a volt,
+        // and the board notices nothing of it.
+        bench.change(
+            knob,
+            &PartKind::Potentiometer {
+                ohms: 10_000.0,
+                wiper: 1.0,
+            },
+        );
+        bench.run(2.5);
+        let (shown, turns, gives) = (bench.shown(esc), bench.shown(motor)[BRUSHLESS_NOW], bench.amps(esc, ESC_PLUS));
+        assert!(shown[ESC_DOES] == ESC_DRIVES && shown[ESC_DRIVE] > 0.99, "{shown:?}");
+        assert!((6600.0..7100.0).contains(&turns) && (14.0..16.5).contains(&gives), "{turns} turns a minute on {gives} A");
+        let view = bench.board(board);
+        assert!(view.supply.falls == 0 && (view.supply.rail - 5.0).abs() < 0.05, "{:?}", view.supply);
+        assert_eq!(view.serial.matches("Throttle at zero").count(), 1, "{}", view.serial);
         assert_eq!(bench.unsettled(), 0);
     }
 

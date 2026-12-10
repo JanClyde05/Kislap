@@ -151,6 +151,20 @@ pub struct UnitSetup {
     pub set: Vec<f64>,
     /// A number of its own, from which the small errors of a sensor come: no two are alike.
     pub seed: u64,
+    /// For a speed controller, the brushless motor on its outputs; for that motor, the
+    /// controller.
+    pub mate: Option<Mated>,
+}
+
+/// A speed controller and the brushless motor on its outputs, as each needs the other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mated {
+    /// How many of the three wires join them, and which way the motor turns.
+    pub wires: u8,
+    pub way: f64,
+    /// The solver's nodes of the shaft of the motor and of the point its windings meet in.
+    pub shaft: usize,
+    pub star: usize,
 }
 
 /// Every unit of a circuit as the simulation needs it. `was` is what each showed last.
@@ -166,6 +180,16 @@ pub fn unit_setups(netlist: &Netlist, was: &HashMap<PartId, Shown>) -> Vec<UnitS
             was: was.get(&link.part).copied(),
             set: link.set.clone(),
             seed: u64::from(link.part),
+            mate: link.mate.and_then(|mate| {
+                let other = netlist.units.get(mate.unit)?;
+                let motor = if matches!(link.def.model, Model::Esc { .. }) { other } else { link };
+                Some(Mated {
+                    wires: mate.wires,
+                    way: mate.way,
+                    shaft: *motor.inner.get(units::BRUSHLESS_SHAFT)?,
+                    star: *motor.inner.get(units::BRUSHLESS_STAR)?,
+                })
+            }),
         })
         .collect()
 }
@@ -216,6 +240,390 @@ pub enum Unit {
     Fet(Fet),
     Stepper(Box<Stepper>),
     Sinks(Sinks),
+    Brushless(Box<Brushless>),
+    Esc(Box<Esc>),
+}
+
+/// From what a brushless motor generates it counts as turning, V: a turn or two a second.
+const BRUSHLESS_TURNS: f64 = 0.02;
+
+/// A brushless motor. The solver has the motor a battery and a controller see of it on
+/// average (`units::build`): its resistance, its shaft, what it loses, and what the air
+/// is to its propeller. Two of those are not the same at every speed, and are kept here
+/// as they are at the speed it turns at: its resistance, which grows with its speed, and
+/// the air, which takes the square of it. Both are set anew when the speed has moved by
+/// a twenty-fifth, and the air is set as it is there and as it changes from there, so
+/// that between two settings nothing is off by more than a part in a thousand.
+pub struct Brushless {
+    def: &'static UnitDef,
+    spec: units::BrushlessSpec,
+    /// The solver's nodes of its shaft and of the point its windings meet in.
+    shaft: usize,
+    star: usize,
+    /// Its resistance as its controller sees it, its inertia, what rubs, and the air.
+    winding: usize,
+    spin: usize,
+    takes: usize,
+    air: usize,
+    /// Which propeller is on it, and whether that has just been changed; what drives
+    /// it, and which way it then turns.
+    propeller: usize,
+    fresh: bool,
+    driven: f32,
+    way: f64,
+    /// What it generated when its resistance and the air were last set, V. Nothing
+    /// while it rests.
+    set: Option<f64>,
+    /// Where its shaft is, in radians, and when it was last looked at.
+    angle: f64,
+    last: f64,
+    /// How fast it turns, in turns a minute: now, over a little while, and as it is told.
+    now: f64,
+    mean: f64,
+    told: f64,
+    /// What its controller gives it on average, A, and what it generates, V.
+    amps: f64,
+    volts: f64,
+}
+
+impl Brushless {
+    /// Sets its resistance and the air as they are while it generates so much, or as
+    /// they are while it rests.
+    fn tune(&mut self, sim: &mut Simulator, at: Option<f64>) {
+        let air = self.spec.air(&units::PROPELLERS[self.propeller]);
+        let (ohms, slope, level) = match at {
+            // The air takes the square of what it generates: that, as a line through
+            // where it is. And its bearings take what they take at any speed.
+            Some(generated) => (self.spec.ohms_at(generated), 2.0 * air * generated, units::BRUSHLESS_RUBS * self.spec.idle - air * generated * generated),
+            None => (self.spec.ohms, 0.0, 0.0),
+        };
+        let _ = sim.update_device(self.winding, DeviceKind::Resistor { ohms });
+        let _ = sim.update_device(
+            self.air,
+            DeviceKind::Resistor {
+                ohms: if slope > 1.0 / units::BRUSHLESS_STILL { 1.0 / slope } else { units::BRUSHLESS_STILL },
+            },
+        );
+        let _ = sim.update_device(self.takes, DeviceKind::CurrentSource { wave: Waveform::Dc(level) });
+        self.set = at;
+    }
+
+    /// The inertia of its bell and of its propeller, as the capacitor its shaft is.
+    fn weigh(&mut self, sim: &mut Simulator) {
+        let inertia = self.spec.inertia + units::PROPELLERS[self.propeller].inertia;
+        let _ = sim.update_device(
+            self.spin,
+            DeviceKind::Capacitor {
+                farads: inertia / (self.spec.constant * self.spec.constant),
+            },
+        );
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let now = sim.time();
+        let passed = (now - self.last).max(0.0);
+        self.last = now;
+        let mut generated = sim.node_voltage(self.shaft) - sim.node_voltage(self.star);
+        if self.fresh {
+            self.fresh = false;
+            self.weigh(sim);
+            // Whatever the air was set for, it is another air now.
+            self.set = self.set.map(|_| f64::INFINITY);
+        }
+        if generated <= 0.0 {
+            // It has come to rest: nothing rubs any more, and nothing turns it back.
+            if self.set.is_some() {
+                sim.set_state(self.spin, 0.0);
+                self.tune(sim, None);
+            }
+            generated = 0.0;
+        } else if generated > BRUSHLESS_TURNS {
+            let stale = self.set.is_none_or(|at| (generated - at).abs() > (0.04 * at).max(0.05));
+            if stale {
+                self.tune(sim, Some(generated));
+            }
+        } else if self.set.is_none() {
+            // What leaks through the open switches of its controller turns nothing.
+            generated = 0.0;
+        }
+        self.volts = generated;
+        self.amps = sim.pin_current(self.winding, 0);
+        let turns = self.spec.turns(generated);
+        self.now = 60.0 * turns * self.way;
+        self.angle = (self.angle + self.way * std::f64::consts::TAU * turns * passed).rem_euclid(std::f64::consts::TAU);
+        // What is told of its speed is told in tens of turns a minute, and another only
+        // when it has moved by most of ten.
+        self.mean += (self.now - self.mean) * (1.0 - (-passed / MEAN_OVER).exp());
+        if (self.mean - self.told).abs() > 7.5 {
+            self.told = (0.1 * self.mean).round() * 10.0;
+        }
+        None
+    }
+}
+
+/// From what its regulator gives the chip of a speed controller runs, and below what it
+/// stops again, V.
+const ESC_RUNS: f64 = 3.6;
+const ESC_STOPS: f64 = 2.9;
+/// How long it takes to count its cells and to say so once it is switched on, s.
+const ESC_WAKES_IN: f64 = 1.0;
+/// For how long its pulses have to say zero before it arms, s.
+const ESC_ARMS_IN: f64 = 0.5;
+/// How long after its last pulse it still drives, s.
+const ESC_LISTENS: f64 = 1.0;
+/// How fast it lets what it gives the motor grow, as a share of the battery a second:
+/// from nothing to all of it in a third of a second. It takes it back at once.
+const ESC_GROWS: f64 = 3.0;
+/// How much of its power it takes back with each pulse for which the battery is below
+/// what its cells stand.
+const ESC_TAKES_BACK: f64 = 0.03;
+/// What it takes for a pulse at all, s.
+const ESC_PULSE: (f64, f64) = (800e-6, 2200e-6);
+/// How far a pulse has to be from the one it goes by before it goes by the new one, s:
+/// a pulse is never twice quite as long.
+const ESC_HEARS: f64 = 3e-6;
+
+/// A speed controller. The solver has its regulator, what stands for its three outputs,
+/// and, where a motor is on all three of them, what passes the power of the battery on
+/// to that motor and the switches the current goes through (`units::build`, and the
+/// netlist). What is looked after here is the chip of the controller: it measures the
+/// pulses on its signal wire, waits for the throttle at zero before it does anything,
+/// gives the motor as much of the battery as the pulses ask for, and takes its power
+/// back when the battery sags or its pulses stop.
+pub struct Esc {
+    spec: units::EscSpec,
+    most_cells: f64,
+    /// The solver's nodes of its signal wire, of what its regulator gives, of the ground
+    /// of its lead, and of the two wires to its battery.
+    signal: usize,
+    rail: usize,
+    ground: usize,
+    plus: usize,
+    minus: usize,
+    /// What stands for its three outputs; what passes the power on, and its switches.
+    phases: [usize; 3],
+    link: Option<usize>,
+    gate: Option<usize>,
+    mate: Option<Mated>,
+    /// Its signal wire, as a servo measures its own.
+    level: f64,
+    high: bool,
+    top: f64,
+    rose: Option<f64>,
+    /// The width of the pulse it goes by, s, and when the last pulse ended.
+    width: f64,
+    heard: Option<f64>,
+    /// What it does, since when, and since when its pulses say zero.
+    does: f32,
+    since: f64,
+    zero_since: Option<f64>,
+    cells: f64,
+    /// How much of the battery it gives the motor, and how much of what is asked it
+    /// still gives once the battery ran low.
+    drive: f64,
+    limit: f64,
+    /// What its devices are set for: so much of the battery, with the battery at so
+    /// many volts; and whether its switches are closed.
+    set: (f64, f64),
+    closed: bool,
+    /// Its own heat has shut it down: the application says so, which keeps its temperature.
+    hot: bool,
+    amps: f64,
+    told: Told,
+}
+
+impl Esc {
+    fn come_to(&mut self, does: f32, now: f64) {
+        if self.does != does {
+            self.does = does;
+            self.since = now;
+        }
+    }
+
+    /// Sets what stands for it in the solver for so much of the battery.
+    fn give(&mut self, sim: &mut Simulator, battery: f64) {
+        let drive = if self.hot { 0.0 } else { self.drive };
+        let mean = 0.5 * drive * battery.max(0.0);
+        if (drive - self.set.0).abs() < 1e-9 && (mean - self.set.1).abs() < 0.1 {
+            return;
+        }
+        if let Some(link) = self.link.filter(|_| drive > 0.0 && (drive - self.set.0).abs() >= 1e-9) {
+            let _ = sim.update_device(link, DeviceKind::Coupling { ratio: 1.0 / drive.max(units::ESC_LEAST_SHARE) });
+        }
+        for phase in self.phases {
+            let _ = sim.update_device(
+                phase,
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(mean),
+                    series_ohms: units::ESC_OUT_OHMS,
+                },
+            );
+        }
+        self.set = (drive, mean);
+    }
+
+    /// Closes or opens the switches the current of the motor goes through.
+    fn switch(&mut self, sim: &mut Simulator, closed: bool) {
+        let Some(gate) = self.gate else {
+            return;
+        };
+        if closed != self.closed {
+            self.closed = closed;
+            let _ = sim.update_device(
+                gate,
+                DeviceKind::Switch {
+                    closed,
+                    on_ohms: self.spec.ohms,
+                    off_ohms: units::ESC_OPEN,
+                },
+            );
+        }
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        use units::{ESC_ARMED, ESC_ARMS, ESC_DRIVES, ESC_LOST, ESC_NOT_ZERO, ESC_NO_PULSES, ESC_OFF, ESC_WAKES, ESC_WEAK};
+        let now = sim.time();
+        let battery = sim.node_voltage(self.plus) - sim.node_voltage(self.minus);
+        let ground = sim.node_voltage(self.ground);
+        let rail = sim.node_voltage(self.rail) - ground;
+        let level = sim.node_voltage(self.signal) - ground;
+        // Its signal wire, measured as a servo measures its own: as far up the one edge
+        // of a pulse as down the other.
+        let (before, step) = (self.level, sim.last_step());
+        let passed = |mark: f64| {
+            let share = if (level - before).abs() > 1e-12 { ((mark - before) / (level - before)).clamp(0.0, 1.0) } else { 1.0 };
+            now - step * (1.0 - share)
+        };
+        let mut pulse = None;
+        if !self.high && level > SERVO_SWING {
+            self.high = true;
+            self.top = level;
+            self.rose = Some(passed(SERVO_SWING));
+        } else if self.high && level < self.top - SERVO_SWING {
+            self.high = false;
+            let fell = passed(self.top - SERVO_SWING);
+            if let Some(rose) = self.rose.take() {
+                let width = fell - rose;
+                if width >= ESC_PULSE.0 && width <= ESC_PULSE.1 {
+                    pulse = Some((width, fell));
+                }
+            }
+        } else if self.high {
+            self.top = self.top.max(level);
+        }
+        self.level = level;
+
+        // Its chip runs on what its regulator gives.
+        let runs = rail >= if self.does == ESC_OFF { ESC_RUNS } else { ESC_STOPS };
+        if !runs {
+            if self.does != ESC_OFF || self.drive != 0.0 {
+                self.come_to(ESC_OFF, now);
+                (self.drive, self.limit, self.heard, self.zero_since, self.amps) = (0.0, 1.0, None, None, 0.0);
+                self.told = Told::of(0.0);
+                self.switch(sim, false);
+                self.give(sim, battery);
+            }
+            return None;
+        }
+        if self.does == ESC_OFF {
+            self.come_to(ESC_WAKES, now);
+            (self.drive, self.limit, self.heard, self.zero_since) = (0.0, 1.0, None, None);
+        }
+        // A pulse is gone by when it is another than the one before.
+        let mut heard = false;
+        if let Some((width, ended)) = pulse {
+            if (width - self.width).abs() > ESC_HEARS {
+                self.width = width;
+            }
+            // How long since the pulse before it: what it gives may have grown by so much.
+            let since = self.heard.map_or(0.02, |before| (ended - before).clamp(0.0, 0.05));
+            self.heard = Some(ended);
+            heard = true;
+            let zero = self.width <= units::ESC_LEAST + units::ESC_ZERO;
+            match self.does {
+                d if d == ESC_NO_PULSES || d == ESC_NOT_ZERO || d == ESC_LOST || d == ESC_ARMS => {
+                    if zero {
+                        let from = *self.zero_since.get_or_insert(ended);
+                        self.come_to(if ended - from >= ESC_ARMS_IN { ESC_ARMED } else { ESC_ARMS }, now);
+                    } else {
+                        self.zero_since = None;
+                        self.come_to(ESC_NOT_ZERO, now);
+                    }
+                }
+                d if d == ESC_ARMED || d == ESC_DRIVES => {
+                    let asked = units::esc_throttle(self.width);
+                    if asked <= 0.0 {
+                        // Back at zero: it rests, and gives all of it again when asked.
+                        self.come_to(ESC_ARMED, now);
+                        (self.drive, self.limit) = (0.0, 1.0);
+                    } else {
+                        self.come_to(ESC_DRIVES, now);
+                        // A battery that sags below what its cells stand: it takes some
+                        // of its power back, and does not give it again by itself.
+                        if battery < self.cells * units::CELL_LEAST {
+                            self.limit = (self.limit - ESC_TAKES_BACK).max(0.0);
+                        }
+                        let wanted = asked * self.limit;
+                        let wanted = if wanted < units::ESC_LEAST_SHARE { 0.0 } else { wanted };
+                        self.drive = wanted.min(self.drive.max(units::ESC_LEAST_SHARE) + ESC_GROWS * since.max(0.005));
+                        if wanted <= 0.0 {
+                            self.drive = 0.0;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        // What time alone does: it has counted its cells, or its pulses have stopped.
+        let listens = self.heard.is_some_and(|heard| now - heard < ESC_LISTENS);
+        match self.does {
+            d if d == ESC_WAKES || d == ESC_WEAK => {
+                if battery < self.spec.least {
+                    if now - self.since >= ESC_WAKES_IN {
+                        self.come_to(ESC_WEAK, now);
+                    }
+                } else if d == ESC_WEAK {
+                    self.come_to(ESC_WAKES, now);
+                } else if now - self.since >= ESC_WAKES_IN {
+                    self.cells = units::cells_of(battery, self.most_cells);
+                    self.zero_since = None;
+                    self.come_to(ESC_NO_PULSES, now);
+                }
+            }
+            d if (d == ESC_NOT_ZERO || d == ESC_ARMS || d == ESC_ARMED) && !listens => {
+                self.zero_since = None;
+                self.come_to(ESC_NO_PULSES, now);
+            }
+            d if d == ESC_DRIVES && !listens => {
+                self.zero_since = None;
+                self.drive = 0.0;
+                self.come_to(ESC_LOST, now);
+            }
+            _ => {}
+        }
+        let _ = heard;
+        self.give(sim, battery);
+        // Its switches pass current to the motor and none back: with less throttle the
+        // motor is let go, and runs out, until it generates less than it is given again.
+        let driving = self.set.0 > 0.0 && self.mate.is_some_and(|mate| mate.wires == 3);
+        if let (Some(gate), Some(mate)) = (self.gate, self.mate) {
+            if !driving {
+                self.switch(sim, false);
+            } else if self.closed {
+                if sim.pin_current(gate, 0) < -0.05 {
+                    self.switch(sim, false);
+                }
+            } else {
+                let generated = sim.node_voltage(mate.shaft) - sim.node_voltage(mate.star);
+                if self.set.0 * battery - generated > 0.02 {
+                    self.switch(sim, true);
+                }
+            }
+            self.amps = if self.closed { sim.pin_current(gate, 0).max(0.0) } else { 0.0 };
+        }
+        self.told.hears(self.set.0);
+        None
+    }
 }
 
 /// A ULN2003A, or its board. The solver has a switch for each of its outputs, with what
@@ -549,8 +957,11 @@ pub struct Servo {
     powered: bool,
 }
 
-/// The least a servo works on, V.
+/// The least a servo starts on, V. Once it runs, what switches its motor goes on
+/// switching until there is too little left to open its transistors with, which is
+/// about a volt: on a supply that it pulls down itself, it pulls until then.
 const SERVO_WAKES: f64 = 3.0;
+const SERVO_SLEEPS: f64 = 1.0;
 /// How far its signal wire has to come up from nothing to count as high, and as far down
 /// from where it then stood to count as low again, V. A pin of 3.3 V tells it as well as
 /// one of 5 V; and a pulse with edges that take their time is as wide for it as the same
@@ -628,7 +1039,7 @@ impl Servo {
         let ground = sim.node_voltage(self.ground);
         let supply = sim.node_voltage(self.plus) - ground;
         let level = sim.node_voltage(self.signal) - ground;
-        self.powered = supply >= SERVO_WAKES;
+        self.powered = supply >= if self.powered { SERVO_SLEEPS } else { SERVO_WAKES };
         // Where between the last look and this one the wire passed a mark: on a straight
         // line from what it was to what it is.
         let (before, step) = (self.level, sim.last_step());
@@ -1459,6 +1870,102 @@ impl Unit {
                     does: units::STEPPER_LIMP,
                 }))
             }
+            Model::Brushless { .. } => {
+                let (Some(winding), Some(spin), Some(takes), Some(air), Some(&shaft), Some(&star)) = (
+                    device(units::BRUSHLESS_WINDING),
+                    device(units::BRUSHLESS_SPIN),
+                    device(units::BRUSHLESS_TAKES),
+                    device(units::BRUSHLESS_AIR),
+                    setup.inner.get(units::BRUSHLESS_SHAFT),
+                    setup.inner.get(units::BRUSHLESS_STAR),
+                ) else {
+                    return Unit::Still;
+                };
+                let stood = f64::from(was[units::BRUSHLESS_ANGLE]);
+                let way = setup.mate.map_or(1.0, |mate| mate.way);
+                let mut motor = Brushless {
+                    def: setup.def,
+                    spec: setup.def.brushless(),
+                    shaft,
+                    star,
+                    winding,
+                    spin,
+                    takes,
+                    air,
+                    propeller: setup.def.propeller(&setup.set),
+                    fresh: false,
+                    driven: match setup.mate {
+                        Some(mate) if mate.wires == 3 => units::BRUSHLESS_WIRED,
+                        Some(_) => units::BRUSHLESS_A_WIRE_SHORT,
+                        None => units::BRUSHLESS_ALONE,
+                    },
+                    way,
+                    set: None,
+                    angle: if stood.is_finite() { stood.rem_euclid(std::f64::consts::TAU) } else { 0.0 },
+                    last: sim.time(),
+                    now: 0.0,
+                    mean: 0.0,
+                    told: 0.0,
+                    amps: 0.0,
+                    volts: 0.0,
+                };
+                motor.weigh(sim);
+                // It goes on turning as it turned in the circuit before this one.
+                let generated = f64::from(was[units::BRUSHLESS_VOLTS]);
+                if generated.is_finite() && generated > BRUSHLESS_TURNS {
+                    sim.set_state(spin, generated);
+                    motor.tune(sim, Some(generated));
+                    motor.volts = generated;
+                    motor.mean = 60.0 * motor.spec.turns(generated) * way;
+                    motor.told = (0.1 * motor.mean).round() * 10.0;
+                }
+                Unit::Brushless(Box::new(motor))
+            }
+            Model::Esc { cells, .. } => {
+                let mut phases = [0; 3];
+                for (index, slot) in phases.iter_mut().enumerate() {
+                    let Some(phase) = device(units::ESC_PHASES + index) else {
+                        return Unit::Still;
+                    };
+                    *slot = phase;
+                }
+                let now = sim.time();
+                // One that was armed stays armed, and one that drove goes on driving: a
+                // wire moved somewhere else in the circuit is not its battery taken away.
+                let does = was[units::ESC_DOES];
+                let resumes = setup.was.is_some() && (does == units::ESC_ARMED || does == units::ESC_DRIVES);
+                let (limit, drive) = (f64::from(was[units::ESC_LIMIT]), f64::from(was[units::ESC_DRIVE]));
+                Unit::Esc(Box::new(Esc {
+                    spec: setup.def.esc(),
+                    most_cells: cells,
+                    signal: node(units::ESC_SIGNAL),
+                    rail: node(units::ESC_BEC),
+                    ground: node(units::ESC_GND),
+                    plus: node(units::ESC_PLUS),
+                    minus: node(units::ESC_MINUS),
+                    phases,
+                    link: device(units::ESC_LINK),
+                    gate: device(units::ESC_GATE),
+                    mate: setup.mate,
+                    level: 0.0,
+                    high: false,
+                    top: 0.0,
+                    rose: None,
+                    width: if resumes { 1e-6 * f64::from(was[units::ESC_WIDTH]) } else { 0.0 },
+                    heard: resumes.then_some(now),
+                    does: if resumes { does } else { units::ESC_OFF },
+                    since: now,
+                    zero_since: None,
+                    cells: if resumes { f64::from(was[units::ESC_CELLS]) } else { 0.0 },
+                    drive: if resumes && does == units::ESC_DRIVES && drive.is_finite() { drive.clamp(0.0, 1.0) } else { 0.0 },
+                    limit: if resumes && limit.is_finite() && limit > 0.0 { limit.min(1.0) } else { 1.0 },
+                    set: (0.0, 0.0),
+                    closed: false,
+                    hot: setup.set.get(units::ESC_SET_HOT).is_some_and(|hot| *hot > 0.5),
+                    amps: 0.0,
+                    told: Told::of(if resumes { was[units::ESC_DRIVE] } else { 0.0 }),
+                }))
+            }
             _ => Unit::Still,
         }
     }
@@ -1472,6 +1979,15 @@ impl Unit {
             Unit::Driver(driver) => driver.hot = set.get(units::DRIVER_SET_HOT).is_some_and(|hot| *hot > 0.5),
             Unit::Servo(servo) => (servo.motor.load, servo.hand) = motor_set(set),
             Unit::Stepper(stepper) => (stepper.load, stepper.held) = motor_set(set),
+            // Another propeller: it is weighed and met by the air when it is next looked at.
+            Unit::Brushless(motor) => {
+                let propeller = motor.def.propeller(set);
+                if propeller != motor.propeller {
+                    motor.propeller = propeller;
+                    motor.fresh = true;
+                }
+            }
+            Unit::Esc(esc) => esc.hot = set.get(units::ESC_SET_HOT).is_some_and(|hot| *hot > 0.5),
             _ => {}
         }
     }
@@ -1502,6 +2018,8 @@ impl Unit {
             Unit::Fet(fet) => fet.watch(sim),
             Unit::Stepper(stepper) => stepper.watch(sim),
             Unit::Sinks(sinks) => sinks.watch(sim),
+            Unit::Brushless(motor) => motor.watch(sim),
+            Unit::Esc(esc) => esc.watch(sim),
         }
     }
 
@@ -1604,6 +2122,29 @@ impl Unit {
             // Which of its switches are on, a bit for each.
             Unit::Sinks(sinks) => {
                 shown[0] = sinks.on.iter().enumerate().map(|(index, on)| f32::from(u8::from(*on)) * f32::from(1u8 << index)).sum();
+            }
+            Unit::Brushless(motor) => {
+                shown[units::BRUSHLESS_SPEED] = motor.told as f32;
+                shown[units::BRUSHLESS_ANGLE] = motor.angle as f32;
+                shown[units::BRUSHLESS_DRIVEN] = motor.driven;
+                shown[units::BRUSHLESS_AMPS] = motor.amps.max(0.0) as f32;
+                shown[units::BRUSHLESS_VOLTS] = motor.volts as f32;
+                shown[units::BRUSHLESS_PROPELLER] = motor.propeller as f32;
+                shown[units::BRUSHLESS_NOW] = motor.now as f32;
+            }
+            Unit::Esc(esc) => {
+                shown[units::ESC_DOES] = esc.does;
+                shown[units::ESC_CELLS] = esc.cells as f32;
+                shown[units::ESC_WIDTH] = (1e6 * esc.width).round() as f32;
+                shown[units::ESC_DRIVE] = esc.told.share();
+                shown[units::ESC_LIMIT] = esc.limit as f32;
+                shown[units::ESC_AMPS] = esc.amps as f32;
+                shown[units::ESC_MOTOR] = match esc.mate {
+                    Some(mate) if mate.wires == 3 => units::BRUSHLESS_WIRED,
+                    Some(_) => units::BRUSHLESS_A_WIRE_SHORT,
+                    None => units::BRUSHLESS_ALONE,
+                };
+                shown[units::ESC_HOT] = f32::from(u8::from(esc.hot));
             }
         }
         shown

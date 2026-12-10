@@ -1015,6 +1015,125 @@ session was restarted at the limit and lost what it held; the build went on by i
 *Rule:* (to 69) a build is always started in the background, with what it says in a
 file, and waited for in pieces.
 
+### 0.1.14, 10 December 2026
+
+The second part of "the still not done section": what feeds a board, and a motor without
+brushes with what controls it.
+
+**84. A program that waited for ever for its last byte.** The sketch of the board that
+starts again says a line and waits until the line has left its serial port
+(`Serial.flush()`) before it asks the servo for anything. In Kislap it waited for ever.
+The flag that says "the last byte has left" was set the moment a byte was written; the
+Arduino core clears that flag as it writes, and then waits for it.
+*Found by* the first run of the new circuit: its serial monitor said one line, and the
+servo never moved.
+*Mended:* the port keeps the moment its last byte will have left, a start, eight bits and
+a stop at the speed it is set to, and the flag is set then (`kislap-avr/src/io.rs`). A
+test runs a sketch that writes twenty bytes at 9600 bits a second, waits, and goes on.
+*Rule:* a flag of a chip is set when the thing has happened in the time of the chip, not
+when it was asked for. A program that waits on it tells the two apart.
+
+**85. A board that was judged before its supply was there.** Every circuit begins with
+its capacitors empty. The rail of a board therefore rose from nothing in the first
+ten-thousandths of a second, and the detector that watches it counted a fall on a board
+that was only being switched on.
+*Found by* the count on the card of the supply: one fall, in a circuit where nothing
+gives way.
+*Mended:* a board on its cable begins with its capacitors full, as one that has been
+plugged in for a while; a board without one begins when its supply is there, and its
+chip 65 ms after that; and no supply is judged in the first thousandth of a second.
+*Rule:* where a circuit begins is a state like any other, and has to be one the real
+thing can be in.
+
+**86. Words that changed six times a second.** The card of a supply said one thing while
+the chip was stopped and another while it ran. In the circuit that is there to show a
+supply giving way, it is stopped six times a second: the words changed that often, and
+what stands under them went up and down with them.
+*Found by* the test that nothing jumps in any circuit.
+*Mended:* for two seconds after a fall the card says that the supply keeps giving way,
+how often it has, and how far it fell the last time, and nothing else.
+*Rule:* what comes and goes is told over a while, in words that stay.
+
+**87. A servo that let go at three volts.** A servo starts from 3 V. Kislap's also
+stopped below 3 V: on a supply it pulled down itself it let go, the supply came back, it
+took hold again, and so on many times a second, with the rail held near 3 V. No servo
+does that. What switches its motor goes on switching until there is too little left to
+open its transistors with, about a volt.
+*Found by* the same circuit: the rail never fell to where the chip of the board stops,
+and the fault the circuit is there for did not happen.
+*Mended:* it starts from 3 V, and once it runs it stops below 1 V.
+*Rule:* a threshold that a part crosses by its own doing wants two values, as every real
+one has.
+
+**88. A dip between two looks.** A board looks at the circuit when its program is next
+given time. A dip of its supply that was over before that look was not seen, though the
+detector of a real chip feels its supply all the time.
+*Found by* reading what the scope showed against what the card counted.
+*Mended:* the supply of every board is looked at after every step of the solver, and a
+dip is kept for the board's next look.
+*Rule:* what a chip feels without its program is watched at every step, not at the pace
+of the program.
+
+**89. The kick of a motor read as too much supply.** A servo that is switched off sends
+the current of its winding back into its supply, and lifts it above 5.5 V for some
+thousandths of a second. The card said each time that the chip had more than it stands.
+*Mended:* that is said when it has lasted two hundredths of a second, and the
+capacitors a board has on its rail are in the circuit, which take most of the kick up.
+*Rule:* a limit that is about heat or wear is held against a while, not against an
+instant.
+
+**90. Three constants that put a motor a third too fast.** A brushless motor is sold
+with its kV, its resistance and its idle current, and every guide reckons with those
+three as with a motor that has brushes. Reckoned so, the A2212 took 24 A and lifted 1.4 kg
+with the propeller every shop measures it at 15 A and 0.9 kg with, and turned at 9900
+turns a minute where the one loaded line of its own sheet has 7650.
+*Found by* a small model in Python, held against that line before a line of Rust was
+written (the rule of 80).
+*Mended:* the resistance of the motor grows with its speed, by one figure that is fitted
+to that line. With it the model is within 2.5 % of the sheet and within 3 % of the
+shops, and its best is where the sheet says its best is (`docs/RESEARCH.md`, 12.3).
+*Rule:* the one line of a sheet that was measured under load is worth more than the
+constants beside it. Hold a model against it first.
+
+**91. A text that lost its line ends on the way into its file.** The words of the new
+circuit were put into the Rust source by a tool, in a string of that tool which was not
+marked as raw. The tool took the backslash at the end of every line for its own and
+joined the lines, with the indent of each next line left in the middle of a sentence:
+"three          wires". It compiled, and every test passed.
+*Found by* the first picture of the circuit.
+*Mended:* the text, and the whole change was searched for a run of spaces inside a
+string.
+*Rule:* what a tool writes into a file is read on the screen before it is believed. A
+test does not read prose.
+
+**92. A disc that was never drawn, and a list that was never emptied.** A propeller that
+turns too fast to follow is a disc one sees through. The view of the board draws what
+changes with every picture in a mesh of its own, and drew only what is solid of it. The
+disc went into the list of what is seen through, which was neither drawn nor emptied:
+it grew by a disc with every picture, sixty a second.
+*Found by* the picture, which had no disc. The list would have been found by nobody.
+*Mended:* the list is emptied with the rest of the mesh, and drawn.
+*Rule:* when a picture lacks what was just written, find where it went, and not only
+why it is not seen.
+
+**93. Power that was nowhere.** A test holds that what a battery gives a speed
+controller is what the controller and the motor turn into heat and what the propeller
+does to the air. At a third of the throttle four hundredths were missing: what the
+bearings of the motor take is a current to the solver, and a current source has no heat
+there.
+*Mended:* it is counted as heat of the motor beside its devices, and the work of the
+propeller, which is a device too, is counted as no heat of it.
+*Rule:* a part that passes power on gets a test that none is made or lost. It finds
+what no other test looks for.
+
+**94. A row too long for its panel, again.** "1000 turns a minute for each volt" beside
+"kV" made the table of the motor wider than its panel, and everything under it was cut
+at the right (82).
+*Found by* the tests of the look, at once.
+*Mended:* "1000 rpm for each volt".
+*Rule:* (to 82) a value in the table of a part is three or four words. The sentence
+goes into what is shown when the line is pointed at.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.

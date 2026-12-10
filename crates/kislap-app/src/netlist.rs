@@ -84,17 +84,44 @@ pub struct Netlist {
     tree: Vec<TreeEdge>,
 }
 
-/// A board in the circuit. Each of its pins is a source of its own in the solver, between
-/// the pin and the board's ground pin: 0 V or 5 V behind a small resistance when the program
-/// drives the pin, 5 V behind 35 kΩ with the pull-up on, and next to nothing when it listens.
+/// A board in the circuit. Its 5 V pin is its rail: its USB plug feeds it, and so does its
+/// regulator from VIN, and the board itself draws from it. Each pin that is joined to
+/// something is two resistors, one up to that rail and one down to the board's ground:
+/// what a pin gives comes out of the rail, and is no more than the rail has. A pin with
+/// nothing on it is a source of its own that nothing feels.
 #[derive(Clone, Debug)]
 pub struct BoardLink {
     pub part: PartId,
-    /// The source that stands for each pin, in the order the part has its pins. Ground
-    /// has none.
-    pub drivers: [Option<usize>; 21],
-    pub nodes: [usize; 21],
-    pub nets: [usize; 21],
+    /// What stands for each pin, in the order the part has its pins. The supply pins and
+    /// ground have nothing here.
+    pub drivers: [Driver; 22],
+    pub nodes: [usize; 22],
+    pub nets: [usize; 22],
+    /// What feeds it and what it takes: see [`Feed`].
+    pub feed: Feed,
+    /// The resistor that holds its reset pin up to the rail and the one that tugs it
+    /// down, where that pin is joined to anything.
+    pub reset: Option<(usize, usize)>,
+}
+
+/// How a board is fed, as the solver has it. `crate::supply` looks after these while the
+/// circuit runs.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Feed {
+    /// The source that is its USB plug, the node it feeds, and whether the cable is in.
+    pub plug: Option<(usize, usize)>,
+    pub plugged: bool,
+    /// The resistor that takes what the board takes for itself.
+    pub own: Option<usize>,
+    /// Its regulator, and the node of the pin it is fed at.
+    pub regulator: Option<(usize, usize)>,
+    /// The node of the rail its chip runs on, and of its ground.
+    pub rail: usize,
+    pub ground: usize,
+    /// The capacitors the board has on that rail, and on the pin its plug feeds where
+    /// that is another.
+    pub rail_cap: Option<usize>,
+    pub plug_cap: Option<usize>,
 }
 
 /// What kind of chip a [`ChipLink`] is.
@@ -153,22 +180,39 @@ pub struct UnitLink {
     pub attached: Vec<Vec<(usize, usize)>>,
     /// What is set on the part: how a sensor is held and moved.
     pub set: Vec<f64>,
+    /// For a speed controller, the brushless motor on its three outputs; for that motor,
+    /// the controller.
+    pub mate: Option<Mate>,
 }
 
-/// A board of the ESP32 family in the circuit. Each pin of its chip is a source of its
-/// own in the solver, between the pin and the board's ground: 0 V or 3.3 V behind a small
-/// resistance when the sketch drives it, 3.3 V or 0 V behind 45 kΩ with a pull on, and next
-/// to nothing when it listens. Its 5 V pin is the USB plug, its 3.3 V pin what the board
-/// makes of that.
+/// What a speed controller and the brushless motor on its outputs are to one another.
+/// They are joined by wires alone: a part between an output and a wire of the motor is
+/// not what a controller can drive a motor through.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mate {
+    /// Which of the units the other is.
+    pub unit: usize,
+    /// How many of the three wires are joined, each to one of the other's.
+    pub wires: u8,
+    /// Which way the motor turns: 1 with its wires A to A, B to B and C to C, or moved on
+    /// by one or two all three; -1 with two of them changed over.
+    pub way: f64,
+}
+
+/// A board of the ESP32 family in the circuit. Its 5 V pin is where its USB plug feeds
+/// it; its regulator makes the 3.3 V of its other supply pin from that, and the chip and
+/// its radio draw from there. Each pin of the chip that is joined to something is two
+/// resistors, one up to the 3.3 V and one down to the board's ground, as on the Arduino;
+/// a pin with nothing on it is a source of its own that nothing feels.
 #[derive(Clone, Debug)]
 pub struct EspLink {
     pub part: PartId,
     pub board: &'static crate::esp::EspBoard,
-    /// The source that stands for each pin, in the order the part has its pins. Ground has
-    /// none.
-    pub drivers: Vec<Option<usize>>,
+    /// What stands for each pin, in the order the part has its pins.
+    pub drivers: Vec<Driver>,
     pub nodes: Vec<usize>,
     pub nets: Vec<usize>,
+    pub feed: Feed,
 }
 
 /// What a pin that is switched to nothing still lets through, Ω.
@@ -433,37 +477,76 @@ impl Netlist {
                 .map(|&point| net_node[point_net_index[point]])
                 .collect();
             match part.kind {
-                PartKind::Board { .. } => {
-                    let ground = crate::doc::BOARD_GND;
+                PartKind::Board { usb, .. } => {
+                    use crate::doc::{BOARD_5V, BOARD_GND, BOARD_PINS, BOARD_RST, BOARD_VIN};
                     let mut link = BoardLink {
                         part: part.id,
-                        drivers: [None; 21],
-                        nodes: [0; 21],
-                        nets: [0; 21],
+                        drivers: [Driver::None; 22],
+                        nodes: [0; 22],
+                        nets: [0; 22],
+                        feed: Feed {
+                            plugged: usb,
+                            rail: nodes[BOARD_5V],
+                            ground: nodes[BOARD_GND],
+                            ..Feed::default()
+                        },
+                        reset: None,
                     };
                     for (pin, &point) in pins.iter().enumerate() {
                         link.nodes[pin] = nodes[pin];
                         link.nets[pin] = point_net_index[point];
-                        if pin == ground {
-                            continue;
+                    }
+                    // A device between some of its pins, each end where that pin is.
+                    let mut add = |kind: DeviceKind, ends: &[usize]| -> usize {
+                        let at: Vec<usize> = ends.iter().map(|pin| nodes[*pin]).collect();
+                        let device = circuit.add(kind, &at);
+                        for (end, pin) in ends.iter().enumerate() {
+                            point_pins[pins[*pin]].push((device, end));
                         }
-                        // The supply pin gives 5 V, as from the board's USB plug; the reset
-                        // pin is held up by 10 kΩ; the others begin as inputs.
-                        let (volts, ohms) = match pin {
-                            crate::doc::BOARD_5V => (5.0, 0.2),
-                            crate::doc::BOARD_RST => (5.0, 10_000.0),
-                            _ => (0.0, PIN_FLOAT_OHMS),
+                        device
+                    };
+                    let wired = |pin: usize| attached[pins[pin]] >= 2;
+                    let source = |volts: f64, ohms: f64| DeviceKind::VoltageSource {
+                        wave: kislap_sim::Waveform::Dc(volts),
+                        series_ohms: ohms,
+                    };
+                    // Its rail is its 5 V pin. The plug feeds it while the cable is in, and
+                    // the board takes from it what it takes for itself.
+                    link.feed.plug = Some((add(crate::supply::plug(usb), &[BOARD_5V, BOARD_GND]), nodes[BOARD_5V]));
+                    let own = crate::supply::USB_VOLTS / crate::supply::NANO_TAKES;
+                    link.feed.own = Some(add(DeviceKind::Resistor { ohms: own }, &[BOARD_5V, BOARD_GND]));
+                    // And the capacitors the board has on that rail.
+                    link.feed.rail_cap = Some(add(DeviceKind::Capacitor { farads: crate::supply::NANO_RAIL_FARADS }, &[BOARD_5V, BOARD_GND]));
+                    // Its regulator makes the rail from VIN, where VIN is joined to anything.
+                    if wired(BOARD_VIN) {
+                        let model = crate::supply::regulator(crate::supply::NANO_REGULATOR).model;
+                        let device = add(DeviceKind::Regulator(model), &[BOARD_VIN, BOARD_5V, BOARD_GND, BOARD_VIN]);
+                        link.feed.regulator = Some((device, nodes[BOARD_VIN]));
+                    }
+                    for (pin, number) in BOARD_PINS.iter().enumerate() {
+                        link.drivers[pin] = match (number, pin) {
+                            // A pin that a program uses begins as an input. Joined to
+                            // something, it is two resistors between the rail and ground;
+                            // joined to nothing, a source that nothing feels.
+                            (Some(_), _) if wired(pin) => {
+                                let (up, down) = crate::supply::pair_of((0.0, PIN_FLOAT_OHMS), crate::supply::USB_VOLTS);
+                                Driver::Pair(
+                                    add(DeviceKind::Resistor { ohms: up }, &[pin, BOARD_5V]),
+                                    add(DeviceKind::Resistor { ohms: down }, &[pin, BOARD_GND]),
+                                )
+                            }
+                            (Some(_), _) => Driver::Source(add(source(0.0, PIN_FLOAT_OHMS), &[pin, BOARD_GND])),
+                            // The reset pin is held up to the rail by 10 kΩ, and the
+                            // computer tugs it down as it opens the port.
+                            (None, BOARD_RST) if wired(pin) => {
+                                let pull = add(DeviceKind::Resistor { ohms: 10_000.0 }, &[pin, BOARD_5V]);
+                                let tug = add(DeviceKind::Resistor { ohms: PIN_OPEN_OHMS }, &[pin, BOARD_GND]);
+                                link.reset = Some((pull, tug));
+                                Driver::None
+                            }
+                            (None, BOARD_RST) => Driver::Source(add(source(crate::supply::USB_VOLTS, 10_000.0), &[pin, BOARD_GND])),
+                            _ => Driver::None,
                         };
-                        let device = circuit.add(
-                            DeviceKind::VoltageSource {
-                                wave: kislap_sim::Waveform::Dc(volts),
-                                series_ohms: ohms,
-                            },
-                            &[nodes[pin], nodes[ground]],
-                        );
-                        link.drivers[pin] = Some(device);
-                        point_pins[point].push((device, 0));
-                        point_pins[pins[ground]].push((device, 1));
                     }
                     boards.push(link);
                     continue;
@@ -584,45 +667,101 @@ impl Netlist {
                     chips.push(link);
                     continue;
                 }
-                PartKind::Esp { ref board, .. } => {
+                PartKind::Esp { ref board, usb, .. } => {
                     use crate::esp::{P3V3, P5V, PEN, PGND};
                     let board = crate::esp::board(board);
                     let ground = board.special(PGND).unwrap_or(0);
+                    let (five, three) = (board.special(P5V), board.special(P3V3));
                     let mut link = EspLink {
                         part: part.id,
                         board,
-                        drivers: vec![None; pins.len()],
+                        drivers: vec![Driver::None; pins.len()],
                         nets: pins.iter().map(|&point| point_net_index[point]).collect(),
                         nodes: nodes.clone(),
+                        feed: Feed {
+                            plugged: usb,
+                            rail: three.map_or(0, |pin| nodes[pin]),
+                            ground: nodes[ground],
+                            ..Feed::default()
+                        },
                     };
-                    for (pin, &point) in pins.iter().enumerate() {
-                        let (volts, ohms) = match board.gpio.get(pin).copied().unwrap_or(PGND) {
-                            // Every ground pin of the board is the same copper.
-                            PGND if pin == ground => continue,
-                            PGND => (0.0, 0.01),
-                            // The USB plug gives 5 V; the regulator of the board makes 3.3 V
-                            // of it, and half an ampere at the most.
-                            P5V => (5.0, 0.2),
-                            P3V3 => (3.3, 0.4),
-                            // The chip runs while this pin is up: a resistor holds it there.
-                            PEN => (3.3, 10_000.0),
+                    // A device between some of its pins, each end where that pin is.
+                    let mut add = |kind: DeviceKind, ends: &[usize]| -> usize {
+                        let at: Vec<usize> = ends.iter().map(|pin| nodes[*pin]).collect();
+                        let device = circuit.add(kind, &at);
+                        for (end, pin) in ends.iter().enumerate() {
+                            point_pins[pins[*pin]].push((device, end));
+                        }
+                        device
+                    };
+                    let wired = |pin: usize| attached[pins[pin]] >= 2;
+                    let source = |volts: f64, ohms: f64| DeviceKind::VoltageSource {
+                        wave: kislap_sim::Waveform::Dc(volts),
+                        series_ohms: ohms,
+                    };
+                    let resistor = |ohms: f64| DeviceKind::Resistor { ohms };
+                    // The plug feeds its 5 V pin while the cable is in; its regulator makes
+                    // the 3.3 V from that; and the chip takes what it takes from the 3.3 V.
+                    if let (Some(five), Some(three)) = (five, three) {
+                        if nodes[five] != nodes[ground] {
+                            link.feed.plug = Some((add(crate::supply::plug(usb), &[five, ground]), nodes[five]));
+                        }
+                        let model = crate::supply::regulator(board.regulator).model;
+                        link.feed.regulator = Some((add(DeviceKind::Regulator(model), &[five, three, ground, five]), nodes[five]));
+                        let (quiet, _, _) = crate::supply::esp_takes(board.chip);
+                        link.feed.own = Some(add(resistor(crate::esplive::FULL / quiet), &[three, ground]));
+                        // And the capacitors the board has on each of the two.
+                        if nodes[five] != nodes[ground] {
+                            link.feed.plug_cap = Some(add(DeviceKind::Capacitor { farads: crate::supply::ESP_PLUG_FARADS }, &[five, ground]));
+                        }
+                        if nodes[three] != nodes[ground] {
+                            link.feed.rail_cap = Some(add(DeviceKind::Capacitor { farads: crate::supply::ESP_RAIL_FARADS }, &[three, ground]));
+                        }
+                    }
+                    for pin in 0..pins.len() {
+                        let code = board.gpio.get(pin).copied().unwrap_or(PGND);
+                        link.drivers[pin] = match code {
+                            // The pins the supply itself is on.
+                            PGND if pin == ground => Driver::None,
+                            P5V if Some(pin) == five => Driver::None,
+                            P3V3 if Some(pin) == three => Driver::None,
+                            // Every other pin of that name is the same copper.
+                            PGND | P5V | P3V3 => {
+                                let first = match code {
+                                    P5V => five,
+                                    P3V3 => three,
+                                    _ => Some(ground),
+                                };
+                                match first {
+                                    Some(first) if nodes[pin] != nodes[first] => Driver::Source(add(source(0.0, 0.01), &[pin, first])),
+                                    _ => Driver::None,
+                                }
+                            }
+                            // The chip runs while this pin is up: a resistor holds it at
+                            // the 3.3 V, and the button of the board pulls it down.
+                            PEN => match three {
+                                Some(three) if wired(pin) => Driver::Pair(add(resistor(10_000.0), &[pin, three]), add(resistor(PIN_OPEN_OHMS), &[pin, ground])),
+                                _ if nodes[pin] != nodes[ground] => Driver::Source(add(source(crate::esplive::FULL, 10_000.0), &[pin, ground])),
+                                _ => Driver::None,
+                            },
                             // A pin of the chip listens until its sketch says otherwise. The
                             // board itself holds some of them up through a resistor.
-                            gpio => crate::esplive::on_board((0.0, PIN_FLOAT_OHMS), u8::try_from(gpio).ok().and_then(|gpio| board.pull_up(gpio)), false),
+                            gpio => {
+                                let pull_up = u8::try_from(gpio).ok().and_then(|gpio| board.pull_up(gpio));
+                                let rests = (0.0, PIN_FLOAT_OHMS);
+                                match three {
+                                    Some(three) if wired(pin) => {
+                                        let (up, down) = crate::esplive::pin_pair(rests, pull_up, false);
+                                        Driver::Pair(add(resistor(up), &[pin, three]), add(resistor(down), &[pin, ground]))
+                                    }
+                                    _ if nodes[pin] != nodes[ground] => {
+                                        let (volts, ohms) = crate::esplive::on_board(rests, pull_up, false);
+                                        Driver::Source(add(source(volts, ohms), &[pin, ground]))
+                                    }
+                                    _ => Driver::None,
+                                }
+                            }
                         };
-                        if nodes[pin] == nodes[ground] {
-                            continue;
-                        }
-                        let device = circuit.add(
-                            DeviceKind::VoltageSource {
-                                wave: kislap_sim::Waveform::Dc(volts),
-                                series_ohms: ohms,
-                            },
-                            &[nodes[pin], nodes[ground]],
-                        );
-                        link.drivers[pin] = Some(device);
-                        point_pins[point].push((device, 0));
-                        point_pins[pins[ground]].push((device, 1));
                     }
                     esps.push(link);
                     continue;
@@ -644,6 +783,7 @@ impl Netlist {
                         inner: built.inner,
                         attached: built.attached,
                         set: set.clone(),
+                        mate: None,
                     });
                     continue;
                 }
@@ -743,6 +883,77 @@ impl Netlist {
             .zip(&point_net_index)
             .map(|(p, &net)| (*p, net))
             .collect();
+
+        // A speed controller and the brushless motor on its three outputs belong together.
+        // What the controller does to the three wires it does many hundred times a second;
+        // what the battery and the motor have of that on average is the power of the
+        // battery passed on, at as much of its voltage as the throttle asks for. That is a
+        // transformer with a ratio the controller sets, from its battery wires to the motor
+        // that is reckoned with inside the brushless motor (`units::build`), and behind it
+        // the switches of the controller. Both are the controller's.
+        for esc in 0..units.len() {
+            use crate::units::{Model, BRUSHLESS_INPUT, BRUSHLESS_STAR, ESC_MINUS, ESC_OPEN, ESC_OUT, ESC_PLUS};
+            if !matches!(units[esc].def.model, Model::Esc { .. }) || units[esc].devices.is_empty() {
+                continue;
+            }
+            let outs = ESC_OUT.map(|pin| units[esc].nets[pin]);
+            // The motor that has the most of its wires on these outputs, each on another.
+            let mut best: Option<Mate> = None;
+            for (index, link) in units.iter().enumerate() {
+                if !matches!(link.def.model, Model::Brushless { .. }) || link.mate.is_some() || link.devices.is_empty() {
+                    continue;
+                }
+                let on: Vec<Option<usize>> = link.nets.iter().map(|net| outs.iter().position(|out| out == net)).collect();
+                let mut reached = [false; 3];
+                for place in on.iter().flatten() {
+                    reached[*place] = true;
+                }
+                let wires = reached.iter().filter(|reached| **reached).count() as u8;
+                if wires < 2 {
+                    continue;
+                }
+                // Three wires in their order, or moved on by one or two, turn it one way;
+                // two of them changed over turn it the other.
+                let way = match on[..] {
+                    [Some(0), Some(1), Some(2)] | [Some(1), Some(2), Some(0)] | [Some(2), Some(0), Some(1)] => 1.0,
+                    _ if wires == 3 => -1.0,
+                    _ => 1.0,
+                };
+                if best.is_none_or(|found| wires > found.wires) {
+                    best = Some(Mate { unit: index, wires, way });
+                }
+            }
+            let Some(found) = best else {
+                continue;
+            };
+            let motor = found.unit;
+            units[esc].mate = Some(found);
+            units[motor].mate = Some(Mate { unit: esc, ..found });
+            if found.wires < 3 {
+                continue;
+            }
+            let (plus, minus) = (units[esc].nodes[ESC_PLUS], units[esc].nodes[ESC_MINUS]);
+            let (star, input) = (units[motor].inner[BRUSHLESS_STAR], units[motor].inner[BRUSHLESS_INPUT]);
+            let between = circuit.node();
+            let link = circuit.add(DeviceKind::Coupling { ratio: crate::units::ESC_AT_REST }, &[plus, minus, between, star]);
+            let gate = circuit.add(
+                DeviceKind::Switch {
+                    closed: false,
+                    on_ohms: units[esc].def.esc().ohms,
+                    off_ohms: ESC_OPEN,
+                },
+                &[between, input],
+            );
+            units[esc].inner.push(between);
+            units[esc].devices.extend([link, gate]);
+            let part = doc.parts.iter().position(|part| part.id == units[esc].part);
+            for (pin, leg) in [(ESC_PLUS, 0), (ESC_MINUS, 1)] {
+                units[esc].attached[pin].push((link, leg));
+                if let Some(part) = part {
+                    point_pins[part_pins[part][pin]].push((link, leg));
+                }
+            }
+        }
 
         // A display is on the bus of the board whose A5 and A4 its clock and data reach.
         let mut counts = vec![0usize; boards.len()];

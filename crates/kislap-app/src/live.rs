@@ -90,16 +90,20 @@ pub enum Command {
 pub struct BoardSetup {
     /// The firmware, as the Arduino IDE writes it: Intel HEX.
     pub hex: String,
-    /// Each pin the program can use: its number on an Arduino, the source that stands for
-    /// it in the solver, and its node.
-    pub pins: Vec<(u8, usize, usize)>,
-    /// The nodes of the board's ground and of its 5 V pin.
+    /// Each pin the program can use: its number on an Arduino, what stands for it in the
+    /// solver, and its node.
+    pub pins: Vec<(u8, crate::netlist::Driver, usize)>,
+    /// The nodes of the board's ground and of its 5 V pin, which is its rail.
     pub ground: usize,
     pub supply: usize,
     /// The displays on its two-wire bus: the nodes of each one's supply and ground.
     pub displays: Vec<(usize, usize)>,
-    /// Its reset pin: the source that holds it up, and its node.
-    pub reset: (usize, usize),
+    /// Its reset pin, where it is joined to something: the resistor that tugs it down,
+    /// and its node. And where it is joined to nothing, the source that shows it.
+    pub reset: Option<(usize, usize)>,
+    pub reset_shown: Option<usize>,
+    /// How it is fed.
+    pub feed: crate::supply::SupplySetup,
 }
 
 /// One pin of a chip that the circuit powers: what it is to the chip (a bit of a port), the
@@ -156,13 +160,14 @@ pub enum ChipSetup {
 /// node of each of its pins.
 pub(crate) fn board_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netlist) -> Vec<BoardSetup> {
     use crate::doc::{PartKind, BOARD_5V, BOARD_GND, BOARD_PINS, BOARD_RST};
+    use crate::netlist::Driver;
     netlist
         .boards
         .iter()
         .enumerate()
         .map(|(index, link)| {
             let hex = match doc.part(link.part).map(|part| &part.kind) {
-                Some(PartKind::Board { firmware }) => crate::firmware::hex_of(firmware).unwrap_or_default().to_owned(),
+                Some(PartKind::Board { firmware, .. }) => crate::firmware::hex_of(firmware).unwrap_or_default().to_owned(),
                 _ => String::new(),
             };
             BoardSetup {
@@ -170,7 +175,8 @@ pub(crate) fn board_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netl
                 pins: BOARD_PINS
                     .iter()
                     .enumerate()
-                    .filter_map(|(pin, number)| Some(((*number)?, link.drivers[pin]?, link.nodes[pin])))
+                    .filter_map(|(pin, number)| Some(((*number)?, link.drivers[pin], link.nodes[pin])))
+                    .filter(|(_, driver, _)| *driver != Driver::None)
                     .collect(),
                 ground: link.nodes[BOARD_GND],
                 supply: link.nodes[BOARD_5V],
@@ -180,7 +186,12 @@ pub(crate) fn board_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netl
                     .filter(|display| display.board.map(|(board, _)| board) == Some(index))
                     .map(|display| (display.nodes[1], display.nodes[0]))
                     .collect(),
-                reset: (link.drivers[BOARD_RST].unwrap_or(0), link.nodes[BOARD_RST]),
+                reset: link.reset.map(|(_, tug)| (tug, link.nodes[BOARD_RST])),
+                reset_shown: match link.drivers[BOARD_RST] {
+                    Driver::Source(device) => Some(device),
+                    _ => None,
+                },
+                feed: crate::supply::SupplySetup::nano(link.feed),
             }
         })
         .collect()
@@ -447,6 +458,8 @@ pub struct BoardView {
     pub upload: Option<JobView>,
     /// Its reset pin is held low.
     pub held: bool,
+    /// How it is fed, and whether that is enough.
+    pub supply: crate::supply::SupplyView,
 }
 
 /// The state of the circuit at one moment, as the interface reads it.
@@ -755,6 +768,11 @@ struct Board {
     to_board: VecDeque<u8>,
     next_byte: f64,
     held: bool,
+    /// What feeds it, and whether that is enough for its chip.
+    supply: crate::supply::Supply,
+    /// What its rail was at when the sources of the pins with nothing on them were last
+    /// set: they show what the pin would be at, and so follow the rail.
+    rail_shown: f64,
 }
 
 impl Board {
@@ -766,6 +784,8 @@ impl Board {
             applied: vec![Drive::Float; setup.pins.len()],
             levels: vec![false; setup.pins.len()],
             pictures: setup.displays.iter().map(|_| (vec![0; 1024], false, u64::MAX)).collect(),
+            supply: crate::supply::Supply::new(setup.feed),
+            rail_shown: crate::supply::USB_VOLTS,
             setup,
             chip,
             time: 0.0,
@@ -794,19 +814,38 @@ impl Board {
         })
     }
 
-    /// Tells the chip what its pins see: the voltages of the circuit as they are now.
+    /// Tells the chip what its pins see: the voltages of the circuit as they are now. And
+    /// whether it runs at all: not without its supply, and not with its reset pin low.
     fn listen(&mut self, sim: &Simulator) {
+        use crate::supply::Power;
         let ground = sim.node_voltage(self.setup.ground);
         let supply = (sim.node_voltage(self.setup.supply) - ground).max(0.5);
-        // Its reset pin: held low, nothing runs; let go, the program starts again.
-        let reset = sim.node_voltage(self.setup.reset.1) - ground;
-        if reset < 2.0 && !self.held {
-            self.held = true;
-            self.chip.hold(true);
-        } else if reset > 2.6 && self.held {
-            self.held = false;
-            self.chip.hold(false);
+        // The detector of the chip. A board that never had a supply has said nothing:
+        // whatever its program did before the circuit was first looked at was not done.
+        if self.supply.listen(sim) == Power::Fell(false) {
             self.serial.clear();
+        }
+        let fed = self.supply.powered();
+        // Its reset pin: held low, nothing runs; let go, the program starts again. With
+        // nothing on the pin it is held up by the board, and a board without its supply
+        // has no reset pin to speak of.
+        match self.setup.reset {
+            Some((_, node)) if fed => {
+                let reset = sim.node_voltage(node) - ground;
+                if reset < 0.4 * supply && !self.held {
+                    self.held = true;
+                } else if reset > 0.52 * supply && self.held {
+                    self.held = false;
+                    self.serial.clear();
+                }
+            }
+            _ => self.held = false,
+        }
+        // Nor does anything run before the circuit has been solved for the first time:
+        // there is no voltage anywhere yet.
+        let stopped = self.held || !fed || sim.time() <= 0.0;
+        if stopped != self.chip.is_held() {
+            self.chip.hold(stopped);
         }
         for (index, &(pin, _, node)) in self.setup.pins.iter().enumerate() {
             let volts = sim.node_voltage(node) - ground;
@@ -876,27 +915,38 @@ impl Board {
         }
     }
 
-    /// Sets the sources of the solver to what the pins now do.
+    /// Sets what stands for each pin in the solver to what the pin now does, and lets
+    /// the supply of the board do what it does by itself.
     fn apply(&mut self, sim: &mut Simulator) {
-        for (index, &(pin, device, _)) in self.setup.pins.iter().enumerate() {
+        use crate::netlist::Driver;
+        use crate::supply::USB_VOLTS;
+        self.supply.tend(sim);
+        // A pin that is joined to something follows the rail by itself. The source of one
+        // that is joined to nothing shows what it would be at, and is set again when the
+        // rail has moved.
+        let rail = self.supply.rail(sim);
+        let moved = sim.time() > 0.0 && (rail - self.rail_shown).abs() > 0.02;
+        for (index, &(pin, driver, _)) in self.setup.pins.iter().enumerate() {
             let drive = self.chip.drive(pin);
-            if drive == self.applied[index] {
+            let shows = moved && matches!(driver, Driver::Source(_)) && matches!(drive, Drive::High | Drive::PullUp);
+            if drive == self.applied[index] && !shows {
                 continue;
             }
             self.applied[index] = drive;
-            let (volts, ohms) = match drive {
+            let pin_is = match drive {
                 Drive::Low => (0.0, 25.0),
-                Drive::High => (5.0, 25.0),
-                Drive::PullUp => (5.0, 35_000.0),
+                Drive::High => (USB_VOLTS, 25.0),
+                Drive::PullUp => (USB_VOLTS, 35_000.0),
                 Drive::Float => (0.0, crate::netlist::PIN_FLOAT_OHMS),
             };
-            let _ = sim.update_device(
-                device,
-                DeviceKind::VoltageSource {
-                    wave: Waveform::Dc(volts),
-                    series_ohms: ohms,
-                },
-            );
+            let now = if moved { rail } else { self.rail_shown };
+            crate::supply::drive(sim, driver, pin_is, USB_VOLTS, now);
+        }
+        if moved {
+            self.rail_shown = rail;
+            if let Some(device) = self.setup.reset_shown {
+                crate::supply::drive(sim, Driver::Source(device), (USB_VOLTS, 10_000.0), USB_VOLTS, rail);
+            }
         }
     }
 
@@ -923,6 +973,7 @@ impl Board {
             pictures: self.pictures.iter().map(|(picture, on, _)| (picture.clone(), *on)).collect(),
             upload: self.upload_view(),
             held: self.held,
+            supply: self.supply.view(),
         }
     }
 }
@@ -1631,6 +1682,13 @@ impl Worker {
                         sim.set_state(device, value);
                     }
                 }
+                // A board whose cable is in was fed before the circuit was started.
+                for board in &self.boards {
+                    board.setup.feed.begin(&mut sim);
+                }
+                for esp in &self.esp_setups {
+                    esp.feed.begin(&mut sim);
+                }
                 // The units begin as the circuit before this one left them: a relay that
                 // was pulled in is pulled in.
                 self.units = self.unit_setups.iter().map(|setup| crate::unitlive::Unit::new(setup, &mut sim)).collect();
@@ -1810,23 +1868,25 @@ impl Worker {
                 if let (Some(sim), true) = (&mut self.sim, board < self.boards.len()) {
                     // Opening the port tugs at the board's reset pin, as the computer's
                     // serial adapter does. If the pin gives way, the board is reset and its
-                    // boot loader answers instead of the sketch on it.
-                    let (device, node) = self.boards[board].setup.reset;
+                    // boot loader answers instead of the sketch on it. A pin with nothing
+                    // on it always gives way.
                     let ground = self.boards[board].setup.ground;
-                    let source = |volts: f64, ohms: f64| DeviceKind::VoltageSource {
-                        wave: Waveform::Dc(volts),
-                        series_ohms: ohms,
-                    };
-                    let _ = sim.update_device(device, source(0.0, 1000.0));
-                    let end = sim.time() + 100e-6;
-                    sim.set_stop(Some(end));
-                    while sim.time() < end {
-                        if sim.step().is_err() {
-                            break;
+                    let held_up = match self.boards[board].setup.reset {
+                        Some((tug, node)) => {
+                            let _ = sim.update_device(tug, DeviceKind::Resistor { ohms: 1000.0 });
+                            let end = sim.time() + 100e-6;
+                            sim.set_stop(Some(end));
+                            while sim.time() < end {
+                                if sim.step().is_err() {
+                                    break;
+                                }
+                            }
+                            let held_up = sim.node_voltage(node) - sim.node_voltage(ground) > 2.5;
+                            let _ = sim.update_device(tug, DeviceKind::Resistor { ohms: crate::netlist::PIN_OPEN_OHMS });
+                            held_up
                         }
-                    }
-                    let held_up = sim.node_voltage(node) - sim.node_voltage(ground) > 2.5;
-                    let _ = sim.update_device(device, source(5.0, 10_000.0));
+                        None => false,
+                    };
                     // The circuit went on alone for that moment: whatever a pin began to do
                     // in it is done now, not forgotten.
                     for unit in &mut self.boards {
@@ -2055,9 +2115,15 @@ impl Worker {
                         }
                     }
                 }
+                // The detector of a chip feels its supply all the time: a dip that is
+                // over before the board next looks is kept for that look.
+                for board in &mut self.boards {
+                    board.supply.watch(sim);
+                }
                 // A pin that a sketch waits on is looked at after every step: the moment it
                 // crosses over is the moment the sketch is told of.
                 for esp in &mut self.esps {
+                    esp.watch_supply(sim);
                     if esp.watches() {
                         esp.watch(sim);
                     }
@@ -2399,6 +2465,12 @@ impl Bench {
         Self { worker, netlist }
     }
 
+    /// What an Arduino board is doing.
+    pub(crate) fn board(&mut self, part: crate::doc::PartId) -> BoardView {
+        let index = self.netlist.boards.iter().position(|link| link.part == part).expect("it is a board");
+        self.worker.boards[index].view()
+    }
+
     /// What a board of the ESP32 family is doing.
     pub(crate) fn esp(&mut self, part: crate::doc::PartId) -> crate::esplive::EspView {
         let index = self.netlist.esps.iter().position(|link| link.part == part).expect("it is a board of the family");
@@ -2549,7 +2621,9 @@ impl Bench {
     /// The heat a unit gives off, W.
     pub(crate) fn heat(&self, part: crate::doc::PartId) -> f64 {
         let link = self.netlist.units.iter().find(|link| link.part == part).expect("it is a unit");
-        link.devices.iter().map(|&device| self.sim().heat_power(device)).sum()
+        let unheated = link.def.unheated();
+        let devices: f64 = link.devices.iter().enumerate().filter(|(place, _)| !unheated.contains(place)).map(|(_, &device)| self.sim().heat_power(device)).sum();
+        devices + link.def.heat_beside(&self.shown(part))
     }
 
     /// Steps that did not settle: there should be none.

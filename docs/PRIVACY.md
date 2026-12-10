@@ -1,6 +1,6 @@
 # Kislap and your privacy
 
-*Kislap 0.1.13. Last changed on 10 December 2026.*
+*Kislap 0.1.14. Last changed on 10 December 2026.*
 
 Kislap is a circuit lab that runs on your own computer. It has no accounts of its own, no
 advertising, and it does not watch what you do. This page says what it keeps, what it sends,

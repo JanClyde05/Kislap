@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **471 tests** in 12 programs of tests. 35 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **494 tests** in 12 programs of tests. 35 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -129,7 +129,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-282 tests.
+304 tests.
 
 **about**
 
@@ -238,7 +238,9 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **examples**
 
+- a knob is the throttle of a brushless motor · _units_
 - a relay a mosfet and a stepper do in their circuits what they are there for · _units_
+- a supply that gives way is seen and its cure cures it · _units_
 - every example is on one shelf of the menu · _units_
 - every example is wired completely and simulates · _units_
 - no circuit goes wrong in a good while · _units_
@@ -249,6 +251,10 @@ Said plainly, so that nobody takes a green check for more than it is.
 - the name of every example fits its card · _units_
 - the radio receives the station it is tuned to · _units_
 - what every example shows is said in two lines · _units_
+
+**feedpanel**
+
+- the card says why a board does not run and how often it began again · _units_
 
 **figures**
 
@@ -481,6 +487,21 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a sum that is right passes and one that is wrong is caught · _units_
 - every sum that is written is right · _units_
 
+**supply**
+
+- a board of the family runs on its cable on its 5 v pin or not at all · _units_
+- a board on its cable takes from its plug what it takes and what its pins give · _units_
+- a board with its cable out runs on what the circuit gives it or not at all · _units_
+- a pin is no higher than the supply of its board and measures against it · _units_
+- a radio on a coin cell stops its chip and the chip says so · _units_
+- a supply that gives way stops the chip and it begins its program again · _units_
+- every chip of the family has its figures · _units_
+- the diode after the plug lets nothing back · _units_
+- the regulator of a board makes its 5 v from vin and needs its headroom · _units_
+- the regulator of a board shuts when it is too hot and starts again when it has cooled · _units_
+- the two resistors of a pin are the source they stand for · _units_
+- what asks more of the 3 3 v of a small board than its regulator passes stops it · _units_
+
 **(the file itself)**
 
 - a real card is taken before the processor and direct3d before the other interfaces · _units_
@@ -509,6 +530,8 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a 555 gives one pulse of the length of its formula · _units_
 - a 555 runs at the frequency of its formula · _units_
 - a 555 that goes round tells how it divides its time · _units_
+- a brushless motor does what it is sold to do · _units_
+- a brushless motor wants its controller and the controller feeds a board · _units_
 - a coil that is switched off kicks and a diode tames it · _units_
 - a comparator says which is higher and an open collector needs its resistor · _units_
 - a darlington switches an ampere from a pin · _units_
@@ -523,11 +546,15 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a mosfet on its board that is given pulses says how it divides its time · _units_
 - a motor on pulses does not ring after each of them · _units_
 - a motor runs at the figures it is sold with · _units_
+- a propeller too large for its motor asks for more than it stands · _units_
 - a relay on its board is switched by a pin and each kind by its own level · _units_
 - a relay pulls in changes over and lets go · _units_
 - a servo against its stop takes all it can · _units_
 - a servo goes where its pulses say · _units_
 - a servo without stops turns as fast as its pulses are far from the middle · _units_
+- a speed controller keeps the cells of its battery · _units_
+- a speed controller passes power on and keeps none · _units_
+- a speed controller waits for zero and stops without pulses · _units_
 - a stepper makes one step for every change of its coils and 2038 of them are a turn · _units_
 - a stepper that is asked for more than it can follow stands still and says so · _units_
 - a stepper whose pins are in the wrong order goes nowhere · _units_
@@ -544,6 +571,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - the diodes of a uln2003 take the kick of a coil · _units_
 - the irf520 on its board is half open from a pin and the d4184 is a switch · _units_
 - the lessons say of a driver and a servo what they do · _units_
+- two wires of a brushless motor changed over turn it the other way · _units_
 
 **variety**
 
@@ -580,7 +608,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-avr: the ATmega328P and the ATtiny85
 
-9 tests.
+10 tests.
 
 **io**
 
@@ -593,6 +621,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **(the file itself)**
 
+- a program that waits for its last byte to leave goes on · _units_
 - a word that is written anew is read anew · _units_
 - every program that comes with kislap is on the lists · _units_
 - the table runs every program for half a second as reading each word does · _units_

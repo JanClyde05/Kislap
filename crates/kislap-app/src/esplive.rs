@@ -1,24 +1,32 @@
 //! A board of the ESP32 family while it runs: the chip of `kislap-esp` with a sketch in it,
-//! joined to the circuit. Each of its pins is a source of the solver; the voltages of the
-//! circuit are what its pins read; and what is on its buses is found by the wires.
+//! joined to the circuit. Each of its pins that is joined to something is two resistors of
+//! the solver, between its 3.3 V and its ground; the voltages of the circuit are what its
+//! pins read; what is on its buses is found by the wires; and what feeds it is looked
+//! after by `supply.rs`, which stops the chip when that is too little.
 //!
 //! The chip runs a little ahead of the circuit, to the moment it next changes a pin, and
 //! the circuit is then stepped exactly that far. After the sketch has changed a pin the
 //! chip is held for a microsecond, while the circuit takes in what the pin now does: what
 //! the sketch reads next is what a real pin would read.
 
+use crate::netlist::{Driver, PIN_OPEN_OHMS};
+use crate::supply::{Power, Supply, SupplySetup, SupplyView};
 use crate::unitlive::Unit;
 use kislap_esp::{Air, BusError, Chip, Drive, I2cRequest, Image, Machine, RadioAnswer, RadioRequest, RadioView, State, World, TICKS_PER_SECOND};
 use kislap_sim::{DeviceKind, Simulator, Waveform};
 use std::sync::{Arc, Mutex};
 
-/// What a pin of the chip is to the circuit, by what it does: volts behind ohms. A pin of
-/// this family is at 3.3 V; its weak resistors are 45 kΩ.
+/// What the chip of such a board runs on when all is well, V: what its regulator holds.
+pub const FULL: f64 = 3.3;
+
+/// What a pin of the chip is to the circuit, by what it does: volts behind ohms, with its
+/// supply at what it should be. A pin of this family is at 3.3 V; its weak resistors are
+/// 45 kΩ.
 pub fn pin_source(drive: Drive) -> (f64, f64) {
     match drive {
         Drive::Low => (0.0, 30.0),
-        Drive::High => (3.3, 30.0),
-        Drive::PullUp => (3.3, 45_000.0),
+        Drive::High => (FULL, 30.0),
+        Drive::PullUp => (FULL, 45_000.0),
         Drive::PullDown => (0.0, 45_000.0),
         Drive::Float => (0.0, crate::netlist::PIN_FLOAT_OHMS),
     }
@@ -30,10 +38,13 @@ const SETTLE: f64 = 1e-6;
 /// What a button of the board is while it is down, Ω, and what holds the reset pin up
 /// while its button is not: 3.3 V behind 10 kΩ, as the netlist puts it there.
 const BUTTON_OHMS: f64 = 0.1;
-const ENABLE_REST: (f64, f64) = (3.3, 10_000.0);
+const ENABLE_REST: (f64, f64) = (FULL, 10_000.0);
 
 /// Below this a pin is plainly low, V. The chip reads its BOOT pin so as it leaves reset.
-const PLAINLY_LOW: f64 = 0.25 * 3.3;
+const PLAINLY_LOW: f64 = 0.25 * FULL;
+
+/// What the chip itself says on its serial port as its detector stops it.
+const SAYS_LOW: &str = "\nBrownout detector was triggered\n\n";
 
 /// What a pin is to the circuit when more than the chip is on it, on the board itself: a
 /// resistor that holds it up to 3.3 V, and a button that pulls it to ground while it is
@@ -47,12 +58,30 @@ pub fn on_board(pin: (f64, f64), pull_up: Option<f64>, pressed: bool) -> (f64, f
     let mut amps = pin.0 / pin.1;
     if let Some(ohms) = pull_up {
         conductance += 1.0 / ohms;
-        amps += 3.3 / ohms;
+        amps += FULL / ohms;
     }
     if pressed {
         conductance += 1.0 / BUTTON_OHMS;
     }
     (amps / conductance, 1.0 / conductance)
+}
+
+/// The same as the two resistors of a pin that is joined to something: the one up to the
+/// 3.3 V of the board and the one down to its ground. What the chip does, the resistor
+/// the board holds the pin up with, and its button are all in them, and the pin is as
+/// high as the 3.3 V is.
+pub fn pin_pair(pin: (f64, f64), pull_up: Option<f64>, pressed: bool) -> (f64, f64) {
+    let share = (pin.0 / FULL).clamp(0.0, 1.0);
+    let mut up = share / pin.1;
+    let mut down = (1.0 - share) / pin.1;
+    if let Some(ohms) = pull_up {
+        up += 1.0 / ohms;
+    }
+    if pressed {
+        down += 1.0 / BUTTON_OHMS;
+    }
+    let ohms = |conductance: f64| if conductance > 1.0 / PIN_OPEN_OHMS { 1.0 / conductance } else { PIN_OPEN_OHMS };
+    (ohms(up), ohms(down))
 }
 
 /// What the chip itself says on its serial port when it is started with its BOOT pin held
@@ -72,8 +101,8 @@ fn waiting_for_download(chip: Chip) -> &'static str {
 #[derive(Clone, Copy, Debug)]
 pub struct EspPin {
     pub gpio: u8,
-    /// The source that stands for it in the solver, and its node.
-    pub device: usize,
+    /// What stands for it in the solver, and its node.
+    pub driver: Driver,
     pub node: usize,
     /// Which of the part's pins it is.
     pub place: usize,
@@ -90,12 +119,14 @@ pub struct EspSetup {
     pub pins: Vec<EspPin>,
     /// How many pins the part has.
     pub places: usize,
-    /// The nodes of its ground and of the pin that holds it in reset.
+    /// The nodes of its ground and of the pin that holds it in reset, where the board has
+    /// that pin and it is joined to something.
     pub ground: usize,
     pub enable: Option<usize>,
-    /// The source that holds that pin up, which the button that resets the board pulls
-    /// down.
-    pub enable_device: Option<usize>,
+    /// What stands for that pin, which the button that resets the board pulls down.
+    pub enable_driver: Driver,
+    /// How it is fed.
+    pub feed: SupplySetup,
     /// The GPIO its BOOT button pulls to ground, and the node of that pin where the board
     /// has it among its pins.
     pub boot: u8,
@@ -128,7 +159,7 @@ pub(crate) fn esp_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netlis
                     .filter_map(|(place, gpio)| {
                         Some(EspPin {
                             gpio: u8::try_from(*gpio).ok()?,
-                            device: link.drivers[place]?,
+                            driver: Some(link.drivers[place]).filter(|driver| *driver != Driver::None)?,
                             node: link.nodes[place],
                             place,
                             pull_up: board.pull_up(u8::try_from(*gpio).ok()?),
@@ -137,8 +168,11 @@ pub(crate) fn esp_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netlis
                     .collect(),
                 places: board.pins.len(),
                 ground: node(PGND).unwrap_or(0),
-                enable: node(PEN),
-                enable_device: board.special(PEN).and_then(|pin| link.drivers[pin]),
+                // A reset pin with nothing on it is not looked at: the button is all
+                // there is to it.
+                enable: board.special(PEN).filter(|pin| matches!(link.drivers[*pin], Driver::Pair(..))).map(|pin| link.nodes[pin]),
+                enable_driver: board.special(PEN).map_or(Driver::None, |pin| link.drivers[pin]),
+                feed: SupplySetup::esp(link.feed, board),
                 boot: board.boot,
                 boot_node: board.pin_of(board.boot).map(|pin| link.nodes[pin]),
                 led: board.led,
@@ -227,6 +261,8 @@ pub enum EspState {
     /// It came out of reset with its BOOT pin low: it waits for a program to be sent, and
     /// runs none until it is reset again.
     Download,
+    /// Its supply is too low for its chip: it runs nothing until that is back.
+    NoSupply,
     /// It has no program it can run: why.
     NoProgram(String),
 }
@@ -257,6 +293,8 @@ pub struct EspView {
     pub radio: RadioView,
     /// Its two buttons, as they are held just now: BOOT, and the one that resets it.
     pub buttons: [bool; 2],
+    /// How it is fed, and whether that is enough.
+    pub supply: SupplyView,
 }
 
 pub(crate) struct EspUnit {
@@ -285,6 +323,14 @@ pub(crate) struct EspUnit {
     download: bool,
     /// What the source of its reset pin was last set to.
     enable_applied: Option<(f64, f64)>,
+    /// What feeds it; whether that is too little for its chip just now; what its 3.3 V
+    /// was at when the pins were last looked at, and when the sources of the pins with
+    /// nothing on them were last set; and since when its radio has been on.
+    supply: Supply,
+    low: bool,
+    rail: f64,
+    rail_shown: f64,
+    radio_since: Option<f64>,
     /// The node of each GPIO, for what is found by its wires.
     nodes: [usize; 49],
     /// The air its radio is in, which it shares with the other boards of the circuit, and
@@ -384,6 +430,12 @@ impl EspUnit {
             levels: vec![false; setup.pins.len()],
             before: vec![0.0; setup.pins.len()],
             looked: now,
+            supply: Supply::new(setup.feed),
+            // With its cable out it starts once its supply has been seen.
+            low: !setup.feed.feed.plugged,
+            rail: FULL,
+            rail_shown: FULL,
+            radio_since: None,
             setup,
             machine,
             why_not,
@@ -410,12 +462,19 @@ impl EspUnit {
     /// The chip comes out of reset. It looks at its BOOT pin once: high, its sketch starts
     /// from its beginning; low, it waits for a program to be sent and runs none.
     fn start(&mut self, boot_low: bool) {
+        self.serial.clear();
+        self.start_again(boot_low);
+    }
+
+    /// The same, with what it has said so far left standing: after its supply has been
+    /// too low, what it said as it went down is what there is to read.
+    fn start_again(&mut self, boot_low: bool) {
         self.strap = false;
         self.download = boot_low;
+        self.radio_since = None;
         if let Some(machine) = &mut self.machine {
             machine.restart();
         }
-        self.serial.clear();
         if boot_low {
             self.serial.push_str(waiting_for_download(self.setup.chip));
         }
@@ -428,7 +487,7 @@ impl EspUnit {
         if self.boot_down || self.strap {
             return true;
         }
-        let running = !self.held && !self.download;
+        let running = !self.held && !self.download && !self.low;
         let own = running && self.machine.as_ref().is_some_and(|machine| machine.drive(self.setup.boot) == Drive::Low);
         self.boot_seen_low && !own
     }
@@ -477,10 +536,10 @@ impl EspUnit {
 
     /// Whether a pin reads high: above three quarters of the supply it does, below a
     /// quarter it does not, and between the two it keeps what it had.
-    fn reads(level: &mut bool, volts: f64) -> bool {
-        if volts > 0.75 * 3.3 {
+    fn reads(level: &mut bool, volts: f64, supply: f64) -> bool {
+        if volts > 0.75 * supply {
             *level = true;
-        } else if volts < 0.25 * 3.3 {
+        } else if volts < 0.25 * supply {
             *level = false;
         }
         *level
@@ -499,8 +558,35 @@ impl EspUnit {
                 self.boot_seen_low = sim.node_voltage(node) - ground < PLAINLY_LOW;
             }
         }
-        // Its reset pin: held low, nothing runs; let go, the chip starts again.
-        if let Some(enable) = self.setup.enable {
+        // The detector of the chip: with too little on its 3.3 V it says so and stops,
+        // and it starts again when that has been back for a moment. A board that never
+        // had a supply has said nothing.
+        match self.supply.listen(sim) {
+            Power::Fell(was_there) => {
+                self.low = true;
+                if was_there {
+                    self.serial.push_str(SAYS_LOW);
+                } else {
+                    self.serial.clear();
+                }
+            }
+            Power::Back => {
+                self.low = false;
+                if !self.held && !self.reset_down {
+                    if self.supply.view().falls > 0 {
+                        self.serial.push_str(crate::supply::esp_boots_after_low(self.setup.chip));
+                    }
+                    let boot_low = self.boot_low();
+                    self.start_again(boot_low);
+                }
+            }
+            Power::On | Power::Off => {}
+        }
+        // What its pins are read against: its 3.3 V as it is, down to where it stops.
+        self.rail = if now > 0.0 { self.supply.rail(sim).max(1.0) } else { FULL };
+        // Its reset pin: held low, nothing runs; let go, the chip starts again. A chip
+        // without its supply has no reset pin to speak of.
+        if let Some(enable) = self.setup.enable.filter(|_| !self.low) {
             let volts = sim.node_voltage(enable) - ground;
             if volts < 0.6 && !self.held {
                 self.held = true;
@@ -509,6 +595,7 @@ impl EspUnit {
                 self.reset();
             }
         }
+        let rail = self.rail;
         let boot_down = self.boot_down;
         let (boot, boot_node) = (self.setup.boot, self.setup.boot_node);
         let Some(machine) = &mut self.machine else {
@@ -517,7 +604,7 @@ impl EspUnit {
         machine.stall(ticks);
         for (index, pin) in self.setup.pins.iter().enumerate() {
             let volts = sim.node_voltage(pin.node) - ground;
-            let level = Self::reads(&mut self.levels[index], volts);
+            let level = Self::reads(&mut self.levels[index], volts, rail);
             machine.input(pin.gpio, level, volts as f32, ticks);
             self.before[index] = volts;
         }
@@ -545,10 +632,10 @@ impl EspUnit {
             let volts = sim.node_voltage(self.setup.pins[index].node) - ground;
             let was = self.levels[index];
             let before = self.before[index];
-            let level = Self::reads(&mut self.levels[index], volts);
+            let level = Self::reads(&mut self.levels[index], volts, self.rail);
             if level != was {
                 // Where between the last look and this one it passed the threshold.
-                let threshold = if level { 0.75 * 3.3 } else { 0.25 * 3.3 };
+                let threshold = if level { 0.75 * self.rail } else { 0.25 * self.rail };
                 let share = if (volts - before).abs() > 1e-9 { ((threshold - before) / (volts - before)).clamp(0.0, 1.0) } else { 1.0 };
                 let at = self.looked + share * (now - self.looked);
                 let ticks = ((at - self.origin).max(0.0) * TICKS_PER_SECOND as f64).round() as u64;
@@ -557,6 +644,11 @@ impl EspUnit {
             self.before[index] = volts;
         }
         self.looked = now;
+    }
+
+    /// The detector of the chip feels its supply after every step of the solver.
+    pub(crate) fn watch_supply(&mut self, sim: &Simulator) {
+        self.supply.watch(sim);
     }
 
     /// Whether the sketch waits on a pin: its pins are then looked at after every step.
@@ -571,7 +663,7 @@ impl EspUnit {
             self.time = until;
             return;
         };
-        if self.held || self.download {
+        if self.held || self.download || self.low {
             machine.stall(goal);
             self.time = until;
             return;
@@ -599,11 +691,44 @@ impl EspUnit {
         }
     }
 
-    /// Sets the sources of the solver to what the pins now do. When it was the sketch that
-    /// changed one, the chip is held for a moment while the circuit takes it in.
+    /// Sets what stands for each pin in the solver to what the pin now does, and lets the
+    /// supply of the board do what it does by itself. When it was the sketch that changed
+    /// a pin, the chip is held for a moment while the circuit takes it in.
     pub(crate) fn apply(&mut self, sim: &mut Simulator) {
-        // A chip in reset, or one that waits for a program, lets go of every pin.
-        let quiet = self.held || self.download;
+        let now = sim.time();
+        // A chip in reset, one that waits for a program, and one without its supply let
+        // go of every pin.
+        let quiet = self.held || self.download || self.low;
+        self.supply.tend(sim);
+        // What the chip takes of its 3.3 V: next to nothing while it is held, more with
+        // its radio on, and most for the first moment of that.
+        let (rests, listens, sends) = crate::supply::esp_takes(self.setup.chip);
+        let radio = !quiet && self.machine.is_some() && self.air.lock().is_ok_and(|air| air.radio_on(self.board));
+        if !radio {
+            self.radio_since = None;
+        } else if self.radio_since.is_none() {
+            self.radio_since = Some(now);
+        }
+        let takes = match self.radio_since {
+            _ if quiet || self.machine.is_none() => crate::supply::ESP_HELD_TAKES,
+            Some(since) if now - since < crate::supply::ESP_RADIO_BEGINS => sends,
+            Some(_) => listens,
+            None => rests,
+        };
+        self.supply.takes(sim, takes, FULL);
+        // A pin that is joined to something follows the 3.3 V by itself. The source of
+        // one that is joined to nothing shows what it would be at, and is set again when
+        // the 3.3 V has moved.
+        let rail = self.supply.rail(sim);
+        let moved = now > 0.0 && (rail - self.rail_shown).abs() > 0.02;
+        if moved {
+            self.rail_shown = rail;
+        }
+        let shown = self.rail_shown / FULL;
+        let source = |(volts, ohms): (f64, f64)| DeviceKind::VoltageSource {
+            wave: Waveform::Dc(volts * shown),
+            series_ohms: ohms,
+        };
         let mut changed = false;
         for (index, pin) in self.setup.pins.iter().enumerate() {
             let own = match &self.machine {
@@ -614,37 +739,43 @@ impl EspUnit {
                 _ => pin_source(Drive::Float),
             };
             // What the board itself has on the pin is there whatever the chip does.
-            let source = on_board(own, pin.pull_up, self.boot_down && pin.gpio == self.setup.boot);
-            if self.applied[index] == Some(source) {
-                continue;
+            let pressed = self.boot_down && pin.gpio == self.setup.boot;
+            let wanted = on_board(own, pin.pull_up, pressed);
+            let same = self.applied[index] == Some(wanted);
+            match pin.driver {
+                Driver::Pair(up, down) if !same => {
+                    let (upper, lower) = pin_pair(own, pin.pull_up, pressed);
+                    let _ = sim.update_device(up, DeviceKind::Resistor { ohms: upper });
+                    let _ = sim.update_device(down, DeviceKind::Resistor { ohms: lower });
+                }
+                Driver::Source(device) if !same || moved => {
+                    let _ = sim.update_device(device, source(wanted));
+                }
+                _ => {}
             }
-            self.applied[index] = Some(source);
-            changed = true;
-            let _ = sim.update_device(
-                pin.device,
-                DeviceKind::VoltageSource {
-                    wave: Waveform::Dc(source.0),
-                    series_ohms: source.1,
-                },
-            );
+            if !same {
+                self.applied[index] = Some(wanted);
+                changed = true;
+            }
         }
         // The button that resets the board pulls its reset pin to ground, where the board
         // has that pin: what else is on the pin feels it.
-        if let Some(device) = self.setup.enable_device {
-            let source = if self.reset_down { (0.0, BUTTON_OHMS) } else { ENABLE_REST };
-            if self.enable_applied != Some(source) {
-                // Left as the netlist made it until the button is first used.
-                if self.enable_applied.is_some() || self.reset_down {
-                    let _ = sim.update_device(
-                        device,
-                        DeviceKind::VoltageSource {
-                            wave: Waveform::Dc(source.0),
-                            series_ohms: source.1,
-                        },
-                    );
-                }
-                self.enable_applied = Some(source);
+        let wanted = if self.reset_down { (0.0, BUTTON_OHMS) } else { ENABLE_REST };
+        let same = self.enable_applied == Some(wanted);
+        // Left as the netlist made it until the button is first used.
+        let touched = self.enable_applied.is_some() || self.reset_down;
+        match self.setup.enable_driver {
+            Driver::Pair(_, down) if !same && touched => {
+                let ohms = if self.reset_down { BUTTON_OHMS } else { PIN_OPEN_OHMS };
+                let _ = sim.update_device(down, DeviceKind::Resistor { ohms });
             }
+            Driver::Source(device) if (!same && touched) || moved => {
+                let _ = sim.update_device(device, source(wanted));
+            }
+            _ => {}
+        }
+        if self.setup.enable_driver != Driver::None {
+            self.enable_applied = Some(wanted);
         }
         if changed && self.machine.as_ref().is_some_and(Machine::acted) {
             self.time = self.time.max(sim.time()) + SETTLE;
@@ -658,6 +789,7 @@ impl EspUnit {
             serial: self.serial.clone(),
             radio: self.air.lock().map(|air| air.view(self.board)).unwrap_or_default(),
             buttons: [self.boot_down, self.reset_down],
+            supply: self.supply.view(),
             ..EspView::default()
         };
         let Some(machine) = &self.machine else {
@@ -666,13 +798,14 @@ impl EspUnit {
         };
         view.seconds = machine.uptime();
         view.state = match (&machine.state, self.held, self.download) {
+            _ if self.low => EspState::NoSupply,
             (_, true, _) => EspState::Held,
             (_, _, true) => EspState::Download,
             (State::Running, ..) => EspState::Running,
             (State::Restarting(_), ..) => EspState::Restarting,
             (State::Dead(said), ..) => EspState::NoProgram(said.clone()),
         };
-        let quiet = self.held || self.download;
+        let quiet = self.held || self.download || self.low;
         view.crashes = machine.crashes;
         view.last_crash = machine.last_crash.clone();
         view.turns = machine.turns;
@@ -1088,6 +1221,7 @@ mod tests {
                     source: None,
                     files: Vec::new(),
                 },
+                usb: true,
             },
             0,
             0,

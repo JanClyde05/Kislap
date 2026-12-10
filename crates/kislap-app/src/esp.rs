@@ -45,6 +45,9 @@ pub struct EspBoard {
     /// The pins the board itself holds up, each through a resistor to its 3.3 V: the GPIO
     /// and the ohms. They are on its schematic, and a circuit on such a pin feels them.
     pub pulls: &'static [(u8, f64)],
+    /// The regulator that makes its 3.3 V from its 5 V pin, by its number in the
+    /// catalogue of `units.rs`.
+    pub regulator: &'static str,
 }
 
 /// One of the two buttons every board of the family has.
@@ -167,6 +170,7 @@ pub static BOARDS: [EspBoard; 3] = [
         plug_low: false,
         boot: 0,
         pulls: &[],
+        regulator: "ME6211C33",
     },
     EspBoard {
         id: "ESP32-C3-SuperMini",
@@ -186,6 +190,7 @@ pub static BOARDS: [EspBoard; 3] = [
         // On its schematic: 10 kΩ from each of the three pins the chip looks at as it
         // starts, to 3.3 V.
         pulls: &[(2, 10_000.0), (8, 10_000.0), (9, 10_000.0)],
+        regulator: "ME6211C33",
     },
     EspBoard {
         id: "ESP32-DevKit-V1",
@@ -203,6 +208,7 @@ pub static BOARDS: [EspBoard; 3] = [
         plug_low: true,
         boot: 0,
         pulls: &[],
+        regulator: "AMS1117-3.3",
     },
 ];
 
@@ -277,8 +283,8 @@ impl EspBoard {
     /// What a pin is, in words for the table of the panel.
     pub fn pin_says(&self, index: usize) -> String {
         match self.gpio.get(index).copied() {
-            Some(P5V) => "5 V from the USB plug".to_owned(),
-            Some(P3V3) => "3.3 V, made on the board".to_owned(),
+            Some(P5V) => "5 V: out of the USB plug, or into the board from a battery".to_owned(),
+            Some(P3V3) => "3.3 V, made on the board from its 5 V".to_owned(),
             Some(PGND) => "ground".to_owned(),
             Some(PEN) => "held low, the chip is in reset".to_owned(),
             Some(gpio) if gpio >= 0 => {
@@ -342,6 +348,9 @@ mod tests {
                 assert!(board.pin_of(*gpio).is_some() && *ohms > 100.0, "{}", board.id);
             }
             assert_eq!(super::board(board.id).id, board.id);
+            // Its regulator is one of the catalogue, and makes 3.3 V.
+            let regulator = crate::units::find(board.regulator).unwrap_or_else(|| panic!("{}: no regulator called {}", board.id, board.regulator));
+            assert!(matches!(regulator.model, crate::units::Model::Regulator { volts, .. } if (volts - 3.3).abs() < 1e-9), "{}", board.id);
         }
         assert_eq!(super::board("a board of a later version").id, BOARDS[0].id);
     }

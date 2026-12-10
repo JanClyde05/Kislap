@@ -591,7 +591,117 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
             }
             none((shaft.y + 0.2, radius + 2.6))
         }
+        Model::Brushless { kv, .. } => {
+            // It stands on the board as it stands on the arm of a drone: a foot, the
+            // windings that stand still, the bell with its magnets around them, and on
+            // top the nut that holds a propeller. Its three wires go down to their pads.
+            // (Smaller than life, as the other motors are.)
+            let silver = Material::metal([196, 200, 206], 0.3);
+            let bell = Material::metal([34, 35, 40], 0.42);
+            let gold_cap = Material::metal([214, 170, 70], 0.34);
+            let copper = Material::metal([196, 118, 62], 0.45);
+            let centre = brushless_shaft();
+            let (x, z) = (centre.x, centre.z);
+            b.cylinder(Vec3::new(x, 0.04, z), Vec3::new(x, 0.2, z), 1.5, 28, &silver, true, true);
+            // The windings show between the foot and the bell.
+            b.cylinder(Vec3::new(x, 0.2, z), Vec3::new(x, 0.55, z), 1.15, 24, &copper, false, false);
+            b.cylinder(Vec3::new(x, 0.5, z), Vec3::new(x, 1.75, z), 1.42, 32, &bell, true, true);
+            b.cylinder(Vec3::new(x, 1.75, z), Vec3::new(x, 1.95, z), 1.2, 28, &silver, false, true);
+            b.cylinder(Vec3::new(x, 1.95, z), Vec3::new(x, centre.y - 0.12, z), 0.3, 14, &gold_cap, false, true);
+            b.cylinder(Vec3::new(x, centre.y - 0.12, z), Vec3::new(x, centre.y + 0.34, z), 0.1, 8, &silver, false, true);
+            // What it is, on the bell, where it is read from the front.
+            let outer = b.transform();
+            b.set_transform(outer * Mat4::from_translation(Vec3::new(x, 0.0, z)));
+            let words = format!("{kv:.0}KV");
+            face_print(b, "A2212", 1.22, 1.43, 0.3, &marking());
+            face_print(b, &words, 0.82, 1.43, 0.3, &marking());
+            b.set_transform(outer);
+            for (pin, wire) in pins.iter().zip([[226, 190, 40], [34, 36, 40], [200, 52, 44]]) {
+                pad(b, pin.0, pin.1, 0.36);
+                b.tube(
+                    &[
+                        Vec3::new(pin.0, 0.06, pin.1),
+                        Vec3::new(pin.0 + 0.5, 0.32, pin.1),
+                        Vec3::new(x - 2.1, 0.32, 0.55 * pin.1),
+                        Vec3::new(x - 1.2, 0.3, 0.35 * pin.1),
+                    ],
+                    0.1,
+                    &Material::new(wire, 0.6),
+                );
+            }
+            none((centre.y + 0.5, 4.2))
+        }
+        Model::Esc { .. } => {
+            // A narrow board in a sleeve of yellow plastic that has been shrunk on to it,
+            // lying along the board. Out of one end come the two thick wires to the
+            // battery and the thin lead of three; out of the other, the three to the motor.
+            let sleeve = Material::new([226, 196, 48], 0.55);
+            let (half_x, half_z, top) = (2.5, 1.25, 0.62);
+            b.cuboid(Vec3::new(0.0, 0.06 + 0.5 * top, 0.0), Vec3::new(half_x, 0.5 * top, half_z), &sleeve);
+            // The strip of aluminium under the sleeve that takes its heat, and the
+            // capacitor across its battery wires.
+            b.cuboid(Vec3::new(0.5, 0.07 + top, 0.0), Vec3::new(1.5, 0.012, half_z - 0.15), &Material::new([214, 186, 44], 0.5));
+            b.cylinder(Vec3::new(-half_x - 0.1, 0.5, -0.5), Vec3::new(-half_x - 0.1, 0.5, 0.5), 0.36, 16, &Material::new([34, 36, 44], 0.5), true, true);
+            let ink = Material::new([30, 30, 34], 0.7);
+            let name = def.number.split(' ').next().unwrap_or(def.number);
+            top_print(b, name, 0.08 + top, -0.1, 0.62, &ink);
+            top_print(b, "ESC", 0.08 + top, 0.7, 0.42, &ink);
+            let red = Material::new([200, 52, 44], 0.6);
+            let black = Material::new([34, 36, 40], 0.6);
+            // Its lead of three, in the colours of a servo's: the signal, the 5 V, ground.
+            for (pin, wire) in pins[..3].iter().zip([[240, 240, 236], [200, 52, 44], [34, 36, 40]]) {
+                pad(b, pin.0, pin.1, 0.34);
+                b.tube(
+                    &[
+                        Vec3::new(pin.0, 0.06, pin.1),
+                        Vec3::new(pin.0 + 0.4, 0.28, pin.1),
+                        Vec3::new(-half_x - 0.7, 0.3, 0.45 * pin.1),
+                        Vec3::new(-half_x + 0.1, 0.34, 0.3 * pin.1),
+                    ],
+                    0.06,
+                    &Material::new(wire, 0.6),
+                );
+            }
+            // The two thick wires to the battery, out of the same end and round to
+            // their pads above and below.
+            for (pin, side, wire) in [(pins[crate::units::ESC_PLUS], -1.0f32, &red), (pins[crate::units::ESC_MINUS], 1.0, &black)] {
+                pad(b, pin.0, pin.1, 0.44);
+                b.tube(
+                    &[
+                        Vec3::new(pin.0, 0.06, pin.1),
+                        Vec3::new(pin.0, 0.36, pin.1 - 0.5 * side),
+                        Vec3::new(-half_x - 0.9, 0.4, 2.6 * side),
+                        Vec3::new(-half_x - 0.9, 0.4, 1.0 * side),
+                        Vec3::new(-half_x + 0.1, 0.36, 0.9 * side),
+                    ],
+                    0.15,
+                    wire,
+                );
+            }
+            // The three to the motor.
+            for (pin, wire) in pins[5..].iter().zip([[226, 190, 40], [34, 36, 40], [200, 52, 44]]) {
+                pad(b, pin.0, pin.1, 0.38);
+                b.tube(
+                    &[
+                        Vec3::new(pin.0, 0.06, pin.1),
+                        Vec3::new(pin.0 - 0.4, 0.32, pin.1),
+                        Vec3::new(half_x + 0.5, 0.34, 0.6 * pin.1),
+                        Vec3::new(half_x - 0.1, 0.34, 0.55 * pin.1),
+                    ],
+                    0.11,
+                    &Material::new(wire, 0.6),
+                );
+            }
+            // Where its small light is.
+            (0.1 + top, 4.6, Some((Vec3::new(1.9, 0.12 + top, -0.8), [0.3, 1.0, 0.5])))
+        }
     }
+}
+
+/// Where the shaft of a brushless motor comes out of the nut on its bell, in the
+/// coordinates of the part.
+fn brushless_shaft() -> Vec3 {
+    Vec3::new(0.3, 2.45, 0.0)
 }
 
 /// Where the shaft of a stepper comes out of its lid, in the coordinates of the part.
@@ -618,6 +728,8 @@ pub(super) enum Turns {
     Blades,
     /// The arm of a servo.
     Horn,
+    /// The propeller of a brushless motor, as large as it is set.
+    Propeller,
 }
 
 /// Where the shaft of a motor or of a servo comes out of its body, in the coordinates of
@@ -632,7 +744,19 @@ pub(super) fn shaft(def: &UnitDef) -> Option<(Vec3, Vec3, Turns)> {
         }),
         Model::Servo { .. } => Some((servo_shaft(def), Vec3::Y, Turns::Horn)),
         Model::Stepper { .. } => Some((stepper_shaft(), Vec3::Y, Turns::Blades)),
+        Model::Brushless { .. } => Some((brushless_shaft(), Vec3::Y, Turns::Propeller)),
         _ => None,
+    }
+}
+
+/// How far a propeller reaches from its shaft on the board, in grid steps: smaller than
+/// life, as the motor under it is, and as large beside the others as it is.
+pub(super) fn propeller_reach(index: usize) -> f32 {
+    let propellers = &crate::units::PROPELLERS;
+    let largest = propellers[propellers.len() - 1].metres;
+    match propellers.get(index) {
+        Some(propeller) if propeller.metres > 0.0 => 1.9 + 1.5 * (propeller.metres / largest) as f32,
+        _ => 0.0,
     }
 }
 
@@ -660,5 +784,7 @@ pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
         Model::Sinks { board: false } => (4.3, 4.6),
         Model::Sinks { board: true } => (4.5, 4.2),
         Model::Stepper { .. } => (4.3, 3.2),
+        Model::Brushless { .. } => (3.4, 2.0),
+        Model::Esc { .. } => (4.4, 4.4),
     }
 }

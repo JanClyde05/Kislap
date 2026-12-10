@@ -505,8 +505,17 @@ impl App {
             };
             if index < MAX_PARTS {
                 // An LED's own glow follows its current; everything else that gives off light,
-                // such as a meter's display, is simply on.
-                let emission = if slot.light.is_some() { glow } else { 1.0 };
+                // such as a meter's display, is simply on. The light of a board that says
+                // it has power is dark while the board has too little to run on.
+                let board = part.is_some_and(|part| matches!(part.kind, PartKind::Board { .. } | PartKind::Esp { .. }));
+                let low = board && state.is_some_and(|state| state.live.unit[symbols::BOARD_LOW] > 0.5);
+                let emission = if slot.light.is_some() {
+                    glow
+                } else if low {
+                    0.0
+                } else {
+                    1.0
+                };
                 globals.parts[index + 1] =
                     [emission, temp, if burnt { 1.0 } else { 0.0 }, highlight];
             }
@@ -589,7 +598,13 @@ impl App {
                 &self.view3d.traces.vertices,
                 &self.view3d.traces.opaque,
             );
-            renderer.set_waves(&state.device, &state.queue, &[], &[]);
+            // What is seen through, of what changes with every picture: the disc a
+            // propeller sweeps when it turns too fast to be followed.
+            if self.view3d.traces.transparent.is_empty() {
+                renderer.set_waves(&state.device, &state.queue, &[], &[]);
+            } else {
+                renderer.set_waves(&state.device, &state.queue, &self.view3d.traces.vertices, &self.view3d.traces.transparent);
+            }
             renderer.render(
                 &state.device,
                 &state.queue,
@@ -625,6 +640,7 @@ impl App {
         let traces = &mut self.view3d.traces;
         traces.vertices.clear();
         traces.opaque.clear();
+        traces.transparent.clear();
         let copper = linear(Color32::from_rgb(224, 178, 84));
         let height = parts::COPPER + 0.004;
         let half_width = 0.15;
@@ -692,7 +708,7 @@ impl App {
         let mut lit: Vec<(usize, Mat4, Vec<[f32; 4]>, f32, Material)> = Vec::new();
         // What stands on the shaft of each motor: where the shaft is, which way it
         // points, whether it is a wheel, how far round it is, and its turns a second.
-        let mut turning: Vec<(usize, Mat4, Vec3, Vec3, units::Turns, f32, f32)> = Vec::new();
+        let mut turning: Vec<(usize, Mat4, Vec3, Vec3, units::Turns, f32, f32, f32)> = Vec::new();
         for (index, slot) in self.view3d.slots.iter().enumerate() {
             if index >= MAX_PARTS {
                 break;
@@ -794,15 +810,21 @@ impl App {
                         (crate::units::Model::Servo { .. }, shown) => (-shown.map_or(90.0, |shown| shown[crate::units::SERVO_ANGLE]).to_radians(), 0.0),
                         // A stepper is never too fast to be seen turning.
                         (crate::units::Model::Stepper { .. }, Some(shown)) => (shown[crate::units::STEPPER_ANGLE], 0.0),
+                        (crate::units::Model::Brushless { .. }, Some(shown)) => (shown[crate::units::BRUSHLESS_ANGLE], shown[crate::units::BRUSHLESS_NOW].abs() / 60.0),
                         _ => (0.0, 0.0),
                     };
-                    turning.push((index, parts::placement(part), at, axis, what, angle, turns));
+                    // Which propeller is on a brushless motor: as it is set on the part.
+                    let reach = match (&part.kind, def.model) {
+                        (PartKind::Unit { set, .. }, crate::units::Model::Brushless { .. }) => units::propeller_reach(def.propeller(set)),
+                        _ => 0.0,
+                    };
+                    turning.push((index, parts::placement(part), at, axis, what, angle, turns, reach));
                 }
                 _ => {}
             }
         }
         let traces = &mut self.view3d.traces;
-        for (index, placement, at, axis, what, angle, turns) in turning {
+        for (index, placement, at, axis, what, angle, turns, reach) in turning {
             traces.set_part(index + 1);
             // Its own coordinates: the shaft is its Z, and it turns clockwise for whoever
             // looks at the end of the shaft.
@@ -825,6 +847,31 @@ impl App {
                         false,
                         true,
                     );
+                }
+            } else if what == units::Turns::Propeller {
+                // Two blades of black plastic with orange tips; faster than can be
+                // followed, the disc they sweep, which one sees through.
+                let black = Material::new([30, 31, 35], 0.55);
+                let orange = Material::new([236, 132, 40], 0.5);
+                if reach > 0.0 && seen {
+                    for side in [-1.0f32, 1.0] {
+                        traces.cuboid(Vec3::new(0.3 * reach * side, 0.0, 0.1), Vec3::new(0.24 * reach, 0.2, 0.03), &black);
+                        traces.cuboid(Vec3::new(0.7 * reach * side, 0.0, 0.1), Vec3::new(0.18 * reach, 0.27, 0.03), &black);
+                        traces.cuboid(Vec3::new(0.93 * reach * side, 0.0, 0.1), Vec3::new(0.07 * reach, 0.2, 0.032), &orange);
+                    }
+                } else if reach > 0.0 {
+                    // A grey blur, and the orange of its tips as a ring around it.
+                    traces.cylinder(Vec3::new(0.0, 0.0, 0.09), Vec3::new(0.0, 0.0, 0.11), reach, 44, &Material::new([150, 152, 160], 0.7).alpha(0.1), true, true);
+                    let ring: Vec<Vec3> = (0..=44)
+                        .map(|step| {
+                            let turn = std::f32::consts::TAU * step as f32 / 44.0;
+                            Vec3::new(0.95 * reach * turn.cos(), 0.95 * reach * turn.sin(), 0.1)
+                        })
+                        .collect();
+                    traces.tube(&ring, 0.035, &orange.alpha(0.5));
+                }
+                if reach > 0.0 {
+                    traces.cylinder(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.22), 0.26, 14, &black, true, true);
                 }
             } else if what == units::Turns::Wheel {
                 // A wheel with a tyre, and one spoke painted so that its turning shows.

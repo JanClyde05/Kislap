@@ -5,7 +5,7 @@
 //! into the file a real board would be sent, and the chip in `kislap-avr` runs that file.
 
 use crate::app::App;
-use crate::doc::{Firmware, PartId, PartKind, BOARD_5V, BOARD_GND, BOARD_PINS, PINS_BOARD};
+use crate::doc::{Firmware, PartId, PartKind, BOARD_5V, BOARD_GND, BOARD_PINS, BOARD_RST, BOARD_VIN, PINS_BOARD};
 use crate::firmware::{self, SKETCHES};
 use crate::icons::{self, Icon};
 use crate::inspector::{card, faint, formula, note, section_with};
@@ -172,7 +172,7 @@ impl App {
     /// Gives a board another program, and starts the circuit again with it.
     pub(crate) fn set_firmware(&mut self, id: PartId, firmware: Firmware) {
         self.checkpoint();
-        if let Some(PartKind::Board { firmware: held } | PartKind::Esp { firmware: held, .. }) = self.doc.part_mut(id).map(|part| &mut part.kind) {
+        if let Some(PartKind::Board { firmware: held, .. } | PartKind::Esp { firmware: held, .. }) = self.doc.part_mut(id).map(|part| &mut part.kind) {
             *held = firmware;
         }
         self.rebuild(true);
@@ -182,7 +182,7 @@ impl App {
     /// Opens the window in which the program of a board, of an ATtiny85 or of a PIC is
     /// written, with the program it has now, where that is known.
     pub(crate) fn open_ide(&mut self, id: PartId) {
-        if let Some(PartKind::Esp { board, firmware }) = self.doc.part(id).map(|part| &part.kind) {
+        if let Some(PartKind::Esp { board, firmware, .. }) = self.doc.part(id).map(|part| &part.kind) {
             // The sketch it runs, with the other files of its folder; or one to begin with.
             let chip = crate::esp::board(board).chip;
             let (name, text, files) = match firmware::esp_files_of(firmware) {
@@ -210,7 +210,7 @@ impl App {
             return;
         }
         let (firmware, target) = match self.doc.part(id).map(|part| &part.kind) {
-            Some(PartKind::Board { firmware }) => (firmware, firmware::Target::Board),
+            Some(PartKind::Board { firmware, .. }) => (firmware, firmware::Target::Board),
             Some(PartKind::Tiny { sketch, .. }) => (sketch, firmware::Target::Tiny),
             Some(PartKind::Programmer { model, program, .. }) => {
                 // Its delays are worked out for the crystal of the chip its wires reach.
@@ -280,7 +280,7 @@ impl App {
 
     /// What is shown for a board: its program, what every pin is doing, and what the program
     /// has said.
-    pub(crate) fn board_panel(&mut self, ui: &mut Ui, id: PartId, firmware: &Firmware) {
+    pub(crate) fn board_panel(&mut self, ui: &mut Ui, id: PartId, firmware: &Firmware, usb: bool) {
         let view: Option<BoardView> = self.board_view(id).cloned();
         let index = self.board_index(id);
 
@@ -343,14 +343,22 @@ impl App {
             self.load_hex(id);
         }
 
+        self.supply_card(ui, id, usb, view.as_ref().map(|view| &view.supply), &crate::feedpanel::Fed::nano());
+
         if let (Some(view), Some(index)) = (&view, index) {
             section_with(ui, Some(Icon::Pulse), "Right now");
             if let Some(fault) = &view.fault {
                 card(ui, "The program stopped", |ui| {
                     ui.label(RichText::new(fault).font(theme::body(12.5)).color(theme::RED));
                 });
+            } else if view.supply.restless {
+                faint(ui, "It begins again and again: its supply keeps giving way.");
+            } else if !view.supply.powered {
+                faint(ui, "Not running: its chip has too little to run on.");
+            } else if view.held {
+                faint(ui, "Held in reset: its RST pin is low.");
             } else {
-                faint(ui, format!("Running for {:.1} s since its reset.", view.seconds));
+                faint(ui, format!("Running for {:.1} s since it last started.", view.seconds));
             }
             self.pin_table(ui, index, view);
 
@@ -393,7 +401,8 @@ impl App {
                  the very file a real board is sent, instruction by instruction. Nothing here is acted out.",
             );
         });
-        let supply = 5.0;
+        // What it measures against: its own supply, whatever that is at just now.
+        let supply = view.as_ref().map_or(5.0, |view| f64::from(view.supply.rail)).max(0.5);
         card(ui, "A pin as an output", |ui| {
             formula(
                 ui,
@@ -401,8 +410,9 @@ impl App {
             );
             note(
                 ui,
-                "HIGH is 5 V and LOW is 0 V, each behind about 25 Ω. One pin gives 20 mA safely and 40 mA at \
-                 the very most, so an LED needs its resistor: 220 Ω for a red one gives 14 mA.",
+                "HIGH is the 5 V of the board and LOW is 0 V, each behind about 25 Ω. One pin gives 20 mA safely \
+                 and 40 mA at the very most, so an LED needs its resistor: 220 Ω for a red one gives 14 mA. What \
+                 a pin gives comes out of the board's supply, and is no higher than that is.",
             );
         });
         card(ui, "A pin as an input", |ui| {
@@ -425,10 +435,19 @@ impl App {
                 vec![t("reading ="), frac(vec![t("V")], vec![t("5 V")]), t("× 1023")],
             );
             match a0 {
+                // On five volts, as nearly always: the sum as it is taught.
+                Some(volts) if (supply - 5.0).abs() < 0.05 => note(
+                    ui,
+                    format!(
+                        "A0 is at {volts:.2} V now: {volts:.2} ÷ 5 × 1023 = {:.0}. One step is 4.9 mV.",
+                        (volts / supply * 1023.0).clamp(0.0, 1023.0)
+                    ),
+                ),
+                // On less, the same voltage reads as more: it is measured against the supply.
                 Some(volts) => note(
                     ui,
                     format!(
-                        "A0 is at {volts:.2} V now: {volts:.2} ÷ {supply:.0} × 1023 = {:.0}. One step is 4.9 mV.",
+                        "A0 is at {volts:.2} V now, and the board's supply at {supply:.2} V, which is what it measures against: {volts:.2} ÷ {supply:.2} × 1023 = {:.0}.",
                         (volts / supply * 1023.0).clamp(0.0, 1023.0)
                     ),
                 ),
@@ -480,6 +499,8 @@ impl App {
             );
             let (does, color) = match (number, drive) {
                 (None, _) if pin == BOARD_5V => ("the supply", theme::GREEN),
+                (None, _) if pin == BOARD_RST => ("its reset pin, held up by the board", theme::TEXT_DIM),
+                (None, _) if pin == BOARD_VIN => ("what feeds its regulator", theme::TEXT_DIM),
                 (None, _) => ("ground", theme::TEXT_DIM),
                 (_, 3) => ("drives HIGH", theme::GOLD),
                 (_, 2) => ("drives LOW", Color32::from_rgb(110, 140, 190)),
@@ -512,7 +533,7 @@ impl App {
                 tip.push_str(&format!(
                     " analogRead(A{}) gives {:.0}.",
                     number - 14,
-                    (volts / 5.0 * 1023.0).clamp(0.0, 1023.0)
+                    (volts / f64::from(view.supply.rail).max(0.5) * 1023.0).clamp(0.0, 1023.0)
                 ));
             }
             ui.interact(cell, ui.id().with(("pin", pin)), Sense::hover()).on_hover_text(tip);

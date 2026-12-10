@@ -928,6 +928,312 @@ impl App {
                     );
                 });
             }
+            Model::Brushless { kv, ohms, idle, amps: most, pairs } => {
+                let spec = def.brushless();
+                let shown = live.map(|live| live.unit);
+                let turning = shown.filter(|shown| shown[units::BRUSHLESS_SPEED].abs() >= 10.0);
+                let propeller_of = |shown: &[f32; 8]| &units::PROPELLERS[(shown[units::BRUSHLESS_PROPELLER].max(0.0) as usize).min(units::PROPELLERS.len() - 1)];
+                // What it is given, what it generates, what it takes and how many turns a
+                // second it makes, as its controller sees it on average.
+                let figures = turning.map(|shown| {
+                    let generated = f64::from(shown[units::BRUSHLESS_VOLTS]);
+                    let takes = f64::from(shown[units::BRUSHLESS_AMPS]);
+                    (generated + takes * spec.ohms_at(generated), generated, takes, spec.turns(generated))
+                });
+                card(ui, "kV: turns a minute for each volt", |ui| {
+                    formula(ui, vec![t("n ="), t("kV × ("), t("V − I × R"), t(")")]);
+                    note(
+                        ui,
+                        format!(
+                            "With nothing on its shaft it makes {kv:.0} turns a minute for each volt it is given: {} on three lithium cells at 11.1 V. A propeller asks for current, the current loses some of the voltage on its way through the winding, and the motor turns that much more slowly. kV says how fast and not how strong: wound for a lower kV, the same motor turns a larger propeller on the same battery.",
+                            thousands(kv * 11.1)
+                        ),
+                    );
+                    if let (Some(shown), Some((given, generated, takes, _))) = (turning, figures) {
+                        note(
+                            ui,
+                            format!(
+                                "Now: {:.0} turns a minute. Of the {} it is given it generates {}; {} lose the rest on the way.",
+                                shown[units::BRUSHLESS_SPEED].abs(),
+                                read_v(given),
+                                read_v(generated),
+                                read_a(takes)
+                            ),
+                        );
+                    }
+                    faint(
+                        ui,
+                        format!(
+                            "Its winding has {} standing still. Turning, it counts for more: its windings are coils, and the faster they are switched the less time the current has to rise in them. Kislap reckons {} more for every 1000 turns a minute, which is what makes this motor do what its sheet says it does.",
+                            format_si(ohms, "Ω"),
+                            format_si(spec.rises * 1000.0 / kv, "Ω")
+                        ),
+                    );
+                });
+                card(ui, "Each ampere is so much torque", |ui| {
+                    formula(ui, vec![t("T = ("), t("I −"), sub("I", "0"), t(") ×"), frac(vec![t("60")], vec![t("2π × kV")])]);
+                    note(
+                        ui,
+                        format!(
+                            "kV and the torque of an ampere are one thing seen from two sides: {} for each ampere here, after the {} its bearings and its iron take at 10 V. A motor of twice the kV has half the torque for each ampere, and needs twice the current for the same propeller. That is why a large propeller wants a low kV.",
+                            format_si(spec.constant, "N·m"),
+                            a(idle)
+                        ),
+                    );
+                    if let Some((_, generated, takes, _)) = figures {
+                        let lost = spec.loses(generated);
+                        note(
+                            ui,
+                            format!(
+                                "Now: ({} − {}) × {} = {}.",
+                                read_a(takes),
+                                read_a(lost),
+                                format_si(spec.constant, "N·m/A"),
+                                format_reading((takes - lost).max(0.0) * spec.constant, "N·m")
+                            ),
+                        );
+                    }
+                });
+                card(ui, "What a propeller asks for", |ui| {
+                    formula(ui, vec![t("thrust ="), sub("C", "T"), t("× ρ ×"), sup("n", "2"), t("×"), sup("D", "4")]);
+                    formula(ui, vec![t("P ="), sub("C", "P"), t("× ρ ×"), sup("n", "3"), t("×"), sup("D", "5")]);
+                    note(
+                        ui,
+                        "n is its turns a second, D its diameter in metres, and ρ the density of the air, 1.225 kg/m³. The two C are numbers of about 0.1 and 0.05 that a wind tunnel gives for each shape of propeller. Twice the speed is four times the thrust and eight times the power. Twice the diameter at the same speed is thirty-two times the power: a propeller too large for a motor is what burns it.",
+                    );
+                    if let (Some(shown), Some((_, _, _, turns))) = (turning, figures) {
+                        let propeller = propeller_of(&shown);
+                        if propeller.metres > 0.0 {
+                            note(
+                                ui,
+                                format!(
+                                    "Now: its {} at {:.0} turns a second pushes with {:.0} g and takes {} at the shaft.",
+                                    propeller.name,
+                                    turns,
+                                    propeller.pushes(turns) / 9.806_65 * 1000.0,
+                                    format_reading(propeller.takes(turns), "W")
+                                ),
+                            );
+                        } else {
+                            note(ui, "Now: there is no propeller on it. Choose one above.");
+                        }
+                    }
+                });
+                card(ui, "Where the power goes", |ui| {
+                    formula(ui, vec![t("efficiency ="), frac(vec![sub("P", "shaft")], vec![t("V × I")])]);
+                    note(
+                        ui,
+                        format!(
+                            "What it is given and does not turn into wind, it turns into heat: in its winding, the current squared times its resistance, and a little in its iron and its bearings. It is best at a third of the current it stands, and it stands {} for a minute. In the wind of its own propeller it gets rid of a watt for every {:.1} °C it is warmer than the air.",
+                            a(most),
+                            def.thermal().map_or(1.6, |thermal| thermal.kelvin_per_watt)
+                        ),
+                    );
+                    if let (Some(shown), Some((given, _, takes, turns)), Some(live)) = (turning, figures, live) {
+                        let (into, shaft) = (given * takes, propeller_of(&shown).takes(turns));
+                        if into > 0.5 {
+                            note(
+                                ui,
+                                format!(
+                                    "Now: of {} it is given, {} go into the air and {} warm it: {:.0} %.",
+                                    format_reading(into, "W"),
+                                    format_reading(shaft, "W"),
+                                    format_reading(f64::from(live.watts), "W"),
+                                    100.0 * shaft / into
+                                ),
+                            );
+                        }
+                    }
+                });
+                card(ui, "Three wires that take turns", |ui| {
+                    three_phases(ui);
+                    note(
+                        ui,
+                        format!(
+                            "Two of its three wires carry the current at any moment, and its controller changes which two as the magnets pass: six times for each of its {pairs:.0} pairs, {:.0} times a turn. Each wire is on the plus for a third of the time, on the minus for a third, and left alone in between. That is alternating current, and a meter for direct current reads nothing of it. At its three wires Kislap shows the average of it: the same voltage on all three, and no current.",
+                            6.0 * pairs
+                        ),
+                    );
+                    if let Some((_, _, takes, turns)) = figures {
+                        note(
+                            ui,
+                            format!(
+                                "Now: each wire carries about {} to and fro, {:.0} times a second.",
+                                read_a(takes * (2.0f64 / 3.0).sqrt()),
+                                turns * pairs
+                            ),
+                        );
+                    }
+                    faint(ui, "Change any two of the three wires over, and it turns the other way. There is no wrong order to break it with: only a way it turns.");
+                });
+                card(ui, "Not without its controller", |ui| {
+                    note(
+                        ui,
+                        format!(
+                            "A motor with brushes switches its own windings as it turns. This one has nothing inside that could: on a battery alone it jerks to one place and stays there, with {} of wire as all that stands in the way of the current. It needs a speed controller, which feels where the magnets are by what the idle winding generates, and switches to suit.",
+                            format_si(ohms, "Ω")
+                        ),
+                    );
+                });
+            }
+            Model::Esc { amps: most, bec, .. } => {
+                let spec = def.esc();
+                let shown = live.map(|live| live.unit);
+                let battery = match (volts(units::ESC_PLUS), volts(units::ESC_MINUS)) {
+                    (Some(plus), Some(minus)) => Some(plus - minus),
+                    _ => None,
+                };
+                let awake = shown.filter(|shown| shown[units::ESC_DOES] != units::ESC_OFF && shown[units::ESC_DOES] != units::ESC_WAKES && shown[units::ESC_DOES] != units::ESC_WEAK);
+                let driving = shown.filter(|shown| shown[units::ESC_DOES] == units::ESC_DRIVES);
+                card(ui, "The width of a pulse is the throttle", |ui| {
+                    formula(ui, vec![t("share ="), frac(vec![t("t − 1000 µs")], vec![t("2000 µs − 1000 µs")])]);
+                    note(
+                        ui,
+                        "It is told what a servo is told: fifty times a second its signal wire goes high for a moment, and how long that moment is, is everything. 1000 µs is no throttle, 2000 µs is the whole voltage of the battery, and from 1060 µs the motor starts. It gives the motor that share of the battery by switching it on and off some thousands of times a second.",
+                    );
+                    if let Some(shown) = awake.filter(|shown| shown[units::ESC_WIDTH] > 0.0) {
+                        note(
+                            ui,
+                            format!(
+                                "Now: pulses of {:.0} µs, which ask for {:.0} %.",
+                                shown[units::ESC_WIDTH],
+                                100.0 * units::esc_throttle(1e-6 * f64::from(shown[units::ESC_WIDTH]))
+                            ),
+                        );
+                    }
+                });
+                card(ui, "It waits for zero", |ui| {
+                    note(
+                        ui,
+                        "A propeller that starts the moment a battery is plugged in cuts whoever holds it. So a speed controller does nothing until it has seen the throttle at zero: pulses of 1100 µs or less for half a second. Then it is armed, and says so with a beep through the motor. With the throttle up when it is switched on, it waits; without pulses it lets the motor go within a second, and wants to see zero again.",
+                    );
+                    faint(ui, "Take the propeller off while you try a sketch on a real one.");
+                });
+                card(ui, "What it takes from the battery", |ui| {
+                    formula(ui, vec![sub("I", "battery"), t("="), t("share ×"), sub("I", "motor")]);
+                    note(
+                        ui,
+                        "It passes power on, and power is voltage times current. Giving the motor half the voltage of the battery, it takes from the battery half the current of the motor: at half throttle 6 A in the motor are 3 A from the battery. That is why a battery lasts so much longer at half throttle than half as long again.",
+                    );
+                    if let (Some(shown), Some(from)) = (driving, amps(units::ESC_PLUS)) {
+                        note(
+                            ui,
+                            format!(
+                                "Now: {:.0} % of {} in the motor, and what its regulator passes on: {} from the battery.",
+                                100.0 * shown[units::ESC_DRIVE],
+                                read_a(f64::from(shown[units::ESC_AMPS])),
+                                read_a(from)
+                            ),
+                        );
+                    }
+                });
+                card(ui, "It counts the cells, and keeps them", |ui| {
+                    formula(ui, vec![sub("V", "least"), t("="), t("cells ×"), t("3.15 V")]);
+                    note(
+                        ui,
+                        "A lithium cell that is run down below 3 V is spoilt. When it is switched on, the controller takes the voltage it finds for so many cells of 4.35 V at the most, and after that it takes its power back whenever the battery falls below 3.15 V for each of them. A battery sags under load by the current times what it has inside: a small or a tired one sags far, and the motor is then given less than the throttle asks for.",
+                    );
+                    if let (Some(shown), Some(battery)) = (awake, battery) {
+                        let cells = f64::from(shown[units::ESC_CELLS]);
+                        note(
+                            ui,
+                            format!(
+                                "Now: {cells:.0} cells counted, so it lets the battery fall to {} and no further. The battery has {}.",
+                                v(cells * units::CELL_LEAST),
+                                read_v(battery)
+                            ),
+                        );
+                    }
+                });
+                card(ui, "Its 5 V for the board", |ui| {
+                    formula(ui, vec![t("P = ("), sub("V", "battery"), t("−"), t("5 V) × I")]);
+                    note(
+                        ui,
+                        format!(
+                            "The red wire of its lead gives 5 V and up to {}: enough for the board that tells it what to do, and for a small servo or two. Its regulator is a linear one, and burns the difference: on three cells an ampere is 6 W of heat inside its sleeve. With a board that has its own supply, leave the red wire out and join only the signal and the ground.",
+                            a(bec)
+                        ),
+                    );
+                    if let (Some(battery), Some(into)) = (battery, amps(units::ESC_BEC)) {
+                        let gives = -into;
+                        if battery > 5.5 && gives > 1e-3 {
+                            note(
+                                ui,
+                                format!("Now: ({} − 5 V) × {} = {}.", read_v(battery), read_a(gives), format_reading((battery - spec.bec_volts) * gives, "W")),
+                            );
+                        }
+                    }
+                });
+                card(ui, "What it turns into heat", |ui| {
+                    formula(ui, vec![t("P ="), sup("I", "2"), t("× R")]);
+                    note(
+                        ui,
+                        format!(
+                            "The current of the motor goes through two of its switches at a time, {} with their wire. It is made for {}: that is {} of heat, which it gets rid of only in the wind of the propeller. Too hot, it lets the motor go until it has cooled.",
+                            format_si(spec.ohms, "Ω"),
+                            a(most),
+                            format_si(most * most * spec.ohms, "W")
+                        ),
+                    );
+                    if let Some(shown) = driving.filter(|shown| shown[units::ESC_AMPS] > 0.05) {
+                        let through = f64::from(shown[units::ESC_AMPS]);
+                        note(ui, format!("Now: {} squared × {} = {}.", read_a(through), format_si(spec.ohms, "Ω"), format_reading(through * through * spec.ohms, "W")));
+                    }
+                });
+                card(ui, "In a sketch", |ui| {
+                    note(
+                        ui,
+                        "#include <Servo.h>, then attach(pin, 1000, 2000) once and writeMicroseconds(1000) at the start: that is the zero it waits for. Wait three seconds, and from then on writeMicroseconds(t) with t from 1000 to 2000 is the throttle. On an ESP32 the same lines work with the ESP32Servo library.",
+                    );
+                });
+            }
         }
+    }
+}
+
+/// A whole number with a space before its last three digits: 11 100.
+fn thousands(value: f64) -> String {
+    let whole = value.round() as i64;
+    if whole.abs() < 10_000 {
+        return whole.to_string();
+    }
+    format!("{} {:03}", whole / 1000, (whole % 1000).abs())
+}
+
+/// The three wires of a brushless motor through one round of their switching, as a small
+/// picture: each on the plus for a third of the round, on the minus for a third, and on
+/// its way from one to the other in between, a third of a round after the wire before it.
+fn three_phases(ui: &mut Ui) {
+    let wide = ui.available_width().min(260.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(wide, 78.0), egui::Sense::hover());
+    let painter = ui.painter_at(rect);
+    let rows = [("A", crate::theme::GOLD), ("B", crate::theme::BLUE), ("C", crate::theme::GREEN)];
+    let (left, right) = (rect.left() + 16.0, rect.right() - 4.0);
+    let tall = 16.0;
+    for (row, (name, hue)) in rows.into_iter().enumerate() {
+        let middle = rect.top() + 14.0 + 25.0 * row as f32;
+        painter.text(
+            egui::pos2(rect.left() + 2.0, middle),
+            egui::Align2::LEFT_CENTER,
+            name,
+            crate::theme::medium(11.0),
+            crate::theme::TEXT_DIM,
+        );
+        painter.line_segment(
+            [egui::pos2(left, middle), egui::pos2(right, middle)],
+            egui::Stroke::new(1.0, crate::theme::with_alpha(crate::theme::TEXT, 0.12)),
+        );
+        // Two rounds, in twelfths of a round: up for four, down over two, down for four,
+        // up over two.
+        let level = |twelfth: i32| match (twelfth - 4 * row as i32).rem_euclid(12) {
+            0..=4 => 1.0,
+            5 => 0.0,
+            6..=10 => -1.0,
+            _ => 0.0,
+        };
+        let points: Vec<egui::Pos2> = (0..=24)
+            .map(|twelfth| egui::pos2(left + (right - left) * twelfth as f32 / 24.0, middle - 0.5 * tall * level(twelfth)))
+            .collect();
+        painter.add(egui::Shape::line(points, egui::Stroke::new(1.6, hue)));
     }
 }

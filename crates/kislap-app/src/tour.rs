@@ -225,6 +225,10 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
         &["q-switch", "switch-kinds", "inductor"]
     } else if lower.contains("lamp") {
         &["ohm", "heat", "led-uses"]
+    } else if lower.contains("brushless") {
+        &["servo", "inductor", "pwm-adc", "supply-kinds"]
+    } else if lower.contains("speed controller") {
+        &["servo", "pwm-adc", "supply-kinds", "first-sketch"]
     } else if lower.contains("servo") {
         &["servo", "pwm-adc", "first-sketch"]
     } else if lower.contains("darlington array") || lower.contains("stepper driver") {
@@ -359,6 +363,11 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "esp-time" => &["first-sketch", "mcu", "wave"],
         "esp-mqtt" => &["first-sketch", "pins", "digital", "wave"],
         "esp-oled" => &["i2c-oled", "display-kinds", "first-sketch"],
+        // The circuits of a supply that gives way.
+        "brownout" => &["supply-kinds", "servo", "heat", "mcu"],
+        "esp-coin" => &["supply-kinds", "mcu", "wave", "first-sketch"],
+        // A brushless motor is told what a servo is told, and lives on a battery.
+        "brushless" => &["servo", "pwm-adc", "supply-kinds", "first-sketch"],
         _ => &[],
     };
     ids.iter().filter_map(|id| lesson(id)).collect()

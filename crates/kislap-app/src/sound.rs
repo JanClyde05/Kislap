@@ -56,6 +56,13 @@ pub enum Sound {
     /// A trace of the opening reaching its end: one note of a scale that climbs, so that the
     /// circuit is heard joining itself up, end after end. The number is the step of the scale.
     Note(u8),
+    /// A speed controller that has just been given its battery: three notes that climb,
+    /// which it sounds through the windings of its motor.
+    EscWakes,
+    /// One of the short beeps it counts the cells of its battery with.
+    EscBeep,
+    /// The long beep that says it is armed.
+    EscArmed,
 }
 
 /// The scale the notes of the opening climb: five notes to the octave, which sound well in
@@ -67,7 +74,7 @@ const SCALE: [f32; 11] = [
 /// How many notes the scale of the opening has.
 pub const NOTES: u8 = SCALE.len() as u8;
 
-const ALL: [Sound; 32] = [
+const ALL: [Sound; 35] = [
     Sound::Dit,
     Sound::Dah,
     Sound::Place,
@@ -100,6 +107,9 @@ const ALL: [Sound; 32] = [
     Sound::Note(8),
     Sound::Note(9),
     Sound::Note(10),
+    Sound::EscWakes,
+    Sound::EscBeep,
+    Sound::EscArmed,
 ];
 
 /// The length of a Morse dot, in seconds: the opening keys the mark in at this speed.
@@ -343,6 +353,16 @@ fn make(sound: Sound, rate: f32) -> Vec<f32> {
             let first = over(rate, low, &pluck(rate, 659.3, 0.32, 0.2), 0.0);
             over(rate, first, &pluck(rate, 987.8, 0.5, 0.2), 0.11)
         }
+        // The windings of a motor as a loudspeaker: thin, plain notes.
+        Sound::EscWakes => {
+            let mut all = Vec::new();
+            for (step, freq) in [1046.5f32, 1318.5, 1568.0].into_iter().enumerate() {
+                all = over(rate, all, &tone(rate, freq, 0.11, 0.004, 0.02, 0.13), 0.14 * step as f32);
+            }
+            all
+        }
+        Sound::EscBeep => tone(rate, 1568.0, 0.09, 0.004, 0.02, 0.13),
+        Sound::EscArmed => tone(rate, 1568.0, 0.42, 0.004, 0.04, 0.13),
     }
 }
 

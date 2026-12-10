@@ -115,7 +115,10 @@ pub fn gauges(doc: &Doc, netlist: &Netlist) -> (Vec<Gauge>, HashMap<PartId, Clip
                 .enumerate()
                 .map(|(pin, &node)| (node, link.attached.get(pin).cloned().unwrap_or_default()))
                 .collect();
-            (legs, link.devices.clone())
+            // What the air is to a propeller is a device too, and no heat of the motor.
+            let unheated = link.def.unheated();
+            let devices = link.devices.iter().enumerate().filter(|(place, _)| !unheated.contains(place)).map(|(_, device)| *device).collect();
+            (legs, devices)
         } else {
             continue;
         };

@@ -2087,6 +2087,12 @@ impl Air {
         }
     }
 
+    /// Whether a board's radio is switched on: as a station, as a network of its own, or
+    /// for ESP-NOW. It then takes several times what the chip takes without it.
+    pub fn radio_on(&self, index: usize) -> bool {
+        self.stations.get(index).is_some_and(|station| station.mode != 0 || station.hotspot.is_some() || station.now)
+    }
+
     /// What a board's radio is doing.
     pub fn view(&self, index: usize) -> RadioView {
         let Some(station) = self.stations.get(index) else {

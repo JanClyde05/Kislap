@@ -160,7 +160,7 @@ impl App {
         let runs_isp = board
             .and_then(|board| self.netlist.boards.get(board))
             .and_then(|link| self.doc.part(link.part))
-            .is_some_and(|part| matches!(&part.kind, PartKind::Board { firmware } if firmware.name == "isp" && firmware.hex.is_none()));
+            .is_some_and(|part| matches!(&part.kind, PartKind::Board { firmware, .. } if firmware.name == "isp" && firmware.hex.is_none()));
         let mut wired = Vec::new();
         let mut guarded = false;
         if let (Some(chip), Some(board)) = (chip.and_then(|chip| self.netlist.chips.get(chip)), board.and_then(|board| self.netlist.boards.get(board))) {

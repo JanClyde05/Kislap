@@ -45,6 +45,7 @@ mod esp;
 mod esplive;
 mod esppanel;
 mod examples;
+mod feedpanel;
 mod figures;
 mod film;
 mod firmware;
@@ -82,6 +83,7 @@ mod sketch;
 mod sound;
 #[cfg(test)]
 mod sums;
+mod supply;
 mod symbols;
 mod theme;
 mod tour;

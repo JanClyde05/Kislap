@@ -300,7 +300,7 @@ impl App {
         self.sound(Sound::Place);
     }
 
-    pub(crate) fn esp_panel(&mut self, ui: &mut Ui, id: PartId, board_id: &str, firmware: &Firmware) {
+    pub(crate) fn esp_panel(&mut self, ui: &mut Ui, id: PartId, board_id: &str, firmware: &Firmware, usb: bool) {
         let board = crate::esp::board(board_id);
         let view: Option<EspView> = self.esp_view(id).cloned();
         let index = self.esp_index(id);
@@ -393,9 +393,13 @@ impl App {
             }
         }
 
+        self.supply_card(ui, id, usb, view.as_ref().map(|view| &view.supply), &crate::feedpanel::Fed::esp(board));
+
         if let (Some(view), Some(index)) = (&view, index) {
             section_with(ui, Some(Icon::Pulse), "Right now");
             match &view.state {
+                _ if view.supply.restless => faint(ui, "It starts again and again: its supply keeps giving way."),
+                EspState::NoSupply => faint(ui, "Not running: its chip has too little to run on."),
                 EspState::NoProgram(why) => {
                     card(ui, "It has no program to run", |ui| {
                         ui.label(RichText::new(why).font(theme::body(12.5)).color(theme::RED));

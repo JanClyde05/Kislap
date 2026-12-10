@@ -225,6 +225,21 @@ const ZIGZAG: [(f32, f32); 10] = [
     (2.0, 0.0),
 ];
 
+/// Where a board keeps, among what a part shows of itself, whether its supply is too low
+/// for its chip: 1 when it is.
+pub const BOARD_LOW: usize = 7;
+
+/// The USB cable of a board while it is in: the grip of its plug, and a little of its cord.
+/// `edge` is where the socket ends, along the board, and `out` the way the cable leaves it:
+/// -1 past the first pins, 1 past the last. A picture of a kind of part, which is no part
+/// of a circuit, is drawn without it.
+fn cable(sym: &Sym, edge: f32, out: f32, width: f32) {
+    let grip = Color32::from_rgb(52, 54, 62);
+    let far = edge + out * 1.15;
+    sym.panel(-0.85, edge.min(far), 0.85, edge.max(far), 0.12, grip, Stroke::new(width * 0.6, theme::with_alpha(theme::SYMBOL, 0.4)));
+    sym.line_with(&[(0.0, far), (0.0, far + out * 0.8)], Stroke::new(width * 2.6, grip));
+}
+
 fn led_color(color: LedColor) -> Color32 {
     let [r, g, b] = color.rgb();
     let channel = |value: f32| (value.powf(1.0 / 2.2) * 255.0) as u8;
@@ -583,13 +598,17 @@ pub fn draw_part(
                 sym.arrow_head_in((-0.16, -2.7), (0.42, -0.9), 0.26, ray.color);
             }
         }
-        PartKind::Board { .. } => {
+        PartKind::Board { usb, .. } => {
             let fill = if style.ghost {
                 theme::with_alpha(theme::PANEL, 0.5)
             } else {
                 Color32::from_rgb(12, 34, 58)
             };
             sym.panel(-3.5, -8.6, 3.5, 6.6, 0.3, fill, sym.stroke);
+            // Its cable, while that is in: the grip of the plug and a little of the cord.
+            if *usb && part.id != 0 {
+                cable(&sym, -9.3, -1.0, width);
+            }
             // The plug at the top, the chip in the middle, the reset button.
             sym.panel(-1.2, -9.3, 1.2, -7.4, 0.1, Color32::from_rgb(150, 153, 160), thin);
             let chip = [(0.0, -1.8), (1.8, 0.0), (0.0, 1.8), (-1.8, 0.0)];
@@ -608,7 +627,8 @@ pub fn draw_part(
                 0.26 * view.zoom,
                 theme::mix(Color32::from_rgb(70, 56, 20), Color32::from_rgb(255, 214, 110), glow.min(1.0)),
             );
-            let power = if live.is_some() { theme::GREEN } else { Color32::from_rgb(20, 70, 52) };
+            // Lit while the board has something to run on.
+            let power = if live.is_some_and(|live| live.unit[BOARD_LOW] < 0.5) { theme::GREEN } else { Color32::from_rgb(20, 70, 52) };
             sym.painter.circle_filled(sym.p(0.8, -5.3), 0.26 * view.zoom, power);
             let upright = part.rot % 2 == 0;
             let small = theme::medium(0.6 * view.zoom);
@@ -671,7 +691,7 @@ pub fn draw_part(
                 }
             }
         }
-        PartKind::Esp { board, .. } => {
+        PartKind::Esp { board, usb, .. } => {
             let board = crate::esp::board(board);
             let [x0, y0, x1, y1] = board.body;
             let fill = if style.ghost {
@@ -680,6 +700,14 @@ pub fn draw_part(
                 Color32::from_rgb(15, 17, 23)
             };
             sym.panel(x0, y0, x1, y1, 0.3, fill, sym.stroke);
+            // Its cable, while that is in, at whichever end its plug is.
+            if *usb && part.id != 0 {
+                if board.plug_low {
+                    cable(&sym, y1 + 0.5, 1.0, width);
+                } else {
+                    cable(&sym, y0 - 0.5, -1.0, width);
+                }
+            }
             // The USB plug at its end, and the chip: bare on the small boards, under its
             // metal can with the aerial beyond it on the large one.
             let steel = Color32::from_rgb(150, 153, 160);

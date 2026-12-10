@@ -790,3 +790,142 @@ From Kiatronics' sheet for the motor of 5 V
 - **Not in the model:** what the motor generates as it turns is not put back into its
   coils (at these speeds it is small beside 4 V), the two halves of a winding do not feel
   each other, and its gears have no play.
+
+## 12. Looked up on 10 December 2026, for what feeds a board and for motors without brushes (0.1.14)
+
+What `supply.rs` and the brushless motor and its controller in `units.rs` rest on. What
+comes from a sheet is said to; what does not, says "typical" or "fitted", and to what.
+
+### 12.1 What feeds an Arduino Nano
+
+| | | From |
+|---|---|---|
+| Its plug | 5 V behind 0.2 Ω; a port of a computer gives 0.5 A, a charger more | typical: the cable, the fuse of the port and the track of the board together |
+| Its regulator, from VIN | AMS1117-5.0: 1.1 V of headroom, 0.8 A at the most, 5 mA for itself, 15 V at the most | its sheet, as the catalogue of Kislap has it; an original Nano has an LM1117 there |
+| What the board takes | 15 mA on 5 V | typical: the chip at 16 MHz, its light, and the chip of its plug at rest |
+| Its detector | stops the chip below 2.7 V | the sheet of the ATmega328P (1.8, 2.7 or 4.3 V), with the fuses a Nano is sold with (extended fuse 0xFD) |
+| Its start | 65 ms after its supply is back | the same sheet: the longest start-up time, which those fuses choose |
+| On its 5 V | 4.7 µF | typical of the boards as they are drawn |
+
+- **Not in:** the diode between the plug and the 5 V of the board, which takes 0.3 to
+  0.4 V away at its current. A board on its cable has 5.0 V on its 5 V pin in Kislap
+  and about 4.7 V on the bench. And a pin that is held above the rail does not feed the
+  board through the diode a real pin has there.
+- **The chip of an ESP32 board and the chip of a Nano are held to what they stand**
+  (3.6 V and 5.5 V) only in what is said: more than that is told, and ends nothing.
+
+### 12.2 What feeds a board of the ESP32 family
+
+What each chip takes on 3.3 V, from the tables of what its radio takes in the sheet of
+each (Espressif), in milliamperes:
+
+| Chip | Running, radio off | Radio on, listening | Sending, at its peaks |
+|---|---|---|---|
+| ESP32 | 45 (30 to 68) | 97 (95 to 100) | 240 |
+| ESP32-S2 | 23 | 63 | 310 |
+| ESP32-S3 | 66 | 88 | 340 |
+| ESP32-C3 | 23 | 84 | 335 |
+| ESP32-C6 | 27 | 78 | 382 |
+| ESP32-H2 | 13 | 17 | 140 |
+
+- **Its detector** stops the chip below 2.43 V (ESP32), 2.44 V (S2, S3) or 2.51 V (C3,
+  C6, H2), as a sketch of the Arduino IDE leaves it set, and the chip then says
+  "Brownout detector was triggered" and starts again: that line and the lines of the
+  loader that follow it are what the real chips print.
+- **Its regulator** is the one the board has: an ME6211C33 on the two SuperMini boards
+  (0.5 A, a quarter of a volt of headroom) and an AMS1117-3.3 on the DevKit.
+- **Typical, not from a sheet:** 22 µF on its 3.3 V and 10 µF on its 5 V pin; 50 ms for
+  its loader; and that its radio takes what it takes sending for the first three tenths
+  of a second after it is switched on, while it looks for a network.
+- **Not in:** the radio sends in bursts of thousandths of a second. In Kislap it takes
+  its listening current steadily while it is on, and its sending current for that first
+  moment. A coin cell gives way at the first, which is what the circuit shows; a
+  supply that holds the average and not the bursts is not told apart from a good one.
+
+### 12.3 The A2212, and its propellers
+
+From the sheet of the A2212/13T
+([Open Impulse](https://www.openimpulse.com/blog/wp-content/uploads/wpsc/downloadables/BLDC-A2212-13T-Datasheet.pdf)):
+
+| | |
+|---|---|
+| kV | 1000 turns a minute for each volt |
+| Resistance | 0.090 Ω |
+| With nothing on it | 0.5 A at 10 V |
+| Most | 13 A for 60 s; sellers say 12 A |
+| Best | 80 % at the most, more than 75 % from 4 to 10 A |
+| Magnets | 14 |
+| Weighs | 52.7 g |
+| With a propeller of 10 × 5 | 13 A and 7650 turns a minute on 11.1 V, 141 W |
+
+- **Its other windings**, as the shops list them, and not from a sheet: 1400 kV with
+  65 mΩ, 0.7 A idle and 16 A; 2200 kV with 45 mΩ, 1.4 A idle and 28 A.
+- **Propellers**, standing still in the air, from the wind tunnel of the University of
+  Illinois ([UIUC Propeller Data Site](https://m-selig.ae.illinois.edu/props/propDB.html)):
+  the APC Slow Flyer 10 × 4.7 has a thrust coefficient of 0.1278 and a power coefficient
+  of 0.0520 at 5960 turns a minute
+  ([the file](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_10x4.7_static_kt0835.txt)),
+  and those are the two of Kislap's 10 × 4.5. The APC Thin Electric 10 × 5 has 0.0977 and
+  0.0373 at 5869. The two of the 8 × 4.5 (0.115 and 0.048) and of the 6 × 4 (0.100 and
+  0.050) are typical of propellers of that shape, and were not read off a file.
+  Thrust is the first times the density of the air (1.225 kg/m³), the square of the
+  turns a second and the fourth power of the diameter; power is the second times the
+  density, the cube of the turns and the fifth power of the diameter.
+- **What its three constants do not say.** A motor with its kV, its resistance and its
+  idle current alone would turn at 9900 turns a minute with 13 A on 11.1 V. Its sheet
+  has it at 7650. What is missing is that its windings are coils: the current is handed
+  from one to the next 42 times a turn, and the faster that is, the less time it has
+  to rise. To a battery that is a resistance that grows with the speed. Kislap adds
+  0.0216 Ω for each volt the motor generates, which is 0.0216 Ω for every thousand turns
+  a minute of this one: (11.1 V − 7.65 V − 13 A × 0.10 Ω) / 13 A / 7.65 V. That one figure
+  is **fitted** to the line of the sheet above, and it turns into heat in the model.
+  The same motor wound for another kV has it in proportion to its turns of wire: a
+  thousand over its kV times as much.
+- **What it was held against after that.** The first three lines are held by a test:
+
+  | | Kislap | Measured |
+  |---|---|---|
+  | Nothing on it, 10 V | 9850 turns a minute, 0.50 A | 0.5 A (its sheet) |
+  | 10 × 5 thin, 11.1 V | 7590 turns a minute, 13.3 A | 7650, 13 A (its sheet) |
+  | 10 × 4.7 slow, three cells | 6880 turns a minute, 15.2 A, 873 g | 15.6 A, 885 g (its sellers, as remembered; other shops give 9 to 12 A and 800 g for a 1045) |
+  | How much of what it is given reaches the air | 75 % at 2 to 5 A, 74 % at 6 A, 68 % at 11 A, 63 % at 15 A | "more than 75 % from 4 to 10 A"; 71 % at 13 A by the line of its sheet above |
+
+  Kislap's motor wastes a little more than the real one when much is asked of it: all
+  of what the speed adds to its resistance is counted as heat, and in a real one a part
+  of it is only voltage that does not arrive.
+
+- **Typical, because no sheet gives them:** the inertia of its bell (3.6 × 10⁻⁶ kg·m²)
+  and of the propellers (3.5 × 10⁻⁶, 1.2 × 10⁻⁵ and 3.2 × 10⁻⁵ kg·m²); that three tenths of
+  what it takes idle are taken at any speed and the rest grows with the speed; and
+  that it warms by 1.6 K for each watt in the wind of its own propeller, which puts
+  "too hot" where its sheet puts it, at 12 to 13 A.
+- **Not in the model:** the three wires carry their average, the same voltage on all
+  three and no current, and what they really carry is said in words and in a small
+  picture. It starts whenever it is given anything, where a real one is started blind
+  by its controller and may stutter. Its propeller is always in still air: on a plane
+  that flies it takes less. And its magnets do not weaken with heat.
+
+### 12.4 The speed controller
+
+The yellow 30 A controller that is sold with those motors (the XXD HW30A;
+[DYS](https://www.dys.hk/product/30030.html),
+[its leaflet](https://www.dys.hk/upload/2017-05-03/speed%20control%20HW25A30A.pdf)):
+30 A for long and 40 A for ten seconds, two or three lithium cells, and a regulator of
+5 V and 2 A that is a linear one. What such a controller does is in the manual of the
+ones it copies
+([Hobbywing](https://www.hobbywing.com/en/uploads/file/20221015/5e04f417fa6be11b82aabba1d8bbc503.pdf)):
+
+| | The manual | Kislap |
+|---|---|---|
+| Starts | three notes, a beep for each cell, a long beep when the throttle is at the bottom | the same, a second after it is switched on; armed after half a second of 1100 µs or less |
+| Counts cells | by the voltage it wakes up on | so many of 4.35 V at the most, two to three |
+| A battery that runs low | 2.85, 3.15 or 3.3 V a cell; it takes its power back by and by, or cuts it | 3.15 V a cell; it takes back three hundredths with every pulse, and gives it again after zero |
+| Without pulses | less power after a second, none after two more | it lets the motor go after a second |
+| Throttle | learnt from the stick, usually 1100 to 1940 µs | 1000 to 2000 µs always; the motor starts from 1060 µs |
+| Brake | off as it is sold | none |
+
+- **Typical, not from a sheet:** 10 mΩ for the two switches the current passes with
+  their wire; 9 K for each watt in the wind of the propeller; that it lets what it
+  gives grow from nothing to everything in a third of a second.
+- **Not in:** it does not learn the range of a throttle, has no brake and no setting
+  to change, and says nothing but its three kinds of beep.

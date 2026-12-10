@@ -14,7 +14,33 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-10: version 0.1.13.** What switches and what steps: seven parts more
+**State on 2026-12-10: version 0.1.14.** What feeds a board, and a motor without brushes:
+for the members of the Arcade Club. Until now a board had its 5 V whatever was done to it.
+It has a supply now, and can lose it: an Arduino Nano is fed through its USB cable, which
+can be taken out, through its own regulator from VIN, or by the circuit, and an ESP32 board
+through its plug and the regulator it has. Each takes what a real one takes, the detector
+of its chip stops it when its supply falls too low, and it starts again when the supply is
+back: the fault every robot meets first, when its motor starts on the battery its board
+runs from. Two circuits show it and its cure (a servo that resets its board six times a
+second until it has cells of its own; a radio on a coin cell), and the panel of every
+board has a card that says what feeds it and how often that gave way. The second half is
+a brushless motor, the A2212 in three windings with a propeller to choose, and the speed
+controller it cannot turn without: armed with the throttle at zero, told how much by the
+pulse of a servo, counting the cells of its battery and taking its power back when they
+sag. It lifts what its sellers measure, takes what its sheet says, and turns the other way
+when two of its three wires are changed over. One circuit, two sketches more
+(`servo-ends`, `esc-throttle`), and two things to design that end in those circuits: a
+servo arm that does not reset its board, and four propellers for a drone of 1.2 kg.
+`docs/RESEARCH.md`, 12, has the sheets and what was fitted; `docs/NEXT.md` what is still
+open; `docs/LEARNED.md`, 84 to 94, what went wrong on the way.
+
+![A brushless motor on its speed controller: a knob is the throttle, the panel says how fast it turns and what its propeller pushes with, and the second trace is the battery](docs/pictures/0.1.14/brushless.png)
+
+![The same circuit as parts on a board: the motor with the disc its propeller sweeps, the controller in its yellow sleeve, and three lithium cells](docs/pictures/0.1.14/brushless-3d.png)
+
+![A board that starts again: a servo on its 5 V pulls the supply down, and the card of the board says how often and how far](docs/pictures/0.1.14/brownout.png)
+
+**Version 0.1.13, also of 10 December 2026.** What switches and what steps: seven parts more
 for the members of the Arcade Club. A relay on its board, in the two kinds that are sold
 (the KY-019, which a high level switches, and the one with an optocoupler, which a low
 level switches); a MOSFET on its board, also in two (the IRF520, which the 5 V of a pin
@@ -144,7 +170,7 @@ every test and says what no test checks, and `docs/LEARNED.md` has the faults th
 which had been there while every test was green, with the rule taken from each. There are
 now 151 lessons on 12 shelves (the new shelf, *Design it: from a need to a circuit*, begins
 with the antenna of a ship's radar), 43 practice problems, each with a lesson that works
-one like it out, and 21 real things to design in 104 stages. `docs/LESSONS.md` says how each
+one like it out, and 23 real things to design in 120 stages. `docs/LESSONS.md` says how each
 kind is checked, how one is added, and what is planned next.
 
 ![The lesson that designs the antenna of a ship's radar: how far it can see over the curve of the sea](docs/pictures/0.1.6/radar-horizon.png)
@@ -687,7 +713,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.13 is 1.1.13.0.
+the package of Kislap 0.1.14 is 1.1.14.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,

@@ -147,7 +147,8 @@ fn part_of(kind: &PartKind) -> Part {
                 Family::RelayBoard => Part::Switch,
                 Family::FetBoard => Part::Transistor,
                 Family::Sinks => Part::Chip,
-                Family::Stepper => Part::Coil,
+                Family::Stepper | Family::Brushless => Part::Coil,
+                Family::Esc => Part::Chip,
             }
         }
     }

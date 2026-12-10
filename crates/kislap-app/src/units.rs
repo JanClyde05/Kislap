@@ -54,6 +54,12 @@ pub enum Family {
     Sinks,
     /// A motor that turns a step for every change of which of its coils carry current.
     Stepper,
+    /// A motor without brushes: three windings that stand still around magnets that turn,
+    /// and nothing that switches them but what is outside it.
+    Brushless,
+    /// What switches the three windings of a brushless motor in turn, as fast as it
+    /// turns, with as much of the battery as a pulse asks for: a speed controller.
+    Esc,
 }
 
 /// What a part number does, with its numbers.
@@ -169,6 +175,22 @@ pub enum Model {
         ratio: f64,
         torque: f64,
     },
+    /// A brushless motor whose magnets turn around its windings, by the figures it is
+    /// sold with: `kv` turns a minute for each volt with nothing on its shaft, `ohms`
+    /// between two of its three wires, `idle` amperes at 10 V with nothing on it, and
+    /// `amps` the most it stands for a minute. `pairs` is how many pairs of magnets pass
+    /// a winding in one turn.
+    Brushless {
+        kv: f64,
+        ohms: f64,
+        idle: f64,
+        amps: f64,
+        pairs: f64,
+    },
+    /// A speed controller for a brushless motor: `amps` is what it carries for long,
+    /// `cells` the most lithium cells in a row it is made for, and `bec` the amperes its
+    /// regulator of 5 V gives to whatever tells it what to do.
+    Esc { amps: f64, cells: f64, bec: f64 },
 }
 
 /// A MOSFET that is sold on a small board to switch a load.
@@ -273,6 +295,213 @@ pub struct StepperSpec {
     pub passes: f64,
     /// What the shaft that comes out holds against with two coils on their voltage, N·m.
     pub holds: f64,
+}
+
+/// A propeller, by what it is to the air and to the shaft it is on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Propeller {
+    /// What it is called, by its diameter and its pitch in inches, and the four figures
+    /// it is sold under.
+    pub name: &'static str,
+    pub sold: &'static str,
+    /// Its diameter, m.
+    pub metres: f64,
+    /// How hard it pushes and how much power it takes for its size and its speed, while
+    /// it stands still in the air: the two coefficients a wind tunnel gives for it.
+    pub thrust: f64,
+    pub power: f64,
+    /// Its inertia, kg·m².
+    pub inertia: f64,
+}
+
+/// The density of the air at sea level, kg/m³.
+pub const AIR: f64 = 1.225;
+
+/// The propellers there are to put on a brushless motor: none, and the three sizes those
+/// motors are sold with. Their coefficients are the ones the wind tunnel of the University
+/// of Illinois gives for slow propellers of that shape, standing still (`docs/RESEARCH.md`, 12).
+pub static PROPELLERS: [Propeller; 4] = [
+    Propeller {
+        name: "None",
+        sold: "",
+        metres: 0.0,
+        thrust: 0.0,
+        power: 0.0,
+        inertia: 0.0,
+    },
+    Propeller {
+        name: "6 × 4",
+        sold: "6040",
+        metres: 0.1524,
+        thrust: 0.100,
+        power: 0.050,
+        inertia: 3.5e-6,
+    },
+    Propeller {
+        name: "8 × 4.5",
+        sold: "8045",
+        metres: 0.2032,
+        thrust: 0.115,
+        power: 0.048,
+        inertia: 1.2e-5,
+    },
+    Propeller {
+        name: "10 × 4.5",
+        sold: "1045",
+        metres: 0.254,
+        thrust: 0.1278,
+        power: 0.052,
+        inertia: 3.2e-5,
+    },
+];
+
+impl Propeller {
+    /// What it pushes with at so many turns a second, N.
+    pub fn pushes(&self, turns: f64) -> f64 {
+        self.thrust * AIR * turns * turns * self.metres.powi(4)
+    }
+
+    /// The power it takes at so many turns a second, W.
+    pub fn takes(&self, turns: f64) -> f64 {
+        self.power * AIR * turns.abs().powi(3) * self.metres.powi(5)
+    }
+
+    /// The torque it takes, as newton metres for each radian a second, squared.
+    pub fn torque(&self) -> f64 {
+        self.power * AIR * self.metres.powi(5) / std::f64::consts::TAU.powi(3)
+    }
+}
+
+/// A brushless motor as it is reckoned with ([`UnitDef::brushless`]): what a battery and
+/// a controller see of it on average over a turn. That is a motor with brushes whose
+/// resistance grows with its speed: its windings are coils, and the faster they are
+/// switched, the less time the current has to rise in them. `docs/RESEARCH.md`, 12, has
+/// where the figures come from and what they were held against.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BrushlessSpec {
+    /// Volts for each radian a second, which is also newton metres for each ampere.
+    pub constant: f64,
+    /// The resistance between two of its wires, and how much is added to it for each
+    /// volt it generates.
+    pub ohms: f64,
+    pub rises: f64,
+    /// What it generates on 10 V with nothing on its shaft, V, and what it takes there, A.
+    pub free: f64,
+    pub idle: f64,
+    /// The inertia of the bell that turns, kg·m².
+    pub inertia: f64,
+    /// How many pairs of magnets pass a winding in one turn.
+    pub pairs: f64,
+}
+
+/// How much is added to the resistance of an A2212 of 1000 kV for each volt it generates,
+/// Ω: its sheet has it at 7650 turns a minute with 13 A on 11.1 V, where its wire alone
+/// would let it turn at 9900. One wound for more turns a minute for each volt has fewer
+/// turns of wire, and that much less of this.
+pub const BRUSHLESS_RISES: f64 = 0.0216;
+/// How much of what a brushless motor takes with nothing on it is taken at any speed:
+/// its bearings. The rest grows with its speed: its iron.
+pub const BRUSHLESS_RUBS: f64 = 0.3;
+
+impl BrushlessSpec {
+    /// Its resistance while it generates so many volts, Ω.
+    pub fn ohms_at(&self, generated: f64) -> f64 {
+        self.ohms + self.rises * generated.max(0.0)
+    }
+
+    /// What its bearings and its iron take while it generates so many volts, A.
+    pub fn loses(&self, generated: f64) -> f64 {
+        if generated <= 0.0 {
+            return 0.0;
+        }
+        self.idle * (BRUSHLESS_RUBS + (1.0 - BRUSHLESS_RUBS) * generated / self.free)
+    }
+
+    /// What a propeller takes of it while it generates so many volts, A, as amperes for
+    /// each volt, squared.
+    pub fn air(&self, propeller: &Propeller) -> f64 {
+        propeller.torque() / self.constant.powi(3)
+    }
+
+    /// How many turns a second it makes while it generates so many volts.
+    pub fn turns(&self, generated: f64) -> f64 {
+        generated / self.constant / std::f64::consts::TAU
+    }
+
+    /// Where it comes to rest with so many volts across it, behind so many ohms that
+    /// are not its own, and this propeller on its shaft: what it generates, V, and what
+    /// it takes, A.
+    pub fn settles(&self, volts: f64, outside: f64, propeller: &Propeller) -> (f64, f64) {
+        let air = self.air(propeller);
+        let takes = |generated: f64| (volts - generated) / (self.ohms_at(generated) + outside);
+        let (mut low, mut high) = (0.0, volts.max(0.0));
+        for _ in 0..60 {
+            let middle = 0.5 * (low + high);
+            if takes(middle) > self.loses(middle) + air * middle * middle {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        let generated = 0.5 * (low + high);
+        (generated, takes(generated).max(0.0))
+    }
+}
+
+/// A speed controller in figures.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EscSpec {
+    /// The resistance of the two switches the current of the motor passes, with its
+    /// wires and its plugs, Ω.
+    pub ohms: f64,
+    /// The supply it works on, V: from two lithium cells that are nearly empty to as
+    /// many as it is made for, full; and what ends it.
+    pub least: f64,
+    pub most: f64,
+    pub ends: f64,
+    /// What its regulator gives, V and A, and how far the battery has to be above that.
+    pub bec_volts: f64,
+    pub bec_amps: f64,
+    pub bec_headroom: f64,
+    /// What its own chip takes from that regulator, A.
+    pub own: f64,
+    /// How many kelvins it warms for each watt, in the wind of the propeller.
+    pub kelvin_per_watt: f64,
+}
+
+/// A battery of three lithium cells as it is sold for a small drone: its voltage as it
+/// is written on it, V, and what it has inside, Ω.
+pub const LIPO_3S: (f64, f64) = (11.1, 0.03);
+
+/// What a lithium cell has when it is full, V; below what a speed controller lets no
+/// cell fall, and takes its power back; and what a cell is counted as when the
+/// controller counts the cells of its battery, a little more than a full one.
+pub const CELL_FULL: f64 = 4.2;
+pub const CELL_LEAST: f64 = 3.15;
+pub const CELL_COUNTS: f64 = 4.35;
+
+/// How many lithium cells in a row a speed controller takes a battery of so many volts
+/// for. It counts when it is switched on, and no more than this: a battery of three
+/// cells that is quite empty is counted as two full ones, and is then run down further.
+pub fn cells_of(volts: f64, most: f64) -> f64 {
+    (volts / CELL_COUNTS).ceil().clamp(2.0, most)
+}
+
+/// The pulse a speed controller takes for no throttle and the one it takes for all of
+/// it, s; how far above the first a pulse has to be before the motor is started; and how
+/// far above it a pulse may be and still count as the throttle at zero.
+pub const ESC_LEAST: f64 = 1000e-6;
+pub const ESC_MOST: f64 = 2000e-6;
+pub const ESC_STARTS_AT: f64 = 60e-6;
+pub const ESC_ZERO: f64 = 100e-6;
+
+/// How much of the battery a speed controller gives its motor for a pulse of this width:
+/// nothing below where it starts, all of it from the pulse it takes for full throttle.
+pub fn esc_throttle(seconds: f64) -> f64 {
+    if seconds < ESC_LEAST + ESC_STARTS_AT {
+        return 0.0;
+    }
+    ((seconds - ESC_LEAST) / (ESC_MOST - ESC_LEAST)).clamp(0.0, 1.0)
 }
 
 /// A motor as the solver has it, worked out from the figures it is sold with
@@ -661,6 +890,13 @@ pub enum Pack {
     /// A round can of 28 mm with its gears under a blue cap, the shaft out of the cap
     /// off its middle, and five wires: the 28BYJ-48.
     StepCan,
+    /// A brushless motor whose bell turns around its windings, with a propeller on its
+    /// shaft and three wires out of its foot.
+    Outrunner,
+    /// A speed controller: a narrow board in a sleeve of shrunk plastic, two thick wires
+    /// to the battery at one end, three to the motor at the other, and a thin lead of
+    /// three with the plug of a servo.
+    Sleeve,
 }
 
 /// One part number.
@@ -756,6 +992,16 @@ const fn stepper(volts: f64, ohms: f64, steps: f64, ratio: f64, torque: f64) -> 
         steps,
         ratio,
         torque,
+    }
+}
+
+const fn brushless(kv: f64, ohms: f64, idle: f64, amps: f64) -> Model {
+    Model::Brushless {
+        kv,
+        ohms,
+        idle,
+        amps,
+        pairs: 7.0,
     }
 }
 
@@ -1106,6 +1352,32 @@ pub static UNITS: &[UnitDef] = &[
         Pack::StepCan,
         "The small stepper of every kit: four coils of 50 Ω for 5 V, 32 steps a turn inside and gears of 63.68 to one. That is 2038 steps for a turn of its shaft, not quite the 2048 it is sold with. It starts at up to 19 turns a minute, and stands still and buzzes when it is asked for more.",
     ),
+    // ---- Brushless motors, by the sheet of the A2212 and what its sellers list for its
+    // other windings, and the speed controller sold with them (`docs/RESEARCH.md`, 12).
+    unit(
+        "A2212 1000KV",
+        brushless(1000.0, 0.090, 0.5, 12.0),
+        Pack::Outrunner,
+        "The brushless motor of a first drone or plane: 1000 turns a minute for each volt, for propellers of 8 to 10 inches on two or three lithium cells. With a 10 × 4.5 on three cells it lifts about 870 g and takes 15 A, which is more than the 12 A it stands for long.",
+    ),
+    unit(
+        "A2212 1400KV",
+        brushless(1400.0, 0.065, 0.7, 16.0),
+        Pack::Outrunner,
+        "The same motor with fewer turns of thicker wire: 1400 turns a minute for each volt, for propellers of 7 to 9 inches. A propeller of 10 inches asks 28 A of it, which it does not stand.",
+    ),
+    unit(
+        "A2212 2200KV",
+        brushless(2200.0, 0.045, 1.4, 28.0),
+        Pack::Outrunner,
+        "Wound for speed: 2200 turns a minute for each volt, for a propeller of 6 inches on a small plane. With a large propeller it is next to a short circuit.",
+    ),
+    unit(
+        "30A ESC",
+        Model::Esc { amps: 30.0, cells: 3.0, bec: 2.0 },
+        Pack::Sleeve,
+        "The speed controller sold with those motors: 30 A, two or three lithium cells, and a regulator that gives 5 V and up to 2 A to the board that tells it what to do. It does nothing until it has seen the throttle at zero.",
+    ),
 ];
 
 /// What stands for a number that this version does not know: a part of a later one.
@@ -1292,6 +1564,22 @@ static PINS_SINK_BOARD: [PinDef; 11] = [
 /// The five wires of a 28BYJ-48 in the order of its plug: blue, pink, yellow, orange,
 /// and the red one that all four coils share. They face the pins of its board.
 static PINS_STEPPER: [PinDef; 5] = [pin(-3, -2, "A"), pin(-3, -1, "B"), pin(-3, 0, "C"), pin(-3, 1, "D"), pin(-3, 2, "RED")];
+/// The three wires of a brushless motor. They face those of its controller, so that
+/// three straight wires join the two.
+static PINS_BRUSHLESS: [PinDef; 3] = [pin(-3, -1, "A"), pin(-3, 0, "B"), pin(-3, 1, "C")];
+/// The wires of a speed controller: its lead of three with the plug of a servo on the
+/// left (the signal, the 5 V it gives, ground), the battery above and below, and the three
+/// wires of the motor on the right.
+static PINS_ESC: [PinDef; 8] = [
+    pin(-4, -1, "S"),
+    pin(-4, 0, "5V"),
+    pin(-4, 1, "GND"),
+    pin(0, -4, "BAT+"),
+    pin(0, 4, "BAT-"),
+    pin(4, -1, "A"),
+    pin(4, 0, "B"),
+    pin(4, 1, "C"),
+];
 
 // Which pin is which, by name, for what wires the parts and what reads them.
 pub const REG_IN: usize = 0;
@@ -1499,6 +1787,85 @@ pub const STEPPER_HOLDS: f32 = 1.0;
 pub const STEPPER_FOLLOWS: f32 = 2.0;
 pub const STEPPER_FALLS_BEHIND: f32 = 3.0;
 
+/// The points inside a brushless motor: where its three windings meet, where the
+/// current its controller gives it on average comes in, and its shaft, which is a
+/// capacitor as the shaft of a motor with brushes is.
+pub const BRUSHLESS_STAR: usize = 0;
+pub const BRUSHLESS_INPUT: usize = 1;
+pub const BRUSHLESS_SHAFT: usize = 2;
+/// Its devices after the three halves of its windings, in the order [`build`] makes
+/// them: its resistance as its controller sees it, its inertia, what its iron takes, what
+/// its bearings take, and what the air is to its propeller. The last is no heat of the
+/// motor: it is the work the propeller does.
+pub const BRUSHLESS_WINDING: usize = 3;
+pub const BRUSHLESS_SPIN: usize = 4;
+pub const BRUSHLESS_TAKES: usize = 6;
+pub const BRUSHLESS_AIR: usize = 7;
+/// What a brushless motor shows: how fast it turns, in turns a minute, as it is told
+/// (in tens), below nought the other way; where its shaft is, in radians; what drives it
+/// (below); the current its controller gives it on average, A; what it generates, V;
+/// which propeller is on it; and its speed in this moment.
+pub const BRUSHLESS_SPEED: usize = 0;
+pub const BRUSHLESS_ANGLE: usize = 1;
+pub const BRUSHLESS_DRIVEN: usize = 2;
+pub const BRUSHLESS_AMPS: usize = 3;
+pub const BRUSHLESS_VOLTS: usize = 4;
+pub const BRUSHLESS_PROPELLER: usize = 5;
+pub const BRUSHLESS_NOW: usize = 6;
+/// What drives a brushless motor: nothing that could; a speed controller on all three
+/// of its wires; or one that reaches two of them only.
+pub const BRUSHLESS_ALONE: f32 = 0.0;
+pub const BRUSHLESS_WIRED: f32 = 1.0;
+pub const BRUSHLESS_A_WIRE_SHORT: f32 = 2.0;
+/// What is set on a brushless motor: which of [`PROPELLERS`] is on its shaft.
+pub const BRUSHLESS_SET_PROPELLER: usize = 0;
+
+/// The pins of a speed controller.
+pub const ESC_SIGNAL: usize = 0;
+pub const ESC_BEC: usize = 1;
+pub const ESC_GND: usize = 2;
+pub const ESC_PLUS: usize = 3;
+pub const ESC_MINUS: usize = 4;
+pub const ESC_OUT: [usize; 3] = [5, 6, 7];
+/// Its devices, in the order [`build`] makes them: after its regulator and what its
+/// chip and its signal wire take, what stands for each of its three outputs; and the two
+/// the netlist adds when a motor is on all three of them, which are what passes the
+/// power of the battery on to that motor and the switches the current of the motor
+/// goes through.
+pub const ESC_PHASES: usize = 4;
+pub const ESC_LINK: usize = 7;
+pub const ESC_GATE: usize = 8;
+/// What a speed controller shows: what it does (below); how many cells it counted; the
+/// width of the last pulse it took, in microseconds; how much of the battery it gives the
+/// motor; how much of what is asked it still gives, once a battery that ran low made it
+/// take its power back; the current it gives the motor on average, A; what is on its
+/// three outputs, as a motor shows what drives it; and whether its heat has shut it down.
+pub const ESC_DOES: usize = 0;
+pub const ESC_CELLS: usize = 1;
+pub const ESC_WIDTH: usize = 2;
+pub const ESC_DRIVE: usize = 3;
+pub const ESC_LIMIT: usize = 4;
+pub const ESC_AMPS: usize = 5;
+pub const ESC_MOTOR: usize = 6;
+pub const ESC_HOT: usize = 7;
+/// What a speed controller does: nothing, for want of a supply; it has just been
+/// switched on and counts its cells; it waits for pulses; it has pulses, and they do
+/// not say zero; it has seen zero and waits for more; it drives its motor; or it drove
+/// it, lost its pulses, and stopped.
+pub const ESC_OFF: f32 = 0.0;
+pub const ESC_WAKES: f32 = 1.0;
+pub const ESC_NO_PULSES: f32 = 2.0;
+pub const ESC_NOT_ZERO: f32 = 3.0;
+pub const ESC_ARMED: f32 = 4.0;
+pub const ESC_DRIVES: f32 = 5.0;
+pub const ESC_LOST: f32 = 6.0;
+/// Or its battery has less than two lithium cells have, and it does not begin.
+pub const ESC_WEAK: f32 = 7.0;
+/// Or its pulses say zero, and have not said so for long enough yet.
+pub const ESC_ARMS: f32 = 8.0;
+/// What the application sets on a speed controller: whether its heat has shut it down.
+pub const ESC_SET_HOT: usize = 0;
+
 // The pins of a servo.
 pub const SERVO_SIGNAL: usize = 0;
 pub const SERVO_PLUS: usize = 1;
@@ -1571,6 +1938,8 @@ impl UnitDef {
             Model::FetBoard { .. } => Family::FetBoard,
             Model::Sinks { .. } => Family::Sinks,
             Model::Stepper { .. } => Family::Stepper,
+            Model::Brushless { .. } => Family::Brushless,
+            Model::Esc { .. } => Family::Esc,
         }
     }
 
@@ -1609,6 +1978,8 @@ impl UnitDef {
             Model::Sinks { board: false } => &PINS_SINKS,
             Model::Sinks { board: true } => &PINS_SINK_BOARD,
             Model::Stepper { .. } => &PINS_STEPPER,
+            Model::Brushless { .. } => &PINS_BRUSHLESS,
+            Model::Esc { .. } => &PINS_ESC,
         }
     }
 
@@ -1645,6 +2016,8 @@ impl UnitDef {
             Model::Sinks { board: false } => "Darlington array",
             Model::Sinks { board: true } => "Stepper driver board",
             Model::Stepper { .. } => "Stepper motor",
+            Model::Brushless { .. } => "Brushless motor",
+            Model::Esc { .. } => "Speed controller (ESC)",
         }
     }
 
@@ -1680,6 +2053,8 @@ impl UnitDef {
             Model::Sinks { board: false } => "Seven transistor switches in one chip. A high level on an input joins its output to ground: lamps, relays and the coils of a stepper are switched so, each from the plus of its own supply.",
             Model::Sinks { board: true } => "Stands between four pins of a board and the four coils of a stepper: a pin says which coil, a switch of the chip passes its current to ground, and a light shows it.",
             Model::Stepper { .. } => "A motor that does not run but steps. Four coils pull its rotor from one place to the next as they are switched in turn, so a program that counts its steps knows where the shaft is without measuring it. Switched too fast, it cannot follow and stands still.",
+            Model::Brushless { .. } => "A motor with no brushes to wear out. Its magnets turn and its three windings stand still, and a speed controller outside it switches the windings in turn, as fast as it turns. On a battery alone it does not turn at all. Its kV is how many turns a minute it makes for each volt.",
+            Model::Esc { .. } => "Stands between a battery and a brushless motor and switches the three windings of the motor in turn. A board tells it how much with the pulse a servo takes: 1000 µs is stop and 2000 µs is everything. It gives that board 5 V, and it does nothing until it has seen the throttle at zero.",
         }
     }
 
@@ -1701,6 +2076,8 @@ impl UnitDef {
             Family::FetBoard => "Q",
             Family::Sinks => "U",
             Family::Stepper => "M",
+            Family::Brushless => "M",
+            Family::Esc => "U",
         }
     }
 
@@ -1746,6 +2123,8 @@ impl UnitDef {
             Family::Sinks if matches!(self.model, Model::Sinks { board: true }) => [-3.0, -3.0, 3.0, 3.0],
             Family::Sinks => [-3.0, -4.0, 3.0, 4.0],
             Family::Stepper => [-2.0, -2.7, 3.4, 2.7],
+            Family::Brushless => [-2.0, -2.0, 2.0, 2.0],
+            Family::Esc => [-3.0, -3.0, 3.0, 3.0],
         }
     }
 
@@ -1774,6 +2153,12 @@ impl UnitDef {
             // A can of steel of 28 mm: it is some thirty kelvins warmer than the air with
             // two of its coils on for good, which is what its sheet allows it.
             Pack::StepCan => 45.0,
+            // A bell of 28 mm in the wind of its own propeller: it stands the 12 A it is
+            // sold for, and no more for long.
+            Pack::Outrunner => 1.6,
+            // A board the size of two stamps with a strip of aluminium on it, in the
+            // same wind.
+            Pack::Sleeve => 9.0,
         };
         let spec = |kelvin_per_watt: f64, rated_c: f64, fail_c: f64| {
             Some(Thermal {
@@ -1811,6 +2196,10 @@ impl UnitDef {
             Model::Sinks { .. } => spec(70.0, 85.0, 160.0),
             // It is made to stand still with its coils on: it gets warm, and no more.
             Model::Stepper { .. } => spec(pack, 80.0, 140.0),
+            // Its magnets lose their pull and the lacquer of its windings gives way.
+            Model::Brushless { .. } => spec(pack, 100.0, 160.0),
+            // It takes its power back before it burns.
+            Model::Esc { .. } => spec(pack, 100.0, f64::INFINITY),
         }
     }
 
@@ -1821,8 +2210,86 @@ impl UnitDef {
     /// warms it by nothing. Held still it is hot within a few seconds.
     pub fn warms_in(&self) -> f32 {
         match self.model {
-            Model::Motor { .. } | Model::Servo { .. } | Model::Stepper { .. } => 5.0,
+            Model::Motor { .. } | Model::Servo { .. } | Model::Stepper { .. } | Model::Brushless { .. } | Model::Esc { .. } => 5.0,
             _ => 0.9,
+        }
+    }
+
+    /// A brushless motor as it is reckoned with, from the figures it is sold with.
+    pub fn brushless(&self) -> BrushlessSpec {
+        let (kv, ohms, idle, pairs) = match self.model {
+            Model::Brushless { kv, ohms, idle, pairs, .. } => (kv, ohms, idle, pairs),
+            _ => (1000.0, 0.09, 0.5, 7.0),
+        };
+        BrushlessSpec {
+            constant: 60.0 / (std::f64::consts::TAU * kv),
+            ohms,
+            rises: BRUSHLESS_RISES * 1000.0 / kv,
+            free: 10.0 - idle * ohms,
+            idle,
+            // A bell of 25 g whose magnets are 12 mm from its middle.
+            inertia: 3.6e-6,
+            pairs,
+        }
+    }
+
+    /// The propeller a brushless motor is sold for: the larger, the fewer turns a
+    /// minute it makes for each volt.
+    pub fn usual_propeller(&self) -> usize {
+        match self.model {
+            Model::Brushless { kv, .. } if kv >= 1800.0 => 1,
+            Model::Brushless { kv, .. } if kv >= 1200.0 => 2,
+            _ => 3,
+        }
+    }
+
+    /// Which of [`PROPELLERS`] is on a brushless motor, from what is set on the part: the
+    /// one it is sold for where nothing is set.
+    pub fn propeller(&self, set: &[f64]) -> usize {
+        match set.get(BRUSHLESS_SET_PROPELLER) {
+            Some(index) if index.is_finite() && *index >= 0.0 => (index.round() as usize).min(PROPELLERS.len() - 1),
+            _ => self.usual_propeller(),
+        }
+    }
+
+    /// A speed controller in figures.
+    pub fn esc(&self) -> EscSpec {
+        let (amps, cells, bec) = match self.model {
+            Model::Esc { amps, cells, bec } => (amps, cells, bec),
+            _ => (30.0, 3.0, 2.0),
+        };
+        EscSpec {
+            // Two MOSFETs of a few thousandths of an ohm, and wire: the more it is made
+            // for, the less.
+            ohms: 0.3 / amps,
+            least: 6.0,
+            most: cells * CELL_FULL,
+            ends: 1.3 * cells * CELL_FULL,
+            bec_volts: 5.0,
+            bec_amps: bec,
+            bec_headroom: 1.0,
+            own: 0.025,
+            kelvin_per_watt: 9.0,
+        }
+    }
+
+    /// The devices of it whose heat is not its own: what the air is to the propeller of
+    /// a brushless motor is to the solver a resistor, and what that resistor takes is the
+    /// work the propeller does.
+    pub fn unheated(&self) -> &'static [usize] {
+        match self.model {
+            Model::Brushless { .. } => &[BRUSHLESS_AIR],
+            _ => &[],
+        }
+    }
+
+    /// The heat of it that none of its devices has, W, from what it shows of itself:
+    /// what the bearings of a brushless motor take is a current to the solver, which is
+    /// no heat there, and it is heat in the motor.
+    pub fn heat_beside(&self, shown: &[f32; 8]) -> f64 {
+        match self.model {
+            Model::Brushless { .. } if shown[BRUSHLESS_SPEED] != 0.0 || shown[BRUSHLESS_NOW] != 0.0 => BRUSHLESS_RUBS * self.brushless().idle * f64::from(shown[BRUSHLESS_VOLTS]),
+            _ => 0.0,
         }
     }
 
@@ -1994,6 +2461,8 @@ impl UnitDef {
             Model::Sinks { board: false } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]],
             Model::Sinks { board: true } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
             Model::Stepper { .. } => &[&[0, 1, 2, 3, 4]],
+            Model::Brushless { .. } => &[&[0, 1, 2]],
+            Model::Esc { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
         }
     }
 
@@ -2010,6 +2479,7 @@ impl UnitDef {
             Model::FetBoard { .. } => Some(FET_SUPPLY_GROUND),
             Model::Sinks { board: false } => Some(SINKS_GROUND),
             Model::Sinks { board: true } => Some(SINK_BOARD_GROUND),
+            Model::Esc { .. } => Some(ESC_MINUS),
             _ => None,
         }
     }
@@ -2026,6 +2496,7 @@ impl UnitDef {
                 | Model::RelayBoard { .. }
                 | Model::FetBoard { .. }
                 | Model::Sinks { .. }
+                | Model::Esc { .. }
         )
     }
 
@@ -2476,6 +2947,98 @@ impl UnitDef {
                     "From rest, with nothing on its shaft: some 650 whole steps a second. This figure is typical, and not from its sheet, which says only that it starts at 300 or more. Asked for more at once, it does not start at all.",
                 ),
             ],
+            Model::Brushless { kv, ohms, idle, amps, pairs } => {
+                let spec = self.brushless();
+                let propeller = &PROPELLERS[self.usual_propeller()];
+                // On three cells with all the throttle, behind its controller and what
+                // the battery has inside.
+                let (generated, takes) = spec.settles(LIPO_3S.0, 0.01 + LIPO_3S.1, propeller);
+                let turns = spec.turns(generated);
+                vec![
+                    (
+                        "kV",
+                        format!("{kv:.0} rpm for each volt"),
+                        "How many turns a minute it makes with nothing on its shaft, for each volt it is given. It says nothing of how strong it is. A low kV is for a large propeller and a high one for a small.",
+                    ),
+                    (
+                        "Each ampere",
+                        format_si(spec.constant, "N·m"),
+                        "Its torque for each ampere, which is its kV seen from the other side: 60 / (2π × kV). The more turns a minute for each volt, the less it pushes for each ampere.",
+                    ),
+                    (
+                        "Wires",
+                        "three, and no plus".to_owned(),
+                        "Three windings joined in a star. Its controller sends the current through two of them at a time, and changes which two as the magnets pass. Any two of its wires changed over turn it the other way.",
+                    ),
+                    (
+                        "Magnets",
+                        format!("{:.0}, in {pairs:.0} pairs", 2.0 * pairs),
+                        "So many pairs pass a winding in one turn, and the current in a winding goes to and fro once for each: its wires carry alternating current, so many times a turn.",
+                    ),
+                    (
+                        "Winding",
+                        format_si(ohms, "Ω"),
+                        "Between two of its wires. That is so little that a battery across two of them is a short circuit.",
+                    ),
+                    ("Idle", format!("{} at 10 V", a(idle)), "What it takes with nothing on its shaft: what its bearings and its iron take."),
+                    (
+                        "Stands",
+                        format!("{} for a minute", a(amps)),
+                        "With more than that for long it gets too hot: its magnets lose their pull, and the lacquer of its windings gives way.",
+                    ),
+                    (
+                        "On three cells",
+                        format!("{:.0} g at {}", propeller.pushes(turns) / 9.806_65 * 1000.0, a(takes)),
+                        match self.usual_propeller() {
+                            1 => "What it lifts and what it takes with all the throttle on three lithium cells at 11.1 V, with a propeller of 6 × 4, which is what it is sold for. A propeller takes eight times the power at twice the speed.",
+                            2 => "What it lifts and what it takes with all the throttle on three lithium cells at 11.1 V, with a propeller of 8 × 4.5, which is what it is sold for. A propeller takes eight times the power at twice the speed.",
+                            _ => "What it lifts and what it takes with all the throttle on three lithium cells at 11.1 V, with a propeller of 10 × 4.5, which is what it is sold for. A propeller takes eight times the power at twice the speed.",
+                        },
+                    ),
+                ]
+            }
+            Model::Esc { amps, cells, bec } => {
+                let spec = self.esc();
+                vec![
+                    (
+                        "Battery",
+                        format!("2 to {cells:.0} lithium cells"),
+                        "Between BAT+ and BAT-: 6 V to 12.6 V for three cells. More than it is made for ends it, and so does a battery the wrong way round, at once: it has no diode against that.",
+                    ),
+                    (
+                        "Carries",
+                        a(amps),
+                        "For as long as it is asked to, in the wind of the propeller. Its switches turn the current squared times their resistance into heat.",
+                    ),
+                    ("Switches", format_si(spec.ohms, "Ω"), "What the current of the motor passes on its way: two MOSFETs, wire and plugs."),
+                    (
+                        "Signal",
+                        "1000 to 2000 µs".to_owned(),
+                        "The pulse of a servo, fifty times a second. 1000 µs is no throttle and 2000 µs all of it; the motor starts from 1060 µs. A pin of 3.3 V tells it as well as one of 5 V.",
+                    ),
+                    (
+                        "Arms on",
+                        "zero throttle".to_owned(),
+                        "Once it is switched on it wants pulses of 1100 µs or less for half a second before it drives anything: a propeller that starts by itself cuts. A throttle that is up when it is switched on keeps it waiting.",
+                    ),
+                    (
+                        "Counts cells",
+                        "once, at the start".to_owned(),
+                        "It takes the voltage it wakes up on for so many cells of 4.35 V at the most, and lets no cell fall below 3.15 V after that: it takes its power back as the battery sags.",
+                    ),
+                    (
+                        "5 V out",
+                        a(bec),
+                        "Its regulator, the BEC, feeds the board that tells it what to do, through the red wire of its lead. It is a linear one: what it takes away from the voltage of the battery it turns into heat, 6 W for an ampere on three cells.",
+                    ),
+                    ("Without pulses", "it stops".to_owned(), "A second without a pulse and it lets the motor go, and wants to see the throttle at zero again."),
+                    (
+                        "No brake",
+                        "the propeller runs out".to_owned(),
+                        "With less throttle it gives less and lets the propeller slow down by itself. It does not hold it back.",
+                    ),
+                ]
+            }
         }
     }
 }
@@ -2541,6 +3104,20 @@ impl Recipe<'_> {
         device
     }
 }
+
+/// What the air is to a propeller that stands still, Ω: nothing.
+pub const BRUSHLESS_STILL: f64 = 1e9;
+/// What stands behind each output of a speed controller as the solver has it, Ω: a
+/// meter reads the average of the output through it, and nothing can be driven from it.
+pub const ESC_OUT_OHMS: f64 = 1000.0;
+/// What the switches of a speed controller that are all open still let through, Ω.
+pub const ESC_OPEN: f64 = 1e8;
+/// How many times the voltage it gives its motor the voltage of the battery is while a
+/// speed controller gives nothing: the ratio of what stands for it in the solver, which
+/// is then switched away from the motor in any case. And the least it gives when it
+/// gives anything, as a share of the battery.
+pub const ESC_AT_REST: f64 = 20.0;
+pub const ESC_LEAST_SHARE: f64 = 0.05;
 
 /// What a thyristor that is off still lets through, Ω.
 pub const LATCH_OPEN: f64 = 1e8;
@@ -3065,6 +3642,66 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
             r.resistor(volts / quiet, plus, ground);
             r.resistor(100e3, Pin(SERVO_SIGNAL), ground);
         }
+        Model::Brushless { .. } => {
+            // At its wires it is three windings joined in a star, each half of what a
+            // meter reads between two wires. Nothing flows in them on average: what its
+            // controller does to them it does many hundred times a second, to and fro.
+            // What the battery and the controller see of that on average is a motor with
+            // brushes behind them, and that motor is here too, between two points inside:
+            // its resistance, its shaft as a capacitor, what its iron and its bearings
+            // take, and what the air is to its propeller. The netlist joins a controller
+            // that is on all three wires to those points, and `unitlive.rs` keeps the
+            // resistance and the air as they are at the speed it turns at.
+            let spec = def.brushless();
+            let (star, input, shaft) = (r.inner(), r.inner(), r.inner());
+            for wire in 0..3 {
+                r.resistor(0.5 * spec.ohms, Pin(wire), star);
+            }
+            r.resistor(spec.ohms, input, shaft);
+            r.add(
+                DeviceKind::Capacitor {
+                    farads: spec.inertia / (spec.constant * spec.constant),
+                },
+                &[shaft, star],
+            );
+            r.resistor(spec.free / ((1.0 - BRUSHLESS_RUBS) * spec.idle), shaft, star);
+            r.add(DeviceKind::CurrentSource { wave: Waveform::Dc(0.0) }, &[shaft, star]);
+            r.resistor(BRUSHLESS_STILL, shaft, star);
+        }
+        Model::Esc { .. } => {
+            let spec = def.esc();
+            let (signal, bec, ground, plus, minus) = (Pin(ESC_SIGNAL), Pin(ESC_BEC), Pin(ESC_GND), Pin(ESC_PLUS), Pin(ESC_MINUS));
+            // The ground of its lead and the minus of the battery are the same copper.
+            r.resistor(0.01, ground, minus);
+            // Its regulator, from the battery to the red wire of its lead.
+            r.add(
+                DeviceKind::Regulator(RegModel {
+                    volts: spec.bec_volts,
+                    dropout: spec.bec_headroom,
+                    limit: spec.bec_amps,
+                    quiescent: 4e-3,
+                    ohms: 0.03 / spec.bec_amps,
+                    enable: f64::NEG_INFINITY,
+                    ..RegModel::fixed(spec.bec_volts)
+                }),
+                &[plus, bec, minus, plus],
+            );
+            // What its own chip takes of that, and what holds its signal wire down.
+            r.resistor(spec.bec_volts / spec.own, bec, ground);
+            r.resistor(47e3, signal, ground);
+            // Its three outputs, as they are on average: all at the same voltage, half
+            // of what it gives the motor. `unitlive.rs` sets them. What passes the power
+            // of the battery on to a motor the netlist adds, when there is a motor.
+            for out in ESC_OUT {
+                r.add(
+                    DeviceKind::VoltageSource {
+                        wave: Waveform::Dc(0.0),
+                        series_ohms: ESC_OUT_OHMS,
+                    },
+                    &[Pin(out), minus],
+                );
+            }
+        }
         Model::RelayBoard { low } => {
             let (signal, plus, ground) = (Pin(RELAY_BOARD_SIGNAL), Pin(RELAY_BOARD_PLUS), Pin(RELAY_BOARD_GROUND));
             // The relay first, device for device as a relay is built, so that what looks
@@ -3280,6 +3917,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
     let a = |value: f64| format_reading(value, "A");
     let made_v = |value: f64| format_si(value, "V");
     let made_a = |value: f64| format_si(value, "A");
+    let made_ohms = |value: f64| format_si(value, "Ω");
     match def.model {
         Model::Regulator { volts: rated, dropout, limit, own, negative, adjustable, enable, .. } => {
             let sign = if negative { -1.0 } else { 1.0 };
@@ -3953,6 +4591,137 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 ))
             } else {
                 rests("No coil carries current: it holds nothing, and only its gears keep it where it is. Its red wire wants the plus of its supply, and each of the others is switched to ground in turn.")
+            }
+        }
+        Model::Brushless { amps: most, pairs, .. } => {
+            let spec = def.brushless();
+            let driven = live.unit[BRUSHLESS_DRIVEN];
+            let speed = f64::from(live.unit[BRUSHLESS_SPEED]);
+            let takes = f64::from(live.unit[BRUSHLESS_AMPS]);
+            let propeller = &PROPELLERS[(live.unit[BRUSHLESS_PROPELLER].max(0.0) as usize).min(PROPELLERS.len() - 1)];
+            // A steady current in its wires is not what turns it.
+            let through = (0..3).map(|wire| amps(wire).abs()).fold(0.0, f64::max);
+            if through > 0.5 {
+                return wrong(format!(
+                    "{} through its windings, and it does not turn: a steady voltage across two of its wires is a short circuit through {}. It turns only when a speed controller switches its three wires in turn.",
+                    a(through),
+                    made_ohms(spec.ohms)
+                ));
+            }
+            if driven == BRUSHLESS_A_WIRE_SHORT {
+                return wrong("Only two of its three wires reach the speed controller. It shakes and does not start: join the third.");
+            }
+            if driven == BRUSHLESS_ALONE {
+                return rests("Nothing drives it. Its three wires go to the three wires of a speed controller, in any order: two of them changed over turn it the other way.");
+            }
+            if speed.abs() < 5.0 {
+                return rests("It stands still: its speed controller gives it nothing.");
+            }
+            if takes < 0.02 {
+                return works(format!(
+                    "Running out, at {:.0} turns a minute: its controller gives it nothing and does not brake it. The air and its own bearings slow it down.",
+                    speed.abs()
+                ));
+            }
+            let turns = speed.abs() / 60.0;
+            let wires = format!(" Its wires carry that to and fro {:.0} times a second.", turns * pairs);
+            let lifts = if propeller.metres <= 0.0 {
+                " There is no propeller on it: it takes only what its bearings and its iron take.".to_owned()
+            } else if speed < 0.0 {
+                format!(" Its {} turns the wrong way round and blows backwards, weakly: change two of the three wires over.", propeller.name)
+            } else {
+                let newtons = propeller.pushes(turns);
+                format!(" Its {} pushes with {:.0} g ({}).", propeller.name, newtons / 9.806_65 * 1000.0, format_reading(newtons, "N"))
+            };
+            let says = format!("Turning at {:.0} turns a minute, on {} on average.{lifts}{wires}", speed.abs(), a(takes));
+            if takes > most {
+                wrong(format!("{says} That is more than the {} it stands for long: it is getting hot. Less throttle, a smaller propeller, or a motor with a lower kV.", made_a(most)))
+            } else {
+                works(says)
+            }
+        }
+        Model::Esc { amps: most, .. } => {
+            let spec = def.esc();
+            let battery = volts(ESC_PLUS) - volts(ESC_MINUS);
+            let does = live.unit[ESC_DOES];
+            let cells = f64::from(live.unit[ESC_CELLS]);
+            let width = f64::from(live.unit[ESC_WIDTH]);
+            let drive = f64::from(live.unit[ESC_DRIVE]);
+            let limit = f64::from(live.unit[ESC_LIMIT]);
+            let through = f64::from(live.unit[ESC_AMPS]);
+            let motor = live.unit[ESC_MOTOR];
+            let from_battery = amps(ESC_PLUS);
+            let no_motor = if motor == BRUSHLESS_A_WIRE_SHORT {
+                " Only two of its three wires reach the motor."
+            } else if motor == BRUSHLESS_ALONE {
+                " There is no motor on its three wires."
+            } else {
+                ""
+            };
+            if battery < -0.5 {
+                return wrong("Its battery is the wrong way round.");
+            }
+            if live.unit[ESC_HOT] > 0.5 {
+                return wrong("Too hot: it has let the motor go, and drives it again when it has cooled. It was asked for more than it carries, or its regulator feeds more than a board.");
+            }
+            if does == ESC_OFF {
+                return if battery < 0.5 {
+                    rests("No battery: BAT+ goes to the plus of two or three lithium cells, and BAT- to their minus.")
+                } else {
+                    wrong(format!("{} is too little for it to wake up on: it is made for {} to {}.", v(battery), made_v(spec.least), made_v(spec.most)))
+                };
+            }
+            if does == ESC_WEAK {
+                return wrong(format!(
+                    "{} is less than two lithium cells have, and it does not begin: it is made for {} to {}.",
+                    v(battery),
+                    made_v(spec.least),
+                    made_v(spec.most)
+                ));
+            }
+            if does == ESC_WAKES {
+                return works("Just switched on: it counts the cells of its battery, and beeps through the motor to say how many.");
+            }
+            let counted = format!("{cells:.0} cells counted");
+            if does == ESC_NO_PULSES {
+                return rests(format!(
+                    "Waiting: {counted}, and no pulses on its signal wire. A board sends them as it does to a servo: writeMicroseconds(1000) is no throttle.{no_motor}"
+                ));
+            }
+            if does == ESC_NOT_ZERO {
+                return wrong(format!(
+                    "It does not arm: its pulses are {width:.0} µs wide, and it wants to see the throttle at zero first, 1100 µs or less for half a second. A sketch begins with writeMicroseconds(1000) and waits."
+                ));
+            }
+            if does == ESC_LOST {
+                return wrong("Its pulses have stopped, and it has let the motor go. It drives again when they are back and have said zero once more.");
+            }
+            if does == ESC_ARMS {
+                return works(format!("Its pulses say zero, {width:.0} µs: half a second of that and it is armed."));
+            }
+            if does == ESC_ARMED {
+                return rests(format!("Armed and at rest: {counted}, pulses of {width:.0} µs. From 1060 µs it starts the motor.{no_motor}"));
+            }
+            if motor != BRUSHLESS_WIRED {
+                return wrong(format!("Its pulses of {width:.0} µs ask for {:.0} %, and it has nothing to give it to.{no_motor}", 100.0 * drive));
+            }
+            let says = format!(
+                "Driving: pulses of {width:.0} µs, {:.0} % of the battery to the motor. It takes {} from the battery and gives the motor {} on average.",
+                100.0 * drive,
+                a(from_battery),
+                a(through)
+            );
+            if limit < 0.995 {
+                wrong(format!(
+                    "{says} The battery fell below {} under that load ({} for each of the {cells:.0} cells it counted), and it has taken its power back to {:.0} % of what is asked. It gives all of it again once the throttle has been at zero.",
+                    made_v(cells * CELL_LEAST),
+                    made_v(CELL_LEAST),
+                    100.0 * limit
+                ))
+            } else if through > most {
+                wrong(format!("{says} That is more than the {} it carries: it is getting hot.", made_a(most)))
+            } else {
+                works(says)
             }
         }
     }
@@ -5379,6 +6148,342 @@ mod tests {
                 assert_eq!((shown[SERVO_NOW], shown[SERVO_STOP], shown[SERVO_PULSES]), (0.0, 0.0, 1.0), "{number} at {degrees}°");
             }
         }
+    }
+
+    /// A speed controller on a battery, a brushless motor on its three wires, and pulses
+    /// on its signal wire as a board sends them.
+    struct Flying {
+        bench: Bench,
+        esc: PartId,
+        esc_pins: Vec<P>,
+        motor: PartId,
+        motor_pins: Vec<P>,
+        pulses: PartId,
+        battery: Vec<P>,
+    }
+
+    /// `order` says which output of the controller each wire of the motor goes to, and
+    /// to none where it is 9. `propeller` is which of [`PROPELLERS`] is on the motor.
+    fn flying(motor: &str, volts: f64, ohms: f64, micros: f64, order: [usize; 3], propeller: usize) -> Flying {
+        let mut rig = Rig::new(1e-3);
+        let (_, battery) = rig.put(PartKind::Battery { volts, ohms });
+        let ground = rig.put(PartKind::Ground).1;
+        let (esc, esc_pins) = rig.unit("30A ESC");
+        let (motor, motor_pins) = rig.unit(motor);
+        if let Some(PartKind::Unit { set, .. }) = rig.doc.part_mut(motor).map(|part| &mut part.kind) {
+            *set = vec![propeller as f64];
+        }
+        let source = if micros > 0.0 { pulses(micros) } else { PartKind::Battery { volts: 0.0, ohms: 25.0 } };
+        let (pulses, wire) = rig.put(source);
+        rig.tie(&[battery[0], esc_pins[ESC_PLUS]]);
+        rig.tie(&[ground[0], battery[1], esc_pins[ESC_MINUS]]);
+        rig.tie(&[esc_pins[ESC_GND], wire[1]]);
+        rig.tie(&[wire[0], esc_pins[ESC_SIGNAL]]);
+        for (wire, out) in order.into_iter().enumerate() {
+            if out < 3 {
+                rig.tie(&[motor_pins[wire], esc_pins[ESC_OUT[out]]]);
+            }
+        }
+        Flying {
+            bench: rig.bench(),
+            esc,
+            esc_pins,
+            motor,
+            motor_pins,
+            pulses,
+            battery,
+        }
+    }
+
+    impl Flying {
+        fn send(&mut self, micros: f64) {
+            let source = if micros > 0.0 { pulses(micros) } else { PartKind::Battery { volts: 0.0, ohms: 25.0 } };
+            self.bench.change(self.pulses, &source);
+        }
+
+        /// Armed, as a sketch arms it: the throttle at zero for two seconds.
+        fn armed(motor: &str, volts: f64, ohms: f64, order: [usize; 3], propeller: usize) -> Self {
+            let mut flying = flying(motor, volts, ohms, 1000.0, order, propeller);
+            flying.bench.run(2.0);
+            assert_eq!(flying.esc()[ESC_DOES], ESC_ARMED, "{}", flying.esc_says().says);
+            flying
+        }
+
+        fn esc(&self) -> crate::unitlive::Shown {
+            self.bench.shown(self.esc)
+        }
+
+        fn turns(&self) -> crate::unitlive::Shown {
+            self.bench.shown(self.motor)
+        }
+
+        fn rpm(&self) -> f64 {
+            f64::from(self.turns()[BRUSHLESS_NOW])
+        }
+
+        /// What the battery gives, A, and what it has at its plus, V.
+        fn battery(&self) -> (f64, f64) {
+            (self.bench.amps(self.esc, ESC_PLUS), self.bench.volts(self.battery[0]) - self.bench.volts(self.battery[1]))
+        }
+
+        fn esc_says(&self) -> Doing {
+            doing(def("30A ESC"), &live_of(&self.bench, self.esc, &self.esc_pins)).expect("a controller says what it does")
+        }
+
+        fn motor_says(&self, number: &str) -> Doing {
+            doing(def(number), &live_of(&self.bench, self.motor, &self.motor_pins)).expect("a motor says what it does")
+        }
+    }
+
+    /// A brushless motor does what its sheet says it does: with nothing on its shaft, its
+    /// kV and its idle current; with a propeller, what its sheet and its sellers measured.
+    #[test]
+    fn a_brushless_motor_does_what_it_is_sold_to_do() {
+        // Nothing on its shaft, on a supply of 10 V that does not sag.
+        let mut bare = Flying::armed("A2212 1000KV", 10.0, 1e-3, [0, 1, 2], 0);
+        bare.send(2000.0);
+        bare.bench.run(2.0);
+        let (takes, _) = bare.battery();
+        // Its 1000 turns a minute for each volt, less what half an ampere loses on its way.
+        assert!((bare.rpm() / 9850.0 - 1.0).abs() < 0.005, "{} turns a minute on 10 V with nothing on it", bare.rpm());
+        // What it takes, and the 29 mA of the controller and its regulator beside it.
+        assert!((takes - 0.029 - 0.5).abs() < 0.03, "{takes} A with nothing on it, and it is sold with 0.5 A");
+        // With its propeller on a battery of three cells: what the sellers of this motor
+        // measured with one of 10 × 4.7 at 11.1 V is 15.6 A and 885 g.
+        let mut loaded = Flying::armed("A2212 1000KV", LIPO_3S.0, LIPO_3S.1, [0, 1, 2], 3);
+        loaded.send(2000.0);
+        loaded.bench.run(2.5);
+        let (takes, volts) = loaded.battery();
+        let grams = PROPELLERS[3].pushes(loaded.rpm() / 60.0) / 9.806_65 * 1000.0;
+        assert!((takes / 15.6 - 1.0).abs() < 0.05, "{takes} A with a 10 × 4.5 on three cells");
+        assert!((grams / 885.0 - 1.0).abs() < 0.05, "{grams} g with a 10 × 4.5 on three cells");
+        assert!((volts - (LIPO_3S.0 - LIPO_3S.1 * takes)).abs() < 0.01, "the battery has {volts} V");
+        // And where it stands is where its figures say it comes to rest.
+        let spec = def("A2212 1000KV").brushless();
+        let (generated, amps) = spec.settles(volts, def("30A ESC").esc().ohms, &PROPELLERS[3]);
+        assert!((loaded.rpm() / (60.0 * spec.turns(generated)) - 1.0).abs() < 0.005, "{} turns a minute, and {} by its figures", loaded.rpm(), 60.0 * spec.turns(generated));
+        assert!((f64::from(loaded.esc()[ESC_AMPS]) / amps - 1.0).abs() < 0.01, "{} A, and {amps} by its figures", loaded.esc()[ESC_AMPS]);
+        let says = loaded.motor_says("A2212 1000KV");
+        assert_eq!(says.mood, Mood::Wrong, "{}", says.says);
+        assert!(says.says.contains("more than the 12 A it stands for long"), "{}", says.says);
+        // The sheet of the motor has it with a propeller of 10 × 5 at 7650 turns a minute
+        // and 13 A on 11.1 V: a thin one, which the wind tunnel of the University of
+        // Illinois has at 0.0977 and 0.0373. That is what this motor was fitted to.
+        let thin = Propeller { thrust: 0.0977, power: 0.0373, ..PROPELLERS[3] };
+        let (generated, amps) = spec.settles(11.1, 0.01, &thin);
+        assert!((60.0 * spec.turns(generated) / 7650.0 - 1.0).abs() < 0.02 && (amps / 13.0 - 1.0).abs() < 0.04, "{} turns a minute and {amps} A", 60.0 * spec.turns(generated));
+    }
+
+    /// Power is neither made nor lost on the way: what the battery gives is what the
+    /// controller and the motor turn into heat and what the propeller does to the air.
+    /// And the controller takes from the battery its share of what the motor takes.
+    #[test]
+    fn a_speed_controller_passes_power_on_and_keeps_none() {
+        for (micros, share) in [(1300.0, 0.3), (1500.0, 0.5), (1750.0, 0.75), (2000.0, 1.0)] {
+            let mut flying = Flying::armed("A2212 1000KV", LIPO_3S.0, LIPO_3S.1, [0, 1, 2], 3);
+            flying.send(micros);
+            flying.bench.run(2.5);
+            let (gives, volts) = flying.battery();
+            let (esc, motor) = (flying.esc(), flying.turns());
+            assert!((f64::from(esc[ESC_DRIVE]) - share).abs() < 0.006, "pulses of {micros} µs are {}", esc[ESC_DRIVE]);
+            let through = f64::from(esc[ESC_AMPS]);
+            assert!((gives - 0.029 - share * through).abs() < 0.02 * gives, "at {micros} µs: {gives} A from the battery, and {share} of {through} A in the motor");
+            let air = PROPELLERS[3].takes(f64::from(motor[BRUSHLESS_NOW]) / 60.0);
+            let heat = flying.bench.heat(flying.esc) + flying.bench.heat(flying.motor);
+            assert!((volts * gives / (air + heat) - 1.0).abs() < 0.01, "at {micros} µs: {} W from the battery, {air} W into the air and {heat} W of heat", volts * gives);
+            // It lifts the more for each watt, the less it is asked for.
+            assert_eq!(flying.esc_says().mood, Mood::Works, "{}", flying.esc_says().says);
+        }
+    }
+
+    /// A speed controller does nothing until it has seen the throttle at zero, drives as
+    /// its pulses say, and lets the motor go when they stop. It does not brake: the
+    /// propeller runs out, and gives nothing back to the battery while it does.
+    #[test]
+    fn a_speed_controller_waits_for_zero_and_stops_without_pulses() {
+        // Switched on with the throttle half up: it waits, and says what for.
+        let mut flying = flying("A2212 1000KV", LIPO_3S.0, LIPO_3S.1, 1500.0, [0, 1, 2], 3);
+        flying.bench.run(0.5);
+        assert_eq!(flying.esc()[ESC_DOES], ESC_WAKES);
+        flying.bench.run(2.0);
+        assert_eq!((flying.esc()[ESC_DOES], flying.esc()[ESC_CELLS]), (ESC_NOT_ZERO, 3.0));
+        assert_eq!(flying.rpm(), 0.0);
+        let says = flying.esc_says();
+        assert!(says.mood == Mood::Wrong && says.says.starts_with("It does not arm: its pulses are 1500 µs wide"), "{}", says.says);
+        // The throttle comes down: half a second of that, and it is armed.
+        flying.send(1000.0);
+        flying.bench.run(0.3);
+        assert_eq!(flying.esc()[ESC_DOES], ESC_ARMS);
+        flying.bench.run(0.5);
+        assert_eq!(flying.esc()[ESC_DOES], ESC_ARMED);
+        assert!(flying.esc_says().says.starts_with("Armed and at rest: 3 cells counted, pulses of 1000 µs."), "{}", flying.esc_says().says);
+        assert_eq!(flying.motor_says("A2212 1000KV").says, "It stands still: its speed controller gives it nothing.");
+        // A pulse just above zero is still zero; from 1060 µs the motor starts.
+        flying.send(1050.0);
+        flying.bench.run(0.5);
+        assert_eq!((flying.esc()[ESC_DOES], flying.rpm()), (ESC_ARMED, 0.0));
+        flying.send(1500.0);
+        flying.bench.run(2.0);
+        let ran = flying.rpm();
+        assert!(flying.esc()[ESC_DOES] == ESC_DRIVES && ran > 3500.0, "{ran} turns a minute at half throttle");
+        assert!(flying.motor_says("A2212 1000KV").says.starts_with(&format!("Turning at {:.0} turns a minute", flying.turns()[BRUSHLESS_SPEED])));
+        // Its pulses stop: within a second it lets go, and the propeller runs out by
+        // itself, a second or two more, with nothing going back into the battery.
+        flying.send(0.0);
+        flying.bench.run(1.3);
+        let says = flying.motor_says("A2212 1000KV").says;
+        assert!(says.starts_with("Running out, at ") && flying.rpm() < ran, "{says}");
+        let (mut least, mut went_back) = (f64::INFINITY, 0.0f64);
+        let mut stood_after = None;
+        let began = flying.bench.time();
+        flying.bench.watch(8.0, 4000, |bench| {
+            let now = f64::from(bench.shown(flying.motor)[BRUSHLESS_NOW]);
+            least = least.min(now);
+            went_back = went_back.min(bench.amps(flying.esc, ESC_PLUS));
+            if now == 0.0 && stood_after.is_none() {
+                stood_after = Some(bench.time() - began);
+            }
+        });
+        let stood_after = stood_after.expect("it never came to rest");
+        assert_eq!(flying.esc()[ESC_DOES], ESC_LOST, "{}", flying.esc_says().says);
+        assert_eq!(flying.motor_says("A2212 1000KV").says, "It stands still: its speed controller gives it nothing.");
+        assert!((1.0..6.0).contains(&stood_after), "it ran out in {stood_after} s");
+        assert!(least >= 0.0 && went_back > -1e-3, "it turned back to {least}, and {went_back} A went into the battery");
+        // Pulses again, above zero: not yet. At zero: armed again.
+        flying.send(1400.0);
+        flying.bench.run(0.5);
+        assert_eq!((flying.esc()[ESC_DOES], flying.rpm()), (ESC_NOT_ZERO, 0.0));
+        flying.send(1000.0);
+        flying.bench.run(1.0);
+        assert_eq!(flying.esc()[ESC_DOES], ESC_ARMED);
+    }
+
+    /// Any two of the three wires changed over turn it the other way; all three moved on
+    /// by one leave it as it was. With one wire short it does not turn at all.
+    #[test]
+    fn two_wires_of_a_brushless_motor_changed_over_turn_it_the_other_way() {
+        for (order, way) in [([0, 1, 2], 1.0), ([1, 2, 0], 1.0), ([2, 0, 1], 1.0), ([1, 0, 2], -1.0), ([0, 2, 1], -1.0), ([2, 1, 0], -1.0)] {
+            let mut flying = Flying::armed("A2212 1000KV", LIPO_3S.0, LIPO_3S.1, order, 3);
+            flying.send(1400.0);
+            flying.bench.run(1.5);
+            assert!(flying.rpm() * way > 2500.0, "wired {order:?} it makes {} turns a minute", flying.rpm());
+            let says = flying.motor_says("A2212 1000KV").says;
+            assert_eq!(says.contains("turns the wrong way round"), way < 0.0, "{says}");
+        }
+        let mut short = Flying::armed("A2212 1000KV", LIPO_3S.0, LIPO_3S.1, [0, 1, 9], 3);
+        short.send(1600.0);
+        short.bench.run(1.0);
+        assert_eq!((short.rpm(), short.turns()[BRUSHLESS_DRIVEN], short.esc()[ESC_MOTOR]), (0.0, BRUSHLESS_A_WIRE_SHORT, BRUSHLESS_A_WIRE_SHORT));
+        assert!(short.motor_says("A2212 1000KV").says.starts_with("Only two of its three wires reach the speed controller."));
+        assert!(short.esc_says().says.ends_with("Only two of its three wires reach the motor."), "{}", short.esc_says().says);
+        let mut alone = Flying::armed("A2212 1000KV", LIPO_3S.0, LIPO_3S.1, [9, 9, 9], 3);
+        alone.send(1600.0);
+        alone.bench.run(1.0);
+        assert_eq!((alone.rpm(), alone.turns()[BRUSHLESS_DRIVEN]), (0.0, BRUSHLESS_ALONE));
+        assert!(alone.esc_says().says.ends_with("There is no motor on its three wires."), "{}", alone.esc_says().says);
+    }
+
+    /// A battery that sags below what its cells stand has its power taken back, and no
+    /// more than that: the controller holds it where its cells are safe. One with too
+    /// little for two cells is not begun on at all.
+    #[test]
+    fn a_speed_controller_keeps_the_cells_of_its_battery() {
+        // Three cells with half an ohm inside: a tired battery, or a thin one.
+        let mut tired = Flying::armed("A2212 1000KV", LIPO_3S.0, 0.5, [0, 1, 2], 3);
+        tired.send(2000.0);
+        tired.bench.run(3.0);
+        let (gives, volts) = tired.battery();
+        let esc = tired.esc();
+        let least = 3.0 * CELL_LEAST;
+        assert!(esc[ESC_LIMIT] < 0.9 && esc[ESC_LIMIT] > 0.3, "it gives {} of what is asked", esc[ESC_LIMIT]);
+        assert!(volts > least - 0.25 && volts < least + 0.6, "the battery is held at {volts} V, and {least} V is its least");
+        assert!(gives > 2.0 && gives < 4.0, "{gives} A from a battery that stands no more");
+        let says = tired.esc_says();
+        assert!(says.mood == Mood::Wrong && says.says.contains("it has taken its power back to"), "{}", says.says);
+        // It does not give it again by itself; with the throttle at zero it does.
+        let held = esc[ESC_LIMIT];
+        tired.send(1300.0);
+        tired.bench.run(1.0);
+        assert_eq!(tired.esc()[ESC_LIMIT], held);
+        tired.send(1000.0);
+        tired.bench.run(0.5);
+        assert_eq!((tired.esc()[ESC_DOES], tired.esc()[ESC_LIMIT]), (ESC_ARMED, 1.0));
+        // Four AA cells are not a battery for it.
+        let mut weak = flying("A2212 1000KV", 5.5, 0.6, 1000.0, [0, 1, 2], 3);
+        weak.bench.run(2.0);
+        assert_eq!(weak.esc()[ESC_DOES], ESC_WEAK);
+        assert!(weak.esc_says().says.contains("is less than two lithium cells have"), "{}", weak.esc_says().says);
+        // And without a battery it says where one goes.
+        let mut none = flying("A2212 1000KV", 0.0, 0.6, 1000.0, [0, 1, 2], 3);
+        none.bench.run(0.5);
+        assert!(none.esc_says().says.starts_with("No battery:"), "{}", none.esc_says().says);
+    }
+
+    /// The same motor wound for more turns a minute takes more for the same propeller,
+    /// and one wound for speed takes all a battery has: kV is for choosing a propeller.
+    #[test]
+    fn a_propeller_too_large_for_its_motor_asks_for_more_than_it_stands() {
+        let takes = |number: &str, propeller: usize| {
+            let mut flying = Flying::armed(number, LIPO_3S.0, LIPO_3S.1, [0, 1, 2], propeller);
+            flying.send(2000.0);
+            flying.bench.run(2.5);
+            (flying.battery().0, flying.bench.heat(flying.motor), flying.motor_says(number).mood)
+        };
+        // Each with the propeller it is sold for: within what it stands, or a little over.
+        for (number, propeller) in [("A2212 1400KV", 2), ("A2212 2200KV", 1)] {
+            let Model::Brushless { amps, .. } = def(number).model else { unreachable!() };
+            let (gives, _, _) = takes(number, propeller);
+            assert!(gives > 0.6 * amps && gives < 1.05 * amps, "{number} with its propeller takes {gives} A, and stands {amps} A");
+            assert_eq!(def(number).usual_propeller(), propeller);
+        }
+        // And with the largest: twice that and more.
+        let (gives, heat, mood) = takes("A2212 2200KV", 3);
+        assert!(gives > 45.0 && heat > 150.0 && mood == Mood::Wrong, "{gives} A and {heat} W of heat");
+        let (gives, _, mood) = takes("A2212 1400KV", 3);
+        assert!(gives > 24.0 && mood == Mood::Wrong, "{gives} A");
+        // The one for 1000 turns with a small propeller idles: a propeller too small
+        // wastes a motor, it does not hurt it.
+        let (gives, _, mood) = takes("A2212 1000KV", 1);
+        assert!(gives < 4.0 && mood == Mood::Works, "{gives} A");
+    }
+
+    /// A brushless motor on a battery alone is a short circuit, and says so. And the
+    /// regulator of a speed controller feeds what is on its red wire, and burns the rest.
+    #[test]
+    fn a_brushless_motor_wants_its_controller_and_the_controller_feeds_a_board() {
+        let mut rig = Rig::new(1e-3);
+        let (plus, minus) = rig.supply(1.0);
+        let (motor, pins) = rig.unit("A2212 1000KV");
+        rig.tie(&[plus, pins[0]]);
+        rig.tie(&[minus, pins[1]]);
+        let mut bench = rig.bench();
+        bench.run(0.1);
+        let says = doing(def("A2212 1000KV"), &live_of(&bench, motor, &pins)).expect("it says something");
+        assert!(says.mood == Mood::Wrong && says.says.contains("it does not turn: a steady voltage across two of its wires is a short circuit"), "{}", says.says);
+        // 1 V behind 0.1 Ω and its 90 mΩ.
+        assert!((bench.amps(motor, 0) / (1.0 / 0.19) - 1.0).abs() < 0.01, "{} A", bench.amps(motor, 0));
+        assert_eq!(bench.shown(motor)[BRUSHLESS_NOW], 0.0);
+
+        // Half an ampere from the red wire of the lead, on three cells.
+        let mut rig = Rig::new(1e-3);
+        let (_, battery) = rig.put(PartKind::Battery { volts: LIPO_3S.0, ohms: LIPO_3S.1 });
+        let ground = rig.put(PartKind::Ground).1;
+        let (esc, pins) = rig.unit("30A ESC");
+        let load = rig.resistor(10.0);
+        rig.tie(&[battery[0], pins[ESC_PLUS]]);
+        rig.tie(&[ground[0], battery[1], pins[ESC_MINUS]]);
+        rig.tie(&[pins[ESC_BEC], load[0]]);
+        rig.tie(&[pins[ESC_GND], load[1]]);
+        let mut bench = rig.bench();
+        bench.run(1.5);
+        let gives = bench.volts(pins[ESC_BEC]) - bench.volts(pins[ESC_GND]);
+        assert!((gives - 5.0).abs() < 0.03, "{gives} V on its red wire");
+        let heat = bench.heat(esc);
+        // What it takes away from the battery's voltage, times what it passes, and
+        // what its own chip takes of the 5 V.
+        let burns = (LIPO_3S.0 - 5.0) * 0.529 + 5.0 * 0.025;
+        assert!((heat / burns - 1.0).abs() < 0.04, "{heat} W of heat, and {burns} W by its figures");
+        assert_eq!(bench.shown(esc)[ESC_DOES], ESC_NO_PULSES);
     }
 
     /// A pulse that asks for more than a servo can turn holds it against its stop, where

@@ -7,14 +7,17 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 10 December 2026** Kislap is 0.1.13: one program for everybody, which opens on a home
+**On 10 December 2026** Kislap is 0.1.14: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.13 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). The nine sections after this
-one say what was asked and what was done: first 0.1.13 (relays and MOSFETs on their
-boards, the ULN2003A, a stepper, and three things to design that end in a circuit; it is
-the first part of "the still not done section", and says what follows), then 0.1.12 (a
+at noon of 9 December and waits for its certification; 0.1.14 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). The ten sections after this
+one say what was asked and what was done: first 0.1.14 (what feeds a board and what
+happens when that gives way, a brushless motor with the controller it needs, and two
+things to design that end in those circuits; it is the second part of "the still not done
+section", and says what follows), then 0.1.13 (relays and MOSFETs on their
+boards, the ULN2003A, a stepper, and three things to design that end in a circuit; the
+first part of it), then 0.1.12 (a
 circuit that is not saved kept against a fault, a start that died told to the next one,
 the chip of a board a third faster), then 0.1.11 (a scan for faults, what Kislap
 takes of a computer, the folders sorted and a place for the Store), then 0.1.10 (what keeps
@@ -51,6 +54,159 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.14: what feeds a board, and a motor without brushes (still the twelfth message)
+
+He has said nothing new: this goes on from his "dont stop until you finish the still not
+done section. and include those app lessons." It is the second part of what was still
+not done: M6 (the supply of a board) and M5 (brushless motors), each with a thing to
+design that ends in the circuit. U2 with A1 to A3, and L1, follow in the two versions
+after this one. He has not said A, B or C for the voice (G8): it is as it was.
+
+### Done, each tried by a test
+
+- [x] **A board has a supply, and can lose it** (`supply.rs`, `netlist.rs`, `live.rs`,
+      `esplive.rs`). Until now a board had 5 V whatever was done to it. An Arduino Nano
+      is now fed through its USB cable (5 V behind 0.2 Ω), which can be taken out; through
+      its own regulator from the new pin VIN (an AMS1117-5.0: 1.1 V of headroom, 0.8 A,
+      and its heat, which shuts it); or by whatever the circuit joins to its 5 V pin. It
+      takes 15 mA for itself. Every pin that is joined to something is two resistors
+      between that rail and ground, so what a pin gives is taken from the rail and is
+      never more than the rail has; `analogRead` measures against the rail. Below 2.7 V
+      the detector of the chip stops it, and 65 ms after the supply is back the program
+      begins again. A board of the ESP32 family has the same: its plug on its 5 V pin,
+      the regulator its board has (an ME6211C33 or an AMS1117-3.3) to its 3.3 V, what the
+      chip takes with its radio off, listening and sending, and the detector of each chip
+      (2.43, 2.44 or 2.51 V), after which it says "Brownout detector was triggered" and
+      the lines of its loader, as the real one does.
+- [x] **The card "Its supply"** in the panel of every board (`feedpanel.rs`): what feeds
+      it, what its rail has, what the regulator passes, keeps and how warm it is, how
+      often the supply fell and how far, and a tick for the USB cable. The cable is drawn
+      on the schematic and on the board in 3D while it is in, and the light of the board
+      goes out with its supply. A script takes the cable out with `set A1=cable:out`.
+- [x] **Two circuits** (`examples.rs`). "A board that starts again": a Nano without its
+      cable on a 9 V block, and a large servo on the 5 V of the board. The program begins
+      again six times a second and the horn gets nowhere; a click on SW1 gives the servo
+      four cells of its own, and it goes from end to end. "ESP32: a radio on a coin
+      cell": the chip runs, its radio pulls the cell down, and the chip says why it
+      starts again; on two AA cells it joins. A test runs each as it is found and as it
+      is cured.
+- [x] **A fault of the chip of an Arduino, found by that circuit**: `Serial.flush()`
+      never came back (`docs/LEARNED.md`, 84). Mended in `kislap-avr`, with a test. And
+      a servo once it runs goes on down to a volt (87).
+- [x] **A brushless motor** (`units.rs`, `Model::Brushless`; `Brushless` in
+      `unitlive.rs`): the A2212 wound for 1000, 1400 and 2200 turns a minute for each
+      volt, with a propeller to choose (none, 6 × 4, 8 × 4.5, 10 × 4.5). To the solver it
+      is what a battery and a controller see of it on average over a turn: a motor with
+      brushes whose resistance grows with its speed, its shaft a capacitor, and the air
+      on its propeller, which takes the square of the speed. With nothing on it, it makes
+      9850 turns a minute on 10 V and takes 0.50 A; with its 10 × 4.5 on three lithium
+      cells 6880 turns, 15.2 A and 873 g; with a propeller of 10 × 5 it is within 2.5 % of
+      the one loaded line of its sheet. A propeller too large asks 56 A of the one for
+      2200 kV, and it says so and burns. On a battery alone it is a short circuit, and
+      says so.
+- [x] **A speed controller** (`Model::Esc`; `Esc` in `unitlive.rs`): 30 A, two or three
+      lithium cells, and a regulator of 5 V and 2 A for the board. It measures the pulses
+      on its signal wire as a servo does; wakes in a second and counts its cells; does
+      nothing until it has had half a second of zero throttle; gives the motor as much
+      of the battery as the pulse asks for, and takes from the battery that share of the
+      motor's current; takes its power back when the battery falls below 3.15 V a cell,
+      and gives it again after zero; lets the motor go after a second without pulses,
+      and does not brake it. What the battery gives is, to a hundredth, what the two
+      parts turn into heat and what the propeller does to the air: a test holds that.
+- [x] **They find each other by their wires** (`netlist.rs`, `Mate`): a motor whose three
+      wires are on the three outputs of a controller is driven by it. With its wires in
+      their order, or moved on by one or two, it turns one way; with any two changed
+      over, the other. With one wire short it does not turn, and both parts say which.
+- [x] **The circuit "A propeller and its throttle"** and the sketch `esc-throttle` (three
+      seconds of zero, then a knob on A0 is the throttle). The board has no cable: it
+      runs on the 5 V of the controller. Two kinds of lithium pack are among the sources
+      (eighteen now). A test runs it: armed after its three seconds, 3250 turns a minute
+      with the knob at 35 hundredths, 6880 and 15 A with the knob all the way up, and
+      the board notices nothing of it.
+- [x] **Seen and heard**: the motor on the schematic with its propeller, which is a disc
+      when it is too fast to follow; in 3D on its foot with its bell, blades with orange
+      tips, and a disc one sees through; the controller in its yellow sleeve with a bar
+      that fills with the throttle. The controller beeps through the motor as a real one
+      does (three notes, a beep for each cell, a long one when it is armed), and the
+      propeller is heard, higher the faster it turns.
+- [x] **Two things to design that end in a circuit** (`apply.rs`): a servo arm that does
+      not reset its board (eight stages: the fault read first, what feeds the board,
+      what a servo takes as it starts, where the two meet, what a capacitor can carry,
+      what a battery has inside, one ground and two supplies, the finished supply) and
+      four propellers for a drone of 1.2 kg (eight: what each must lift, what a propeller
+      asks for, kV, where motor and propeller meet, the controller, the battery, the
+      heat, the finished arm on the bench). 23 things to design in 120 stages now, and
+      127 of the 683 sections of the three books put to use.
+
+### How heavy the new circuits are
+
+Counted, not timed (`no_example_asks_more_of_the_solver_than_it_did`): the brushless
+motor asks 33 100 solvings of 19 unknowns for a second, which is 0.63 million; the board
+that starts again 0.17 million; the coin cell 0.03 million. The three heaviest are still
+the tone (7.6), the two bridges (4.0) and the motor on pulses (3.3). One circuit that was
+there is heavier for this pass: the ESP32 that draws a sine went from 0.40 to 1.69
+million, because the regulator of its board is in the circuit now, and a regulator is
+solved by trying (three solvings for a step where there was one). It keeps up.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check: 494 tests, of which 491 were seen to
+  pass and three are never run, each with its reason; every lesson by itself and all of
+  them in a row; 170 places with everything in them pressed (five more than before);
+  2745 files with nonsense in them opened and run; 29 tests in a real window; a real
+  browser; the script of the club; the Kislap that is handed out compiled without a
+  warning, and a circuit built in it. All twelve steps were well the first time they
+  were run. The counts that a test in a real window keeps, of the tiles and the circuits
+  a member has (90 and 53 now), were changed with the parts this time: the pass before
+  forgot them, and its check had to find that out.
+- **The compiler's own second look** (clippy), on the tests too: 89 remarks of style,
+  none of them a fault, ten fewer than before. Four are in what this pass wrote: a
+  conversion that is not needed, two types that are long to read, and one in the rig of
+  a test.
+- **By eye**: the circuit of the brushless motor in its window, with the motor and then
+  the controller selected, running; the drawing of the three windings on the card of
+  the motor; the same circuit in 3D at rest, where the two blades are seen, and running,
+  where they are a disc that is seen through; the card of the supply of a board while
+  that board starts again and again.
+- **What they do in the application**, read off its state: with the knob at 35 % the
+  controller has counted three cells, hears pulses of 1349 µs and drives; the motor
+  carries 3.56 A and turns 3250 times a minute; the battery gives 1.29 A at 11.06 V;
+  and the board, whose cable is out, runs on 5.0 V from the regulator of the controller.
+- **What nobody has heard.** The three notes and the beeps of the controller and the hum
+  of the propeller are made as numbers, and their tests count what is made. No ear has
+  listened to them: they are his to listen to, as the two voices of G8 are.
+
+### What these lines still leave open, said plainly
+
+- **The rest of what was not done**, in the order it will be taken: U2 (net labels)
+  with A1 to A3 (the four-wire bus on the chips, nRF24L01+, LoRa), then L1 (lessons with
+  a voice for the club's parts and for the ESP32) with more things to design.
+- **What feeds a board is not all of a real one.** The diode after the plug is not in:
+  a board on its cable has 5.0 V on its 5 V pin, where a real one has about 4.7 V. A pin
+  that is held above the rail does not feed the board. The radio of an ESP32 takes its
+  current steadily, where a real one takes it in bursts. More than a chip stands on
+  its rail is said, and ends nothing. And no battery runs down: how long one lasts is
+  a sum in the two new things to design, and is not seen.
+- **The three wires of a brushless motor carry their average**: the same voltage on all
+  three, and no current. What they really carry is said in words, in figures and in a
+  small picture on the card of the motor; the scope does not show it. The solver would
+  have to take some thirty thousand steps a second for it, for one motor.
+- **One controller, one size of motor, one arm.** There is no drone that flies, and no
+  program that holds one level. The controller has nothing to set, no brake, and does
+  not learn the range of a throttle. The propeller is always in still air.
+- **Kislap's brushless motor wastes a few hundredths more than the real one** when much
+  is asked of it (`docs/RESEARCH.md`, 12.3), and it starts whenever it is given
+  anything, where a real one may stutter.
+- **These parts have no lesson of their own yet**, as those of 0.1.13: they list the
+  lessons there are. Their own come with L1.
+- **G8** waits for his answer, and **the installer and the website are still 0.1.0**, by
+  his word.
+
+### The next pass, in the order it will be taken
+
+0.1.15: U2 (net labels) and A1 to A3 (the four-wire bus on the chips, nRF24L01+, LoRa).
+0.1.16: L1 (lessons with a voice) and things to design for every part that has none.
 
 ## Version 0.1.13: what switches and what steps (the twelfth message, of 10 December 2026)
 

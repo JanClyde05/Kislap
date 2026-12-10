@@ -213,6 +213,30 @@ pub(crate) fn name_warmest(named: Option<PartId>, parts: &[(PartId, f32)]) -> Op
     }
 }
 
+/// How a board is fed, as the state a script asks for has it.
+fn supply_json(supply: &crate::supply::SupplyView) -> serde_json::Value {
+    serde_json::json!({
+        "rail": supply.rail,
+        "powered": supply.powered,
+        "stops": supply.stops,
+        "falls": supply.falls,
+        "lowest": supply.lowest,
+        "plugged": supply.plugged,
+        "plug": supply.plug,
+        "held_back": supply.held_back,
+        "too_high": supply.too_high,
+        "restless": supply.restless,
+        "own": supply.own,
+        "regulator": supply.regulator.map(|regulator| serde_json::json!({
+            "fed": regulator.fed,
+            "passes": regulator.passes,
+            "celsius": regulator.celsius,
+            "heat": regulator.heat,
+            "shut": regulator.shut,
+        })),
+    })
+}
+
 /// The temperatures at which a regulator shuts itself down, and at which it starts again, °C.
 pub const SHUTS_AT: f32 = 150.0;
 pub const STARTS_AGAIN_AT: f32 = 115.0;
@@ -828,6 +852,12 @@ impl App {
                 if let Some(index) = self.esp_index(id) {
                     self.sim.send(Command::ResetEsp(index));
                 }
+            } else if let Some(way) = value.strip_prefix("cable:") {
+                // `cable:out`, `cable:in`: its USB cable is pulled, or put back.
+                if let Some(PartKind::Esp { usb, .. }) = self.doc.part_mut(id).map(|part| &mut part.kind) {
+                    *usb = way == "in";
+                }
+                self.rebuild(true);
             } else if crate::firmware::esp_sketch(value).is_some() {
                 if let Some(PartKind::Esp { firmware, .. }) = self.doc.part_mut(id).map(|part| &mut part.kind) {
                     *firmware = crate::doc::Firmware::built_in(value);
@@ -859,6 +889,11 @@ impl App {
                         "held" => set[crate::units::MOTOR_SET_HELD] = f64::from(u8::from(amount > 0.5)),
                         _ => return None,
                     }
+                }
+                // A brushless motor: which propeller is on it, as `propeller:2`.
+                crate::units::Model::Brushless { .. } if what == "propeller" => {
+                    let which: usize = amount.parse().ok()?;
+                    *set = vec![which.min(crate::units::PROPELLERS.len() - 1) as f64];
                 }
                 _ => return None,
             }
@@ -901,9 +936,11 @@ impl App {
             (PartKind::IrPair { near }, Some(number)) => *near = number.clamp(0.0, 1.0),
             (PartKind::FunctionGen { freq, .. }, Some(number)) => *freq = number,
             // A board is given another of the sketches that come with Kislap.
-            (PartKind::Board { firmware }, _) if crate::firmware::sketch(value).is_some() => {
+            (PartKind::Board { firmware, .. }, _) if crate::firmware::sketch(value).is_some() => {
                 *firmware = crate::doc::Firmware::built_in(value);
             }
+            // Or its USB cable is pulled, or put back: `cable:out`, `cable:in`.
+            (PartKind::Board { usb, .. }, _) if value.starts_with("cable:") => *usb = value == "cable:in",
             // A programmer: whether it supplies the chip, the chip its software is set to,
             // or the program loaded into it.
             (PartKind::Programmer { power, model, program, .. }, _) => match value {
@@ -1223,7 +1260,11 @@ impl App {
             // And so does a motor whose shaft is loaded or held: it goes on turning.
             let hand = matches!(
                 crate::units::def(number).model,
-                crate::units::Model::Motion { .. } | crate::units::Model::Motor { .. } | crate::units::Model::Servo { .. }
+                crate::units::Model::Motion { .. }
+                    | crate::units::Model::Motor { .. }
+                    | crate::units::Model::Servo { .. }
+                    | crate::units::Model::Stepper { .. }
+                    | crate::units::Model::Brushless { .. }
             );
             if let (true, Some(place), true) = (same, place, hand) {
                 self.sim.send(Command::UnitSet { unit: place, set: set.clone() });
@@ -1505,6 +1546,8 @@ impl App {
             live.pins[..20].copy_from_slice(&view.drives);
             let lit = if view.drives[13] == 3 { 1.0 } else { 0.0 };
             live.glow += (lit - live.glow) * ease(0.03);
+            // The light that says it has power is dark when it has too little.
+            live.unit[crate::symbols::BOARD_LOW] = f32::from(u8::from(!view.supply.powered));
         }
         // Nor is a board of the ESP32 family: what each pin does, and its light, in the
         // colour a sketch has given it when it takes one.
@@ -1524,6 +1567,7 @@ impl App {
             // Its two buttons, as they are held: BOOT, and the one that resets it.
             live.unit[3] = f32::from(u8::from(view.buttons[0]));
             live.unit[4] = f32::from(u8::from(view.buttons[1]));
+            live.unit[crate::symbols::BOARD_LOW] = f32::from(u8::from(!view.supply.powered));
         }
         // Nor is a chip, or a programmer. What a programmer has written into a chip is kept
         // with the circuit, so that it is still there when the circuit is opened again.
@@ -1575,7 +1619,8 @@ impl App {
             live.pitch = tone.hertz;
             tones.push((tone.hertz, level));
         }
-        self.audio.hum(&tones);
+        // What a speed controller says through its motor: each a sound, and when.
+        let mut beeps: Vec<(Sound, f64)> = Vec::new();
 
         let mut burns: Vec<(PartId, String)> = Vec::new();
         for part in &self.doc.parts {
@@ -1752,10 +1797,14 @@ impl App {
                 live.volts[pin] = snap.nodes.get(node).copied().unwrap_or(0.0) as f32;
                 live.amps[pin] = link.attached[pin].iter().map(|&(device, leg)| average(device, leg)).sum::<f64>() as f32;
             }
+            // What the air is to a propeller is a device too, and no heat of the motor.
+            let unheated = link.def.unheated();
             let heat: f64 = link
                 .devices
                 .iter()
-                .map(|&device| {
+                .enumerate()
+                .filter(|(place, _)| !unheated.contains(place))
+                .map(|(_, &device)| {
                     if advanced {
                         (snap.heat_energy[device] - self.prev_energy[device]) / dt_sim
                     } else {
@@ -1763,6 +1812,7 @@ impl App {
                     }
                 })
                 .sum();
+            let heat = heat + link.def.heat_beside(shown);
             live.watts += (heat as f32 - live.watts) * ease(0.25);
             let before = live.unit;
             live.unit = *shown;
@@ -1970,12 +2020,79 @@ impl App {
                         state.overheat = (state.overheat - dt).max(0.0);
                     }
                 }
+                Model::Esc { .. } => {
+                    use crate::units::{BRUSHLESS_WIRED, ESC_ARMED, ESC_ARMS, ESC_CELLS, ESC_DOES, ESC_HOT, ESC_MINUS, ESC_MOTOR, ESC_NO_PULSES, ESC_OFF, ESC_PLUS, ESC_WAKES};
+                    let spec = link.def.esc();
+                    // Its small light, on while its chip runs.
+                    live.glow += (f32::from(u8::from(shown[ESC_DOES] != ESC_OFF)) - live.glow) * ease(0.05);
+                    // More than it stands at its battery wires ends it. A battery the
+                    // wrong way round ends it at once: nothing in it stands against that.
+                    let supply = f64::from(live.volts[ESC_PLUS] - live.volts[ESC_MINUS]);
+                    if (supply > spec.ends || supply < -0.6) && !part.burnt {
+                        state.overheat += dt * if supply < 0.0 { 4.0 } else { 1.0 };
+                        if state.overheat > 0.5 {
+                            destroyed = Some(if supply < 0.0 {
+                                "Its battery was connected the wrong way round.".to_owned()
+                            } else {
+                                format!("{} at a speed controller that stands {}.", format_si(supply, "V"), format_si(spec.ends, "V"))
+                            });
+                        }
+                    } else {
+                        state.overheat = (state.overheat - dt).max(0.0);
+                    }
+                    // Too much heat does not end it: it lets its motor go, cools, and
+                    // drives it again.
+                    let hot = live.temp > SHUTS_AT;
+                    let cool = live.temp < STARTS_AGAIN_AT;
+                    let change = (hot && !state.shut) || (cool && state.shut) || (state.shut && state.shut_told != self.generation);
+                    if change {
+                        if cool {
+                            state.shut = false;
+                        } else {
+                            state.shut = true;
+                            state.shut_told = self.generation;
+                        }
+                        sets.push((place, vec![f64::from(u8::from(state.shut))]));
+                    }
+                    live.unit[ESC_HOT] = f32::from(u8::from(state.shut));
+                    // What it says, it says through the windings of its motor: three
+                    // notes when it wakes, a beep for each cell it counted, and a long
+                    // one when it is armed.
+                    if advanced && shown[ESC_MOTOR] == BRUSHLESS_WIRED && before[ESC_DOES] != shown[ESC_DOES] {
+                        if shown[ESC_DOES] == ESC_WAKES && before[ESC_DOES] == ESC_OFF {
+                            beeps.push((Sound::EscWakes, 0.0));
+                        } else if shown[ESC_DOES] == ESC_NO_PULSES && before[ESC_DOES] == ESC_WAKES {
+                            for cell in 0..shown[ESC_CELLS] as usize {
+                                beeps.push((Sound::EscBeep, 0.22 * cell as f64));
+                            }
+                        } else if shown[ESC_DOES] == ESC_ARMED && before[ESC_DOES] == ESC_ARMS {
+                            beeps.push((Sound::EscArmed, 0.0));
+                        }
+                    }
+                }
+                Model::Brushless { pairs, .. } => {
+                    use crate::units::{BRUSHLESS_NOW, BRUSHLESS_PROPELLER};
+                    // What it sounds like: its propeller beating the air twice a turn, or
+                    // without one the whine of its windings being switched.
+                    let turns = shown[BRUSHLESS_NOW].abs() / 60.0;
+                    let bare = shown[BRUSHLESS_PROPELLER] < 0.5;
+                    let hertz = if bare { turns * pairs as f32 } else { 2.0 * turns };
+                    let level = if !sounding || part.burnt {
+                        0.0
+                    } else if bare {
+                        0.18 * (turns / 150.0).min(1.0)
+                    } else {
+                        0.75 * (turns / 150.0).powf(1.5).min(1.0)
+                    };
+                    tones.push((hertz, level));
+                }
                 _ => {}
             }
             if let Some(reason) = destroyed {
                 burns.push((part.id, reason));
             }
         }
+        self.audio.hum(&tones);
         for (device, kind) in told {
             self.sim.send(Command::Update { device, kind });
         }
@@ -1984,6 +2101,11 @@ impl App {
         }
         if clicks > 0 && self.running && !self.covered() {
             self.sound(Sound::Switch);
+        }
+        if sounding {
+            for (sound, after) in beeps {
+                self.audio.play_in(sound, after, 1.0);
+            }
         }
         // The warmest each part has lately been, for what speaks of the circuit as a whole.
         let clock = self.clock;
@@ -3481,6 +3603,7 @@ impl App {
                     "volts": volts,
                     "serial": view.serial,
                     "held": view.held,
+                    "supply": supply_json(&view.supply),
                     "upload": view.upload.as_ref().map(|job| serde_json::json!({
                         "log": job.log,
                         "phase": job.phase,
@@ -3565,6 +3688,7 @@ impl App {
                     "colour": view.colour,
                     "turns": view.turns,
                     "buttons": view.buttons,
+                    "supply": supply_json(&view.supply),
                     // Its servers: the port, and where on this computer it is opened.
                     "servers": view.radio.servers.iter().map(|(port, door)| serde_json::json!([port, door.map(|door| door.to_string())])).collect::<Vec<_>>(),
                 })
@@ -3942,6 +4066,7 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (
                     PartKind::Board {
                         firmware: crate::doc::Firmware::built_in("blink"),
+                        usb: true,
                     },
                     "Arduino Nano",
                 ),
@@ -3981,6 +4106,8 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::unit("SG90"), "Servo"),
                 (PartKind::unit("28BYJ-48"), "Stepper"),
                 (PartKind::unit("ULN2003 board"), "Stepper driver"),
+                (PartKind::unit("A2212 1000KV"), "Brushless motor"),
+                (PartKind::unit("30A ESC"), "Speed controller"),
             ],
         ),
         (

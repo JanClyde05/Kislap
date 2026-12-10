@@ -402,10 +402,15 @@ pub enum PartKind {
     /// Pins: anode, cathode, collector, emitter.
     IrPair { near: f64 },
     /// An Arduino Nano: an ATmega328P that runs real firmware. Pins: D13 down to D2, 5V,
-    /// GND, A0 to A5. They are laid out as a schematic has them, not as the board does:
-    /// what goes in on the left, what comes out on the right, the supply above and ground
-    /// below.
-    Board { firmware: Firmware },
+    /// GND, A0 to A5, RST and VIN. They are laid out as a schematic has them, not as the
+    /// board does: what goes in on the left, what comes out on the right, the supply above
+    /// and ground below. `usb` is whether its cable is in: out, the board runs on what the
+    /// circuit gives its 5V pin or its VIN pin, and on nothing if that is nothing.
+    Board {
+        firmware: Firmware,
+        #[serde(default = "plugged")]
+        usb: bool,
+    },
     /// A 128 by 64 OLED display on the two-wire bus. Pins: GND, VCC, SCL, SDA.
     Oled,
     /// An ATtiny85, as it comes: its eight legs in the order they are numbered. `flash` is
@@ -461,8 +466,14 @@ pub enum PartKind {
     Buzzer { active: bool, smd: bool },
     /// A board of the ESP32 family, by its name in the catalogue of `esp.rs`. It runs a
     /// sketch as the compiler of the Arduino IDE makes it: `firmware.hex` is that program
-    /// (an ELF file, as text) when the sketch is not one that comes with Kislap.
-    Esp { board: String, firmware: Firmware },
+    /// (an ELF file, as text) when the sketch is not one that comes with Kislap. `usb` is
+    /// whether its cable is in, as for the Arduino.
+    Esp {
+        board: String,
+        firmware: Firmware,
+        #[serde(default = "plugged")]
+        usb: bool,
+    },
     /// A part of the catalogue of `units.rs`, by its number: a regulator, a 555, a relay, a
     /// bridge, a transformer. `set` is what has been set on it, for one that can be set.
     Unit {
@@ -473,6 +484,12 @@ pub enum PartKind {
 }
 
 /// The fuses of an ATtiny85 as it comes from the shop: its own oscillator, divided by eight.
+/// A board comes with its cable in: that is how every circuit drawn before the cable
+/// could be pulled was meant.
+pub fn plugged() -> bool {
+    true
+}
+
 pub fn new_fuses() -> [u8; 3] {
     [0x62, 0xDF, 0xFF]
 }
@@ -659,8 +676,9 @@ impl Firmware {
 }
 
 /// The pins of the board, in the order the part has them, as an Arduino numbers them: D13
-/// down to D2, then the two for the supply (which have no number), then A0 to A5 as 14 to 19.
-pub const BOARD_PINS: [Option<u8>; 21] = [
+/// down to D2, then the two for the supply (which have no number), then A0 to A5 as 14 to
+/// 19, then its reset pin and the pin its regulator is fed at.
+pub const BOARD_PINS: [Option<u8>; 22] = [
     Some(13),
     Some(12),
     Some(11),
@@ -682,11 +700,14 @@ pub const BOARD_PINS: [Option<u8>; 21] = [
     Some(18),
     Some(19),
     None,
+    None,
 ];
-/// Where the board's 5 V, ground and reset pins are among its pins.
+/// Where the board's 5 V, ground and reset pins are among its pins, and the pin that
+/// feeds its regulator.
 pub const BOARD_5V: usize = 12;
 pub const BOARD_GND: usize = 13;
 pub const BOARD_RST: usize = 20;
+pub const BOARD_VIN: usize = 21;
 
 /// What a sensor answers to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -753,7 +774,7 @@ const PINS_IR: [PinDef; 4] = [
     pin(2, 1, "emitter"),
 ];
 pub const PINS_OLED: [PinDef; 4] = [pin(-3, -4, "GND"), pin(-1, -4, "VCC"), pin(1, -4, "SCL"), pin(3, -4, "SDA")];
-pub const PINS_BOARD: [PinDef; 21] = [
+pub const PINS_BOARD: [PinDef; 22] = [
     // Down the right side, a grid step apart as on the board itself: what a program
     // switches and reads as on or off.
     pin(5, -6, "D13"),
@@ -782,6 +803,9 @@ pub const PINS_BOARD: [PinDef; 21] = [
     // Its reset pin: pulled low, the program starts again. A capacitor from here to ground
     // keeps the board from being reset when a port is opened.
     pin(-2, -10, "RST"),
+    // What feeds its regulator: 7 to 12 V here, and the board makes its 5 V of it. It
+    // comes in at the foot of the left side, next to ground as on the board itself.
+    pin(-5, 6, "VIN"),
 ];
 /// The legs of an ATtiny85 as they are numbered, from the dot round: 1 to 4 down the left, 5 to 8 up the right.
 pub const PINS_TINY: [PinDef; 8] = [
@@ -1222,7 +1246,7 @@ impl PartKind {
                 String::new()
             }
             PartKind::IrPair { .. } => "TCRT5000".to_owned(),
-            PartKind::Board { firmware } => firmware.name.clone(),
+            PartKind::Board { firmware, .. } => firmware.name.clone(),
             PartKind::Esp { firmware, .. } => crate::firmware::esp_sketch(&firmware.name).filter(|_| firmware.hex.is_none()).map_or_else(|| firmware.name.clone(), |sketch| sketch.title.to_owned()),
             PartKind::Oled => "SSD1306".to_owned(),
             PartKind::Tiny { flash, .. } => if flash.is_some() { "ATtiny85" } else { "ATtiny85, new" }.to_owned(),

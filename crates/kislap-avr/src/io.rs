@@ -256,6 +256,10 @@ pub struct Io {
     pub supply: f32,
     ucsra: u8,
     ucsrb: u8,
+    /// What sets the speed of the serial port, and the clock cycle at which the last byte
+    /// given to it will have left it: nought when none is on its way.
+    ubrr: u16,
+    sent_at: u64,
     pub serial_out: Vec<u8>,
     twcr: u8,
     twsr: u8,
@@ -320,6 +324,8 @@ impl Default for Io {
             supply: 5.0,
             ucsra: 0,
             ucsrb: 0,
+            ubrr: 0,
+            sent_at: 0,
             serial_out: Vec::new(),
             twcr: 0,
             twsr: 0xF8,
@@ -499,7 +505,7 @@ impl Io {
         true
     }
 
-    pub fn read(&mut self, address: usize, _now: u64, data: &[u8]) -> u8 {
+    pub fn read(&mut self, address: usize, now: u64, data: &[u8]) -> u8 {
         match address {
             0x23..=0x2B => {
                 let (port, kind) = ((address - 0x23) / 3, (address - 0x23) % 3);
@@ -542,14 +548,33 @@ impl Io {
             0xBB => self.twdr,
             0xBC => self.twcr,
             // The serial port is always ready for the next byte to send; a byte that has
-            // arrived waits to be read.
-            0xC0 => 0x20 | self.ucsra & 0x42 | if self.serial_in.is_empty() { 0 } else { 0x80 },
+            // arrived waits to be read; and the flag that says the last byte has left is
+            // set once it has.
+            0xC0 => {
+                self.sent(now);
+                0x20 | self.ucsra & 0x42 | if self.serial_in.is_empty() { 0 } else { 0x80 }
+            }
             0xC6 => self.serial_in.pop_front().unwrap_or(0),
             _ => data[address],
         }
     }
 
     /// The two bytes of a conversion, low and high, as they are set to be read.
+    /// How many clock cycles a byte takes to leave the serial port: a start bit, eight
+    /// bits and a stop bit, each as long as the speed that was set makes it.
+    fn frame(&self) -> u64 {
+        let beats = if self.ucsra & 0x02 != 0 { 8 } else { 16 };
+        10 * beats * (u64::from(self.ubrr) + 1)
+    }
+
+    /// Sets the flag that says the last byte has left the serial port, once it has.
+    fn sent(&mut self, now: u64) {
+        if self.sent_at != 0 && now >= self.sent_at {
+            self.sent_at = 0;
+            self.ucsra |= 0x40;
+        }
+    }
+
     fn adc_bytes(&self) -> (u8, u8) {
         if self.admux & 0x20 != 0 {
             ((self.adc << 6) as u8, (self.adc >> 2) as u8)
@@ -659,11 +684,20 @@ impl Io {
             0xB9 => self.twps = value & 3,
             0xBB => self.twdr = value,
             0xBC => self.wire_control(value, now, displays),
-            0xC0 => self.ucsra = self.ucsra & !(value & 0x40) & 0x40 | value & 0x02,
+            0xC0 => {
+                self.sent(now);
+                self.ucsra = self.ucsra & !(value & 0x40) & 0x40 | value & 0x02;
+            }
             0xC1 => self.ucsrb = value,
+            0xC4 => self.ubrr = self.ubrr & 0x0F00 | u16::from(value),
+            0xC5 => self.ubrr = self.ubrr & 0x00FF | u16::from(value & 0x0F) << 8,
             0xC6 => {
+                // What is read of it is there at once. On its wire it is ten bits long,
+                // and behind whatever is still on its way: the flag that says it has
+                // left is set when it has, which is what `Serial.flush()` waits for.
                 self.serial_out.push(value);
-                self.ucsra |= 0x40;
+                self.sent(now);
+                self.sent_at = self.sent_at.max(now) + self.frame();
             }
             _ => {}
         }
@@ -765,6 +799,7 @@ impl Io {
             self.wire_due = 0;
             self.wire_done(displays);
         }
+        self.sent(now);
         let mut look = false;
         if self.spi_start != 0 {
             let (pins, wants) = self.spi_tick(now);
@@ -792,6 +827,11 @@ impl Io {
         // beat of its clock, and stops to look at a third: a microsecond at a time, as before.
         if self.spi_start != 0 {
             quiet = quiet.min(crate::BATCH);
+        }
+        // A program that asked to be interrupted when a byte has left the serial port is
+        // told at that moment.
+        if self.sent_at != 0 && self.ucsrb & 0x40 != 0 {
+            quiet = quiet.min(self.sent_at.saturating_sub(now).clamp(1, u64::from(u32::MAX)) as u32);
         }
         quiet
     }

@@ -1327,6 +1327,201 @@ pub const APPLICATIONS: &[Application] = &[
             .open("stepper"),
         ],
     },
+    Application {
+        id: "arm-supply",
+        title: "A servo arm that does not reset its board",
+        brief: "An arm with a large servo is run by a board, and one 9 V block feeds them both. Whenever the arm moves, the program begins again. Find what gives way, by the figures, and feed the two so that it cannot.",
+        hero: Hero::Part(|| PartKind::unit("MG996R")),
+        stages: &[
+            stage(
+                "Read the fault before you mend it",
+                "The arm twitches, and the serial monitor shows the first line of the program again and again. A program prints its first line when it begins: something starts the chip anew. A chip is started anew by its reset pin, or by a supply that falls below what it runs on. Nobody presses reset, so it is the supply.",
+                "Write down what the chip needs, and look for the moment it does not have it: the program begins again some six times a second, each time the servo is asked to move.",
+                &["the chip stops below 2.7 V", "it begins again 65 ms after its supply is back", "it falls each time the servo starts: the servo is what pulls it down"],
+                &[(B, "4.17")],
+            )
+            .watch("mcu")
+            .open("brownout"),
+            stage(
+                "What feeds the board",
+                "The 9 V block goes to VIN. A regulator on the board makes 5 V of that, for the chip and for whatever is joined to the 5 V pin. It needs its input 1.1 V above its output, it passes 0.8 A at the most, and what it takes away it turns into heat.",
+                "The headroom says how low the battery may fall. The heat is the voltage it takes away times the current.",
+                &[
+                    "V_IN ≥ 5 V + 1.1 V = 6.1 V",
+                    "the board alone: 15 mA, and (9 V − 5 V) × 15 mA = 60 mW",
+                    "at its limit: (9 V − 5 V) × 0.8 A = 3.2 W at the most, in a part the size of a fingernail",
+                ],
+                &[(B, "15.1"), (B, "15.6")],
+            )
+            .watch("supply-kinds")
+            .open("brownout"),
+            stage(
+                "What a servo takes as it starts",
+                "A motor that stands still is nothing but the resistance of its winding. Only when it turns does it generate a voltage of its own that holds the current back. So a servo takes the most in the first moment of every move, and for as long as a load keeps it slow.",
+                "Its sheet gives what it takes held still on 6 V: that is its winding. On 5 V the same winding takes five sixths of it.",
+                &["R = {6 V|2.5 A} = 2.4 Ω", "on 5 V, standing: {5 V|2.4 Ω} = 2.1 A", "with an arm on its horn: more than 1 A for as long as it moves"],
+                &[(B, "3.8")],
+            )
+            .watch("servo")
+            .open("servo"),
+            stage(
+                "Where the two meet",
+                "The regulator gives 5 V up to 0.8 A, and past that its voltage falls as far as it must to pass no more. The servo takes the more, the more voltage it has. Draw both on one sheet, voltage against current: where the two lines cross is where the circuit sits.",
+                "On the line of the servo, find the voltage at which it takes just what the regulator passes.",
+                &["the servo, standing: I = {V|2.4 Ω}", "the regulator: 0.8 A and no more", "they cross at 0.8 A × 2.4 Ω = 1.9 V, below the 2.7 V of the chip"],
+                &[(B, "2.2")],
+            )
+            .open("brownout"),
+            stage(
+                "A capacitor carries a moment, and no more",
+                "Every guide puts a large capacitor across a servo. It is a tank: it gives what the regulator cannot, and its voltage falls as it does. How long it lasts is a matter of counting.",
+                "A capacitor that gives a current falls by that current times the time, over its capacitance. Turn that round for the time it lasts, and for the capacitor a whole move would ask for.",
+                &[
+                    "ΔV = {I × t|C}",
+                    "470 µF, 1.3 A too much, 2.3 V to lose: t = {470 µF × 2.3 V|1.3 A} = 0.8 ms",
+                    "for the 0.2 s of a move: C = {1.3 A × 0.2 s|2.3 V} = 0.11 F",
+                ],
+                &[(B, "15.3"), (B, "B.2")],
+            )
+            .watch("c-uses")
+            .open("brownout"),
+            stage(
+                "One battery cannot be two",
+                "Every source has some resistance inside, and loses the current times that resistance before anything reaches its terminals. A 9 V block has 1.5 Ω and is made for milliamperes. Four AA cells have 0.6 Ω and give amperes. The servo wants a source that is made for what it takes, and the board one that nothing else pulls at.",
+                "What is left at the terminals is the voltage of the source less the current times what it has inside. How far it falls from no load to full load is its regulation.",
+                &[
+                    "the block at 0.8 A: 9 V − 0.8 A × 1.5 Ω = 7.8 V",
+                    "four AA cells at 2 A: 6 V − 2 A × 0.6 Ω = 4.8 V, which a servo stands",
+                    "2 A from the block: 9 V − 2 A × 1.5 Ω = 6 V, and empty in minutes",
+                ],
+                &[(B, "15.2")],
+            )
+            .watch("supply-kinds"),
+            stage(
+                "Keep them apart, and keep one ground",
+                "The servo gets four cells of its own. Its signal still comes from pin 9 of the board, and a signal is a voltage against a ground: both have to measure it against the same one, so the two minus poles are joined. The two plus poles are not. A Schottky diode between the 5 V of the board and the servo lets nothing of the cells into the board, and keeps 0.4 V for itself where an ordinary diode keeps 0.7 V.",
+                "Join the grounds, never the supplies, and count what the diode keeps.",
+                &["grounds joined: the pulse is 5 V against the ground of both", "a 1N5822 at 1 A keeps 0.4 V", "the servo on its own cells: the 5 V of the board does not move"],
+                &[(B, "16.2"), (B, "1.7"), (B, "13.7")],
+            )
+            .open("brownout"),
+            stage(
+                "The finished supply",
+                "Click SW1 in the circuit: the servo runs on its own cells, the program begins once, and the horn goes from end to end. What is left is to say how long each battery lasts.",
+                "Hours are the capacity over the current.",
+                &[
+                    "the board: {500 mAh|15 mA + 5 mA} = 25 h on its 9 V block",
+                    "the servo, 0.5 A on average while it works: {2500 mAh|500 mA} = 5 h",
+                    "the two together on the block: not at all",
+                ],
+                &[(B, "15.7")],
+            )
+            .open("brownout"),
+        ],
+    },
+    Application {
+        id: "drone",
+        title: "Four propellers for a drone of 1.2 kg",
+        brief: "A small drone weighs 1.2 kg with its battery. Choose a motor, a propeller, a battery and a speed controller for each of its four arms so that it hovers at about half throttle, and work out how long it stays up.",
+        hero: Hero::Part(|| PartKind::unit("A2212 1000KV")),
+        stages: &[
+            stage(
+                "How much each propeller must lift",
+                "To hover, the four propellers together push with exactly the weight. That is not enough to fly: to climb, to turn and to stand against wind a drone needs as much again in hand. So each propeller is chosen to lift, at full throttle, twice its share of the weight.",
+                "Divide the weight by four for the hover, and double it for full throttle. A weight is a force: kilograms times 9.81 are newtons.",
+                &["hover: {1200 g|4} = 300 g each", "full throttle: 2 × 300 g = 600 g each, or more", "300 g is 0.3 kg × 9.81 = 2.94 N"],
+                &[(B, "4.11")],
+            )
+            .open("brushless"),
+            stage(
+                "What a propeller asks for",
+                "A propeller pushes air down, and the air pushes it up. How hard goes with the square of its speed and the fourth power of its diameter. The power it takes goes with the cube of its speed and the fifth power of its diameter. Two numbers that a wind tunnel measures for its shape, one about a tenth and the other half of that, do the rest.",
+                "Put the turns a second and the diameter in metres into the two laws. For the hover, turn the first one round.",
+                &[
+                    "thrust = C_T × ρ × n^2 × D^4",
+                    "a 10 × 4.5, 0.254 m across: n = √({2.94 N|0.128 × 1.225 × 0.254^4}) = 67 turns a second",
+                    "that is 4030 turns a minute",
+                    "P = C_P × ρ × n^3 × D^5 = 0.052 × 1.225 × 67^3 × 0.254^5 = 20 W at the shaft",
+                ],
+                &[(B, "12.1")],
+            )
+            .open("brushless"),
+            stage(
+                "Speed for each volt: kV",
+                "A motor that turns is a generator as well: it makes a voltage against the one that drives it, so much for each turn a minute. Its kV says that the other way round: turns a minute for each volt. What is left of the battery's voltage drives the current through the winding, and the current is the torque.",
+                "Read kV, the resistance of the winding and the idle current off its sheet. The torque of an ampere follows from kV; the power at the shaft over the speed is the torque that is wanted.",
+                &[
+                    "A2212 of 1000 kV: 1000 turns a minute for each volt, 90 mΩ, 0.5 A idle",
+                    "each ampere: {60|2π × 1000} = 9.55 mN·m",
+                    "to hover: {20 W|2π × 67} = 48 mN·m",
+                    "current: {48 mN·m|9.55 mN·m} + 0.3 A for itself = 5.4 A",
+                ],
+                &[(B, "3.8")],
+            )
+            .open("brushless"),
+            stage(
+                "Where the motor and the propeller meet",
+                "Given more voltage the motor turns faster, the propeller asks for more torque, the current grows, and the winding takes more of the voltage away. It settles where what the motor gives is what the propeller takes. That point is found as a load line is: one curve for each, and where they cross.",
+                "At the speed of the hover, add what the motor generates to what is lost on the way to it: that is the voltage it must be given, and its share of the battery is the throttle.",
+                &[
+                    "generated at 4030 turns a minute: 4.03 V",
+                    "lost on the way: 5.4 A × 0.19 Ω = 1.0 V",
+                    "it must be given 5.05 V: {5.05 V|11.0 V} = 46 % of the battery",
+                    "all of the battery: 6880 turns a minute, 15 A and 870 g",
+                ],
+                &[(B, "2.2")],
+            )
+            .open("brushless"),
+            stage(
+                "The controller: a switch, not a tap",
+                "A resistor that took the other 54 % of the battery away would burn more than the motor uses. A speed controller is never half on: it switches the battery on and off some thousands of times a second, and the motor takes the average. It gives the motor a share of the voltage, and takes from the battery that share of the current. And as a brushless motor has no brushes to do it, the same switches hand the current from winding to winding as the magnets pass.",
+                "The current from the battery is the current of the motor times the share of the time it is switched on. The pulse that asks for that share is 1000 µs and as much of another 1000 µs.",
+                &[
+                    "I_battery = 0.46 × 5.4 A = 2.5 A",
+                    "from the battery: 11.0 V × 2.5 A = 27 W, of which 20 W reach the air: 75 %",
+                    "the pulse: 1000 µs + 0.46 × 1000 µs = 1460 µs",
+                ],
+                &[(B, "12.8"), (F, "7-4")],
+            )
+            .watch("servo")
+            .open("brushless"),
+            stage(
+                "The battery: how far it sags, how long it lasts",
+                "Four motors hang on one battery. It has to give their currents together without sagging below what its cells stand, and its capacity over what they take is the time in the air. A lithium pack is run down to a fifth of its charge and no further, or it does not last.",
+                "Add the four currents and what the electronics take. The sag is that current times what the battery has inside; the time is four fifths of its capacity over the current.",
+                &[
+                    "hover: 4 × 2.5 A + 0.3 A = 10.3 A",
+                    "sag: 10.3 A × 30 mΩ = 0.3 V",
+                    "time: {0.8 × 2.2 Ah|10.3 A} = 0.17 h, which is 10 minutes",
+                    "all four at full throttle: 53 A, and the battery falls to 9.5 V, the least its controllers allow",
+                ],
+                &[(B, "15.2")],
+            )
+            .watch("supply-kinds"),
+            stage(
+                "What is not wind is heat",
+                "Hovering, each motor turns a quarter of what it is given into heat, and stays cool. At full throttle it is given 160 W and turns 60 W of them into heat: that is why its sheet allows it 12 A for a minute and no more. The controller turns the current squared times its 10 mΩ into heat, and its regulator burns whatever it takes off the voltage of the battery for the board.",
+                "Heat is what goes in less what comes out. For a part that is cooled by air, the rise in temperature is the heat times so many degrees a watt.",
+                &[
+                    "hover: 27 W − 20 W = 7 W in each motor",
+                    "full throttle: 161 W − 101 W = 60 W, and 60 W × 1.6 °C/W = 96 °C above the air",
+                    "the controller at 15 A: (15 A)^2 × 10 mΩ = 2.3 W",
+                ],
+                &[(B, "12.7")],
+            )
+            .watch("heat")
+            .open("brushless"),
+            stage(
+                "The finished arm",
+                "One arm of the drone is on the bench: a board, the controller, the motor with its 10 × 4.5, and three lithium cells. The program arms the controller with three seconds of zero throttle, and follows the knob after that. Roll the knob until the motor pushes with 300 g: that is the hover.",
+                "Read the pulse, the speed and the current off the two parts, and hold them against the sums.",
+                &["the pulse: about 1460 µs", "the speed: about 4000 turns a minute", "from the battery: about 2.5 A, and four times that for the drone"],
+                &[(B, "13.7")],
+            )
+            .open("brushless")
+            .lacking("Kislap has one arm on the bench, and no drone that flies. What holds four of them level is a program that reads a motion sensor some hundreds of times a second and corrects each motor: that is another application."),
+        ],
+    },
 ];
 
 /// A chapter of a book: its number as the book writes it, its title, and its sections by
@@ -2071,7 +2266,7 @@ mod tests {
         }
         println!("{used} of the {all} sections of the three books are put to use");
         assert_eq!(all, 683, "the three books have another number of sections than is written in docs/NEXT.md");
-        assert!(used >= 121, "{used} sections are put to use, and there were 121");
+        assert!(used >= 127, "{used} sections are put to use, and there were 127");
     }
 
     #[test]

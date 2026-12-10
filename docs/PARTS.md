@@ -231,6 +231,41 @@ families of their own: **143 part numbers in 22 families** now.
   turns; lessons with a voice for these parts (they have the lessons there are about
   what they are made of).
 
+**M6 and M5, in 0.1.14 (10 December 2026), tried by the tests of `supply.rs` and of
+`units.rs`, by a test that runs each circuit for what it is there for, and by the look of
+them:** what feeds a board, and a motor without brushes. Four part numbers in two
+families of their own: **147 part numbers in 24 families** now.
+- **A board has a supply** (it is no part number, and every board has it): an Arduino
+  Nano is fed through its USB cable, which can be taken out, through its regulator from
+  the new pin VIN, or at its 5 V pin; a board of the ESP32 family through its plug and
+  the regulator its board has. Each takes what a real one takes, its pins give no more
+  than its rail has, the detector of its chip stops it when the rail falls too low, and
+  it starts again when the rail is back. The panel of a board has a card for all of it.
+- **Brushless motors**: the **A2212** wound for **1000**, **1400** and **2200** turns a
+  minute for each volt, with a propeller to choose: none, 6 × 4, 8 × 4.5 or 10 × 4.5. It
+  is reckoned as a battery and a controller see it on average over a turn, and held
+  against the one loaded line of its sheet and against what its sellers measure
+  (`docs/RESEARCH.md`, 12.3): what it takes, how fast it turns, what its propeller
+  pushes with and what it turns into heat. A propeller too large for its winding burns
+  it. Its three wires show their average; what they carry is said on its card.
+- **The speed controller** of 30 A that is sold with it: armed by half a second of zero
+  throttle, told how much by the pulse of a servo, with a regulator of 5 V for the board,
+  a count of the cells of its battery and a floor of 3.15 V for each. It beeps through
+  the motor as a real one does.
+- A motor is driven by the controller whose three outputs its three wires are on, and
+  turns the other way with two of them changed over.
+- In 3D: the motor standing on its foot with its bell and its propeller, which is a disc
+  one sees through when it is too fast to follow, and the controller in its yellow sleeve
+  with its wires.
+- Two kinds of supply more, lithium packs of two and of three cells: eighteen now.
+- Two sketches more, `servo-ends` and `esc-throttle`, and three circuits to open: a
+  board that starts again, a radio on a coin cell, a propeller and its throttle. Two
+  things to design end in them: a servo arm that does not reset its board, and four
+  propellers for a drone of 1.2 kg.
+- Not in yet: the diode after the plug of a board; batteries that run down; the three
+  wires of a brushless motor as the scope would show them; controllers of other sizes,
+  with a brake or with settings; motors of other sizes; a flight controller.
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:
@@ -412,9 +447,9 @@ Digital potentiometers: X9C103, MCP41010.
 | [x] Switch, [x] push button | add: slide SPDT (SS12D00, MSK-12C02), toggle SPST/SPDT/DPDT, rocker, DIP switch 2 to 8 ways, tactile 6x6 and 3x4x2 (the owner has it), micro switch with lever, limit switch, key switch, reed switch, tilt and vibration switch, rotary switch | `S2` |
 | [x] Relay | SRD-05VDC-SL-C (5 V, the blue one), 12 V, 24 V, HK4100F: one contact that changes over | `S2` |
 | [ ] More relays | two contacts (DPDT); reed relay; latching; solid-state SSR-25DA, G3MB-202P | `S2` |
-| [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [x] servos: SG90, MG90S, MG996R and the FS90R that turns without end, `M3`; [x] the stepper 28BYJ-48, `M4`; [ ] the rest | 775, vibration coin, stepper NEMA 17, brushless with ESC, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
+| [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [x] servos: SG90, MG90S, MG996R and the FS90R that turns without end, `M3`; [x] the stepper 28BYJ-48, `M4`; [x] brushless: the A2212 in three windings with a 30 A speed controller, `M5`; [ ] the rest | 775, vibration coin, stepper NEMA 17, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
 | [x] Buzzers (active, passive, THT, SMD) | add: speaker 8 Ω (0.5 W, 3 W), piezo disc, electret microphone, MEMS microphone, ultrasonic transducer 40 kHz | `S2` |
-| [x] Battery 9 V, 5 V and 3.3 V supplies; [x] sixteen kinds with what each has inside (PP3, AA, AAA, NiMH, CR2032, 18650 and two of them in a holder, LiPo, lead-acid, USB, adapter, bench supply); [x] the mains, 220 V 60 Hz | still to add: capacity that runs down, and: AA / AAA alkaline, NiMH, CR2032, CR123A, 18650 Li-ion, LiPo 1S (3.7 V) with 150 to 5,000 mAh, LiFePO4, 12 V lead-acid 7 Ah, 9 V PP3 alkaline; battery holders; solar cell 5 V / 6 V panels; USB 5 V; bench supply with a current limit; mains 220 V 60 Hz (Philippines) | `S2` |
+| [x] Battery 9 V, 5 V and 3.3 V supplies; [x] eighteen kinds with what each has inside (PP3, AA, AAA, NiMH, CR2032, 18650 and two of them in a holder, LiPo as one cell and as packs of two and of three, lead-acid, USB, adapter, bench supply); [x] the mains, 220 V 60 Hz | still to add: capacity that runs down, and: AA / AAA alkaline, NiMH, CR2032, CR123A, 18650 Li-ion, LiPo 1S (3.7 V) with 150 to 5,000 mAh, LiFePO4, 12 V lead-acid 7 Ah, 9 V PP3 alkaline; battery holders; solar cell 5 V / 6 V panels; USB 5 V; bench supply with a current limit; mains 220 V 60 Hz (Philippines) | `S2` |
 | [x] Function generator, [x] radio signal | add: noise, pulse, sweep, an audio file `S5` |
 | [x] Lamps | filament bulbs for 2.5, 6, 12 and 220 V, with the rush of the cold filament | `S2` |
 | [ ] Displays of lights | neon, 7-segment (one digit, four digits, common anode/cathode), 14-segment, dot matrix 8x8, LED bar 10 | `S2` |
@@ -517,6 +552,8 @@ MX1508, and the servos SG90, MG90S, MG996R and FS90R.
 In since 0.1.13 (`M4`, and the rest of `M2`): the relay boards KY-019 and the one with an
 optocoupler, the MOSFET boards with the IRF520 and with two AOD4184A, the ULN2003A and
 its board, and the 28BYJ-48.
+In since 0.1.14 (`M5`): the A2212 for 1000, 1400 and 2200 kV with its propellers, and
+the 30 A speed controller.
 
 ### 8.7 Remembers and keeps time
 microSD module (SPI) `S4`, **DS3231** `S3`, DS1307 `S3`, PCF8563, DS1302, AT24C32/256, W25Q64 module.

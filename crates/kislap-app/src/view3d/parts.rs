@@ -1245,11 +1245,24 @@ fn ir_pair(b: &mut MeshBuilder) -> f32 {
     2.6
 }
 
+/// A USB cable that is in its socket: the plug of metal, the grip moulded round it, and a
+/// little of the cord, which runs off over the end of the board and down to the bench.
+/// `face` is where the opening of the socket is, along the board; `out` the way the cable
+/// leaves, -1 towards the first pins and 1 towards the last; `height` the middle of the
+/// socket above the bench.
+fn usb_cable(b: &mut MeshBuilder, face: f32, out: f32, height: f32) {
+    let steel = Material::metal([188, 190, 196], 0.3);
+    let grip = Material::new([30, 30, 34], 0.55);
+    b.cuboid(Vec3::new(0.0, height, face + out * 0.25), Vec3::new(0.95, 0.2, 0.3), &steel);
+    b.cuboid(Vec3::new(0.0, height, face + out * 1.3), Vec3::new(1.15, 0.36, 0.78), &grip);
+    b.cylinder(Vec3::new(0.0, height, face + out * 2.0), Vec3::new(0.0, 0.3, face + out * 3.7), 0.2, 12, &grip, false, true);
+}
+
 /// An Arduino Nano on its two rows of pins, to the size of the real one: the board, the USB
 /// socket at one end, the microcontroller set cornerwise as it is on the real one, the reset
 /// button and the two lights. The light on pin 13 is lit by the view, as the program
-/// switches it.
-fn nano(b: &mut MeshBuilder) -> f32 {
+/// switches it. `usb` is whether its cable is in.
+fn nano(b: &mut MeshBuilder, usb: bool) -> f32 {
     let deck = 1.06;
     let top = deck + 0.14;
     let gold = gold();
@@ -1264,6 +1277,14 @@ fn nano(b: &mut MeshBuilder) -> f32 {
             b.ring(Vec3::new(x, top + 0.004, end), Vec3::Y, 0.13, 0.32, 14, &gold);
         } else {
             stub(b, (x, z), (2.9 * x.signum(), z));
+            // A pin beyond the two rows of twelve, as VIN is, stands in a piece of
+            // plastic of its own.
+            if !(-6.0..=5.0).contains(&z) {
+                let side = 2.9 * x.signum();
+                b.cuboid(Vec3::new(side, 0.55, z), Vec3::new(0.42, 0.5, 0.45), &black_plastic());
+                b.cuboid(Vec3::new(side, 0.52, z), Vec3::new(0.1, 0.87, 0.1), &gold);
+                b.ring(Vec3::new(side, top + 0.004, z), Vec3::Y, 0.13, 0.32, 14, &gold);
+            }
         }
     }
     for side in [-1.0f32, 1.0] {
@@ -1281,6 +1302,9 @@ fn nano(b: &mut MeshBuilder) -> f32 {
     let steel = Material::metal([188, 190, 196], 0.3);
     b.cuboid(Vec3::new(0.0, top + 0.5, -7.75), Vec3::new(1.3, 0.5, 1.3), &steel);
     b.cuboid(Vec3::new(0.0, top + 0.5, -9.06), Vec3::new(1.05, 0.3, 0.012), &dark());
+    if usb {
+        usb_cable(b, -9.06, -1.0, top + 0.5);
+    }
     // The reset button.
     b.cuboid(Vec3::new(0.0, top + 0.17, -2.7), Vec3::new(0.62, 0.17, 0.62), &steel);
     b.cylinder(
@@ -1317,7 +1341,8 @@ fn nano(b: &mut MeshBuilder) -> f32 {
     let turned = if outer.determinant() < 0.0 { -1.0 } else { 1.0 };
     silk::print(b, "L", -0.8 * turned, 0.0, -4.45, 0.4, &ink);
     silk::print(b, "ON", 0.8 * turned, 0.0, -4.45, 0.4, &ink);
-    silk::print(b, "NANO", 0.0, 0.0, 6.2, 0.62, &ink);
+    // Between the crystal and the ground pin, clear of the name of that pin.
+    silk::print(b, "NANO", 0.0, 0.0, 5.52, 0.5, &ink);
     // The name of every pin, beside it.
     let letters = 0.34;
     for pin in &crate::doc::PINS_BOARD {
@@ -1345,8 +1370,9 @@ pub const ESP_BUTTON_HALF: (f32, f32) = (0.2, 0.14);
 
 /// A board of the ESP32 family on its two rows of pins: the board itself, its USB plug, its
 /// chip (bare on the small boards, under a metal can with its aerial on the large one), its
-/// two buttons, its light, and the name of every pin beside it.
-fn esp_board(b: &mut MeshBuilder, board: &crate::esp::EspBoard) -> f32 {
+/// two buttons, its light, and the name of every pin beside it. `usb` is whether its cable
+/// is in.
+fn esp_board(b: &mut MeshBuilder, board: &crate::esp::EspBoard, usb: bool) -> f32 {
     let deck = 1.06;
     let top = deck + 0.14;
     let gold = gold();
@@ -1377,6 +1403,9 @@ fn esp_board(b: &mut MeshBuilder, board: &crate::esp::EspBoard) -> f32 {
         // The plug at the end of the last pins, a button on each side of it.
         b.cuboid(Vec3::new(0.0, top + 0.38, z1 - 0.9), Vec3::new(1.5, 0.38, 1.1), &steel);
         b.cuboid(Vec3::new(0.0, top + 0.38, z1 + 0.21), Vec3::new(1.2, 0.22, 0.012), &dark());
+        if usb {
+            usb_cable(b, z1 + 0.21, 1.0, top + 0.38);
+        }
         for (x, z) in board.buttons() {
             button(b, x, z);
         }
@@ -1401,6 +1430,9 @@ fn esp_board(b: &mut MeshBuilder, board: &crate::esp::EspBoard) -> f32 {
         // The plug at the end of the first pins.
         b.cuboid(Vec3::new(0.0, top + 0.38, z0 + 0.9), Vec3::new(1.5, 0.38, 1.1), &steel);
         b.cuboid(Vec3::new(0.0, top + 0.38, z0 - 0.21), Vec3::new(1.2, 0.22, 0.012), &dark());
+        if usb {
+            usb_cable(b, z0 - 0.21, -1.0, top + 0.38);
+        }
         // The chip, bare, and its legs' shine around it.
         b.cuboid(Vec3::new(0.0, top + 0.03, 0.35), Vec3::new(1.42, 0.03, 1.42), &lead_metal());
         b.cuboid(Vec3::new(0.0, top + 0.14, 0.35), Vec3::new(1.3, 0.14, 1.3), &black_plastic());
@@ -1872,8 +1904,8 @@ pub fn build(doc: &Doc) -> Scene {
             }
             PartKind::Crystal { .. } => (crystal(&mut b), 1.9),
             PartKind::Buzzer { smd, .. } => (buzzer(&mut b, *smd), if *smd { 1.6 } else { 2.1 }),
-            PartKind::Board { .. } => (nano(&mut b), 3.4),
-            PartKind::Esp { board, .. } => (esp_board(&mut b, crate::esp::board(board)), 3.4),
+            PartKind::Board { usb, .. } => (nano(&mut b, *usb), 3.4),
+            PartKind::Esp { board, usb, .. } => (esp_board(&mut b, crate::esp::board(board), *usb), 3.4),
             PartKind::Oled => (oled(&mut b), 4.2),
             PartKind::Unit { number, .. } => {
                 let (top, radius, lamp) = super::units::body(&mut b, crate::units::def(number));

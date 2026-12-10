@@ -678,6 +678,100 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
             sym.line_with(&[centre, tip], Stroke::new(width * 2.4, hue));
             sym.painter.circle_filled(sym.p(centre.0, centre.1), 0.16 * zoom, hue);
         }
+        Model::Brushless { .. } => {
+            use crate::units::{BRUSHLESS_ANGLE, BRUSHLESS_NOW, BRUSHLESS_PROPELLER, PROPELLERS};
+            // The circle of a motor with the sign for its three phases, its three wires on
+            // the left, and across it its propeller, which stands where its shaft stands.
+            let centre = (0.3, 0.0);
+            for pin in def.pins() {
+                let (x, y) = (pin.x as f32, pin.y as f32);
+                sym.line(&[(x, y), (x + 1.0, y), (centre.0 - 1.42, 0.5 * y)]);
+                if lettered {
+                    sym.label(x + 0.5, y - 0.4, Align2::CENTER_CENTER, pin.name, theme::medium(0.38 * zoom), ink);
+                }
+            }
+            let live_now = live.is_some() && !burnt && !style.ghost;
+            // Which propeller is on it: as it turns, or as it is set while nothing runs.
+            let set: &[f64] = match &sym.part.kind {
+                crate::doc::PartKind::Unit { set, .. } => set,
+                _ => &[],
+            };
+            let propeller = if live_now { (shown[BRUSHLESS_PROPELLER].max(0.0) as usize).min(PROPELLERS.len() - 1) } else { def.propeller(set) };
+            // The disc its propeller sweeps, as large as the propeller is beside the others.
+            let reach = 1.0 + 0.9 * (PROPELLERS[propeller].metres / PROPELLERS[PROPELLERS.len() - 1].metres) as f32;
+            let now = if live_now { shown[BRUSHLESS_NOW] } else { 0.0 };
+            let turns = now.abs() / 60.0;
+            let fast = turns >= TOO_FAST_TO_SEE;
+            if propeller > 0 && fast {
+                // Faster than can be followed it is a disc, the brighter the faster.
+                let bright = (0.08 + 0.1 * (turns / 120.0)).min(0.22);
+                sym.painter.circle_filled(sym.p(centre.0, centre.1), reach * zoom, theme::with_alpha(theme::GOLD, bright));
+                sym.painter.circle_stroke(sym.p(centre.0, centre.1), reach * zoom, Stroke::new(width * 0.7, theme::with_alpha(theme::GOLD, 0.55)));
+            }
+            sym.circle(centre.0, centre.1, 1.45, fill);
+            sym.text(centre.0, centre.1 - 0.68, "M", 0.78, ink);
+            if lettered {
+                sym.label(centre.0, centre.1 + 0.72, Align2::CENTER_CENTER, "3~", theme::medium(0.52 * zoom), ink);
+            }
+            let angle = if live_now { shown[BRUSHLESS_ANGLE] } else { 0.6 };
+            let hue = if turns > 0.05 { theme::GOLD } else { theme::with_alpha(theme::TEXT, 0.85) };
+            if propeller > 0 && !fast {
+                let (along, across) = (angle.cos(), angle.sin());
+                sym.line_with(&[(centre.0 - reach * along, centre.1 - reach * across), (centre.0 + reach * along, centre.1 + reach * across)], Stroke::new(width * 2.6, hue));
+            } else if propeller == 0 && turns > 0.05 {
+                // No propeller: a mark on its bell, or a ring when it is too fast to follow.
+                if fast {
+                    sym.painter.circle_stroke(sym.p(centre.0, centre.1), 1.2 * zoom, Stroke::new(0.14 * zoom, theme::with_alpha(theme::GOLD, 0.5)));
+                } else {
+                    sym.painter.circle_filled(sym.p(centre.0 + 1.2 * angle.cos(), centre.1 + 1.2 * angle.sin()), 0.12 * zoom, theme::GOLD);
+                }
+            }
+            sym.painter.circle_filled(sym.p(centre.0, centre.1), 0.13 * zoom, hue);
+        }
+        Model::Esc { .. } => {
+            use crate::units::{ESC_ARMED, ESC_ARMS, ESC_DOES, ESC_DRIVE, ESC_DRIVES, ESC_HOT, ESC_LIMIT, ESC_NOT_ZERO, ESC_NO_PULSES, ESC_OFF, ESC_LOST, ESC_WEAK};
+            // Its board in its yellow sleeve, with the name of each wire inside; on it a
+            // bar that fills with the throttle, and a light that says what it waits for.
+            let colour = if style.ghost { theme::with_alpha(theme::PANEL, 0.5) } else { Color32::from_rgb(120, 96, 18) };
+            pinned_board(sym, def, colour, lettered, ink);
+            let does = shown[ESC_DOES];
+            let (drive, hot) = (shown[ESC_DRIVE].clamp(0.0, 1.0), shown[ESC_HOT] > 0.5);
+            let low = does == ESC_DRIVES && shown[ESC_LIMIT] < 0.995;
+            // The bar: from nothing at the bottom to all of the battery at the top.
+            let (x, bottom, top) = (0.9, 1.5, -1.5);
+            sym.line_with(&[(x, bottom), (x, top)], Stroke::new(width * 3.0, theme::with_alpha(theme::TEXT, 0.16)));
+            if does == ESC_DRIVES && drive > 0.0 && !hot {
+                let hue = if low { theme::ORANGE } else { theme::GOLD };
+                sym.line_with(&[(x, bottom), (x, bottom + (top - bottom) * drive)], Stroke::new(width * 3.0, hue));
+            }
+            // Its light: green once it is armed, gold while it drives, orange for what
+            // keeps it from either, dark without a battery.
+            let lamp = sym.p(-0.9, -1.9);
+            let hue = if hot || low || does == ESC_NOT_ZERO || does == ESC_LOST || does == ESC_WEAK {
+                Some(theme::ORANGE)
+            } else if does == ESC_DRIVES {
+                Some(theme::GOLD)
+            } else if does == ESC_ARMED {
+                Some(theme::GREEN)
+            } else if does == ESC_OFF {
+                None
+            } else if does == ESC_NO_PULSES || does == ESC_ARMS {
+                Some(theme::with_alpha(theme::GREEN, 0.45))
+            } else {
+                Some(theme::with_alpha(theme::TEXT, 0.6))
+            };
+            if let Some(hue) = hue.filter(|_| live.is_some() && !burnt && !style.ghost) {
+                theme::glow(sym.painter, lamp, 0.4 * zoom, hue, 0.4);
+                sym.painter.circle_filled(lamp, 0.14 * zoom, hue);
+            } else {
+                sym.painter.circle_filled(lamp, 0.14 * zoom, Color32::from_rgb(46, 40, 16));
+            }
+            if lettered {
+                sym.label(-0.55, 0.0, Align2::CENTER_CENTER, "ESC", theme::mono(0.46 * zoom), if hot { theme::ORANGE } else { theme::with_alpha(theme::TEXT, 0.75) });
+                let amps = def.number.split(' ').next().unwrap_or(def.number);
+                sym.label(-0.55, 0.7, Align2::CENTER_CENTER, amps, theme::mono(0.36 * zoom), theme::with_alpha(theme::TEXT, 0.55));
+            }
+        }
     }
 }
 

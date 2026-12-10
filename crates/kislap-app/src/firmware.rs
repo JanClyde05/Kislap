@@ -42,7 +42,9 @@ pub const SKETCHES: &[Sketch] = &[
     sketch!("motors", "Two motors", "Two motors on an L298N go forwards, turn on the spot and go backwards: ENA, IN1 and IN2 on pins 9, 8 and 7, ENB, IN3 and IN4 on pins 3, 5 and 4."),
     sketch!("servo-knob", "Knob and servo", "The voltage on A0 sets the angle of a servo on pin 9."),
     sketch!("servo-sweep", "Sweep", "A servo on pin 9 goes from 0 to 180 degrees and back, a degree at a time."),
+    sketch!("servo-ends", "End to end", "A servo on pin 9 goes to one end and to the other, a second and a half for each, and the serial port says when the program begins."),
     sketch!("stepper", "Stepper", "A 28BYJ-48 on its ULN2003 board makes one turn, rests, and makes the turn back: IN1 to IN4 on pins 8 to 11."),
+    sketch!("esc-throttle", "Throttle", "A speed controller on pin 9 is armed with the throttle at zero for three seconds; after that a knob on A0 is the throttle of its brushless motor."),
 ];
 
 /// Sketches for an ATtiny85, compiled for its own clock at 8 MHz.

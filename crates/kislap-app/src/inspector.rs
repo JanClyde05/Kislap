@@ -1303,24 +1303,15 @@ impl App {
                     warm.push((part.id, state.warmest));
                 }
             }
-            // A board is a source too: what goes out of its pins comes in at its USB plug.
+            // A board is a source too, while its cable is in: what goes out of its pins
+            // and what it takes itself come in at its USB plug. So is one of the ESP32
+            // family.
             let node = |node: usize| self.snap.nodes.get(node).copied().unwrap_or(0.0);
             let amps = |device: usize| self.snap.pin_current.get(device).map_or(0.0, |pins| pins[0]);
-            for link in &self.netlist.boards {
-                let ground = node(link.nodes[crate::doc::BOARD_GND]);
-                for (pin, driver) in link.drivers.iter().enumerate() {
-                    if let Some(device) = driver {
-                        delivered -= (node(link.nodes[pin]) - ground) * amps(*device);
-                    }
-                }
-            }
-            // And so is a board of the ESP32 family, pin by pin in the same way.
-            for link in &self.netlist.esps {
-                let ground = link.nodes.get(link.board.special(crate::esp::PGND).unwrap_or(0)).map_or(0.0, |at| node(*at));
-                for (pin, driver) in link.drivers.iter().enumerate() {
-                    if let Some(device) = driver {
-                        delivered -= (node(link.nodes[pin]) - ground) * amps(*device);
-                    }
+            let feeds = self.netlist.boards.iter().map(|link| link.feed).chain(self.netlist.esps.iter().map(|link| link.feed));
+            for feed in feeds {
+                if let Some((device, at)) = feed.plug {
+                    delivered -= (node(at) - node(feed.ground)) * amps(device);
                 }
             }
             live_note(
@@ -1494,13 +1485,13 @@ impl App {
         // A board and a display are more than a value and a formula: each has its own side
         // of the panel.
         match &part.kind {
-            PartKind::Board { firmware } => {
-                self.board_panel(ui, id, firmware);
+            PartKind::Board { firmware, usb } => {
+                self.board_panel(ui, id, firmware, *usb);
                 self.part_buttons(ui);
                 return;
             }
-            PartKind::Esp { board, firmware } => {
-                self.esp_panel(ui, id, board, firmware);
+            PartKind::Esp { board, firmware, usb } => {
+                self.esp_panel(ui, id, board, firmware, *usb);
                 self.part_buttons(ui);
                 return;
             }
@@ -1809,6 +1800,13 @@ impl App {
                                 let mut holds = held[0] > 0.5;
                                 choice(ui, &mut edit, shaft_name, &mut holds, &[(false, "Free to turn"), (true, "Held still")]);
                                 held[0] = f64::from(u8::from(holds));
+                            }
+                            // A brushless motor has a propeller on its shaft, or none.
+                            if let crate::units::Model::Brushless { .. } = crate::units::def(number).model {
+                                let mut which = crate::units::def(number).propeller(set);
+                                let options: Vec<(usize, &str)> = crate::units::PROPELLERS.iter().enumerate().map(|(index, propeller)| (index, propeller.name)).collect();
+                                choice(ui, &mut edit, "Propeller", &mut which, &options);
+                                *set = vec![which as f64];
                             }
                             // What its datasheet says. Each line says more when it is pointed at.
                             for (name, value, means) in crate::units::def(number).facts() {
