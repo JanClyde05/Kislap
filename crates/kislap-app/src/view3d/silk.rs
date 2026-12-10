@@ -45,6 +45,14 @@ fn strokes(character: char) -> &'static [&'static str] {
         '9' => &["0110304145361605041343"],
         '+' => &["1333", "2224"],
         '-' => &["1333"],
+        // What the name of a wire may have in it besides: `3V3_1`, `/RST`, `~CS`, `D+`.
+        '_' => &["0040"],
+        '.' => &["2021"],
+        ':' => &["2122", "2425"],
+        '/' => &["0046"],
+        '~' => &["02133243"],
+        '#' => &["1016", "3036", "0242", "0444"],
+        '=' => &["0242", "0444"],
         _ => &[],
     }
 }
@@ -95,7 +103,7 @@ mod tests {
 
     #[test]
     fn every_letter_and_digit_has_strokes_on_the_grid() {
-        for character in ('A'..='Z').chain('0'..='9').chain(['+', '-']) {
+        for character in ('A'..='Z').chain('0'..='9').chain(['+', '-', '_', '.', ':', '/', '~', '#', '=']) {
             let glyph = strokes(character);
             assert!(!glyph.is_empty(), "{character} has no strokes");
             for stroke in glyph {

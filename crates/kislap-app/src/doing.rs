@@ -820,6 +820,7 @@ mod tests {
                     // programmers and the crystal are run, programs and all, by the tests
                     // of `live.rs` and of the examples that use them.
                     PartKind::Ground
+                    | PartKind::Label { .. }
                     | PartKind::Board { .. }
                     | PartKind::Esp { .. }
                     | PartKind::Oled
@@ -838,6 +839,7 @@ mod tests {
             elsewhere,
             [
                 "Ground",
+                "Net label",
                 "Arduino Nano",
                 "ESP32-S3 SuperMini",
                 "ESP32-C3 SuperMini",

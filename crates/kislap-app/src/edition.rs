@@ -53,7 +53,7 @@ pub fn name() -> &'static str {
 }
 
 /// What a member has that others do not, in a sentence.
-pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors and forty-five more tiles of parts, and twenty-eight more circuits to open.";
+pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors, radios on a bus (nRF24L01+ and LoRa), labels that join wires by name and forty-nine more tiles of parts, and thirty more circuits to open.";
 
 /// The tiles of the palette that are open to everybody: those of 0.1.0, by the names on them.
 pub const PUBLIC_TILES: [&str; 45] = [
@@ -111,10 +111,10 @@ pub const PUBLIC_EXAMPLES: [&str; 25] = [
 ];
 
 /// Whether a kind of part is one that is open to everybody. A board of the ESP32 family is
-/// not, nor is a part that is several devices (a regulator, a 555, a relay ...): those
-/// came after 0.1.0.
+/// not, nor is a part that is several devices (a regulator, a 555, a relay ...), nor a
+/// label that joins wires by a name: those came after 0.1.0.
 fn public_part(kind: &PartKind) -> bool {
-    !matches!(kind, PartKind::Esp { .. } | PartKind::Unit { .. })
+    !matches!(kind, PartKind::Esp { .. } | PartKind::Unit { .. } | PartKind::Label { .. })
 }
 
 /// Whether a tile of the palette is open to whoever sits here.
@@ -187,7 +187,7 @@ mod tests {
         }
         // What is said to be for members is what there is.
         let club_tiles = tiles.iter().filter(|(kind, name)| !(PUBLIC_TILES.contains(name) && public_part(kind))).count();
-        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (45, 28), "FOR_MEMBERS says forty-five tiles and twenty-eight circuits");
+        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (49, 30), "FOR_MEMBERS says forty-nine tiles and thirty circuits");
     }
 
     #[test]

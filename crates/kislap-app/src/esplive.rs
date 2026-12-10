@@ -43,6 +43,10 @@ const ENABLE_REST: (f64, f64) = (FULL, 10_000.0);
 /// Below this a pin is plainly low, V. The chip reads its BOOT pin so as it leaves reset.
 const PLAINLY_LOW: f64 = 0.25 * FULL;
 
+/// The shortest a button of the board is down, s: about what the quickest tap of a finger
+/// lasts. A sketch that looks a hundred times a second sees every tap, as on a real board.
+const SHORTEST_PRESS: f64 = 0.05;
+
 /// What the chip itself says on its serial port as its detector stops it.
 const SAYS_LOW: &str = "\nBrownout detector was triggered\n\n";
 
@@ -134,6 +138,9 @@ pub struct EspSetup {
     /// The GPIO of its plain light and whether HIGH lights it, and of its coloured one.
     pub led: Option<(u8, bool)>,
     pub pixel: Option<u8>,
+    /// Its pins, a bit for each by its number, that have nothing on them but the select
+    /// wire of a radio or the wire beside it: see [`Machine::quiet`].
+    pub quiet: u64,
 }
 
 /// Every board of the family in a circuit, as the simulation needs it.
@@ -149,6 +156,26 @@ pub(crate) fn esp_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netlis
                 _ => Err("There is no board here.".to_owned()),
             };
             let node = |code: i8| board.special(code).map(|pin| link.nodes[pin]);
+            // A radio hears of its select wire, and of the wire beside it, from the chip
+            // at the moment a sketch moves them. Where nothing else is on such a wire, the
+            // circuit need not look each time.
+            let mut quiet = 0u64;
+            for unit in &netlist.units {
+                use crate::units::{Model, RADIO_SELECT, RADIO_WIRE};
+                if !matches!(unit.def.model, Model::Radio { .. }) || unit.devices.is_empty() {
+                    continue;
+                }
+                for net in [RADIO_SELECT, RADIO_WIRE].map(|pin| unit.nets[pin]) {
+                    if netlist.net_pins.get(net) != Some(&2) {
+                        continue;
+                    }
+                    for (place, gpio) in board.gpio.iter().enumerate() {
+                        if link.nets[place] == net && (0..64).contains(gpio) {
+                            quiet |= 1 << *gpio;
+                        }
+                    }
+                }
+            }
             EspSetup {
                 chip: board.chip,
                 image,
@@ -177,6 +204,7 @@ pub(crate) fn esp_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netlis
                 boot_node: board.pin_of(board.boot).map(|pin| link.nodes[pin]),
                 led: board.led,
                 pixel: board.pixel,
+                quiet,
             }
         })
         .collect()
@@ -315,6 +343,10 @@ pub(crate) struct EspUnit {
     /// Its two buttons, as they are held just now.
     boot_down: bool,
     reset_down: bool,
+    /// When BOOT went down, and when it is let go where that was asked for sooner than a
+    /// finger can let go ([`SHORTEST_PRESS`]).
+    boot_since: f64,
+    boot_lets_go: Option<f64>,
     /// BOOT was down when the other button was let go: kept until the chip has started.
     strap: bool,
     /// Its BOOT pin was plainly low when the circuit was last looked at.
@@ -380,6 +412,44 @@ impl World for Wires<'_> {
         Err(BusError::NoAnswer)
     }
 
+    /// A transfer on the four-wire bus: it goes to the radio that is on those three
+    /// wires and is selected, a byte at a time. With nothing there, nothing drives the
+    /// wire the answer comes on, and every bit of it is read as nought.
+    fn spi(&mut self, request: &kislap_esp::SpiRequest, out: &[u8]) -> Vec<u8> {
+        let node = |pin: i8| usize::try_from(pin).ok().and_then(|pin| self.nodes.get(pin)).copied().filter(|node| *node != usize::MAX);
+        let (Some(sck), Some(miso), Some(mosi)) = (node(request.sck), node(request.miso), node(request.mosi)) else {
+            return vec![0; out.len()];
+        };
+        let begins = self.origin + request.micros as f64 * 1e-6;
+        let each = 8.0 / f64::from(request.hertz.max(1));
+        for unit in self.units.iter_mut() {
+            let Unit::Radio(radio) = unit else {
+                continue;
+            };
+            if !radio.is_selected() || !radio.on_bus(sck, mosi, miso) {
+                continue;
+            }
+            if let Ok(mut chip) = radio.chip.lock() {
+                return out.iter().enumerate().map(|(index, byte)| chip.radio().exchange(*byte, begins + each * index as f64)).collect();
+            }
+        }
+        vec![0; out.len()]
+    }
+
+    /// A pin has been made to drive something else: a radio that has its select wire,
+    /// or the wire beside its bus, on that pin hears of it now.
+    fn pin_wrote(&mut self, gpio: u8, level: Option<bool>, micros: u64) {
+        let Some(node) = self.nodes.get(usize::from(gpio)).copied().filter(|node| *node != usize::MAX) else {
+            return;
+        };
+        let seconds = self.origin + micros as f64 * 1e-6;
+        for unit in self.units.iter_mut() {
+            if let Unit::Radio(radio) = unit {
+                radio.pin_told(node, level, seconds);
+            }
+        }
+    }
+
     // What the sketch asks of its radio goes to the air of the circuit.
     fn radio(&mut self, request: &RadioRequest) -> RadioAnswer {
         match self.air.lock() {
@@ -422,6 +492,7 @@ impl EspUnit {
         mac[5] = mac[5].wrapping_add((4 * board) as u8);
         if let Some(machine) = &mut machine {
             machine.mac = mac;
+            machine.quiet = setup.quiet;
         }
         let entered = air.lock().map_or(board, |mut air| air.enter(mac, setup.chip.radios().0));
         debug_assert_eq!(entered, board, "the boards enter their air in order");
@@ -445,6 +516,8 @@ impl EspUnit {
             held: false,
             boot_down: false,
             reset_down: false,
+            boot_since: now,
+            boot_lets_go: None,
             strap: false,
             boot_seen_low: false,
             download: false,
@@ -498,10 +571,26 @@ impl EspUnit {
         self.start(boot_low);
     }
 
-    /// One of its two buttons goes down, or is let go.
+    /// One of its two buttons goes down, or is let go. A click of the mouse can be over
+    /// within one picture of the screen, which is sooner than a sketch looks: BOOT stays
+    /// down for as long as the shortest tap of a finger lasts.
     pub(crate) fn button(&mut self, button: crate::esp::Button, down: bool) {
         match button {
-            crate::esp::Button::Boot => self.boot_down = down,
+            crate::esp::Button::Boot if down => {
+                if !self.boot_down {
+                    self.boot_since = self.time;
+                }
+                self.boot_down = true;
+                self.boot_lets_go = None;
+            }
+            crate::esp::Button::Boot => {
+                let until = self.boot_since + SHORTEST_PRESS;
+                if self.boot_down && self.time < until {
+                    self.boot_lets_go = Some(until);
+                } else {
+                    self.boot_down = false;
+                }
+            }
             crate::esp::Button::Reset => {
                 if down {
                     self.reset_down = true;
@@ -549,6 +638,11 @@ impl EspUnit {
     pub(crate) fn listen(&mut self, sim: &Simulator) {
         let now = sim.time();
         self.time = self.time.max(now);
+        // A tap that was over too soon is over now.
+        if self.boot_lets_go.is_some_and(|at| self.time >= at) {
+            self.boot_lets_go = None;
+            self.boot_down = false;
+        }
         let ticks = self.ticks_of(self.time);
         let ground = sim.node_voltage(self.setup.ground);
         // What the circuit does to its BOOT pin, where the board has that pin: known once
@@ -1483,6 +1577,20 @@ mod tests {
         bench.run(0.1);
         let view = bench.esp(board);
         assert!(view.serial.contains("press 2: the light is off") && view.lit < 0.1, "{}", view.serial);
+        // A click of the mouse on the button of its panel: down and up again before the
+        // circuit has gone on at all. It is a tap, the sketch counts it, and the button
+        // is up again a moment later.
+        bench.esp_button(board, Button::Boot, true);
+        bench.esp_button(board, Button::Boot, false);
+        assert_eq!(bench.esp(board).buttons, [true, false]);
+        bench.run(0.03);
+        assert!(bench.volts(boot).abs() < 0.01, "{} V while it is still down", bench.volts(boot));
+        bench.run(0.07);
+        let view = bench.esp(board);
+        assert!(view.serial.contains("press 3: the light is on") && view.buttons == [false, false], "{} {:?}", view.serial, view.buttons);
+        assert!((bench.volts(boot) - 3.3).abs() < 0.01, "{} V", bench.volts(boot));
+        bench.run(0.3);
+        assert!(!bench.esp(board).serial.contains("press 4"), "{}", bench.esp(board).serial);
         assert_eq!((view.crashes, bench.unsettled()), (0, 0));
     }
 

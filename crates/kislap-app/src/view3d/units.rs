@@ -631,6 +631,113 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
             }
             none((centre.y + 0.5, 4.2))
         }
+        Model::Radio { chip } => {
+            use crate::units::Radios;
+            let under = Material::new([18, 60, 108], 0.42);
+            let metal = gold();
+            let can = Material::metal([196, 198, 204], 0.3);
+            let ink = Material::new([226, 230, 236], 0.6);
+            // A trace from where the schematic has a pin to where the board has it: out to
+            // the side first where the pin is beside the board, along first where it is not.
+            let routed = |b: &mut MeshBuilder, pin: (f32, f32), to: (f32, f32), beside: f32| {
+                pad(b, pin.0, pin.1, 0.36);
+                let corner = if pin.0.abs() > beside { (pin.0, to.1) } else { (to.0, pin.1) };
+                b.ribbon(pin, corner, 0.2, 0.5 * COPPER, &under);
+                b.ribbon(corner, to, 0.2, 0.5 * COPPER, &under);
+                pad(b, to.0, to.1, 0.3);
+            };
+            if chip == Radios::Ra02 {
+                // 17 by 16 mm, soldered flat by the half-holes along two of its edges,
+                // under a can of metal, with a spring of wire for an antenna.
+                let (half_x, half_z, thick) = (3.35, 3.15, 0.32);
+                for (index, pin) in pins.iter().enumerate() {
+                    let to = match index {
+                        // Its supply and its ground on the right edge, with the pin that tells.
+                        0 => (half_x, -2.0),
+                        1 => (half_x, 2.0),
+                        7 => (half_x, 0.0),
+                        // What a board tells it, down the left edge.
+                        _ => (-half_x, index as f32 - 4.0),
+                    };
+                    if index < 2 {
+                        // Round the corner of the module to its edge.
+                        pad(b, pin.0, pin.1, 0.36);
+                        b.ribbon(*pin, (half_x + 0.6, pin.1), 0.2, 0.5 * COPPER, &under);
+                        b.ribbon((half_x + 0.6, pin.1), (half_x + 0.6, to.1), 0.2, 0.5 * COPPER, &under);
+                        b.ribbon((half_x + 0.6, to.1), to, 0.2, 0.5 * COPPER, &under);
+                    } else {
+                        routed(b, *pin, to, half_x);
+                    }
+                    b.cuboid(Vec3::new(to.0, 0.5 * thick, to.1), Vec3::new(0.16, 0.5 * thick + 0.02, 0.22), &metal);
+                }
+                b.prism(&super::parts::rounded_outline(-half_x, -half_z, half_x, half_z, 0.12), 0.03, 0.03 + thick, &Material::new([22, 62, 150], 0.36));
+                let top = 0.03 + thick + 0.82;
+                b.prism(&super::parts::rounded_outline(-half_x + 0.5, -half_z + 0.35, half_x - 0.5, half_z - 0.9, 0.12), 0.03 + thick, top, &can);
+                top_print(b, "Ra-02", top, 0.1, 0.62, &Material::new([40, 42, 48], 0.7));
+                top_print(b, "433 MHz", top, 1.0, 0.36, &Material::new([40, 42, 48], 0.7));
+                // The socket for another antenna, and the spring that is soldered in: 5 mm
+                // across and 32 mm tall, a quarter of a wave wound up.
+                b.ring(Vec3::new(2.2, 0.04 + thick, half_z - 0.45), Vec3::Y, 0.12, 0.3, 14, &metal);
+                let (centre, radius, turns, tall) = (Vec3::new(-2.4, 0.0, -half_z + 0.1), 0.95, 11.0f32, 12.6f32);
+                let mut path = vec![Vec3::new(centre.x + radius, 0.03 + thick, centre.z)];
+                for step in 0..=(turns as usize * 12) {
+                    let along = step as f32 / (turns * 12.0);
+                    let angle = along * turns * std::f32::consts::TAU;
+                    path.push(Vec3::new(centre.x + radius * angle.cos(), 0.5 + thick + along * tall, centre.z + radius * angle.sin()));
+                }
+                b.tube(&path, 0.1, &Material::metal([214, 214, 220], 0.28));
+                return (top, 5.2, None);
+            }
+            // The nRF24L01+ stands on two rows of four pins at its front end, and reaches
+            // back from there: 15 by 29 mm, or 16 by 41 mm with its amplifier.
+            let strong = chip == Radios::Nrf24Pa;
+            let (half_x, front, back) = if strong { (3.15, 3.4, -12.7) } else { (2.95, 3.4, -8.0) };
+            let (deck, thick) = (0.92, 0.14);
+            let top = deck + thick;
+            for (index, pin) in pins.iter().enumerate() {
+                // GND and VCC at one end of the two rows, the wire that tells at the other,
+                // as the board has them.
+                let place = [1usize, 0, 2, 3, 4, 5, 6, 7][index];
+                let to = (-1.5 + (place / 2) as f32, front - 0.5 - (place % 2) as f32);
+                routed(b, *pin, to, half_x);
+                b.cuboid(Vec3::new(to.0, 0.45, to.1), Vec3::new(0.1, 0.72, 0.1), &metal);
+                b.ring(Vec3::new(to.0, top + 0.004, to.1), Vec3::Y, 0.13, 0.3, 12, &metal);
+            }
+            b.cuboid(Vec3::new(0.0, 0.5, front - 1.0), Vec3::new(2.0, 0.42, 1.0), &black_plastic());
+            b.prism(&super::parts::rounded_outline(-half_x, back, half_x, front, 0.2), deck, top, &Material::new([24, 26, 30], 0.4));
+            // The chip, its crystal, and a square mark at the first pin.
+            b.cuboid(Vec3::new(-0.3, top + 0.08, -0.6), Vec3::new(0.8, 0.08, 0.8), &black_plastic());
+            b.cuboid(Vec3::new(1.7, top + 0.13, 0.2), Vec3::new(0.5, 0.13, 1.15), &can);
+            top_print(b, "nRF24L01+", top, -2.2, 0.4, &ink);
+            if strong {
+                // The amplifier, and the socket at the far end with the antenna screwed
+                // on and turned up: 108 mm of it.
+                b.cuboid(Vec3::new(0.0, top + 0.07, -6.2), Vec3::new(0.6, 0.07, 0.6), &black_plastic());
+                top_print(b, "PA LNA", top, -3.6, 0.4, &ink);
+                let brass = Material::metal([206, 170, 88], 0.34);
+                let height = top + 0.75;
+                b.cuboid(Vec3::new(0.0, height, back + 0.6), Vec3::new(1.25, 0.75, 0.6), &brass);
+                b.cylinder(Vec3::new(0.0, height, back), Vec3::new(0.0, height, back - 2.6), 1.15, 18, &brass, true, true);
+                let rubber = Material::new([22, 22, 26], 0.62);
+                b.cylinder(Vec3::new(0.0, height, back - 2.6), Vec3::new(0.0, height, back - 4.4), 1.5, 18, &rubber, true, true);
+                b.sphere(Vec3::new(0.0, height, back - 4.4), 1.7, 14, &rubber);
+                b.cylinder(Vec3::new(0.0, height, back - 4.4), Vec3::new(0.0, height + 9.0, back - 4.4), 1.8, 18, &rubber, true, true);
+                b.cylinder(Vec3::new(0.0, height + 9.0, back - 4.4), Vec3::new(0.0, height + 38.0, back - 4.4), 1.4, 18, &rubber, true, true);
+                (top + 0.5, 9.0, None)
+            } else {
+                // Its antenna: a track of the board that winds across its far end.
+                let (near, far) = (-4.4, -7.5);
+                for bar in 0..5 {
+                    let x = -2.3 + 1.15 * bar as f32;
+                    b.cuboid(Vec3::new(x, top + 0.006, 0.5 * (near + far)), Vec3::new(0.09, 0.004, 0.5 * (near - far)), &metal);
+                    if bar < 4 {
+                        let end = if bar % 2 == 0 { far } else { near };
+                        b.cuboid(Vec3::new(x + 0.575, top + 0.006, end), Vec3::new(0.665, 0.004, 0.09), &metal);
+                    }
+                }
+                (top + 0.5, 6.4, None)
+            }
+        }
         Model::Esc { .. } => {
             // A narrow board in a sleeve of yellow plastic that has been shrunk on to it,
             // lying along the board. Out of one end come the two thick wires to the
@@ -786,5 +893,6 @@ pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
         Model::Stepper { .. } => (4.3, 3.2),
         Model::Brushless { .. } => (3.4, 2.0),
         Model::Esc { .. } => (4.4, 4.4),
+        Model::Radio { .. } => (4.4, 4.4),
     }
 }

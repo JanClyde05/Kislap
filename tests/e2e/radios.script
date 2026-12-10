@@ -1,0 +1,57 @@
+# A wire by its name: a battery, a resistor and an LED, with the wire from the resistor to the
+# LED left out and a label on each of its two ends.
+wait 1.0
+key Ctrl+N
+wait 0.5
+pick 9 V battery
+gclick -6 0
+pick Resistor
+gclick 0 -4
+pick LED
+key R
+gclick 6 0
+pick Ground
+gclick 0 4
+pick Net label
+gclick 3 -4
+pick Net label
+gclick 6 -4
+key Escape
+key W
+gclick -6 -2
+gclick -6 -4
+gclick -2 -4
+gclick 3 -4
+gclick 2 -4
+gclick 6 -4
+gclick 6 -2
+gclick 6 2
+gclick 6 4
+gclick 0 4
+gclick -6 2
+gclick -6 4
+gclick 0 4
+key Escape
+wait 1.2
+dump apart.json
+shot apart.png
+
+# The second label is given the name of the first: the two pieces are one wire.
+set NET2=name:NET1
+wait 1.2
+dump joined.json
+shot joined.png
+
+# Two boards with a radio each. The second radio is carried sixty metres off while the
+# circuit runs, and brought back to thirty.
+example nrf-link
+wait 2.6
+dump near.json
+set RF2=at:60
+wait 2.4
+dump far.json
+set RF2=at:30
+wait 2.0
+dump back.json
+shot back.png
+quit

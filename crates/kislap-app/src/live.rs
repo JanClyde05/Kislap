@@ -499,6 +499,10 @@ pub struct Snapshot {
     pub tones: Vec<Tone>,
     /// One for every unit, in the order of the netlist: what it shows of itself.
     pub units: Vec<crate::unitlive::Shown>,
+    /// For every unit that is a radio on the four-wire bus, what its panel shows of it:
+    /// in the order of the units, with nothing for the others, and empty where the
+    /// circuit has no such radio.
+    pub radios: Vec<Option<crate::radiolive::RadioView>>,
     /// One for every board of the ESP32 family, in the order of the netlist.
     pub esps: Vec<crate::esplive::EspView>,
     /// The picture on every display that is on no Arduino's bus, in the order of the
@@ -735,6 +739,10 @@ struct Worker {
     broker_door: bool,
     /// When a unit next expects to have to act, as it last said: the solver stops there.
     unit_wish: Option<f64>,
+    /// The air between the radios that are on the four-wire bus: a new one each time the
+    /// circuit starts. And whether there is such a radio at all.
+    radio_air: kislap_esp::radios::Air,
+    radios: bool,
     /// Every transistor of the circuit: its device, the nodes of its first and last pin,
     /// the most there has been between them, and when that was.
     spans: Vec<(usize, usize, usize, f32, Instant)>,
@@ -892,6 +900,8 @@ impl Board {
         }
         while self.time < until {
             let cycles = ((until - self.time) * CLOCK as f64).ceil().max(1.0) as u64;
+            // What is on its four-wire bus is told its times as the circuit's.
+            self.chip.set_peer_time(self.time);
             let (ran, changed) = self.chip.run(cycles);
             self.time += ran as f64 / CLOCK as f64;
             if let Some(fault) = self.chip.fault() {
@@ -1727,6 +1737,27 @@ impl Worker {
                 // what a programmer has put into it.
                 let setups: Vec<BoardSetup> = self.boards.drain(..).map(|board| board.setup).collect();
                 self.boards = setups.into_iter().map(Board::new).collect();
+                // A radio that is on the four-wire bus of a board is given to its chip,
+                // which speaks to it a byte at a time. The air between them is new.
+                self.radio_air = kislap_esp::radios::Air::new();
+                self.radios = false;
+                for (unit, setup) in self.units.iter().zip(&self.unit_setups) {
+                    let crate::unitlive::Unit::Radio(radio) = unit else {
+                        continue;
+                    };
+                    self.radios = true;
+                    if let Some((host, board)) = setup.host.and_then(|host| Some((host, self.boards.get_mut(host.board)?))) {
+                        let peer: Arc<Mutex<dyn kislap_avr::SpiPeer>> = radio.chip.clone();
+                        board.chip.spi_peers().push(kislap_avr::SpiSlot::new(peer, host.select, [host.wire, None]));
+                        // A wire that only the radio hangs on moves nothing else: the chip
+                        // need not stop for the circuit each time the sketch moves it.
+                        for (pin, alone) in [host.select, host.wire].into_iter().zip(host.alone) {
+                            if let Some(pin) = pin.filter(|_| alone) {
+                                board.chip.quiet_pin(pin);
+                            }
+                        }
+                    }
+                }
                 let setups = self.chip_setups.clone();
                 let kept: Vec<Option<Arc<ChipImage>>> = self
                     .chips
@@ -2050,6 +2081,12 @@ impl Worker {
             if units {
                 let here = sim.time();
                 stop = stop.min(here + AHEAD).max(here + 1e-9);
+                // With radios, no chip runs past the moment the air next has something to
+                // give: a sketch that waits for an answer finds it when it has come, not
+                // when the chip next stops for the circuit.
+                if let Some(wish) = self.unit_wish.filter(|_| self.radios) {
+                    stop = stop.min(wish.max(here + 1e-9));
+                }
                 for board in &mut self.boards {
                     if board.time <= here + 1e-12 {
                         board.time = board.time.max(here);
@@ -2100,7 +2137,9 @@ impl Worker {
                 // Every unit looks at what the step has left, and does what it does. One
                 // that knows when it will next have to act has the solver stop there.
                 if watched {
-                    let mut wish: Option<f64> = None;
+                    // The air first: what has arrived by now is given to the radios, and
+                    // each then shows on its pin that it has something.
+                    let mut wish: Option<f64> = if self.radios { crate::radiolive::pass(&mut self.radio_air, &mut self.units, sim.time()) } else { None };
                     for unit in &mut self.units {
                         if let Some(time) = unit.watch(sim) {
                             wish = Some(wish.map_or(time, |sooner| sooner.min(time)));
@@ -2196,6 +2235,13 @@ impl Worker {
         snapshot.chips = self.chips.iter_mut().map(Chip::view).collect();
         snapshot.tones = self.ears.iter().map(Ear::tone).collect();
         snapshot.units = self.units.iter().map(crate::unitlive::Unit::shown).collect();
+        snapshot.radios.clear();
+        if self.radios {
+            snapshot.radios.extend(self.units.iter().map(|unit| match unit {
+                crate::unitlive::Unit::Radio(radio) => radio.view(),
+                _ => None,
+            }));
+        }
         snapshot.esps = self.esps.iter_mut().map(crate::esplive::EspUnit::view).collect();
         // A display whose supply was taken away goes dark, whether anybody speaks to it
         // or not.
@@ -2313,6 +2359,8 @@ impl Worker {
             outside: kislap_esp::Outside::NONE,
             broker_door: false,
             unit_wish: None,
+            radio_air: kislap_esp::radios::Air::new(),
+            radios: false,
             spans: Vec::new(),
             ears: Vec::new(),
             budget: Duration::from_millis(10),

@@ -31,6 +31,12 @@ LEDGER = ROOT / "docs" / "TESTS.md"
 
 # Tests that the check never runs, each with why.
 NEVER_RUN = {
+    ("kislap", "examples::tests::the_library_rf24_speaks_to_the_same_radio"): (
+        "a helper for the bench, not a test: it runs the two boards of the radio link with two "
+        "programs made with the library RF24, which are named by hand in `KISLAP_TRY_RF24`. That "
+        "library is under the GPL, and no program made with it is kept here. Without that name "
+        "it has nothing to run."
+    ),
     ("kislap", "esplive::tests::a_program_named_by_hand_draws_on_the_display"): (
         "a helper for the bench, not a test: it runs a compiled sketch that is named by hand in "
         "`KISLAP_TRY_ELF` and shows what it draws. Without that name it has nothing to run."
@@ -155,6 +161,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.
+- **A real radio.** The radios on the four-wire bus are what their sheets say a sketch
+  can see of them, and are held to the libraries that drive them: the sketches that come
+  with Kislap run as their compiler made them, and one more library was tried by hand.
+  That a real nRF24L01+ or a real Ra-02 on the bench answers as Kislap's does at every
+  point was not tried, and how far a real one reaches depends on what is not in the sum
+  (`docs/NEXT.md`, 0.1.15: one line, a flat earth, nothing that fades).
 - **The compilers of others.** The Arduino compiler, mikroC and the compilers of Espressif
   are used when they are installed. The tests do not need them, and do not try them.
 - **The list of the Arcade Club on Google.** The script that answers for it is tried

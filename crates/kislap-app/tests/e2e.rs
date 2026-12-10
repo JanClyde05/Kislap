@@ -715,6 +715,54 @@ fn the_parts_of_several_devices_work_in_the_application() {
 
 #[test]
 #[ignore = "opens a window"]
+fn a_wire_by_its_name_joins_and_a_radio_is_carried_while_the_circuit_runs() {
+    let out = run("radios", &[]);
+
+    // Two labels off their tile have each a name of its own: nothing is joined yet, each
+    // is told of, and the LED is dark.
+    let apart = load(&out, "apart.json");
+    assert_eq!(count(&apart, "parts"), 6);
+    assert_eq!((part(&apart, "NET1")["value"].as_str(), part(&apart, "NET2")["value"].as_str()), (Some("NET1"), Some("NET2")));
+    assert_eq!(count(&apart, "issues"), 2, "{}", apart["issues"]);
+    assert!(amps(&apart, "LED1").abs() < 1e-6, "{} A through the LED", amps(&apart, "LED1"));
+    // With one name they are one wire: the LED is lit as by a wire drawn through, and
+    // nothing is left to tell of.
+    let joined = load(&out, "joined.json");
+    assert_eq!(part(&joined, "NET2")["value"], "NET1");
+    assert_eq!(count(&joined, "issues"), 0, "{}", joined["issues"]);
+    assert!((amps(&joined, "LED1") - 0.0072).abs() < 0.0003, "{} A through the LED", amps(&joined, "LED1"));
+
+    // The two radios: what each shows is what it does, where in the band, how many
+    // packets it sent, sent again and gave up, and how many it took.
+    let shown = |state: &Value, name: &str, which: usize| part(state, name)["unit"][which].as_f64().unwrap();
+    let said = |state: &Value| state["boards"][0]["serial"].as_str().unwrap().to_owned();
+    let (sent, again, lost, taken) = (2, 3, 4, 5);
+    let near = load(&out, "near.json");
+    assert_eq!(count(&near, "issues"), 0, "{}", near["issues"]);
+    assert_eq!((shown(&near, "RF1", 1), shown(&near, "RF2", 1)), (2476.0, 2476.0));
+    assert!(shown(&near, "RF1", sent) >= 10.0 && shown(&near, "RF1", lost) == 0.0, "{}", part(&near, "RF1")["unit"]);
+    assert!((shown(&near, "RF2", taken) - shown(&near, "RF1", sent)).abs() <= 1.0, "{} {}", part(&near, "RF1")["unit"], part(&near, "RF2")["unit"]);
+    assert!(!said(&near).contains("no answer"), "{}", said(&near));
+    // Carried sixty metres off, it is out of reach: every packet is sent again fifteen
+    // times and given up. The circuit was not begun again for it: its time went on, and
+    // what the board had said is still there.
+    let far = load(&out, "far.json");
+    assert!(far["time"].as_f64().unwrap() > near["time"].as_f64().unwrap() + 1.0, "{} s, after {} s", far["time"], near["time"]);
+    assert!(said(&far).starts_with(said(&near).trim_end()), "{}", said(&far));
+    let (given_up, once_more) = (shown(&far, "RF1", lost), shown(&far, "RF1", again));
+    assert!(given_up >= 5.0 && once_more >= 15.0 * given_up && once_more < 15.0 * (given_up + 1.0), "{}", part(&far, "RF1")["unit"]);
+    assert!(said(&far).trim_end().ends_with("no answer"), "{}", said(&far));
+    // At thirty metres it is heard again.
+    let back = load(&out, "back.json");
+    assert!(shown(&back, "RF2", taken) > shown(&far, "RF2", taken) + 5.0, "{} {}", part(&far, "RF2")["unit"], part(&back, "RF2")["unit"]);
+    assert!(said(&back).trim_end().ends_with("answered"), "{}", said(&back));
+    for picture in ["apart.png", "joined.png", "back.png"] {
+        assert!(out.join(picture).exists(), "{picture} was not saved");
+    }
+}
+
+#[test]
+#[ignore = "opens a window"]
 fn the_two_buttons_of_a_board_are_pressed_with_the_mouse() {
     let out = run("esp_buttons", &["--example", "esp-button"]);
     let board = |state: &Value| state["esps"][0].clone();
@@ -871,7 +919,7 @@ fn somebody_who_is_not_signed_in_has_what_the_first_kislap_had() {
     assert!(out.join("member.kislap").exists(), "the member's circuit was not saved");
     let out = run_as("guest", "guest", &[], false, &[]);
     let start = load(&out, "start.json");
-    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.14"), Some(false)));
+    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.15"), Some(false)));
     // A run that a script works opens on the bench, with the first circuit there ever was.
     assert_eq!((start["home"].as_bool(), start["title"].as_str()), (Some(false), Some("LED with a series resistor")));
     assert_eq!(count(&start, "examples"), 25);
@@ -926,7 +974,7 @@ fn a_member_signs_in_once_and_everything_opens() {
     // She is called by the name the list has for her, and welcomed by it.
     assert_eq!(member["club_page"]["member"], "Maria Clara Santos");
     assert!(member["club_page"]["says"].as_str().unwrap().starts_with("Welcome to the Arcade Club, Maria."), "{}", member["club_page"]);
-    assert_eq!((count(&member, "tiles"), count(&member, "examples")), (90, 53));
+    assert_eq!((count(&member, "tiles"), count(&member, "examples")), (94, 55));
     assert_eq!(load(&out, "opened.json")["title"], "ESP32: a first sketch");
     // Signed out, it is closed again; the circuit that was open stays.
     let left = load(&out, "out.json");

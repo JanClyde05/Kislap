@@ -30,7 +30,7 @@ store\update.ps1
 ```
 
 That builds the Kislap that is handed out and writes the package into `store\upload`:
-`Kislap-1.1.14.0.msix` for Kislap 0.1.14 (137 MB: the voice of the lessons is most of it).
+`Kislap-1.1.15.0.msix` for Kislap 0.1.15 (135 MB: the voice of the lessons is most of it).
 By hand it is these two, and `tools\check.ps1` is run before either, for a version that is
 to go out:
 
@@ -41,7 +41,7 @@ python tools\make_msix.py --program target-next\ship\kislap.exe
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.14 is the package 1.1.14.0. Kislap says 0.1.14 of itself, in its window and in
+  Kislap 0.1.15 is the package 1.1.15.0. Kislap says 0.1.15 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -150,7 +150,7 @@ Kislap is a free circuit lab for students of electronics. You draw a circuit, an
 
 Kislap opens on a home page that holds every way in. If you are new, start with "Watch it being done".
 
-For members of the Arcade Club of JIECEP - CSU there is more: the ESP32 family running real sketches with Wi-Fi, web pages, WebSockets and MQTT, and regulators, timers, relays, transformers, motors with the drivers that turn them both ways, servos, and many more parts and circuits. A member signs in once, with the e-mail address or the ID number that is on the club's list. Everything else is open to everybody, with no account.
+For members of the Arcade Club of JIECEP - CSU there is more: the ESP32 family running real sketches with Wi-Fi, web pages, WebSockets and MQTT, and regulators, timers, relays, transformers, motors with the drivers that turn them both ways, servos, radios that reach as far as their link allows (the nRF24L01+ and LoRa), and many more parts and circuits. A member signs in once, with the e-mail address or the ID number that is on the club's list. Everything else is open to everybody, with no account.
 
 Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the students of JIECEP - CSU, Cagayan State University. It is free and may not be sold, and its source is open at github.com/JanClyde05/Kislap.
 ```
@@ -158,7 +158,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.14. New for members of the Arcade Club: a board now has a supply, and can lose it. An Arduino or an ESP32 is fed through its USB cable, through its regulator or by the circuit, and starts again when a motor pulls its supply down, as a real one does; two circuits show the fault and its cure. And a brushless motor, the A2212 with a propeller to choose, with the 30 A speed controller it cannot turn without: armed with the throttle at zero, it lifts what its sellers measure, and turns the other way when two of its three wires are changed over. Two things to design go with them: a servo arm that does not reset its board, and four propellers for a drone. Since version 0.1.13: relay modules, MOSFET modules, the ULN2003A and the 28BYJ-48 stepper motor, with three circuits and three things to design. Since version 0.1.12, a circuit that is not saved is no longer lost when Kislap or the computer goes down without warning, and the chip of an Arduino runs its program about a third faster. Since version 0.1.11, Kislap takes a quarter of the memory it took, opens on a computer whose graphics card will not start, and says what went wrong where it used to close without a word. Since version 0.1.10, circuits that switch fast run several times as fast as they did.
+Version 0.1.15. New for members of the Arcade Club: radios. The nRF24L01+, the same chip with an amplifier, and the Ra-02 for LoRa hang on the four-wire bus (SPI) of an Arduino or an ESP32, and run the libraries people use as they are. Each radio stands so many metres off, and a packet arrives as strong as the way leaves it, or not at all: the panel of a radio does the sum of its link, and says why a packet was not read. A net label names a wire, so that a circuit with two boards stays readable. Two circuits and two things to design go with them: a lamp that follows a knob thirty metres away, and a tank in a field read three kilometres away. Since version 0.1.14, a board has a supply and can lose it, and there is a brushless motor with its speed controller. Since version 0.1.13: relay modules, MOSFET modules, the ULN2003A and the 28BYJ-48 stepper motor. Since version 0.1.12, a circuit that is not saved is no longer lost when Kislap or the computer goes down without warning, and the chip of an Arduino runs its program about a third faster. Since version 0.1.11, Kislap takes a quarter of the memory it took, opens on a computer whose graphics card will not start, and says what went wrong where it used to close without a word. Since version 0.1.10, circuits that switch fast run several times as fast as they did.
 ```
 
 **Product features** (one a line)

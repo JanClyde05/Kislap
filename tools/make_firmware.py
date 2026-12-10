@@ -27,9 +27,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FIRMWARE = ROOT / "assets" / "firmware"
 LIBRARIES = ROOT / "tools" / "arduino-libraries"
-# Libraries of Arduino's own that a sketch here uses: the name, and the packed release.
+# Libraries that a sketch here uses and the Arduino IDE does not bring: the name, and the
+# packed release. Stepper is Arduino's own (LGPL 2.1); NRFLite by Dave Parson and LoRa by
+# Sandeep Mistry are under the MIT licence.
 FETCHED = {
     "Stepper": "https://github.com/arduino-libraries/Stepper/archive/refs/tags/1.1.3.zip",
+    "NRFLite": "https://github.com/dparson55/NRFLite/archive/refs/tags/3.1.2.zip",
+    "LoRa": "https://github.com/sandeepmistry/arduino-LoRa/archive/refs/tags/0.8.0.zip",
 }
 PLACES = [
     Path("C:/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe"),

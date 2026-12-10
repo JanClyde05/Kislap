@@ -60,6 +60,8 @@ pub enum Family {
     /// What switches the three windings of a brushless motor in turn, as fast as it
     /// turns, with as much of the battery as a pulse asks for: a speed controller.
     Esc,
+    /// A radio on a small board that a sketch speaks to over the four-wire bus.
+    Radio,
 }
 
 /// What a part number does, with its numbers.
@@ -191,6 +193,105 @@ pub enum Model {
     /// `cells` the most lithium cells in a row it is made for, and `bec` the amperes its
     /// regulator of 5 V gives to whatever tells it what to do.
     Esc { amps: f64, cells: f64, bec: f64 },
+    /// A radio on its small board, spoken to over the four-wire bus: which one says the
+    /// rest ([`Radios::spec`]).
+    Radio { chip: Radios },
+}
+
+/// A radio that is sold on a small board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Radios {
+    /// The nRF24L01+ of Nordic Semiconductor at 2.4 GHz, its antenna a track on the board.
+    Nrf24,
+    /// The same chip behind an amplifier each way, with an antenna that is screwed on.
+    Nrf24Pa,
+    /// Ai-Thinker's Ra-02: the SX1278 of Semtech, a LoRa modem for 433 MHz, with a spring
+    /// for an antenna.
+    Ra02,
+}
+
+/// A radio board by its figures.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RadioSpec {
+    /// The least supply it works on, the most it is made for, and what ends it, V.
+    pub least: f64,
+    pub most: f64,
+    pub ends: f64,
+    /// What its antenna adds, dB.
+    pub gain: f64,
+    /// What stands between the chip and the antenna: so many dB more when it sends, and
+    /// so many dB weaker a signal that is still read.
+    pub boost: (f64, f64),
+    /// What the board takes besides its chip while it sends at full power, and while it
+    /// listens, A.
+    pub sends_more: f64,
+    pub listens_more: f64,
+    /// Whether its pins stand the 5 V of an Arduino.
+    pub stands_five: bool,
+    /// Whether it is a LoRa modem.
+    pub lora: bool,
+}
+
+impl Radios {
+    pub fn spec(self) -> RadioSpec {
+        match self {
+            // Nordic's sheet: 1.9 to 3.6 V, and no more than 3.6 V ever. Its inputs stand
+            // 5.25 V.
+            Radios::Nrf24 => RadioSpec {
+                least: 1.9,
+                most: 3.6,
+                ends: 4.0,
+                gain: 0.0,
+                boost: (0.0, 0.0),
+                sends_more: 0.0,
+                listens_more: 0.0,
+                stands_five: true,
+                lora: false,
+            },
+            // What its sellers give for the board with an RFX2401C: 20 dBm out, 115 mA
+            // sending and 45 mA listening, read down to -104 dBm at 250 kbit/s, and an
+            // antenna of 2 dB.
+            Radios::Nrf24Pa => RadioSpec {
+                least: 2.7,
+                most: 3.6,
+                ends: 4.0,
+                gain: 2.0,
+                boost: (20.0, 10.0),
+                sends_more: 0.115 - 11.3e-3,
+                listens_more: 0.045 - 13.5e-3,
+                stands_five: true,
+                lora: false,
+            },
+            // Semtech's sheet: 1.8 to 3.7 V, 3.9 V at the very most, and no pin above its
+            // supply by more than 0.3 V.
+            Radios::Ra02 => RadioSpec {
+                least: 1.8,
+                most: 3.7,
+                ends: 4.3,
+                gain: 0.0,
+                boost: (0.0, 0.0),
+                sends_more: 0.0,
+                listens_more: 0.0,
+                stands_five: false,
+                lora: true,
+            },
+        }
+    }
+}
+
+/// Where a radio can stand, by how fast a signal fades there with the distance: the name
+/// of the place, and the exponent of the way.
+pub static RADIO_PLACES: [(&str, f64); 4] = [("Open sky, in sight", 2.0), ("Near the ground", 2.7), ("Between houses", 3.5), ("Through walls", 4.5)];
+/// Which of those a radio stands in until it is put somewhere else.
+pub const RADIO_USUAL_PLACE: usize = 1;
+/// The farthest a radio can be put along the line, m.
+pub const RADIO_FARTHEST: f64 = 100_000.0;
+
+/// Where a radio stands, from what is set on the part: how many metres along the line,
+/// and which of [`RADIO_PLACES`].
+pub fn radio_set(set: &[f64]) -> (f64, usize) {
+    let at = |index: usize, usual: f64| set.get(index).copied().filter(|value| value.is_finite()).unwrap_or(usual);
+    (at(RADIO_SET_METRES, 0.0).clamp(0.0, RADIO_FARTHEST), (at(RADIO_SET_PLACE, RADIO_USUAL_PLACE as f64).round().max(0.0) as usize).min(RADIO_PLACES.len() - 1))
 }
 
 /// A MOSFET that is sold on a small board to switch a load.
@@ -897,6 +998,15 @@ pub enum Pack {
     /// to the battery at one end, three to the motor at the other, and a thin lead of
     /// three with the plug of a servo.
     Sleeve,
+    /// A radio on a board of 15 by 29 mm, with eight pins in two rows at one end and its
+    /// antenna as a track that winds across the other.
+    RadioBoard,
+    /// The longer board of the same radio with its amplifier under a can, and an
+    /// antenna screwed on at its end.
+    RadioAerial,
+    /// A board of 17 mm square under a can of metal, with pads along two edges and a
+    /// spring of wire for an antenna.
+    RadioCan,
 }
 
 /// One part number.
@@ -1378,6 +1488,27 @@ pub static UNITS: &[UnitDef] = &[
         Pack::Sleeve,
         "The speed controller sold with those motors: 30 A, two or three lithium cells, and a regulator that gives 5 V and up to 2 A to the board that tells it what to do. It does nothing until it has seen the throttle at zero.",
     ),
+    // ---- Radios on their boards, spoken to over the four-wire bus: Nordic's sheet for the
+    // nRF24L01+, Semtech's for the SX1278, and what their sellers give for the boards
+    // (`docs/RESEARCH.md`, 13).
+    unit(
+        "nRF24L01+",
+        Model::Radio { chip: Radios::Nrf24 },
+        Pack::RadioBoard,
+        "The 2.4 GHz radio of every kit: packets of up to 32 bytes on one of 126 channels, each answered by the other side, at 250 kbit/s, 1 or 2 Mbit/s and up to 0 dBm. Its supply is 3.3 V and no more; its pins stand 5 V.",
+    ),
+    unit(
+        "nRF24L01+ PA LNA",
+        Model::Radio { chip: Radios::Nrf24Pa },
+        Pack::RadioAerial,
+        "The same radio behind an amplifier each way, with an antenna that is screwed on: a hundred times the power and ten times as keen an ear, and ten times the current. It needs a supply of 3.3 V that gives 115 mA.",
+    ),
+    unit(
+        "Ra-02",
+        Model::Radio { chip: Radios::Ra02 },
+        Pack::RadioCan,
+        "A LoRa modem for 433 MHz, the SX1278: it sends slowly, as chirps, and is read kilometres away, below the noise. It is for 3.3 V altogether: neither its supply nor its pins stand 5 V.",
+    ),
 ];
 
 /// What stands for a number that this version does not know: a part of a later one.
@@ -1579,6 +1710,31 @@ static PINS_ESC: [PinDef; 8] = [
     pin(4, -1, "A"),
     pin(4, 0, "B"),
     pin(4, 1, "C"),
+];
+/// The eight pins of an nRF24L01+ on its board: its supply above and ground below, on
+/// the left what a board tells it (the wire that lets it send or listen, the four of the
+/// bus), and on the right the pin with which it asks for attention.
+static PINS_NRF: [PinDef; 8] = [
+    pin(0, -4, "VCC"),
+    pin(0, 4, "GND"),
+    pin(-4, -2, "CE"),
+    pin(-4, -1, "CSN"),
+    pin(-4, 0, "SCK"),
+    pin(-4, 1, "MOSI"),
+    pin(-4, 2, "MISO"),
+    pin(4, 0, "IRQ"),
+];
+/// The pads of a Ra-02 that a sketch uses, in the same places: its reset where the other
+/// has its enable, and the first of its six pins that tell of what has happened.
+static PINS_RA02: [PinDef; 8] = [
+    pin(0, -4, "3V3"),
+    pin(0, 4, "GND"),
+    pin(-4, -2, "RST"),
+    pin(-4, -1, "NSS"),
+    pin(-4, 0, "SCK"),
+    pin(-4, 1, "MOSI"),
+    pin(-4, 2, "MISO"),
+    pin(4, 0, "DIO0"),
 ];
 
 // Which pin is which, by name, for what wires the parts and what reads them.
@@ -1866,6 +2022,46 @@ pub const ESC_ARMS: f32 = 8.0;
 /// What the application sets on a speed controller: whether its heat has shut it down.
 pub const ESC_SET_HOT: usize = 0;
 
+// A radio on its board. Its pins:
+pub const RADIO_VCC: usize = 0;
+pub const RADIO_GND: usize = 1;
+/// The wire beside the bus that it listens to: the enable of an nRF24L01+, the reset of
+/// an SX1278.
+pub const RADIO_WIRE: usize = 2;
+pub const RADIO_SELECT: usize = 3;
+pub const RADIO_SCK: usize = 4;
+pub const RADIO_MOSI: usize = 5;
+pub const RADIO_MISO: usize = 6;
+pub const RADIO_IRQ: usize = 7;
+// Its devices: what it takes from its supply, and what stands for the pin it asks with.
+pub const RADIO_TAKES: usize = 0;
+pub const RADIO_ASKS: usize = 1;
+// What it shows of itself: what it is doing ([`RADIO_OFF`] and so on), the frequency it
+// is on in MHz, how many packets it has sent, sent again, given up and taken, how strong
+// the last one that passed it was here, in dBm, and what became of that one
+// ([`crate::radiolive::heard_code`]).
+pub const RADIO_DOES: usize = 0;
+pub const RADIO_MEGAHERTZ: usize = 1;
+pub const RADIO_SENT: usize = 2;
+pub const RADIO_AGAIN: usize = 3;
+pub const RADIO_LOST: usize = 4;
+pub const RADIO_TAKEN: usize = 5;
+pub const RADIO_STRENGTH: usize = 6;
+pub const RADIO_HEARD: usize = 7;
+pub const RADIO_OFF: f32 = 0.0;
+pub const RADIO_SLEEPS: f32 = 1.0;
+pub const RADIO_STANDS_BY: f32 = 2.0;
+pub const RADIO_LISTENS: f32 = 4.0;
+pub const RADIO_SENDS: f32 = 5.0;
+// What is set on it: how many metres along the line it stands, and which of
+// [`RADIO_PLACES`] it stands in.
+pub const RADIO_SET_METRES: usize = 0;
+pub const RADIO_SET_PLACE: usize = 1;
+/// What a radio that is switched off still lets through from its supply to ground, Ω, and
+/// what its pins are to whatever drives them, Ω.
+pub const RADIO_OFF_OHMS: f64 = 5e6;
+pub const RADIO_PIN_OHMS: f64 = 1e7;
+
 // The pins of a servo.
 pub const SERVO_SIGNAL: usize = 0;
 pub const SERVO_PLUS: usize = 1;
@@ -1940,6 +2136,7 @@ impl UnitDef {
             Model::Stepper { .. } => Family::Stepper,
             Model::Brushless { .. } => Family::Brushless,
             Model::Esc { .. } => Family::Esc,
+            Model::Radio { .. } => Family::Radio,
         }
     }
 
@@ -1980,6 +2177,8 @@ impl UnitDef {
             Model::Stepper { .. } => &PINS_STEPPER,
             Model::Brushless { .. } => &PINS_BRUSHLESS,
             Model::Esc { .. } => &PINS_ESC,
+            Model::Radio { chip: Radios::Ra02 } => &PINS_RA02,
+            Model::Radio { .. } => &PINS_NRF,
         }
     }
 
@@ -2018,6 +2217,8 @@ impl UnitDef {
             Model::Stepper { .. } => "Stepper motor",
             Model::Brushless { .. } => "Brushless motor",
             Model::Esc { .. } => "Speed controller (ESC)",
+            Model::Radio { chip: Radios::Ra02 } => "LoRa radio",
+            Model::Radio { .. } => "2.4 GHz radio",
         }
     }
 
@@ -2055,6 +2256,8 @@ impl UnitDef {
             Model::Stepper { .. } => "A motor that does not run but steps. Four coils pull its rotor from one place to the next as they are switched in turn, so a program that counts its steps knows where the shaft is without measuring it. Switched too fast, it cannot follow and stands still.",
             Model::Brushless { .. } => "A motor with no brushes to wear out. Its magnets turn and its three windings stand still, and a speed controller outside it switches the windings in turn, as fast as it turns. On a battery alone it does not turn at all. Its kV is how many turns a minute it makes for each volt.",
             Model::Esc { .. } => "Stands between a battery and a brushless motor and switches the three windings of the motor in turn. A board tells it how much with the pulse a servo takes: 1000 µs is stop and 2000 µs is everything. It gives that board 5 V, and it does nothing until it has seen the throttle at zero.",
+            Model::Radio { chip: Radios::Ra02 } => "Sends and hears packets of a few bytes over kilometres, slowly: each symbol is a chirp that sweeps across its band, and a chirp is found far below the noise. A sketch reads and writes its registers over four wires.",
+            Model::Radio { .. } => "Sends and hears packets of up to 32 bytes at 2.4 GHz, and answers each one it hears so that the sender knows. A sketch reads and writes its registers over four wires.",
         }
     }
 
@@ -2078,6 +2281,7 @@ impl UnitDef {
             Family::Stepper => "M",
             Family::Brushless => "M",
             Family::Esc => "U",
+            Family::Radio => "RF",
         }
     }
 
@@ -2125,6 +2329,7 @@ impl UnitDef {
             Family::Stepper => [-2.0, -2.7, 3.4, 2.7],
             Family::Brushless => [-2.0, -2.0, 2.0, 2.0],
             Family::Esc => [-3.0, -3.0, 3.0, 3.0],
+            Family::Radio => [-3.0, -3.0, 3.0, 3.0],
         }
     }
 
@@ -2140,7 +2345,9 @@ impl UnitDef {
             Pack::Round | Pack::Flat => 40.0,
             Pack::Square => 12.0,
             Pack::Block => 60.0,
-            Pack::Core | Pack::Bulb | Pack::Glass | Pack::Breakout => 100.0,
+            Pack::Core | Pack::Bulb | Pack::Glass | Pack::Breakout | Pack::RadioBoard | Pack::RadioCan => 100.0,
+            // Its amplifier has the board and a can to give its heat to.
+            Pack::RadioAerial => 60.0,
             // A can of steel the size of a thumb gives off about a watt for every thirty
             // kelvins; the small one about half of that.
             Pack::Can | Pack::Gearbox => 30.0,
@@ -2200,6 +2407,8 @@ impl UnitDef {
             Model::Brushless { .. } => spec(pack, 100.0, 160.0),
             // It takes its power back before it burns.
             Model::Esc { .. } => spec(pack, 100.0, f64::INFINITY),
+            // A third of a watt at the most: what ends a radio is its supply, not its heat.
+            Model::Radio { .. } => spec(pack, 85.0, 150.0),
         }
     }
 
@@ -2462,7 +2671,7 @@ impl UnitDef {
             Model::Sinks { board: true } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
             Model::Stepper { .. } => &[&[0, 1, 2, 3, 4]],
             Model::Brushless { .. } => &[&[0, 1, 2]],
-            Model::Esc { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
+            Model::Esc { .. } | Model::Radio { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
         }
     }
 
@@ -2480,6 +2689,7 @@ impl UnitDef {
             Model::Sinks { board: false } => Some(SINKS_GROUND),
             Model::Sinks { board: true } => Some(SINK_BOARD_GROUND),
             Model::Esc { .. } => Some(ESC_MINUS),
+            Model::Radio { .. } => Some(RADIO_GND),
             _ => None,
         }
     }
@@ -2497,6 +2707,7 @@ impl UnitDef {
                 | Model::FetBoard { .. }
                 | Model::Sinks { .. }
                 | Model::Esc { .. }
+                | Model::Radio { .. }
         )
     }
 
@@ -3037,6 +3248,88 @@ impl UnitDef {
                         "the propeller runs out".to_owned(),
                         "With less throttle it gives less and lets the propeller slow down by itself. It does not hold it back.",
                     ),
+                ]
+            }
+            Model::Radio { chip: Radios::Ra02 } => vec![
+                (
+                    "Supply",
+                    "1.8 to 3.7 V".to_owned(),
+                    "At 3V3. And no pin of it may be above its supply by more than 0.3 V: a board of 5 V needs something between that brings its levels down, or it is the wrong board for it.",
+                ),
+                ("Takes", "up to 120 mA".to_owned(), "87 mA sending at 17 dBm and 120 mA at 20 dBm, 11.5 mA listening, 1.6 mA standing by, and a fifth of a microampere asleep."),
+                ("Band", "410 to 525 MHz".to_owned(), "It is sold for 433 MHz. Its frequency is three bytes, each step 61 Hz. Both ends have to be on the same one to within a quarter of the bandwidth."),
+                (
+                    "Spreading factor",
+                    "6 to 12".to_owned(),
+                    "Each step up makes a symbol last twice as long, and is read 2.5 dB further below the noise: 7.5 dB below it at 7, 20 dB below it at 12. Both ends have to use the same.",
+                ),
+                ("Bandwidth", "7.8 to 500 kHz".to_owned(), "125 kHz is the usual one. Half of it is half the noise, which is 3 dB, and half the speed."),
+                ("Power", "2 to 20 dBm".to_owned(), "Through its boosted output, the only one this board wires to its antenna. 17 dBm is 50 mW."),
+                (
+                    "Reads down to",
+                    "-124 to -137 dBm".to_owned(),
+                    "At 125 kHz, from a spreading factor of 7 to one of 12: the noise in that band, 6 dB for what its own receiver adds, and what the spreading factor reaches below it.",
+                ),
+                (
+                    "A packet",
+                    "up to 255 bytes".to_owned(),
+                    "Eight chirps of preamble, the sync word, a header that says how long it is and how it is coded, what it carries, and a check. How long it is in the air follows from all of that.",
+                ),
+                ("Bus", "SPI, to 10 MHz".to_owned(), "NSS low begins a message. The first byte is the address of a register, with its top bit set to write; what follows is read or written there."),
+                ("DIO0", "high when something is up".to_owned(), "A packet has come, or one is out: a sketch chooses which it shows. A sketch can do without it and ask."),
+                ("RST", "low for a moment".to_owned(), "Low, it forgets everything. With nothing on it the chip holds it high by itself."),
+                ("Antenna", "a spring of a quarter wave".to_owned(), "17 cm of wire, wound up. It is not to send without one: what cannot leave comes back into its amplifier."),
+            ],
+            Model::Radio { chip } => {
+                let spec = chip.spec();
+                let strong = spec.boost.0 > 0.0;
+                vec![
+                    (
+                        "Supply",
+                        format!("{} to 3.6 V", if strong { "2.7" } else { "1.9" }),
+                        "Between VCC and GND. The 5 V of an Arduino ends it. Its other pins stand 5 V, so a board of 5 V speaks to it as it is.",
+                    ),
+                    (
+                        "Takes",
+                        if strong { "115 mA sending".to_owned() } else { "11.3 mA sending".to_owned() },
+                        if strong {
+                            "115 mA while it sends at full power and 45 mA while it listens: more than the 3.3 V pin of a small board gives. It wants a regulator of its own and a capacitor right at its pins."
+                        } else {
+                            "11.3 mA while it sends at 0 dBm, 13.5 mA while it listens, 26 µA standing by and under a microampere powered down."
+                        },
+                    ),
+                    ("Band", "2400 to 2525 MHz".to_owned(), "126 channels, a megahertz apart: channel 76 is 2476 MHz. Both ends have to be on the same one. Wi-Fi and Bluetooth are in the same band."),
+                    (
+                        "Speed",
+                        "250 kbit/s, 1 or 2 Mbit/s".to_owned(),
+                        if strong {
+                            "The slower it sends, the weaker a signal it still reads: with its amplifier, -104 dBm at 250 kbit/s, -95 dBm at 1 Mbit/s and -92 dBm at 2 Mbit/s."
+                        } else {
+                            "The slower it sends, the weaker a signal it still reads: -94 dBm at 250 kbit/s, -85 dBm at 1 Mbit/s and -82 dBm at 2 Mbit/s."
+                        },
+                    ),
+                    (
+                        "Power",
+                        if strong { "2 to 20 dBm".to_owned() } else { "-18 to 0 dBm".to_owned() },
+                        if strong {
+                            "The four steps of the chip, each 6 dB, with 20 dB added by its amplifier: 20 dBm is 100 mW."
+                        } else {
+                            "Four steps of 6 dB: -18, -12, -6 and 0 dBm, which is 1 mW."
+                        },
+                    ),
+                    (
+                        "A packet",
+                        "1 to 32 bytes".to_owned(),
+                        "A byte of preamble, an address of three to five bytes, nine bits that number it and say how long it is, what it carries, and one or two bytes of check.",
+                    ),
+                    (
+                        "Answers",
+                        "by itself".to_owned(),
+                        "A packet that arrives whole is answered at once, 130 µs later. The sender waits for that as long as it is set to, sends again up to fifteen times, and then gives up and says so.",
+                    ),
+                    ("Listens for", "six addresses".to_owned(), "Six pipes, each with an address of its own. Four of them share all but one byte with the second."),
+                    ("Bus", "SPI, to 10 MHz".to_owned(), "CSN low begins a message. The first byte is a command, and the status comes back with it. CE lets it send, or listen."),
+                    ("IRQ", "low when something is up".to_owned(), "A packet has come, one is out and answered, or it has given one up. A sketch can do without it and ask."),
                 ]
             }
         }
@@ -3700,6 +3993,30 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
                     },
                     &[Pin(out), minus],
                 );
+            }
+        }
+        Model::Radio { chip } => {
+            let (vcc, gnd) = (Pin(RADIO_VCC), Pin(RADIO_GND));
+            // What it takes from its supply: next to nothing, until what looks after it
+            // says what it is doing.
+            r.resistor(RADIO_OFF_OHMS, vcc, gnd);
+            // The pin with which it asks for attention.
+            r.add(
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(0.0),
+                    series_ohms: 100.0,
+                },
+                &[Pin(RADIO_IRQ), gnd],
+            );
+            // Its other pins only listen. The reset of the modem is held up by the chip
+            // itself: it needs no wire to work.
+            for pin in [RADIO_SELECT, RADIO_SCK, RADIO_MOSI, RADIO_MISO] {
+                r.resistor(RADIO_PIN_OHMS, Pin(pin), gnd);
+            }
+            if chip == Radios::Ra02 {
+                r.resistor(100_000.0, Pin(RADIO_WIRE), vcc);
+            } else {
+                r.resistor(RADIO_PIN_OHMS, Pin(RADIO_WIRE), gnd);
             }
         }
         Model::RelayBoard { low } => {
@@ -4720,6 +5037,71 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 ))
             } else if through > most {
                 wrong(format!("{says} That is more than the {} it carries: it is getting hot.", made_a(most)))
+            } else {
+                works(says)
+            }
+        }
+        Model::Radio { chip } => {
+            let spec = chip.spec();
+            let supply = volts(RADIO_VCC) - volts(RADIO_GND);
+            let does = live.unit[RADIO_DOES];
+            let megahertz = f64::from(live.unit[RADIO_MEGAHERTZ]);
+            let count = |which: usize| f64::from(live.unit[which]);
+            if supply < -0.5 {
+                return wrong("Its supply is the wrong way round.");
+            }
+            if supply > spec.most + 0.05 {
+                return wrong(format!(
+                    "{} at its supply: it is made for {} at the most, and {} ends it. It takes 3.3 V, not the 5 V of the board.",
+                    v(supply),
+                    made_v(spec.most),
+                    made_v(spec.ends)
+                ));
+            }
+            if does == RADIO_OFF {
+                return if supply < 0.5 {
+                    rests("No supply: it wants 3.3 V between its supply pin and GND, and never 5 V.")
+                } else if supply < spec.least {
+                    wrong(format!("{} is too little for it: it works from {}. What feeds it sags under what it takes.", v(supply), made_v(spec.least)))
+                } else {
+                    rests("Held in reset: its RST pin is low.")
+                };
+            }
+            // Pins that are driven from 5 V, on a modem that does not stand them.
+            let highest = [RADIO_WIRE, RADIO_SELECT, RADIO_SCK, RADIO_MOSI].iter().map(|pin| volts(*pin) - volts(RADIO_GND)).fold(0.0, f64::max);
+            let levels = if !spec.stands_five && highest > supply + 0.6 {
+                format!(" A pin of it is driven to {}: it is made for 0.3 V above its supply and no more. It may work for a while like this. Bring the levels down, or use a board of 3.3 V.", v(highest))
+            } else {
+                String::new()
+            };
+            let heard = crate::radiolive::heard_says(live.unit[RADIO_HEARD], f64::from(live.unit[RADIO_STRENGTH]));
+            let (sent, again, lost, taken) = (count(RADIO_SENT), count(RADIO_AGAIN), count(RADIO_LOST), count(RADIO_TAKEN));
+            let mut counts = format!("{sent:.0} sent");
+            if again > 0.0 {
+                counts.push_str(&format!(", {again:.0} sent again"));
+            }
+            if lost > 0.0 {
+                counts.push_str(&format!(", {lost:.0} given up"));
+            }
+            counts.push_str(&format!(", {taken:.0} taken"));
+            let on = format!("{megahertz:.0} MHz");
+            // What is wrong with how it is wired is said whatever it is doing.
+            let unanswered = does == RADIO_SENDS && lost > 0.0 && sent == 0.0;
+            let says = if does == RADIO_SLEEPS {
+                "It has its supply and sleeps: it keeps what is written to it and does nothing else. A sketch has not set it up, or has put it to sleep.".to_owned()
+            } else if does == RADIO_STANDS_BY {
+                format!("Standing by on {on}: {counts}.{heard}")
+            } else if does == RADIO_LISTENS {
+                format!("Listening on {on}: {counts}.{heard}")
+            } else if unanswered {
+                format!("Sending on {on}, and nothing it sent was answered: {counts}. The other end is not listening there, at that speed and for that address, or it is too far.{heard}")
+            } else {
+                format!("Sending on {on}: {counts}.{heard}")
+            };
+            if !levels.is_empty() || unanswered {
+                wrong(format!("{says}{levels}"))
+            } else if does == RADIO_SLEEPS || does == RADIO_STANDS_BY {
+                rests(says)
             } else {
                 works(says)
             }

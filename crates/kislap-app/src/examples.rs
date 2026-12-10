@@ -38,10 +38,10 @@ pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
         &["esp-blink", "esp-button", "esp-web", "esp-socket", "esp-servo", "esp-mirror", "esp-now", "esp-time", "esp-oled", "esp-mqtt", "esp-motion", "esp-sine", "esp-coin"],
     ),
     ("Chips to program", Icon::Chip, &["tiny", "pic", "pic84", "icsp"]),
-    ("Radio", Icon::Antenna, &["radio"]),
+    ("Radio", Icon::Antenna, &["radio", "nrf-link", "lora-link"]),
 ];
 
-pub const EXAMPLES: [Example; 53] = [
+pub const EXAMPLES: [Example; 55] = [
     Example {
         id: "esp-blink",
         name: "ESP32: a first sketch",
@@ -439,6 +439,20 @@ pub const EXAMPLES: [Example; 53] = [
         hero: || PartKind::unit("A2212 1000KV"),
         build: brushless,
     },
+    Example {
+        id: "nrf-link",
+        name: "A knob here, a light there",
+        gist: "One board sends its knob by radio, and the other dims a light by it.",
+        hero: || PartKind::unit("nRF24L01+"),
+        build: nrf_link,
+    },
+    Example {
+        id: "lora-link",
+        name: "A reading from far away",
+        gist: "A line of text goes kilometres by LoRa: slower reaches further.",
+        hero: || PartKind::unit("Ra-02"),
+        build: lora_link,
+    },
 ];
 
 /// A circuit that is open to whoever sits here, by its name. One of the Arcade Club is
@@ -651,6 +665,139 @@ fn brushless() -> Doc {
     b.ground(5, 10);
     b.probe(7, -2, 0);
     b.probe(22, -7, 1);
+    b.doc
+}
+
+/// One end of a link by an nRF24L01+, with its board at `y`: the regulator that makes
+/// the 3.3 V of the radio from the 5 V of the board, the radio with a capacitor at its
+/// supply, and a light on pin 3. The five wires between the board and the radio are not
+/// drawn across: each ends in a label, and `mark` is what the names of this end close with.
+fn nrf_end(b: &mut Builder, sketch: &str, y: i32, mark: &str) {
+    b.part(board(sketch), 0, y, 0);
+    b.ground(0, y + 8);
+    // The light on pin 3, through its resistor, to ground.
+    b.wire(&[(5, y + 4), (8, y + 4)]);
+    b.part(resistor(330.0), 10, y + 4, 0);
+    b.part(PartKind::Led { color: LedColor::Green }, 14, y + 4, 0);
+    b.wire(&[(16, y + 4), (16, y + 6)]);
+    b.ground(16, y + 6);
+    // The regulator: the 5 V of the board in, 3.3 V out, along the top to the radio and
+    // on to the capacitor that stands by its supply.
+    b.part(PartKind::unit("AMS1117-3.3"), 9, y - 12, 0);
+    b.wire(&[(2, y - 10), (2, y - 12), (6, y - 12)]);
+    b.ground(9, y - 10);
+    b.part(PartKind::unit("nRF24L01+"), 22, y - 8, 0);
+    b.wire(&[(12, y - 12), (28, y - 12)]);
+    b.ground(22, y - 4);
+    b.part(electrolytic(10e-6), 28, y - 10, 1);
+    b.ground(28, y - 8);
+    // The bus and the two wires beside it, each by its name: the clock, what the radio
+    // says, what it is told, the wire that picks it, and the wire that lets it send.
+    for (pin, at, name) in [(-6, -8, "SCK"), (-5, -6, "MISO"), (-4, -7, "MOSI"), (-3, -9, "CSN"), (-2, -10, "CE")] {
+        let called = format!("{name}{mark}");
+        b.wire(&[(5, y + pin), (6, y + pin)]);
+        b.part(PartKind::label(&called), 6, y + pin, 0);
+        b.wire(&[(18, y + at), (17, y + at)]);
+        b.part(PartKind::label(&called), 17, y + at, 2);
+    }
+}
+
+fn nrf_link() -> Doc {
+    let mut b = Builder::new(
+        "A knob here, a light there",
+        "Roll the mouse wheel over RV1: the light D2 of the other board follows it, and the two \
+         boards share no wire. Ten times a second A1 reads its knob and hands nine bytes to its \
+         radio RF1 over the four wires of a bus. RF1 sends them at 2.5 GHz; RF2 hears them and \
+         answers by itself, and D1 is lit for as long as those answers come back. Each wire of a \
+         bus ends in a label here: wires of one name are one wire. Now select RF2 and move it \
+         away, under \"Stands at\". At a million bits a second and a thousandth of a watt it is \
+         heard some 45 m off, near the ground. Further than that every packet is sent sixteen \
+         times and given up, D1 goes out, and D2 after it. Select a radio for what it has to \
+         spend and where that goes. A radio of this kind takes 3.3 V and no more: U1 and U2 make \
+         it from the 5 V of the boards.",
+        1e-3,
+        1.0,
+    );
+    nrf_end(&mut b, "nrf-send", 0, "1");
+    // The knob of the first board: across its 5 V, its wiper on A0.
+    b.flipped(
+        PartKind::Potentiometer {
+            ohms: 10_000.0,
+            wiper: 0.35,
+        },
+        -9,
+        5,
+        1,
+    );
+    b.wire(&[(-5, 5), (-7, 5)]);
+    b.wire(&[(2, -12), (-9, -12), (-9, 3)]);
+    b.ground(-9, 7);
+    nrf_end(&mut b, "nrf-receive", 26, "2");
+    b.probe(7, 30, 0);
+    b.doc
+}
+
+/// One end of a link by LoRa, with its board at `y`: an ESP32-C3 SuperMini, a Ra-02 on
+/// its 3.3 V, and a knob on GPIO 0 that chooses the spreading factor. The wires between
+/// the board and the radio are joined by their names, which close with `mark`.
+fn lora_end(b: &mut Builder, sketch: &str, y: i32, mark: &str, wiper: f64) {
+    b.part(esp("ESP32-C3-SuperMini", sketch), 0, y, 0);
+    b.part(PartKind::unit("Ra-02"), 20, y - 2, 0);
+    // The 3.3 V of a board is written apart from its number: "3V31" would read as a name
+    // of its own.
+    let called = |name: &str| PartKind::label(&if name == "3V3" { format!("3V3_{mark}") } else { format!("{name}{mark}") });
+    // On the left of the board: what the radio says, what it is told, the wire that
+    // picks it, and its reset.
+    for (pin, name) in [(-4, "MISO"), (-3, "MOSI"), (-2, "NSS"), (1, "RST")] {
+        b.wire(&[(-5, y + pin), (-6, y + pin)]);
+        b.part(called(name), -6, y + pin, 2);
+    }
+    // On its right: its 3.3 V, the clock, and the pin on which the radio tells.
+    for (pin, name) in [(-2, "3V3"), (-1, "SCK"), (0, "DIO")] {
+        b.wire(&[(5, y + pin), (6, y + pin)]);
+        b.part(called(name), 6, y + pin, 0);
+    }
+    b.wire(&[(5, y - 3), (11, y - 3)]);
+    b.ground(11, y - 3);
+    // The radio: its five wires down its left, its supply above, ground below.
+    for (pin, name) in [(-4, "RST"), (-3, "NSS"), (-2, "SCK"), (-1, "MOSI"), (0, "MISO")] {
+        b.wire(&[(16, y + pin), (15, y + pin)]);
+        b.part(called(name), 15, y + pin, 2);
+    }
+    b.wire(&[(20, y - 6), (20, y - 7)]);
+    b.part(called("3V3"), 20, y - 7, 3);
+    b.wire(&[(24, y - 2), (25, y - 2)]);
+    b.part(called("DIO"), 25, y - 2, 0);
+    b.ground(20, y + 2);
+    // The knob: across the 3.3 V, its wiper on GPIO 0.
+    b.part(PartKind::Potentiometer { ohms: 10_000.0, wiper }, 9, y + 6, 0);
+    b.wire(&[(5, y + 3), (9, y + 3), (9, y + 4)]);
+    b.ground(7, y + 6);
+    b.part(called("3V3"), 11, y + 6, 0);
+}
+
+fn lora_link() -> Doc {
+    let mut b = Builder::new(
+        "A reading from far away",
+        "Select RF2 and put it three kilometres off, under \"Stands at\": U2 still prints every \
+         line that U1 sends, with how strong it came in. Put it thirty kilometres off, and \
+         nothing comes. Now roll the mouse wheel over RV1 and over RV2 until both stand at \
+         the top: the knobs choose the spreading factor, from 7 up to 12, and both ends have \
+         to use the same. Each step up makes a symbol last twice as long, and lets it be read \
+         2.5 dB further below the noise. At 12 a line of ten letters is in the air for a \
+         second, and it arrives where at 7 it did not. That is the bargain of LoRa: slower \
+         reaches further. The blue light of U1 is lit for as long as a line is in the air, and \
+         the trace is the pin of that light, low while it is lit: a nick of 41 ms at 7, a whole \
+         second at 12. The serial monitor of U1 says the same in figures, and that of U2 how far \
+         each line stood above or below the noise. A Ra-02 is for 3.3 V altogether, which is \
+         what these boards have at their pins.",
+        0.2,
+        1.0,
+    );
+    lora_end(&mut b, "esp-lora-send", 0, "1", 0.05);
+    lora_end(&mut b, "esp-lora-receive", 20, "2", 0.05);
+    // The pin of U1's own light, GPIO 8: low while a line is in the air.
+    b.probe(-5, -1, 0);
     b.doc
 }
 
@@ -3105,6 +3252,163 @@ mod tests {
         let view = bench.board(board);
         assert!(view.supply.falls == 0 && (view.supply.rail - 5.0).abs() < 0.05, "{:?}", view.supply);
         assert_eq!(view.serial.matches("Throttle at zero").count(), 1, "{}", view.serial);
+        assert_eq!(bench.unsettled(), 0);
+    }
+
+    /// Two boards with a radio each, and no wire between them: what the knob of the first
+    /// stands at is what the second makes of its light. The radios are spoken to by the
+    /// sketches as they are, through a library that reads and writes their registers; each
+    /// packet is answered; and a radio that is moved too far off is not heard any more.
+    #[test]
+    fn a_knob_is_sent_by_radio_and_a_light_follows_it() {
+        use crate::units::{RADIO_AGAIN, RADIO_DOES, RADIO_LISTENS, RADIO_LOST, RADIO_SENDS, RADIO_SENT, RADIO_TAKEN, RADIO_VCC};
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+        let doc = (find_any("nrf-link").expect("the circuit").build)();
+        let netlist = crate::netlist::Netlist::build(&doc);
+        assert!(netlist.issues.is_empty(), "{:?}", netlist.issues);
+        let (sender, listener, near, far) = (named(&doc, "A1"), named(&doc, "A2"), named(&doc, "RF1"), named(&doc, "RF2"));
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(1.0);
+        // Each radio answered its board, and has its 3.3 V.
+        let (said, heard) = (bench.board(sender).serial, bench.board(listener).serial);
+        assert!(said.contains("Sending the knob on channel 76") && !said.contains("no answer"), "{said}");
+        assert!(heard.contains("Listening on channel 76"), "{heard}");
+        for radio in [near, far] {
+            let supply = bench.volts(doc.part(radio).unwrap().pin_pos(RADIO_VCC));
+            assert!((supply - 3.3).abs() < 0.05, "{supply} V at a radio");
+        }
+        // The knob stands at 35 hundredths: 358 of 1023, give or take what the converter does.
+        let line = heard.lines().rev().find(|line| line.starts_with("From radio 1: knob ")).unwrap_or_else(|| panic!("{heard}"));
+        let knob: f64 = line["From radio 1: knob ".len()..].split(',').next().unwrap().parse().unwrap();
+        assert!((knob - 358.0).abs() < 6.0, "{line}");
+        assert!(line.ends_with(", 0 lost before it"), "{line}");
+        // Every packet was sent once and answered, and the other radio has taken each.
+        let (there, here) = (bench.shown(near), bench.shown(far));
+        assert_eq!((there[RADIO_DOES], here[RADIO_DOES]), (RADIO_SENDS, RADIO_LISTENS));
+        assert!(there[RADIO_SENT] >= 7.0 && there[RADIO_LOST] == 0.0 && there[RADIO_AGAIN] == 0.0, "{there:?}");
+        assert!((here[RADIO_TAKEN] - there[RADIO_SENT]).abs() <= 1.0, "{here:?} {there:?}");
+        assert!(said.matches(", answered").count() >= 7, "{said}");
+        // The one that listens takes what its sheet says for a million bits a second.
+        let takes = bench.amps(far, RADIO_VCC);
+        assert!((takes - 13.1e-3).abs() < 0.3e-3, "the radio that listens takes {takes} A");
+        // Sixty metres off, at this speed and this power, it is not heard: every packet
+        // is sent sixteen times and given up, and the light of the other board goes out.
+        bench.set_unit(far, &[60.0, 1.0]);
+        bench.run(1.0);
+        let (said, heard) = (bench.board(sender).serial, bench.board(listener).serial);
+        assert!(said.lines().last().is_some_and(|line| line.ends_with(", no answer")), "{said}");
+        assert!(heard.contains("Nothing for half a second: the link is down."), "{heard}");
+        // Fifteen times again for each that is given up, and no more: the one it is at
+        // may be some tries in.
+        let there = bench.shown(near);
+        assert!(there[RADIO_LOST] >= 5.0 && there[RADIO_AGAIN] >= 15.0 * there[RADIO_LOST] && there[RADIO_AGAIN] < 15.0 * (there[RADIO_LOST] + 1.0), "{there:?}");
+        // Thirty metres off it is heard again.
+        bench.set_unit(far, &[30.0, 1.0]);
+        bench.run(1.0);
+        let said = bench.board(sender).serial;
+        assert!(said.lines().last().is_some_and(|line| line.ends_with(", answered")), "{said}");
+        assert_eq!(bench.unsettled(), 0);
+    }
+
+    /// A helper for the bench, not a test: the same two boards with two programs that
+    /// use the library RF24 in place of the ones that come with Kislap. That library is
+    /// under the GPL, and a program made with it is not kept here: `KISLAP_TRY_RF24` names
+    /// a folder with `send.hex` and `receive.hex`, as the Arduino IDE makes them of two
+    /// sketches that call `radio.begin()`, `radio.write(..)` and `radio.read(..)` with
+    /// the address "1Node". It prints what the two boards say.
+    #[test]
+    #[ignore = "it needs two programs made with the library RF24, named by hand"]
+    fn the_library_rf24_speaks_to_the_same_radio() {
+        let Some(folder) = std::env::var_os("KISLAP_TRY_RF24") else {
+            println!("KISLAP_TRY_RF24 names no folder: there is nothing to try.");
+            return;
+        };
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+        let mut doc = (find_any("nrf-link").expect("the circuit").build)();
+        let (sender, listener, far) = (named(&doc, "A1"), named(&doc, "A2"), named(&doc, "RF2"));
+        for (board, file) in [(sender, "send.hex"), (listener, "receive.hex")] {
+            let path = std::path::Path::new(&folder).join(file);
+            let hex = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            if let Some(PartKind::Board { firmware, .. }) = doc.part_mut(board).map(|part| &mut part.kind) {
+                firmware.name = file.to_owned();
+                firmware.hex = Some(hex);
+            }
+        }
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(1.0);
+        println!("--- side by side, the sender:\n{}\n--- the listener:\n{}", bench.board(sender).serial, bench.board(listener).serial);
+        println!("the radios: {:?} {:?}", bench.shown(named(&doc, "RF1")), bench.shown(far));
+        bench.set_unit(far, &[60.0, 1.0]);
+        bench.run(0.5);
+        println!("--- sixty metres apart, the sender:\n{}", bench.board(sender).serial);
+        println!("the radios: {:?} {:?}", bench.shown(named(&doc, "RF1")), bench.shown(far));
+    }
+
+    /// Two boards of the ESP32 family with a LoRa modem each. A line of text goes from the
+    /// one to the other through the library as it is; what the second says of its strength
+    /// is what the way leaves of it; too far off for the spreading factor it is not read;
+    /// and with the highest spreading factor on both ends it is, at eight times the time.
+    #[test]
+    fn a_line_is_sent_by_lora_and_a_higher_spreading_factor_reaches_further() {
+        use crate::units::{RADIO_DOES, RADIO_LISTENS, RADIO_SENT, RADIO_TAKEN, RADIO_VCC};
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+        let doc = (find_any("lora-link").expect("the circuit").build)();
+        let netlist = crate::netlist::Netlist::build(&doc);
+        assert!(netlist.issues.is_empty(), "{:?}", netlist.issues);
+        let (sender, listener, near, far) = (named(&doc, "U1"), named(&doc, "U2"), named(&doc, "RF1"), named(&doc, "RF2"));
+        // What the listener says of each packet, its two lines as one.
+        let lines = |bench: &mut crate::live::Bench| {
+            let said = bench.esp(listener).serial;
+            let all: Vec<&str> = said.lines().collect();
+            all.iter()
+                .enumerate()
+                .filter(|(_, line)| line.starts_with("\"reading "))
+                .map(|(index, line)| format!("{line} {}", all.get(index + 1).map_or("", |next| next.trim())))
+                .collect::<Vec<_>>()
+        };
+        let mut bench = crate::live::Bench::new(&doc);
+        // The light of the board that sends is on its fourth pin, GPIO 8, and is lit while
+        // that pin is low: it is looked at every five thousandths of a second.
+        let light = doc.part(sender).unwrap().pin_pos(3);
+        let mut lit = 0u32;
+        bench.watch(3.0, 600, |bench| lit += u32::from(bench.volts(light) < 0.5));
+        // Two lines went out in that time, and the light was lit while each was in the air.
+        assert!((15..=19).contains(&lit), "the light was seen lit {lit} times");
+        // The modems answered their boards, are on the 3.3 V of the boards, and the first
+        // line is over: ten bytes are 41 ms in the air at a spreading factor of 7.
+        let (said, heard) = (bench.esp(sender).serial, bench.esp(listener).serial);
+        assert!(said.contains("Spreading factor 7") && !said.contains("does not answer"), "{said}");
+        assert!(heard.contains("Listening with a spreading factor of 7"), "{heard}");
+        let supply = bench.volts(doc.part(far).unwrap().pin_pos(RADIO_VCC));
+        assert!((supply - 3.3).abs() < 0.1, "{supply} V at the radio");
+        let took: f64 = said.lines().find(|line| line.starts_with("Sent reading 0: ")).unwrap_or_else(|| panic!("{said}"))["Sent reading 0: ".len()..].split(' ').next().unwrap().parse().unwrap();
+        assert!((41.0..=45.0).contains(&took), "{took} ms");
+        // Side by side it comes in strong: 17 dBm less the 25 dB of the first metre.
+        let first = lines(&mut bench);
+        assert!(first.first().is_some_and(|line| line == "\"reading 0\" came in at -8 dBm, 12.00 dB against the noise."), "{heard}");
+        assert_eq!((bench.shown(far)[RADIO_DOES], bench.shown(far)[RADIO_TAKEN]), (RADIO_LISTENS, bench.shown(near)[RADIO_SENT]));
+        // Three kilometres off, near the ground: -102 dBm, still well over the noise.
+        bench.set_unit(far, &[3000.0, 1.0]);
+        bench.run(2.5);
+        let then = lines(&mut bench);
+        assert!(then.len() > first.len() && then.last().is_some_and(|line| line.ends_with(" came in at -102 dBm, 12.00 dB against the noise.")), "{then:?}");
+        // Thirty kilometres off it is 12 dB under the noise, and a spreading factor of 7
+        // reads no further than 7.5 dB under it: nothing comes.
+        bench.set_unit(far, &[30_000.0, 1.0]);
+        bench.run(4.5);
+        assert_eq!(lines(&mut bench).len(), then.len());
+        // Both knobs to the top: a spreading factor of 12 reads 20 dB under the noise.
+        // The line takes a second now, and comes in.
+        for knob in ["RV1", "RV2"] {
+            bench.change(named(&doc, knob), &PartKind::Potentiometer { ohms: 10_000.0, wiper: 1.0 });
+        }
+        bench.run(7.0);
+        let (said, heard) = (bench.esp(sender).serial, bench.esp(listener).serial);
+        assert!(said.contains("Spreading factor 12") && heard.contains("Listening with a spreading factor of 12"), "{said}\n{heard}");
+        let last = lines(&mut bench);
+        assert!(last.len() > then.len() && last.last().is_some_and(|line| line.ends_with(" came in at -117 dBm, -12.00 dB against the noise.")), "{last:?}");
+        let slow: f64 = said.lines().rev().find(|line| line.starts_with("Sent reading ")).and_then(|line| line.split(": ").nth(1)?.split(' ').next()?.parse().ok()).unwrap_or(0.0);
+        assert!((990.0..=1200.0).contains(&slow), "{slow} ms");
         assert_eq!(bench.unsettled(), 0);
     }
 

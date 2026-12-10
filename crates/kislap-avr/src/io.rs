@@ -229,6 +229,44 @@ enum Wire {
     Receive,
 }
 
+/// Something on the four-wire bus that is spoken to a byte at a time: a radio, a memory
+/// card. The chip is its master. Every time is the circuit's, in seconds.
+pub trait SpiPeer: Send {
+    /// Its select wire has gone low: a message to it begins.
+    fn selected(&mut self, seconds: f64);
+    /// A byte goes out to it: the byte it gives back in the same eight beats of the clock.
+    fn exchange(&mut self, out: u8, seconds: f64) -> u8;
+    /// Its select wire has gone high: the message is over.
+    fn released(&mut self, seconds: f64);
+    /// Another wire it listens to has changed, by the number it knows that wire by: the
+    /// enable of a radio, a reset. `None` is a wire that the chip no longer drives.
+    fn told(&mut self, _wire: u8, _level: Option<bool>, _seconds: f64) {}
+}
+
+/// A peer on the bus, and the pins of the chip that its wires are on: each as the port
+/// (B, C, D as 0, 1, 2) and the bit.
+pub struct SpiSlot {
+    pub peer: std::sync::Arc<std::sync::Mutex<dyn SpiPeer>>,
+    /// The pin that selects it. Without one it is never spoken to.
+    pub select: Option<(usize, u8)>,
+    /// The pins of up to two more wires it listens to.
+    pub wires: [Option<(usize, u8)>; 2],
+    selected: bool,
+    levels: [Option<bool>; 2],
+}
+
+impl SpiSlot {
+    pub fn new(peer: std::sync::Arc<std::sync::Mutex<dyn SpiPeer>>, select: Option<(usize, u8)>, wires: [Option<(usize, u8)>; 2]) -> Self {
+        Self {
+            peer,
+            select,
+            wires,
+            selected: false,
+            levels: [None; 2],
+        }
+    }
+}
+
 pub struct Io {
     /// The ports as the program wrote them: B, C, D.
     pub port: [u8; 3],
@@ -297,6 +335,18 @@ pub struct Io {
     /// and when it did.
     spi_asked: bool,
     spi_looked: u64,
+    /// What is on the bus and answers a byte at a time, and the byte the one that is
+    /// selected has given back for the one on its way out.
+    pub peers: Vec<SpiSlot>,
+    spi_answer: Option<u8>,
+    /// A moment of the circuit's time, in seconds, and the clock cycle of the chip it
+    /// was: by these the peers are told the time of the circuit.
+    pub peer_time: (f64, u64),
+    /// Clock cycles a second, for the same.
+    pub peer_hertz: u64,
+    /// Pins of each port with nothing on them but the wire of a peer that is told of them
+    /// here: a change of one is no reason for the circuit to look.
+    pub quiet: [u8; 3],
 }
 
 impl Default for Io {
@@ -355,6 +405,11 @@ impl Default for Io {
             spi_seen: false,
             spi_asked: false,
             spi_looked: 0,
+            peers: Vec::new(),
+            spi_answer: None,
+            peer_time: (0.0, 0),
+            peer_hertz: crate::CLOCK,
+            quiet: [0; 3],
         }
     }
 }
@@ -440,6 +495,14 @@ impl crate::Model for Io {
     fn eeprom(&mut self) -> &mut Vec<u8> {
         &mut self.eeprom
     }
+
+    fn carry_over(&mut self, old: &mut Self, now: u64) {
+        self.keep_peers(old, now);
+    }
+
+    fn let_go(&mut self, now: u64) {
+        self.peers_let_go(now);
+    }
 }
 
 impl Io {
@@ -473,12 +536,93 @@ impl Io {
         level
     }
 
-    /// Whether a pin does something else than when this was last asked.
+    /// The time of the circuit at a clock cycle of the chip.
+    fn peer_seconds(&self, now: u64) -> f64 {
+        self.peer_time.0 + now.saturating_sub(self.peer_time.1) as f64 / self.peer_hertz.max(1) as f64
+    }
+
+    /// What a pin does to a wire: low or high where the program drives it, nothing where
+    /// it is an input.
+    fn wire_level(&self, pin: (usize, u8)) -> Option<bool> {
+        let mask = 1u8 << pin.1;
+        (self.ddr[pin.0] & mask != 0).then_some(self.port[pin.0] & mask != 0)
+    }
+
+    /// Tells what is on the bus of the wires that the program has just changed: a select
+    /// wire that went low or high, another wire that changed.
+    fn peers_see(&mut self, now: u64) {
+        let seconds = self.peer_seconds(now);
+        for index in 0..self.peers.len() {
+            // Only a pin that is driven low selects: one that is let go is high.
+            let selected = self.peers[index].select.is_some_and(|pin| self.wire_level(pin) == Some(false));
+            let levels = self.peers[index].wires.map(|pin| pin.and_then(|pin| self.wire_level(pin)));
+            let slot = &mut self.peers[index];
+            if selected == slot.selected && levels == slot.levels {
+                continue;
+            }
+            let Ok(mut peer) = slot.peer.lock() else {
+                continue;
+            };
+            for (wire, level) in levels.iter().enumerate() {
+                if *level != slot.levels[wire] && slot.wires[wire].is_some() {
+                    peer.told(wire as u8, *level, seconds);
+                }
+            }
+            if selected != slot.selected {
+                if selected {
+                    peer.selected(seconds);
+                } else {
+                    peer.released(seconds);
+                }
+            }
+            drop(peer);
+            slot.selected = selected;
+            slot.levels = levels;
+        }
+    }
+
+    /// The chip is held in reset: it lets go of every wire, and what is on the bus is
+    /// told so.
+    pub(crate) fn peers_let_go(&mut self, now: u64) {
+        let seconds = self.peer_seconds(now);
+        for slot in &mut self.peers {
+            if let Ok(mut peer) = slot.peer.lock() {
+                for wire in 0..2 {
+                    if slot.levels[wire].is_some() && slot.wires[wire].is_some() {
+                        peer.told(wire as u8, None, seconds);
+                    }
+                }
+                if slot.selected {
+                    peer.released(seconds);
+                }
+            }
+            slot.selected = false;
+            slot.levels = [None; 2];
+        }
+    }
+
+    /// Takes over what is on the bus from the chip as it was before a reset: the reset
+    /// lets go of every wire, and what is on the bus is told so.
+    pub(crate) fn keep_peers(&mut self, old: &mut Io, now: u64) {
+        std::mem::swap(&mut self.peers, &mut old.peers);
+        self.quiet = old.quiet;
+        self.peer_time = old.peer_time;
+        self.peer_hertz = old.peer_hertz;
+        // The cycles count from nought again: the moment of the reset is that nought.
+        self.peer_time = (old.peer_seconds(now), 0);
+        if !self.peers.is_empty() {
+            self.peers_see(0);
+        }
+    }
+
+    /// Whether a pin does something else than when this was last asked. A pin that only
+    /// a peer on the bus hangs on does not count: the peer was told of it as it moved.
     fn pins_changed(&mut self) -> bool {
         let mut now = [0u8; 6];
         for port in 0..3 {
-            now[2 * port] = self.ddr[port];
-            now[2 * port + 1] = self.level_out(port) & self.ddr[port] | self.port[port] & !self.ddr[port];
+            let heard = !self.quiet[port];
+            now[2 * port] = self.ddr[port] & heard;
+            now[2 * port + 1] = (self.level_out(port) & self.ddr[port] | self.port[port] & !self.ddr[port]) & heard;
         }
         std::mem::replace(&mut self.last, now) != now
     }
@@ -594,6 +738,9 @@ impl Io {
                     1 => self.ddr[port] = value,
                     _ => self.port[port] = value,
                 }
+                if !self.peers.is_empty() {
+                    self.peers_see(now);
+                }
                 return self.pins_changed();
             }
             // A flag is cleared by writing a one to it.
@@ -639,10 +786,26 @@ impl Io {
                     self.spi_bits = 0;
                     self.spi_asked = false;
                     self.spi_start = now.max(1);
-                    self.spi_mosi = value & 0x80 != 0;
-                    self.spi_sck = self.spcr & 0x08 != 0;
                     self.spsr &= !0x80;
                     self.spi_seen = false;
+                    // What is selected on the bus has the byte whole, and gives its own
+                    // back whole: it does not wait for the eight beats one by one.
+                    self.spi_answer = None;
+                    if !self.peers.is_empty() {
+                        let seconds = self.peer_seconds(now);
+                        for slot in self.peers.iter().filter(|slot| slot.selected) {
+                            if let Ok(mut peer) = slot.peer.lock() {
+                                let back = peer.exchange(value, seconds);
+                                self.spi_answer.get_or_insert(back);
+                            }
+                        }
+                    }
+                    // A byte that such a peer has taken moves no pin for the circuit: the
+                    // sixteen edges of its clock would be sixteen stops for nothing.
+                    if self.spi_answer.is_none() {
+                        self.spi_mosi = value & 0x80 != 0;
+                        self.spi_sck = self.spcr & 0x08 != 0;
+                    }
                     return self.pins_changed();
                 }
             }
@@ -826,7 +989,9 @@ impl Io {
         // A byte on its way out of the serial peripheral interface moves two pins at every
         // beat of its clock, and stops to look at a third: a microsecond at a time, as before.
         if self.spi_start != 0 {
-            quiet = quiet.min(crate::BATCH);
+            // One that a peer has taken whole is over at a moment that is known.
+            let left = (self.spi_start + 8 * self.spi_period.max(2)).saturating_sub(now).clamp(1, u64::from(crate::BATCH)) as u32;
+            quiet = quiet.min(if self.spi_answer.is_some() { left } else { crate::BATCH });
         }
         // A program that asked to be interrupted when a byte has left the serial port is
         // told at that moment.
@@ -849,7 +1014,9 @@ impl Io {
         let elapsed = now - self.spi_start;
         let bit = (elapsed / period).min(8);
         let idle = self.spcr & 0x08 != 0;
-        let (sck, mosi) = if bit < 8 {
+        let (sck, mosi) = if self.spi_answer.is_some() {
+            (self.spi_sck, self.spi_mosi)
+        } else if bit < 8 {
             let beat = elapsed % period >= period / 2;
             (beat != idle, self.spi_out & (0x80 >> bit) != 0)
         } else {
@@ -880,7 +1047,7 @@ impl Io {
             }
         }
         if self.spi_bits == 8 && elapsed >= 8 * period {
-            self.spdr = self.spi_in;
+            self.spdr = self.spi_answer.take().unwrap_or(self.spi_in);
             self.spsr |= 0x80;
             self.spi_start = 0;
         }
@@ -1051,5 +1218,111 @@ mod tests {
         assert_eq!(timer.quiet(Which::Zero), u32::MAX);
         timer.mask = 1;
         assert_eq!(timer.quiet(Which::Zero), 128 * 64);
+    }
+
+    /// What is on the bus in the test: it writes down what it is told, and answers each
+    /// byte with the one before it turned over.
+    #[derive(Default)]
+    struct Witness {
+        said: Vec<String>,
+    }
+
+    impl SpiPeer for Witness {
+        fn selected(&mut self, seconds: f64) {
+            self.said.push(format!("selected at {seconds:.6}"));
+        }
+        fn exchange(&mut self, out: u8, _seconds: f64) -> u8 {
+            self.said.push(format!("byte {out:02X}"));
+            !out
+        }
+        fn released(&mut self, _seconds: f64) {
+            self.said.push("released".to_owned());
+        }
+        fn told(&mut self, wire: u8, level: Option<bool>, _seconds: f64) {
+            self.said.push(format!("wire {wire} {level:?}"));
+        }
+    }
+
+    #[test]
+    fn what_is_on_the_four_wire_bus_is_selected_given_each_byte_whole_and_answers_in_the_same_beats() {
+        use std::sync::{Arc, Mutex};
+        let witness = Arc::new(Mutex::new(Witness::default()));
+        let mut io = Io::default();
+        // Its select wire on pin 10 (B2), another wire on pin 9 (B1).
+        io.peers.push(SpiSlot::new(witness.clone(), Some((0, 2)), [Some((0, 1)), None]));
+        // Two seconds of the circuit had passed when the chip was at its cycle 1600.
+        io.peer_time = (2.0, 1600);
+        let said = |witness: &Arc<Mutex<Witness>>| std::mem::take(&mut witness.lock().unwrap().said);
+        let data = [0u8; 0x900];
+        let mut none: [Ssd1306; 0] = [];
+        // As a sketch does it: the select pin high first, then the pins made outputs.
+        io.write(0x25, 0x04, 1600, &mut none);
+        assert!(said(&witness).is_empty(), "an input drives nothing");
+        io.write(0x24, 0x2E, 1616, &mut none);
+        assert_eq!(said(&witness), ["wire 0 Some(false)"]);
+        // The bus is switched on as a master, at a quarter of the clock.
+        io.write(0x4C, 0x50, 1632, &mut none);
+        io.write(0x25, 0x00, 3200, &mut none);
+        assert_eq!(said(&witness), ["selected at 2.000100"]);
+        // A byte goes out. It has it at once and whole; the program has the answer after
+        // the eight beats, and not before.
+        io.write(0x4E, 0xA5, 3216, &mut none);
+        assert_eq!(said(&witness), ["byte A5"]);
+        io.tick(16, 3232, &mut none);
+        assert_eq!(io.read(0x4D, 3232, &data) & 0x80, 0, "half the byte is still on its way");
+        io.tick(16, 3248, &mut none);
+        assert_eq!(io.read(0x4D, 3248, &data) & 0x80, 0x80);
+        assert_eq!(io.read(0x4E, 3248, &data), 0x5A);
+        // A second byte in the same message, then the message is over.
+        io.write(0x4E, 0x0F, 3264, &mut none);
+        io.tick(32, 3296, &mut none);
+        assert_eq!(io.read(0x4D, 3296, &data) & 0x80, 0x80);
+        assert_eq!(io.read(0x4E, 3296, &data), 0xF0);
+        io.write(0x25, 0x04, 3312, &mut none);
+        assert_eq!(said(&witness), ["byte 0F", "released"]);
+        // A byte that is sent while nothing is selected is nobody's: what comes back is
+        // what the data-in pin saw, which is nothing.
+        io.write(0x4E, 0x77, 3328, &mut none);
+        io.tick(32, 3360, &mut none);
+        assert_eq!(io.read(0x4E, 3360, &data), 0x00);
+        assert!(said(&witness).is_empty());
+        // The other wire, and a chip that is held in reset: it lets go of everything.
+        io.write(0x25, 0x02, 3376, &mut none);
+        assert_eq!(said(&witness), ["wire 0 Some(true)", "selected at 2.000111"]);
+        io.peers_let_go(3392);
+        assert_eq!(said(&witness), ["wire 0 None", "released"]);
+        // After the reset the wires are as a new chip has them, and the peer is still there.
+        let mut fresh = Io::default();
+        fresh.keep_peers(&mut io, 4800);
+        assert_eq!(fresh.peers.len(), 1);
+        assert!((fresh.peer_time.0 - 2.0002).abs() < 1e-9 && fresh.peer_time.1 == 0);
+        assert!(said(&witness).is_empty());
+    }
+
+    /// A pin with nothing on it but the select wire of a peer: the peer hears each time it
+    /// moves, and the circuit is not asked to look. Any other pin still asks.
+    #[test]
+    fn a_pin_that_only_a_peer_hangs_on_is_told_of_and_stops_nothing() {
+        use std::sync::{Arc, Mutex};
+        let witness = Arc::new(Mutex::new(Witness::default()));
+        let mut none: [Ssd1306; 0] = [];
+        let moves = |quiet: [u8; 3], witness: &Arc<Mutex<Witness>>, none: &mut [Ssd1306]| {
+            let mut io = Io::default();
+            io.peers.push(SpiSlot::new(witness.clone(), Some((0, 2)), [None, None]));
+            io.quiet = quiet;
+            // Pin 10 (B2) and pin 8 (B0) are made outputs, with pin 10 high.
+            io.write(0x25, 0x04, 16, none);
+            io.write(0x24, 0x05, 32, none);
+            let select = [io.write(0x25, 0x00, 48, none), io.write(0x25, 0x04, 64, none)];
+            let other = io.write(0x25, 0x05, 80, none);
+            // It stays so through a reset.
+            let mut fresh = Io::default();
+            fresh.keep_peers(&mut io, 96);
+            (select, other, fresh.quiet)
+        };
+        assert_eq!(moves([0; 3], &witness, &mut none), ([true, true], true, [0; 3]));
+        assert_eq!(std::mem::take(&mut witness.lock().unwrap().said), ["selected at 0.000003", "released"]);
+        assert_eq!(moves([0x04, 0, 0], &witness, &mut none), ([false, false], true, [0x04, 0, 0]));
+        assert_eq!(std::mem::take(&mut witness.lock().unwrap().said), ["selected at 0.000003", "released"]);
     }
 }

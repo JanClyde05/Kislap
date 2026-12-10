@@ -21,6 +21,11 @@ pub enum Issue {
     NoGround { reference: Option<String> },
     /// A pin that is connected to nothing.
     OpenPin { part: String, pin: &'static str },
+    /// A label whose name no other label has: it joins its wire to nothing. `like` is a
+    /// name another label has that differs from it only in its capital letters.
+    LoneLabel { name: String, like: Option<String> },
+    /// A label that is on no wire and on no pin.
+    LabelOnNothing { name: String },
     Empty,
 }
 
@@ -36,6 +41,13 @@ impl Issue {
                 "No ground symbol and no source: there is nothing to measure against.".to_owned()
             }
             Issue::OpenPin { part, pin } => format!("{part}: the {pin} pin is not connected."),
+            Issue::LoneLabel { name, like: Some(like) } => {
+                format!("The label {name} is the only one of its name. There is a {like}: capital letters count.")
+            }
+            Issue::LabelOnNothing { name } => format!("A label {name} is on no wire and on no pin."),
+            Issue::LoneLabel { name, like: None } => {
+                format!("The label {name} is the only one of its name: it joins its wire to nothing. Give another wire the same name.")
+            }
             Issue::Empty => "Place parts from the left and wire them together.".to_owned(),
         }
     }
@@ -44,6 +56,8 @@ impl Issue {
 /// One step of the walk over a net's wires that turns pin currents into wire currents.
 #[derive(Clone, Copy, Debug)]
 struct TreeEdge {
+    /// The piece of wire, or [`HOP`] for the way from one label to another of its name,
+    /// which carries current as a wire does and is not drawn.
     segment: usize,
     /// Point further from the root.
     child: usize,
@@ -51,6 +65,9 @@ struct TreeEdge {
     /// Whether the segment runs from the child to the parent.
     child_is_a: bool,
 }
+
+/// What stands for a piece of wire in the walk where there is none: two labels of one name.
+const HOP: usize = usize::MAX;
 
 #[derive(Clone, Debug, Default)]
 pub struct Netlist {
@@ -77,6 +94,8 @@ pub struct Netlist {
     pub units: Vec<UnitLink>,
     /// Every board of the ESP32 family.
     pub esps: Vec<EspLink>,
+    /// How many pins of parts are on each net. A label is none: it is the wire itself.
+    pub net_pins: Vec<u16>,
 
     /// Pins at each point, as (device, pin).
     point_pins: Vec<Vec<(usize, usize)>>,
@@ -183,6 +202,24 @@ pub struct UnitLink {
     /// For a speed controller, the brushless motor on its three outputs; for that motor,
     /// the controller.
     pub mate: Option<Mate>,
+    /// For a radio, the Arduino whose four-wire bus it is on.
+    pub host: Option<Host>,
+    /// For a radio, whether some board has the wire beside its bus on one of its pins.
+    pub wire_told: bool,
+}
+
+/// The Arduino that has a radio on its four-wire bus: which of the boards it is, and the
+/// pins of it, as an Arduino numbers them, that the select wire of the radio and the wire
+/// beside it are on. A radio is on the bus of a board when its clock, its data-in and its
+/// data-out are joined to pins 13, 11 and 12 of that board by wires alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Host {
+    pub board: usize,
+    pub select: Option<u8>,
+    pub wire: Option<u8>,
+    /// Whether nothing but that pin of the board and the pin of the radio is on the select
+    /// wire, and on the wire beside it: such a wire moves nothing else in the circuit.
+    pub alone: [bool; 2],
 }
 
 /// What a speed controller and the brushless motor on its outputs are to one another.
@@ -307,6 +344,35 @@ impl Netlist {
             on_wire.push(touching);
         }
 
+        // Labels: every wire that carries the same name is one net, as if a wire ran from
+        // the first label of that name to each of the others. Those ways are kept, so
+        // that the current that passes from one piece of the net to another is counted.
+        let mut named: HashMap<&str, (usize, usize)> = HashMap::new();
+        let mut hops: Vec<(usize, usize)> = Vec::new();
+        let mut labels_at = vec![0usize; points.len()];
+        for (part, pins) in doc.parts.iter().zip(&part_pins) {
+            let PartKind::Label { name } = &part.kind else {
+                continue;
+            };
+            labels_at[pins[0]] += 1;
+            let name = name.trim();
+            if name.is_empty() {
+                continue;
+            }
+            match named.get_mut(name) {
+                Some((first, count)) => {
+                    *count += 1;
+                    if sets.find(*first) != sets.find(pins[0]) {
+                        hops.push((*first, pins[0]));
+                    }
+                    sets.union(pins[0], *first);
+                }
+                None => {
+                    named.insert(name, (pins[0], 1));
+                }
+            }
+        }
+
         // Number the nets.
         let mut net_of_root: HashMap<usize, usize> = HashMap::new();
         let mut point_net_index: Vec<usize> = Vec::with_capacity(points.len());
@@ -316,6 +382,16 @@ impl Netlist {
             point_net_index.push(*net_of_root.entry(root).or_insert(next));
         }
         let net_count = net_of_root.len();
+        let mut net_pins = vec![0u16; net_count];
+        for (part, pins) in doc.parts.iter().zip(&part_pins) {
+            if matches!(part.kind, PartKind::Label { .. }) {
+                continue;
+            }
+            for pin in pins {
+                let count = &mut net_pins[point_net_index[*pin]];
+                *count = count.saturating_add(1);
+            }
+        }
 
         // Which nets are ground.
         let mut issues = Vec::new();
@@ -414,8 +490,12 @@ impl Netlist {
             .collect();
 
         // Count what is attached to every point, to report open pins and to draw junction dots.
+        // A label is no pin of anything: it makes no dot where it sits on a wire.
         let mut attached = vec![0usize; points.len()];
-        for pins in &part_pins {
+        for (part, pins) in doc.parts.iter().zip(&part_pins) {
+            if matches!(part.kind, PartKind::Label { .. }) {
+                continue;
+            }
             for &point in pins {
                 attached[point] += 1;
             }
@@ -461,9 +541,23 @@ impl Netlist {
                 part.kind,
                 PartKind::Board { .. } | PartKind::Esp { .. } | PartKind::Tiny { .. } | PartKind::Pic { .. } | PartKind::Programmer { .. } | PartKind::Seat { .. }
             ) || part.kind.unit_def().is_some_and(|def| !def.open_matters());
+            if let PartKind::Label { name } = &part.kind {
+                // A label is told of by its name: that it is on nothing, or that no
+                // other label is called as it is.
+                let name = name.trim();
+                if attached[pins[0]] == 0 {
+                    open_pins.push(points[pins[0]]);
+                    issues.push(Issue::LabelOnNothing { name: name.to_owned() });
+                } else if !name.is_empty() && named.get(name).is_some_and(|(_, count)| *count == 1) {
+                    let like = named.keys().find(|other| **other != name && other.eq_ignore_ascii_case(name)).map(|other| (*other).to_owned());
+                    issues.push(Issue::LoneLabel { name: name.to_owned(), like });
+                }
+                continue;
+            }
             if part.kind != PartKind::Ground && !many_pins {
                 for (pin, &point) in pins.iter().enumerate() {
-                    if attached[point] < 2 {
+                    // A label on a pin is as good as a wire to it.
+                    if attached[point] + labels_at[point] < 2 {
                         open_pins.push(points[point]);
                         issues.push(Issue::OpenPin {
                             part: part.name.clone(),
@@ -784,6 +878,8 @@ impl Netlist {
                         attached: built.attached,
                         set: set.clone(),
                         mate: None,
+                        host: None,
+                        wire_told: false,
                     });
                     continue;
                 }
@@ -853,6 +949,10 @@ impl Netlist {
             neighbours[a].push((b, index));
             neighbours[b].push((a, index));
         }
+        for &(a, b) in &hops {
+            neighbours[a].push((b, HOP));
+            neighbours[b].push((a, HOP));
+        }
         let mut visited = vec![false; points.len()];
         let mut tree = Vec::new();
         for root in 0..points.len() {
@@ -871,7 +971,7 @@ impl Netlist {
                         segment,
                         child: other,
                         parent: point,
-                        child_is_a: index_of[&segments[segment].a] == other,
+                        child_is_a: segment != HOP && index_of[&segments[segment].a] == other,
                     });
                     queue.push_back(other);
                 }
@@ -955,6 +1055,33 @@ impl Netlist {
             }
         }
 
+        // A radio is on the four-wire bus of the Arduino whose pins 13, 11 and 12 its clock,
+        // its data-in and its data-out reach. Its select wire, and the wire beside it, are
+        // then on whichever pins of that board they reach, if they reach any. And the wire
+        // beside the bus is told of by a board of the ESP32 family that has it on a pin.
+        for unit in &mut units {
+            use crate::doc::BOARD_PINS;
+            use crate::units::{Model, RADIO_MISO, RADIO_MOSI, RADIO_SCK, RADIO_SELECT, RADIO_WIRE};
+            if !matches!(unit.def.model, Model::Radio { .. }) || unit.devices.is_empty() {
+                continue;
+            }
+            unit.host = boards.iter().enumerate().find_map(|(index, board)| {
+                let on = |arduino: u8, pin: usize| BOARD_PINS.iter().position(|each| *each == Some(arduino)).is_some_and(|place| board.nets[place] == unit.nets[pin]);
+                if !(on(13, RADIO_SCK) && on(11, RADIO_MOSI) && on(12, RADIO_MISO)) {
+                    return None;
+                }
+                let pin_on = |net: usize| BOARD_PINS.iter().enumerate().find_map(|(place, pin)| pin.filter(|_| board.nets[place] == net));
+                Some(Host {
+                    board: index,
+                    select: pin_on(unit.nets[RADIO_SELECT]),
+                    wire: pin_on(unit.nets[RADIO_WIRE]),
+                    alone: [RADIO_SELECT, RADIO_WIRE].map(|pin| net_pins[unit.nets[pin]] == 2),
+                })
+            });
+            unit.wire_told = unit.host.is_some_and(|host| host.wire.is_some())
+                || esps.iter().any(|esp| esp.nets.iter().zip(esp.board.gpio.iter()).any(|(net, gpio)| *gpio >= 0 && *net == unit.nets[RADIO_WIRE]));
+        }
+
         // A display is on the bus of the board whose A5 and A4 its clock and data reach.
         let mut counts = vec![0usize; boards.len()];
         for display in &mut displays {
@@ -1009,6 +1136,7 @@ impl Netlist {
             chips,
             units,
             esps,
+            net_pins,
             point_pins,
             tree,
         }
@@ -1057,6 +1185,9 @@ impl Netlist {
         for edge in self.tree.iter().rev() {
             let flow = subtotal[edge.child];
             subtotal[edge.parent] += flow;
+            if edge.segment == HOP {
+                continue;
+            }
             currents[edge.segment] = if edge.child_is_a { flow } else { -flow };
         }
         currents
@@ -1347,4 +1478,108 @@ mod tests {
         assert!(currents.iter().any(|current| (current.abs() - 0.0151).abs() < 0.0005), "{currents:?}");
     }
 
+    /// The loop of the LED with its first wire taken out: the plus of the battery and the
+    /// resistor each have a short wire that ends in a label instead.
+    fn led_loop_by_name(first: &str, second: &str) -> Doc {
+        let mut doc = led_loop();
+        doc.wires.remove(0);
+        doc.add_wire(P::new(0, -2), P::new(-3, -2));
+        doc.add_part(PartKind::label(first), P::new(-3, -2), 2, false);
+        doc.add_wire(P::new(2, -2), P::new(2, -5));
+        doc.add_part(PartKind::label(second), P::new(2, -5), 3, false);
+        doc
+    }
+
+    #[test]
+    fn wires_that_carry_one_name_are_one_net_and_the_current_passes_between_them() {
+        let doc = led_loop_by_name("SUPPLY", "SUPPLY");
+        let netlist = Netlist::build(&doc);
+        assert!(netlist.issues.is_empty(), "{:?}", netlist.issues);
+        // The same three nets and the same three devices as with the wire: a label is no
+        // device, and two labels are no net of their own.
+        assert_eq!(netlist.circuit.node_count, 3);
+        assert_eq!(netlist.circuit.devices.len(), 3);
+        assert_eq!(netlist.net_at(P::new(-3, -2)), netlist.net_at(P::new(2, -5)));
+
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions::checked()).unwrap();
+        sim.run_until(1e-3, 1000).unwrap();
+        let currents = netlist.segment_currents(|device, pin| sim.pin_current(device, pin));
+        // Every piece carries the current of the loop, the two that end in a label too:
+        // what leaves the one comes out of the other.
+        for (segment, current) in netlist.segments.iter().zip(&currents) {
+            assert!((current.abs() - 0.0151).abs() < 0.0005, "{segment:?} carries {current} A");
+        }
+        let flow = |from: P, to: P| -> f64 {
+            netlist
+                .segments
+                .iter()
+                .zip(&currents)
+                .find_map(|(segment, &current)| match (segment.a == from && segment.b == to, segment.a == to && segment.b == from) {
+                    (true, _) => Some(current),
+                    (_, true) => Some(-current),
+                    _ => None,
+                })
+                .expect("a piece of wire between the two")
+        };
+        assert!(flow(P::new(0, -2), P::new(-3, -2)) > 0.0, "away from the plus of the battery, to its label");
+        assert!(flow(P::new(2, -5), P::new(2, -2)) > 0.0, "from the other label, to the resistor");
+        // Neither label makes a dot, and neither end is an open one.
+        assert!(!netlist.junctions.contains(&P::new(-3, -2)) && !netlist.junctions.contains(&P::new(2, -5)), "{:?}", netlist.junctions);
+        assert!(netlist.open_pins.is_empty());
+    }
+
+    #[test]
+    fn a_label_that_is_alone_is_told_of_and_capital_letters_count() {
+        let doc = led_loop_by_name("SUPPLY", "supply");
+        let netlist = Netlist::build(&doc);
+        assert_ne!(netlist.net_at(P::new(-3, -2)), netlist.net_at(P::new(2, -5)), "two names, two nets");
+        for (name, other) in [("SUPPLY", "supply"), ("supply", "SUPPLY")] {
+            assert!(
+                netlist.issues.iter().any(|issue| matches!(issue, Issue::LoneLabel { name: said, like: Some(like) } if said == name && like == other)),
+                "{name}: {:?}",
+                netlist.issues
+            );
+        }
+        let said = Issue::LoneLabel { name: "SUPPLY".to_owned(), like: Some("supply".to_owned()) }.text();
+        assert!(said.contains("capital letters count"), "{said}");
+
+        // One that is on no wire is told of as that, and marked as an open end.
+        let mut doc = led_loop_by_name("SUPPLY", "SUPPLY");
+        doc.add_part(PartKind::label("SUPPLY"), P::new(20, 20), 0, false);
+        let netlist = Netlist::build(&doc);
+        assert_eq!(netlist.issues, vec![Issue::LabelOnNothing { name: "SUPPLY".to_owned() }]);
+        assert_eq!(netlist.open_pins, vec![P::new(20, 20)]);
+        // It brings nothing to the net: the loop is the three nets it was.
+        assert_eq!(netlist.circuit.node_count, 3);
+    }
+
+    #[test]
+    fn a_label_on_a_pin_is_as_good_as_a_wire_to_it_and_one_in_the_middle_of_a_wire_makes_no_dot() {
+        // No wire at all between the plus of the battery and the resistor: a label sits
+        // on each of the two pins.
+        let mut doc = led_loop();
+        doc.wires.remove(0);
+        doc.add_part(PartKind::label("A"), P::new(0, -2), 2, false);
+        doc.add_part(PartKind::label("A"), P::new(2, -2), 3, false);
+        // And a third of another name in the middle of the long wire along the bottom,
+        // with its fellow on the minus of the battery: a second way round, which changes
+        // nothing.
+        doc.add_part(PartKind::label("RETURN"), P::new(4, 3), 1, false);
+        doc.add_part(PartKind::label("RETURN"), P::new(0, 2), 2, false);
+        let netlist = Netlist::build(&doc);
+        assert!(netlist.issues.is_empty(), "{:?}", netlist.issues);
+        assert!(netlist.open_pins.is_empty());
+        assert!(!netlist.junctions.contains(&P::new(4, 3)), "{:?}", netlist.junctions);
+        assert_eq!(netlist.circuit.node_count, 3);
+        let mut sim = Simulator::new(&netlist.circuit, SimOptions::checked()).unwrap();
+        sim.run_until(1e-3, 1000).unwrap();
+        let resistor = netlist.part_device[&doc.parts[1].id];
+        assert!((sim.pin_current(resistor, 0).abs() - 0.0151).abs() < 0.0005);
+        // The wires that are drawn still carry all of it: labels that name a net twice
+        // over do not take the current off the wires.
+        let currents = netlist.segment_currents(|device, pin| sim.pin_current(device, pin));
+        for (segment, current) in netlist.segments.iter().zip(&currents) {
+            assert!((current.abs() - 0.0151).abs() < 0.0005, "{segment:?} carries {current} A");
+        }
+    }
 }

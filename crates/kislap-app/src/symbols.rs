@@ -332,6 +332,24 @@ pub fn draw_part(
             sym.line(&[(-0.45, 0.88), (0.45, 0.88)]);
             sym.line(&[(-0.2, 1.16), (0.2, 1.16)]);
         }
+        PartKind::Label { name } => {
+            // A flag whose point is the wire it names.
+            let name = name.trim();
+            let (neck, length) = (crate::doc::LABEL_NECK, crate::doc::label_length(name));
+            sym.polygon(&[(0.0, 0.0), (neck, -0.43), (length, -0.43), (length, 0.43), (neck, 0.43)], theme::with_alpha(theme::PANEL, 0.92));
+            let centre = sym.p((neck + 0.1 + length) / 2.0, 0.0);
+            let ink = if style.selected || style.ghost { color } else { theme::TEXT };
+            let shown = if name.is_empty() { "?".to_owned() } else { name.to_owned() };
+            let galley = painter.layout_no_wrap(shown, theme::mono_medium(crate::doc::LABEL_LETTERS * view.zoom), ink);
+            let (wide, high) = (galley.size().x, galley.size().y);
+            if part.rot % 2 == 0 {
+                painter.galley(Pos2::new(centre.x - wide / 2.0, centre.y - high / 2.0), galley, ink);
+            } else {
+                // Where the flag stands, its name is read from below, as on a drawing.
+                let corner = Pos2::new(centre.x - high / 2.0, centre.y + wide / 2.0);
+                painter.add(egui::epaint::TextShape::new(corner, galley, ink).with_angle(-std::f32::consts::FRAC_PI_2));
+            }
+        }
         PartKind::Battery { .. } => {
             sym.line(&[(-2.0, 0.0), (-0.25, 0.0)]);
             sym.line(&[(0.25, 0.0), (2.0, 0.0)]);
@@ -1375,7 +1393,7 @@ fn draw_labels(
     selected: bool,
     place: Option<LabelPlace>,
 ) {
-    if part.kind == PartKind::Ground || view.zoom < 9.0 {
+    if matches!(part.kind, PartKind::Ground | PartKind::Label { .. }) || view.zoom < 9.0 {
         return;
     }
     let name_color = if selected {

@@ -332,6 +332,10 @@ impl OpAmpType {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum PartKind {
     Ground,
+    /// A name for the wire it is on. Every label of the same name is one net, as if a
+    /// wire joined them: what is far apart on the drawing need not be crossed by wires.
+    /// Capital letters count. Its one pin is the wire it names.
+    Label { name: String },
     /// A DC source with internal resistance. Pins: +, -.
     Battery { volts: f64, ohms: f64 },
     /// A function generator with its output impedance. Pins: +, -.
@@ -751,6 +755,21 @@ pub const fn pin(x: i32, y: i32, name: &'static str) -> PinDef {
 }
 
 const PINS_GROUND: [PinDef; 1] = [pin(0, 0, "GND")];
+const PINS_LABEL: [PinDef; 1] = [pin(0, 0, "wire")];
+/// The name a label has on its tile: one that is placed with it is given its own
+/// designator for a name, so that two new labels are not joined before they are named.
+pub const LABEL_NEW: &str = "NET";
+/// How large the letters of a label are, in squares of the grid, and how wide each is:
+/// they are of the face in which every letter is as wide as every other.
+pub const LABEL_LETTERS: f32 = 0.62;
+pub const LABEL_LETTER_WIDTH: f32 = 0.6 * LABEL_LETTERS;
+/// Where the flag of a label begins to be as high as its letters, from its pin.
+pub const LABEL_NECK: f32 = 0.5;
+
+/// How long the flag of a label is, from its pin to its far end, in squares.
+pub fn label_length(name: &str) -> f32 {
+    LABEL_NECK + 0.3 + LABEL_LETTER_WIDTH * name.trim().chars().count().max(1) as f32 + 0.3
+}
 const PINS_POLAR: [PinDef; 2] = [pin(-2, 0, "+"), pin(2, 0, "-")];
 const PINS_PLAIN: [PinDef; 2] = [pin(-2, 0, "A"), pin(2, 0, "B")];
 const PINS_DIODE: [PinDef; 2] = [pin(-2, 0, "anode"), pin(2, 0, "cathode")];
@@ -959,6 +978,11 @@ impl PartKind {
         }
     }
 
+    /// A label that names the wire it is on.
+    pub fn label(name: &str) -> Self {
+        PartKind::Label { name: name.to_owned() }
+    }
+
     /// A part of the catalogue of `units.rs`, by its number.
     pub fn unit(number: &str) -> Self {
         PartKind::Unit {
@@ -1008,6 +1032,7 @@ impl PartKind {
     pub fn title(&self) -> &'static str {
         match self {
             PartKind::Ground => "Ground",
+            PartKind::Label { .. } => "Net label",
             PartKind::Battery { .. } => "DC source",
             PartKind::FunctionGen { .. } => "Function generator",
             PartKind::Resistor { .. } => "Resistor",
@@ -1058,6 +1083,7 @@ impl PartKind {
     pub fn plain(&self) -> &'static str {
         match self {
             PartKind::Ground => "The zero-volt reference. Every circuit needs one.",
+            PartKind::Label { .. } => "A name for the wire it is on. Wires that carry the same name are joined, however far apart they are drawn.",
             PartKind::Battery { .. } => "Supplies a steady voltage, like a battery.",
             PartKind::FunctionGen { .. } => {
                 "Makes a repeating signal: a sine, square, triangle or sawtooth wave."
@@ -1131,6 +1157,7 @@ impl PartKind {
     pub fn prefix(&self) -> &'static str {
         match self {
             PartKind::Ground => "GND",
+            PartKind::Label { .. } => LABEL_NEW,
             PartKind::Battery { .. } => "BT",
             PartKind::FunctionGen { .. } => "VG",
             PartKind::Resistor { .. } => "R",
@@ -1179,6 +1206,7 @@ impl PartKind {
     pub fn pins(&self) -> &'static [PinDef] {
         match self {
             PartKind::Ground => &PINS_GROUND,
+            PartKind::Label { .. } => &PINS_LABEL,
             PartKind::Battery { .. }
             | PartKind::FunctionGen { .. }
             | PartKind::Capacitor { .. }
@@ -1215,6 +1243,7 @@ impl PartKind {
     pub fn value_text(&self) -> String {
         match self {
             PartKind::Ground | PartKind::Voltmeter | PartKind::Ammeter => String::new(),
+            PartKind::Label { name } => name.trim().to_owned(),
             PartKind::Battery { volts, .. } => format_si(*volts, "V"),
             PartKind::FunctionGen {
                 shape: WaveShape::Am,
@@ -1284,6 +1313,7 @@ impl PartKind {
     pub fn body_rect(&self) -> [f32; 4] {
         match self {
             PartKind::Ground => [-0.8, 0.0, 0.8, 1.3],
+            PartKind::Label { name } => [0.0, -0.55, label_length(name), 0.55],
             PartKind::Potentiometer { .. } => [-1.4, -1.5, 1.4, 0.7],
             PartKind::Npn { .. }
             | PartKind::Pnp { .. }
@@ -1431,7 +1461,7 @@ impl PartKind {
             })
         };
         Some(match self {
-            PartKind::Ground => return None,
+            PartKind::Ground | PartKind::Label { .. } => return None,
             PartKind::Battery { volts, ohms } => DeviceKind::VoltageSource {
                 wave: Waveform::Dc(*volts),
                 series_ohms: ohms.max(0.0),
@@ -1787,6 +1817,12 @@ impl Doc {
         let id = self.next_id;
         self.next_id += 1;
         let name = self.next_name(kind.prefix());
+        // A label that comes off its tile is called by its own designator: no two new
+        // ones are joined before somebody names them.
+        let kind = match kind {
+            PartKind::Label { name: called } if called == LABEL_NEW => PartKind::Label { name: name.clone() },
+            other => other,
+        };
         self.parts.push(Part {
             id,
             kind,
@@ -2135,5 +2171,33 @@ mod tests {
             assert_eq!(kind.pins().len(), 2);
             assert!(kind.device(1, false, false).is_some());
         }
+    }
+
+    #[test]
+    fn a_label_off_its_tile_is_called_by_its_own_designator_and_one_that_is_named_keeps_its_name() {
+        let mut doc = Doc::default();
+        let first = doc.add_part(PartKind::label(LABEL_NEW), P::new(0, 0), 0, false);
+        let second = doc.add_part(PartKind::label(LABEL_NEW), P::new(0, 4), 0, false);
+        let named = doc.add_part(PartKind::label("SCK"), P::new(0, 8), 0, false);
+        let called = |id| match &doc.part(id).unwrap().kind {
+            PartKind::Label { name } => name.clone(),
+            other => panic!("{other:?}"),
+        };
+        // Two that are new are not joined before somebody names them.
+        assert_eq!((called(first), called(second), called(named)), ("NET1".to_owned(), "NET2".to_owned(), "SCK".to_owned()));
+        assert_eq!(doc.part(named).unwrap().name, "NET3");
+        // It has one pin, where it is, and no device: it is a name and nothing else.
+        let part = doc.part(named).unwrap();
+        assert_eq!(part.pin_positions(), vec![P::new(0, 8)]);
+        assert!(part.kind.device(part.id, false, false).is_none());
+        assert_eq!(part.kind.value_text(), "SCK");
+        // Its flag is as long as its name needs, and is found where it is drawn.
+        let long = PartKind::label("A_LONG_NAME").body_rect();
+        let short = PartKind::label("A").body_rect();
+        assert!(long[2] > short[2] + 3.0 && short[2] > 1.0, "{long:?} {short:?}");
+        assert!(part.contains(1.0, 8.0, 0.0) && !part.contains(-1.0, 8.0, 0.0));
+        // And it is kept in a file as it is.
+        let back = Doc::from_json(&doc.to_json()).expect("it reads what it wrote");
+        assert_eq!(back.parts, doc.parts);
     }
 }

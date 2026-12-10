@@ -728,6 +728,44 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
             }
             sym.painter.circle_filled(sym.p(centre.0, centre.1), 0.13 * zoom, hue);
         }
+        Model::Radio { chip } => {
+            use crate::units::{Radios, RADIO_DOES, RADIO_LISTENS, RADIO_SENDS};
+            // Its board with the name of each pin inside, and an antenna on it: waves
+            // leave it in gold while it sends, and are about it in green while it listens.
+            let lora = chip == Radios::Ra02;
+            let colour = if style.ghost {
+                theme::with_alpha(theme::PANEL, 0.5)
+            } else if lora {
+                Color32::from_rgb(16, 44, 92)
+            } else {
+                Color32::from_rgb(20, 22, 26)
+            };
+            pinned_board(sym, def, colour, lettered, ink);
+            let (x, foot, tip) = (0.2, 0.75, -0.55);
+            sym.line(&[(x, foot), (x, tip - 0.7)]);
+            sym.line(&[(x - 0.6, tip - 0.7), (x, tip), (x + 0.6, tip - 0.7)]);
+            let does = shown[RADIO_DOES];
+            let alive = live.is_some() && !burnt && !style.ghost;
+            if alive && (does == RADIO_SENDS || does == RADIO_LISTENS) {
+                let hue = if does == RADIO_SENDS { theme::GOLD } else { theme::GREEN };
+                let centre = (x, tip - 0.35);
+                for (radius, alpha) in [(0.95f32, 0.95), (1.35, 0.5)] {
+                    for side in [-1.0f32, 1.0] {
+                        let points: Vec<(f32, f32)> = (0..=8)
+                            .map(|step| {
+                                let angle = (-32.0 + 8.0 * step as f32).to_radians();
+                                (centre.0 + side * radius * angle.cos(), centre.1 + radius * angle.sin())
+                            })
+                            .collect();
+                        sym.line_with(&points, Stroke::new(width, theme::with_alpha(hue, alpha)));
+                    }
+                }
+            }
+            if lettered {
+                let name = if lora { "LoRa 433" } else if chip == Radios::Nrf24Pa { "nRF24 PA" } else { "nRF24" };
+                sym.label(0.2, 1.45, Align2::CENTER_CENTER, name, theme::mono(0.38 * zoom), theme::with_alpha(theme::TEXT, 0.7));
+            }
+        }
         Model::Esc { .. } => {
             use crate::units::{ESC_ARMED, ESC_ARMS, ESC_DOES, ESC_DRIVE, ESC_DRIVES, ESC_HOT, ESC_LIMIT, ESC_NOT_ZERO, ESC_NO_PULSES, ESC_OFF, ESC_LOST, ESC_WEAK};
             // Its board in its yellow sleeve, with the name of each wire inside; on it a

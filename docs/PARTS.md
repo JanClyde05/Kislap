@@ -266,6 +266,49 @@ families of their own: **147 part numbers in 24 families** now.
   wires of a brushless motor as the scope would show them; controllers of other sizes,
   with a brake or with settings; motors of other sizes; a flight controller.
 
+**U2 and A1 to A3, in 0.1.15 (10 December 2026), tried by the tests of
+`kislap-esp/src/radios.rs`, of `netlist.rs` and of `kislap-avr`, by a test that runs each
+circuit for what it is there for, by a test in a real window, and by the look of them:**
+a wire by its name, and radios on the four-wire bus. Three part numbers in a family of
+their own: **150 part numbers in 25 families** now.
+- **A net label** (it is no part number: it is a way of drawing a wire). It names the
+  wire it sits on, and wires of one name are one wire. A label whose name no other has
+  is told of. Its tile is beside Ground, and on the board in 3D its name is printed
+  beside its pad.
+- **The four-wire bus** (SPI) of both families of chips: an Arduino has it on its pins
+  13, 11 and 12, a board of the ESP32 family on whichever pins a sketch names. What
+  hangs on it is picked by a wire of its own and spoken to a byte at a time.
+- **The nRF24L01+**, on its small board with its antenna as a track: 126 channels at
+  2.4 GHz, three speeds, four powers, packets of up to 32 bytes that are numbered,
+  checked and answered by themselves, sent again up to fifteen times and then given
+  up, six addresses to listen for. It takes 3.3 V and no more: the 5 V of a board ends
+  it. Its pins stand 5 V.
+- **The nRF24L01+ PA LNA**: the same chip behind an amplifier each way, with an antenna
+  that is screwed on. 20 dBm out, read 10 dB fainter, and ten times the current: more
+  than the 3.3 V pin of a small board gives.
+- **The Ra-02**: Semtech's SX1278, a LoRa modem for 433 MHz, with a spring for an
+  antenna. Spreading factors 6 to 12, ten bandwidths, four coding rates; how long a
+  packet is in the air and how far below the noise it is read follow from those, as in
+  Semtech's guide. It is for 3.3 V altogether, its pins too, and says so when a board
+  of 5 V drives one.
+- **An air between them**: every radio stands so many metres along a line, in a place
+  where a signal fades fast or slowly, and can be carried while the circuit runs. A
+  packet arrives as strong as the way leaves it, or is not read; the panel of each
+  radio does the sum of its link and says what became of the last packet that passed.
+- In 3D: the small black board with its track for an antenna and its eight pins, the
+  long one with its can, its gold socket and its black antenna, and the blue module
+  with its spring.
+- Six sketches more: `nrf-send`, `nrf-receive`, `lora-send` and `lora-receive` for an
+  Arduino (the libraries NRFLite and LoRa, compiled as they are), `esp-lora-send` and
+  `esp-lora-receive` for the ESP32 family. Two circuits to open: a knob here and a
+  light there, and a reading from far away. Two things to design end in them: a lamp
+  that follows a knob thirty metres away, and a tank in a field that is read three
+  kilometres away.
+- Not in yet: anything else on the bus (a card, a display, a memory); a bus a sketch
+  makes pin by pin; the RFM95W for 868 and 915 MHz; the other kind of modem of the
+  SX1278; an nRF24L01+ sketch for the ESP32 among those that come with Kislap; radios
+  that stand anywhere but on one line; lessons with a voice for these parts.
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:
@@ -569,8 +612,8 @@ trigger, HW-131, solar charge CN3791, battery indicator, buck-boost, INA219 is i
 | --- | --- | --- | --- | --- |
 | HC-05, HC-06 | BC417 | UART, AT | Bluetooth 2.0 SPP | `S4` |
 | HM-10, AT-09, JDY-23 | CC2541 | UART, AT | Bluetooth LE | `S4` |
-| **nRF24L01+**, and with PA + LNA | nRF24L01+ | SPI | 2.4 GHz | `S4` |
-| **SX1278 Ra-02** (the owner has it), Ra-01, RFM95W / 96W / 98W, SX1276, E32-433T (UART), E220 (LLCC68), SX1262 / E22, RYLR998 | Semtech LoRa | SPI or UART | 433 / 868 / 915 MHz | `S4` |
+| [x] **nRF24L01+**, and with PA + LNA (in since 0.1.15) | nRF24L01+ | SPI | 2.4 GHz | `S4` |
+| [x] **SX1278 Ra-02** (the owner has it; in since 0.1.15). Not yet: Ra-01, RFM95W / 96W / 98W, SX1276, E32-433T (UART), E220 (LLCC68), SX1262 / E22, RYLR998 | Semtech LoRa | SPI or UART | 433 / 868 / 915 MHz | `S4` |
 | HC-12 | Si4463 | UART | 433 MHz | `S4` |
 | FS1000A + XY-MK-5V, SYN115 / SYN480R | ASK | one wire | 315 / 433 MHz | `S4` |
 | CC1101 | CC1101 | SPI | 315 to 915 MHz | `S5` |

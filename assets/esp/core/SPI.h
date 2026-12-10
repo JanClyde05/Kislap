@@ -7,7 +7,6 @@
 #include <stdlib.h>
 
 #define SPI_HAS_TRANSACTION
-#define SPI_HAS_NOTUSINGINTERRUPT
 
 #define SPI_MODE0 0
 #define SPI_MODE1 1

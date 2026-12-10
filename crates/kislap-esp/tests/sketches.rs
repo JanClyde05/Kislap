@@ -5,7 +5,7 @@ mod common;
 
 use common::{Bench, Tied};
 use kislap_esp::parts::Motion;
-use kislap_esp::{Chip, Drive, State};
+use kislap_esp::{BusError, Chip, Drive, I2cRequest, Image, Machine, State, World, TICKS_PER_SECOND};
 
 const THREE: &[u8] = include_bytes!("sketches/motion-three/motion-three.esp32s3.elf");
 const BLINK_S3: &[u8] = include_bytes!("../../../assets/esp/sketches/esp-blink/esp-blink.esp32s3.elf");
@@ -133,4 +133,48 @@ fn blink_blinks_the_light_of_each_board() {
     assert_eq!(bench.machine.pixel, Some((48, [64, 64, 64])));
     bench.run(0.5);
     assert_eq!(bench.machine.pixel, Some((48, [0, 0, 0])));
+}
+
+/// What is on a wire of the chip and is told of it as it moves: it counts what it is told.
+#[derive(Default)]
+struct Told {
+    wrote: Vec<(u8, Option<bool>)>,
+}
+
+impl World for Told {
+    fn i2c(&mut self, _request: &I2cRequest) -> Result<Vec<u8>, BusError> {
+        Err(BusError::NoAnswer)
+    }
+
+    fn pin_wrote(&mut self, gpio: u8, level: Option<bool>, _micros: u64) {
+        self.wrote.push((gpio, level));
+    }
+}
+
+/// A pin with nothing on it but a wire of something that is told of it as it moves: the
+/// sketch that blinks writes its light on GPIO 8 twice a second. Each write stops the chip
+/// for the circuit to look. Named as such a pin, it stops nothing, and what hangs on it
+/// is told as before.
+#[test]
+fn a_pin_that_only_a_peer_hangs_on_is_told_of_and_stops_nothing() {
+    let run = |quiet: u64| {
+        let mut machine = Machine::new(Chip::Esp32C3, std::sync::Arc::new(Image::parse(BLINK_C3).expect("a program")));
+        machine.quiet = quiet;
+        let mut world = Told::default();
+        let end = 3 * TICKS_PER_SECOND;
+        let mut stops = 0usize;
+        while machine.ticks() < end {
+            stops += usize::from(machine.run(end, &mut world));
+        }
+        let writes = world.wrote.iter().filter(|(gpio, level)| *gpio == 8 && level.is_some()).count();
+        (stops, writes, machine.drive(8))
+    };
+    let (loud, told, ends_loud) = run(0);
+    let (hushed, told_too, ends_hushed) = run(1 << 8);
+    // Its light is made an output once, and written six times in three seconds.
+    assert!((6..=8).contains(&told), "the light was written {told} times");
+    assert_eq!((told, ends_loud), (told_too, ends_hushed));
+    assert!(loud >= told, "{loud} stops for {told} writes");
+    // What is left are the stops for making the pin an output.
+    assert!(hushed <= loud - (told - 1) && hushed <= 2, "{hushed} stops with the pin named, {loud} without");
 }

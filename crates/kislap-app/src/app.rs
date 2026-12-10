@@ -830,6 +830,20 @@ impl App {
             self.rebuild(true);
             return;
         }
+        // A label: the name it gives its wire, as `name:SCK`.
+        if let Some(called) = value.strip_prefix("name:") {
+            let label = self.doc.parts.iter_mut().find(|part| part.name == name).is_some_and(|part| match &mut part.kind {
+                PartKind::Label { name } => {
+                    *name = called.trim().to_owned();
+                    true
+                }
+                _ => false,
+            });
+            if label {
+                self.rebuild(true);
+                return;
+            }
+        }
         // A board of the ESP32 family: what is typed into its monitor (`say:ON`), its reset
         // button, or another of the sketches that come with Kislap.
         let esp = self.doc.parts.iter().find(|part| part.name == name && matches!(part.kind, PartKind::Esp { .. })).map(|part| part.id);
@@ -894,6 +908,17 @@ impl App {
                 crate::units::Model::Brushless { .. } if what == "propeller" => {
                     let which: usize = amount.parse().ok()?;
                     *set = vec![which.min(crate::units::PROPELLERS.len() - 1) as f64];
+                }
+                // A radio: how many metres along the line it stands, and in which of the
+                // places a signal fades in, as `at:3000` and `place:2`.
+                crate::units::Model::Radio { .. } => {
+                    let amount: f64 = amount.parse().ok()?;
+                    let (metres, place) = crate::units::radio_set(set);
+                    *set = match what {
+                        "at" => vec![amount.clamp(0.0, crate::units::RADIO_FARTHEST), place as f64],
+                        "place" => vec![metres, amount.round().clamp(0.0, (crate::units::RADIO_PLACES.len() - 1) as f64)],
+                        _ => return None,
+                    };
                 }
                 _ => return None,
             }
@@ -1257,7 +1282,8 @@ impl App {
         if let Some(PartKind::Unit { number, set }) = self.doc.part(id).map(|part| &part.kind) {
             let place = self.netlist.units.iter().position(|link| link.part == id);
             let same = place.is_some_and(|place| self.netlist.units[place].def.number == crate::units::def(number).number);
-            // And so does a motor whose shaft is loaded or held: it goes on turning.
+            // And so does a motor whose shaft is loaded or held: it goes on turning. A
+            // radio that is carried somewhere else goes on with what it was doing.
             let hand = matches!(
                 crate::units::def(number).model,
                 crate::units::Model::Motion { .. }
@@ -1265,6 +1291,7 @@ impl App {
                     | crate::units::Model::Servo { .. }
                     | crate::units::Model::Stepper { .. }
                     | crate::units::Model::Brushless { .. }
+                    | crate::units::Model::Radio { .. }
             );
             if let (true, Some(place), true) = (same, place, hand) {
                 self.sim.send(Command::UnitSet { unit: place, set: set.clone() });
@@ -2068,6 +2095,25 @@ impl App {
                         } else if shown[ESC_DOES] == ESC_ARMED && before[ESC_DOES] == ESC_ARMS {
                             beeps.push((Sound::EscArmed, 0.0));
                         }
+                    }
+                }
+                Model::Radio { chip } => {
+                    use crate::units::{RADIO_GND, RADIO_VCC};
+                    // More than its sheet allows at its supply ends it, and so does a
+                    // supply the wrong way round.
+                    let spec = chip.spec();
+                    let supply = f64::from(live.volts[RADIO_VCC] - live.volts[RADIO_GND]);
+                    if (supply > spec.ends || supply < -0.6) && !part.burnt {
+                        state.overheat += dt * if supply < 0.0 { 4.0 } else { 1.0 };
+                        if state.overheat > 0.5 {
+                            destroyed = Some(if supply < 0.0 {
+                                "Its supply was connected the wrong way round.".to_owned()
+                            } else {
+                                format!("{} at the supply of a radio that is made for {} at the most. It takes 3.3 V.", format_si(supply, "V"), format_si(spec.most, "V"))
+                            });
+                        }
+                    } else {
+                        state.overheat = (state.overheat - dt).max(0.0);
                     }
                 }
                 Model::Brushless { pairs, .. } => {
@@ -3872,6 +3918,7 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (generator(WaveShape::Sine, 1000.0), "Generator"),
                 (generator(WaveShape::Am, 100_000.0), "Radio signal"),
                 (PartKind::Ground, "Ground"),
+                (PartKind::label(crate::doc::LABEL_NEW), "Net label"),
             ],
         ),
         (
@@ -4108,6 +4155,14 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::unit("ULN2003 board"), "Stepper driver"),
                 (PartKind::unit("A2212 1000KV"), "Brushless motor"),
                 (PartKind::unit("30A ESC"), "Speed controller"),
+            ],
+        ),
+        (
+            "Radios",
+            vec![
+                (PartKind::unit("nRF24L01+"), "nRF24L01+"),
+                (PartKind::unit("nRF24L01+ PA LNA"), "nRF24 PA LNA"),
+                (PartKind::unit("Ra-02"), "LoRa Ra-02"),
             ],
         ),
         (

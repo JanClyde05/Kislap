@@ -10,12 +10,12 @@ lesson is added, change them here in the same commit.
 |---|---|---|
 | Lessons to watch | **153**, in 1373 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
 | Practice problems | **43**, each with a worked lesson of its own (they are among the 153) | `crates/kislap-app/src/practice.rs` |
-| Applications | **23** real things to design, in 120 stages | `crates/kislap-app/src/apply.rs` |
+| Applications | **25** real things to design, in 137 stages | `crates/kislap-app/src/apply.rs` |
 | Exercises of the radio bench | 7 | `crates/kislap-app/src/radio.rs` |
-| Circuits that run | 53 (25 for everybody, 28 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
+| Circuits that run | 55 (25 for everybody, 30 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
 
 The owner asked for five hundred lessons. There are 153. This file says honestly how far
-that is, and gives the list of the 382 that would make it 535, chapter by chapter of
+that is, and gives the list of the 388 that would make it 541, chapter by chapter of
 the three books, so that whoever writes the next one knows which.
 
 The shelves of the Watch page:
@@ -162,17 +162,18 @@ they count twice towards what there is to learn from and once towards the lesson
 | The parts of 0.1.5 (regulators, timers, relays, comparators, bridges, transformers, fuses, JFETs, thyristors) | nothing yet | 12: the three-legged regulator; the 555; the relay and its diode; the comparator; the bridge rectifier; the transformer; the fuse; the JFET; the thyristor and the TRIAC; a supply from the wall, part by part; a lamp dimmer, part by part; a comparator that decides, part by part |  | spoken lessons for the club's circuits |
 | More modules to build | night-light, thermometer, ir-module, tone | 10: a touch switch; a water-level alarm; a battery tester; a continuity tester; a clap switch; a simple intercom; a fan that follows the heat; a line-following sensor; a servo tester; a tone decoder |  |  |
 | What moves (motors, drivers and servos of 0.1.8 and 0.1.9; steppers and brushless motors to come) | h-bridge, servo | 8: a motor and the figures it is sold with; a motor on pulses, and the diode beside it; a robot's two motors, part by part; a knob and a servo, part by part; the stepper motor; the brushless motor and its controller; a supply for motors, and why a board resets; relay and MOSFET modules |  | spoken lessons for the club's circuits; the stepper and the brushless motor themselves |
+| A wire by its name, and radios on a bus (0.1.15) | spectrum, linkbudget, propagation, noise, digital, lora-chirp, monopole (what they are made of) | 6: a wire by its name; four wires to a chip; the nRF24L01+: a packet and its answer; a knob here and a light there, part by part; LoRa on a bus: from its registers to a line of text; a reading from far away, part by part |  | spoken lessons for the club's circuits |
 
-42 lessons to write.
+48 lessons to write.
 
 ### The sum
 
 | | lessons |
 |---|---|
 | There are now | 153 |
-| To write, at the board and in the application | 246 |
+| To write, at the board and in the application | 252 |
 | To write, as worked problems | 136 |
-| **Then** | **535** |
+| **Then** | **541** |
 
 ## What the program needs first
 

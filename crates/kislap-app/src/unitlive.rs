@@ -154,6 +154,10 @@ pub struct UnitSetup {
     /// For a speed controller, the brushless motor on its outputs; for that motor, the
     /// controller.
     pub mate: Option<Mated>,
+    /// For a radio, the Arduino whose bus it is on, and whether some board has the wire
+    /// beside its bus on a pin and tells it of that wire.
+    pub host: Option<crate::radiolive::Host>,
+    pub wire_told: bool,
 }
 
 /// A speed controller and the brushless motor on its outputs, as each needs the other.
@@ -190,6 +194,13 @@ pub fn unit_setups(netlist: &Netlist, was: &HashMap<PartId, Shown>) -> Vec<UnitS
                     star: *motor.inner.get(units::BRUSHLESS_STAR)?,
                 })
             }),
+            host: link.host.map(|host| crate::radiolive::Host {
+                board: host.board,
+                select: host.select.map(kislap_avr::Avr::place_of),
+                wire: host.wire.map(kislap_avr::Avr::place_of),
+                alone: host.alone,
+            }),
+            wire_told: link.wire_told,
         })
         .collect()
 }
@@ -242,6 +253,7 @@ pub enum Unit {
     Sinks(Sinks),
     Brushless(Box<Brushless>),
     Esc(Box<Esc>),
+    Radio(Box<crate::radiolive::RadioUnit>),
 }
 
 /// From what a brushless motor generates it counts as turning, V: a turn or two a second.
@@ -1966,6 +1978,7 @@ impl Unit {
                     told: Told::of(if resumes { was[units::ESC_DRIVE] } else { 0.0 }),
                 }))
             }
+            Model::Radio { chip } => crate::radiolive::RadioUnit::new(setup, chip).map_or(Unit::Still, |radio| Unit::Radio(Box::new(radio))),
             _ => Unit::Still,
         }
     }
@@ -1988,6 +2001,7 @@ impl Unit {
                 }
             }
             Unit::Esc(esc) => esc.hot = set.get(units::ESC_SET_HOT).is_some_and(|hot| *hot > 0.5),
+            Unit::Radio(radio) => radio.set(set),
             _ => {}
         }
     }
@@ -2020,6 +2034,7 @@ impl Unit {
             Unit::Sinks(sinks) => sinks.watch(sim),
             Unit::Brushless(motor) => motor.watch(sim),
             Unit::Esc(esc) => esc.watch(sim),
+            Unit::Radio(radio) => radio.watch(sim),
         }
     }
 
@@ -2146,6 +2161,7 @@ impl Unit {
                 };
                 shown[units::ESC_HOT] = f32::from(u8::from(esc.hot));
             }
+            Unit::Radio(radio) => shown = radio.shown(),
         }
         shown
     }

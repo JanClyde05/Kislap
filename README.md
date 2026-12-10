@@ -14,7 +14,36 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-10: version 0.1.14.** What feeds a board, and a motor without brushes:
+**State on 2026-12-10: version 0.1.15.** A wire by its name, and radios on a bus: for the
+members of the Arcade Club. A **net label** names the wire it sits on, and wires of one
+name are one wire, so a circuit with two boards and ten wires between them stays
+readable; a label whose name no other has is told of, and on the board in 3D the name is
+printed beside its pad. The **four-wire bus** (SPI) is on both families of chips now:
+what hangs on it is picked by a wire of its own and spoken to a byte at a time. On it are
+three radios: the **nRF24L01+**, the same chip behind an amplifier and a screwed-on
+antenna, and the **Ra-02**, a LoRa modem for 433 MHz. Each is the registers of its
+sheet, so the libraries people use run as they are (NRFLite and LoRa come with Kislap).
+Between the radios there is an air: every radio stands so many metres along a line, in a
+place where a signal fades fast or slowly, and a packet arrives as strong as the way
+leaves it, or not at all. An nRF24L01+ answers what it hears, sends a packet again up to
+fifteen times when no answer comes, and then gives it up; two that send at once spoil
+each other; a LoRa modem reads a line twelve decibels under the noise when both ends take
+a second over it. The panel of a radio does the sum of its link with the figures it has, and says
+what became of the last packet that passed it, and why. Two circuits (a knob here and a
+light there, on two Arduino Nanos; a reading from far away, on two ESP32-C3), six
+sketches, and two things to design that end in those circuits: a lamp that follows a
+knob thirty metres away, and a tank in a field that is read three kilometres away. That
+makes 25 real things to design, in 137 stages. `docs/RESEARCH.md`, 13, has the sheets and
+what was fitted; `docs/NEXT.md` what is still open; `docs/LEARNED.md`, 95 to 106, what
+went wrong on the way.
+
+![Two boards and no wire between them: the knob of the first sets the light of the second, and the panel of the radio that listens does the sum of the link at thirty metres](docs/pictures/0.1.15/radio-link.png)
+
+![A line of text by LoRa over thirty kilometres: with the highest spreading factor it is a second in the air, which is the low part of the trace, and it is read twelve decibels under the noise](docs/pictures/0.1.15/lora-link.png)
+
+![The first of the two as parts on a board: the names of the wires are printed beside their pads, and the second radio is the one with an amplifier and an antenna that is screwed on](docs/pictures/0.1.15/radio-link-3d.png)
+
+**Version 0.1.14, also of 10 December 2026.** What feeds a board, and a motor without brushes:
 for the members of the Arcade Club. Until now a board had its 5 V whatever was done to it.
 It has a supply now, and can lose it: an Arduino Nano is fed through its USB cable, which
 can be taken out, through its own regulator from VIN, or by the circuit, and an ESP32 board
@@ -170,7 +199,7 @@ every test and says what no test checks, and `docs/LEARNED.md` has the faults th
 which had been there while every test was green, with the rule taken from each. There are
 now 151 lessons on 12 shelves (the new shelf, *Design it: from a need to a circuit*, begins
 with the antenna of a ship's radar), 43 practice problems, each with a lesson that works
-one like it out, and 23 real things to design in 120 stages. `docs/LESSONS.md` says how each
+one like it out, and 18 real things to design in 87 stages. `docs/LESSONS.md` says how each
 kind is checked, how one is added, and what is planned next.
 
 ![The lesson that designs the antenna of a ship's radar: how far it can see over the curve of the sea](docs/pictures/0.1.6/radar-horizon.png)
@@ -537,13 +566,15 @@ so does an example, an exercise of the radio bench and each antenna.
 crates/kislap-sim    the simulation engine: no dependencies, no user interface
 crates/kislap-avr    the ATmega328P and the ATtiny85 in software: they run what the Arduino compiler makes
 crates/kislap-pic    the PIC16F877A and the PIC16F84A, and the two ends of their programming
-crates/kislap-esp    the ESP32 family: its three chips, the air between its boards, the broker
+crates/kislap-esp    the ESP32 family: its three chips, the air between its boards, the broker,
+                     and the radios on the four-wire bus (radios.rs), which the Arduino boards use too
 crates/kislap-mascot Kisla: her sprites, her 148 films, her room and what she does in it
 crates/kislap-app    the application
     app, editor, inspector, scope, symbols, view3d   the circuit bench
     home                                             the page Kislap opens on
     library, units, practice, examples               parts by number, problems, examples
     esp, esplive, esppanel, brokerwin, sketch        the ESP32 boards on the bench, and their sketches
+    supply, feedpanel, unitlive, radiolive           what feeds a board, and the parts that run beside the solver
     rf, radio, view3d/antenna                        the radio arithmetic, its bench, the bench in 3D
     tour, lessons, figures, voice, voice_clips, film lessons to watch: the player, their words, drawings, voice, films
     edition, club, clubpage                          what is open to whom, the club's list, signing in
@@ -635,9 +666,9 @@ with the words it should say.
 powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 45 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  442 tests, seven minutes
+cargo test --release --workspace                                  480 tests, seven minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
-                                                                  29 tests, each opens a window
+                                                                  30 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
 python tools\browser_check.py                                     a real browser on the page of a board
 node tools\club\check.js                                          the script of the club's sheet, without Google
@@ -713,7 +744,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.14 is 1.1.14.0.
+the package of Kislap 0.1.15 is 1.1.15.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,
@@ -797,16 +828,21 @@ of the Store carries that file beside `LICENSE`:
   with Adafruit's GFX and SSD1306 libraries (BSD); where a servo turns or a motor steps,
   with Arduino's Servo library and its Stepper library 1.1.3 (LGPL 2.1), which
   `tools/make_firmware.py` fetches from Arduino's own repository as it is and changes
-  nothing of. `assets/firmware/isp/isp.ino` is
+  nothing of; where a radio is spoken to, with NRFLite 3.1.2 by Dave Parson and LoRa
+  0.8.0 by Sandeep Mistry (both MIT), fetched the same way. `assets/firmware/isp/isp.ino` is
   ArduinoISP by Randall Bohn (BSD). The sketches for the ESP32 boards are compiled against
   Kislap's own core (`assets/esp/core`), with the C library of Espressif's compiler.
 - The libraries for the ESP32 boards that come with Kislap (`assets/esp/libraries`) are
   other people's, unchanged, each with its licence beside it: PubSubClient 2.8 by Nick
   O'Leary (MIT); Adafruit GFX 1.12.4 and Adafruit SSD1306 2.5.16 (BSD) and Adafruit BusIO
-  1.17.4 (MIT), by Adafruit Industries; WebSockets 2.7.2 by Markus Sattler (LGPL 2.1). The
-  sketch that uses the last one (`assets/esp/sketches/esp-socket`) is in the program as
-  the compiler made it, with that library in it: its source and the library's are both
-  here, so anyone can change either and build it again.
+  1.17.4 (MIT), by Adafruit Industries; LoRa 0.8.0 by Sandeep Mistry and NRFLite 3.1.2 by
+  Dave Parson (MIT); WebSockets 2.7.2 by Markus Sattler (LGPL 2.1). The sketch that uses
+  the last one (`assets/esp/sketches/esp-socket`) is in the program as the compiler made
+  it, with that library in it: its source and the library's are both here, so anyone can
+  change either and build it again.
+- The library most sketches for the nRF24L01+ are written with, RF24, is under the GPL 2,
+  and is not here: Kislap carries nothing under a GPL. A sketch that uses it, compiled
+  with the Arduino IDE, runs on Kislap's radio as it is (it was tried on the bench).
 - `docs/FOOTPRINTS.md` is a rewriting of footprints of KiCad's libraries (© the KiCad
   Library Team and its contributors, CC BY-SA 4.0 with the exception for designs), and
   stays under that licence.

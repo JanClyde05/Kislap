@@ -1522,6 +1522,200 @@ pub const APPLICATIONS: &[Application] = &[
             .lacking("Kislap has one arm on the bench, and no drone that flies. What holds four of them level is a program that reads a motion sensor some hundreds of times a second and corrects each motor: that is another application."),
         ],
     },
+    Application {
+        id: "radio-link",
+        title: "A lamp that follows a knob, thirty metres away",
+        brief: "A lamp at the gate is to follow a knob in the house, thirty metres away, with no wire between them. Choose a radio, its channel, its speed and its supply, wire it to a board, and say how far the two can be moved apart before the lamp stops following.",
+        hero: Hero::Part(|| PartKind::unit("nRF24L01+")),
+        stages: &[
+            stage(
+                "A band that needs no licence",
+                "Most of the radio spectrum is let to somebody. A few bands are left free for small radios. The one from 2400 to 2483.5 MHz is free nearly everywhere, which is why Wi-Fi, Bluetooth and the small radio of every kit live in it. The nRF24L01+ divides it into channels one megahertz apart.",
+                "Its channel n is at 2400 MHz plus n. Stay inside the band, and clear of the Wi-Fi channels in use: channels 1 to 11 end at 2473 MHz.",
+                &["f = 2400 MHz + 76 × 1 MHz = 2476 MHz", "λ = {300|2476} m = 12.1 cm"],
+                &[(F, "1-5"), (T, "1-5"), (F, "21-2")],
+            )
+            .watch("spectrum"),
+            stage(
+                "Four wires to a chip",
+                "A board does not make radio waves. It tells a chip to, a byte at a time, over a bus of four wires: a clock, a wire for what the board says, a wire for what the chip says, and a wire that picks the chip. Every beat of the clock moves one bit each way, so every byte the board sends brings one back.",
+                "A message begins when the select wire goes low. Its first byte is a command: read a register, write one, or take what is to be sent. Count the bytes, and the time follows from the clock.",
+                &["one byte = 8 beats of the clock", "at 8 MHz: {8|8 000 000} s = 1 µs a byte", "nine bytes to send: 1 command + 9 = 10 bytes, 10 µs"],
+                &[(F, "7-2"), (T, "21-8"), (T, "22-11")],
+            )
+            .watch("pins")
+            .open("nrf-link"),
+            stage(
+                "What is in a packet",
+                "The chip wraps what it is given: a byte of ones and noughts for the receiver to lock on to, the address of whoever it is for, nine bits that number the packet and say how long it is, the bytes themselves, and a check worked out from all of it. A receiver that finds another address, or a check that does not come out, drops the packet and says nothing.",
+                "Add the bits up and divide by the speed. Here the knob, a count and two small numbers are nine bytes.",
+                &["bits = 8 + 5 × 8 + 9 + 9 × 8 + 8 = 137", "at 1 Mbit/s: 137 µs in the air"],
+                &[(T, "23-2"), (F, "11-8"), (T, "22-5")],
+            )
+            .watch("digital"),
+            stage(
+                "An answer for every packet",
+                "The sender cannot hear whether it was heard. So the receiver answers every good packet at once with a short one of its own, and the sender waits for that. With no answer it sends the same packet again, up to fifteen times, and then gives up and tells the sketch. That is all the certainty there is on the air: it was answered, or it was not.",
+                "The answer starts 130 µs after the packet ends. The wait has to be longer than the answer takes to come. The worst case is every try failing.",
+                &[
+                    "answer: 8 + 40 + 9 + 8 = 65 bits, 65 µs",
+                    "a packet and its answer: 130 µs + 137 µs + 130 µs + 65 µs = 462 µs",
+                    "sixteen tries with 500 µs after each: 16 × (137 µs + 500 µs) = 10.2 ms",
+                ],
+                &[(T, "22-4"), (F, "11-7")],
+            )
+            .watch("digital")
+            .open("nrf-link"),
+            stage(
+                "What arrives thirty metres away",
+                "What is sent thins out on its way. In empty space it loses 6 dB each time the distance doubles. Near the ground, with the reflection off it and whatever stands about, it loses more: about 8 dB for each doubling out of doors, which is an exponent of 2.7 where empty space has 2.",
+                "What the first metre takes follows from the frequency. After it, ten times the exponent for every tenfold of the distance.",
+                &["first metre: 20 log {4π × 2476 MHz|c} = 40.3 dB", "30 m: 40.3 dB + 27 × log 30 = 80.2 dB", "arrives: 0 dBm − 80.2 dB = −80.2 dBm"],
+                &[(T, "14-11"), (F, "14-3"), (T, "14-9")],
+            )
+            .watch("linkbudget"),
+            stage(
+                "How much is to spare, and how to have more",
+                "A receiver reads a packet only if it is stronger than the faintest it can read, and the slower the bits come, the fainter that is. What arrives above it is the margin. A margin is not spare: a person in the way takes a few decibels, and a wall more.",
+                "Take the faintest it reads from what arrives. Then try the slowest speed, and see how far each reaches.",
+                &[
+                    "at 1 Mbit/s it reads down to −85 dBm: −80.2 − (−85) = 4.8 dB to spare",
+                    "at 250 kbit/s, down to −94 dBm: 13.8 dB to spare",
+                    "at 1 Mbit/s: log d = {85 − 40.3|27} = 1.66, and d = 45 m",
+                    "at 250 kbit/s: log d = {94 − 40.3|27} = 1.99, and d = 97 m",
+                ],
+                &[(T, "14-12"), (T, "24-12"), (F, "9-5")],
+            )
+            .watch("linkbudget")
+            .open("nrf-link"),
+            stage(
+                "Its supply: 3.3 V, and no more",
+                "The chip is made for 1.9 to 3.6 V, and the 5 V of the board ends it. A regulator makes 3.3 V of the 5 V and turns the rest into heat. At a million bits a second the radio takes 13.1 mA while it listens, and 11.3 mA for the moment a packet goes out. That is little, but it comes in bursts, and a capacitor right at its pins keeps the voltage still through them. The radio with an amplifier takes ten times as much: more than the 3.3 V pin of a small board gives.",
+                "What the regulator burns is what it takes away times the current. Hold what the radio takes against what feeds it.",
+                &["the regulator drops 5 V − 3.3 V = 1.7 V", "listening: 1.7 V × 13.1 mA = 22 mW of heat", "with an amplifier: 115 mA, against the 50 mA of a 3.3 V pin"],
+                &[(B, "15.6"), (B, "15.3")],
+            )
+            .watch("supply-kinds")
+            .open("nrf-link"),
+            stage(
+                "The finished link",
+                "Two boards, each with its radio on the four wires of its bus and on a regulator of its own. The first reads its knob ten times a second and sends nine bytes. The second answers each packet and makes its lamp as bright as the knob says. The light of the first is on for as long as the answers come.",
+                "Run it and turn the knob. Then move the second radio away until the link breaks. Read off each radio what it has to spend, and hold that against the sums.",
+                &["at 30 m: about −80 dBm arrives, 5 dB more than it needs", "at 45 m the answers stop: all 85 dB are spent", "for a lamp that must not fail: 250 kbit/s, and 14 dB to spare"],
+                &[(F, "9-7"), (F, "21-8")],
+            )
+            .open("nrf-link")
+            .lacking("The two sketches that come with Kislap send a million bits a second. For 250 kbit/s, change BITRATE1MBPS to BITRATE250KBPS in both and compile them again, which needs the Arduino IDE on the computer."),
+        ],
+    },
+    Application {
+        id: "lora-field",
+        title: "A tank in a field, read three kilometres away",
+        brief: "The level of a water tank in a field is to be read at the house every ten minutes. The house is three kilometres away, there is no mains at the tank and no network to pay for. Choose a radio that reaches, decide how slowly it has to send, and work out how long two cells last it.",
+        hero: Hero::Part(|| PartKind::unit("Ra-02")),
+        stages: &[
+            stage(
+                "Why the radio of the board will not do",
+                "The Wi-Fi of a board sends millions of bits a second, and a receiver that takes bits in that fast needs a strong signal: it reads down to about −75 dBm, which is gone after a hundred metres. Sending slowly is the other end of the same bargain. Each halving of the speed lets the receiver listen to half as wide a band, with half the noise in it, and that is 3 dB.",
+                "Count how many times slower the one is than the other. Ten times slower is 10 dB less noise to read through.",
+                &["54 Mbit/s down to 5.5 kbit/s is 10 000 times slower", "10 log 10 000 = 40 dB"],
+                &[(T, "1-6"), (F, "1-6"), (F, "21-1")],
+            )
+            .watch("noise"),
+            stage(
+                "A chirp for every symbol",
+                "LoRa does not switch its carrier between two notes. Each symbol is a chirp: a tone that sweeps across the whole band, and where in the sweep it begins says which symbol it is. A receiver that knows the sweep finds a chirp where it could find nothing else, because noise does not sweep.",
+                "A symbol lasts two to the power of the spreading factor, over the bandwidth. Each step of the spreading factor doubles it.",
+                &["T = {2^SF|BW}", "SF 7: {128|125 kHz} = 1.02 ms", "SF 12: {4096|125 kHz} = 32.8 ms"],
+                &[(F, "11-5"), (T, "9-2")],
+            )
+            .watch("lora-chirp")
+            .bench("lora"),
+            stage(
+                "Under the noise",
+                "Noise is everywhere: −174 dBm in every hertz at room temperature. A band of 125 kHz lets in 125 000 times that, and the receiver adds 6 dB of its own. An ordinary radio needs its signal well above the noise. A chirp is found below it: 7.5 dB below at a spreading factor of 7, and 2.5 dB further for each step.",
+                "Work out the noise of the band, then take what the spreading factor reaches below it.",
+                &["noise = −174 dBm + 10 log 125 000 + 6 dB = −117 dBm", "SF 7 reads down to −117 − 7.5 = −124.5 dBm", "SF 12 reads down to −117 − 20 = −137 dBm"],
+                &[(F, "9-5"), (T, "1-7")],
+            )
+            .watch("noise"),
+            stage(
+                "What three kilometres take",
+                "A lower frequency loses less over the first metre, which is why this radio is at 433 MHz and not at 2.4 GHz. After that the way takes ten times its exponent for every tenfold of the distance. Over an open field near the ground the exponent is about 2.7. Between houses it is 3.5 or more, and that changes everything.",
+                "The first metre from the frequency, the rest from the distance and the place. Do it for the field, and for a town.",
+                &[
+                    "first metre: 20 log {4π × 433 MHz|c} = 25.2 dB",
+                    "field: 25.2 dB + 27 × log 3000 = 119.1 dB",
+                    "town: 25.2 dB + 35 × log 3000 = 146.9 dB",
+                    "arrives over the field: 17 dBm − 119.1 dB = −102.1 dBm",
+                ],
+                &[(T, "14-11"), (T, "14-9"), (F, "14-3")],
+            )
+            .watch("propagation"),
+            stage(
+                "Which spreading factor",
+                "Over the field, what arrives is 22 dB above what a spreading factor of 7 can read: the fastest setting will do, with room for rain, for a tree and for an antenna that leans. Between houses the same three kilometres leave −130 dBm, and only the slow settings read that. The place decides, and the margin is what is asked of it.",
+                "Take the faintest each spreading factor reads from what arrives. Ten decibels to spare is a link that holds.",
+                &[
+                    "field, SF 7: −102.1 − (−124.5) = 22.4 dB to spare",
+                    "town: 17 dBm − 146.9 dB = −129.9 dBm",
+                    "town, SF 10 reads to −132 dBm: 2.1 dB to spare",
+                    "town, SF 12 reads to −137 dBm: 7.1 dB to spare",
+                ],
+                &[(T, "14-12"), (T, "24-12")],
+            )
+            .watch("linkbudget")
+            .open("lora-link"),
+            stage(
+                "What slow costs",
+                "A packet at a spreading factor of 12 is in the air twenty-four times as long as at 7, and the radio takes 87 mA for all of that time. Whatever reaches further is paid for from the battery, and in a band that is shared, with time that others cannot use.",
+                "Count the symbols of a packet of ten bytes, times what one lasts. Averaged over the ten minutes between two readings, the current of that moment is what the cells see.",
+                &[
+                    "SF 7: 40.25 symbols × 1.02 ms = 41 ms",
+                    "SF 12: 30.25 symbols × 32.8 ms = 991 ms",
+                    "SF 7, every 600 s: 87 mA × {0.041 s|600 s} = 0.006 mA",
+                    "SF 12: 87 mA × {0.991 s|600 s} = 0.14 mA",
+                ],
+                &[(F, "11-5"), (T, "9-7")],
+            )
+            .watch("lora-chirp")
+            .open("lora-link"),
+            stage(
+                "How long two cells last",
+                "Between two readings everything sleeps: the radio on a fifth of a microampere, the board on a few. What is left is the moment the board is awake to measure, and the moment the radio sends. The cells are run down by the average of all of it.",
+                "Add the averages: the board awake for 0.3 s at 25 mA, the packet, and 0.01 mA asleep. Divide what the cells hold by the sum.",
+                &[
+                    "awake: 25 mA × {0.3 s|600 s} = 0.0125 mA",
+                    "at SF 7: 0.0125 + 0.006 + 0.01 = 0.029 mA",
+                    "{2500 mAh|0.029 mA} = 86 000 h: the cells are old before they are empty",
+                    "at SF 12: 0.0125 + 0.14 + 0.01 = 0.17 mA, and {2500 mAh|0.17 mA} = 15 000 h, twenty months",
+                ],
+                &[(F, "21-8"), (F, "21-3")],
+            )
+            .watch("supply-kinds"),
+            stage(
+                "The antenna, and the wires",
+                "A wire a quarter of a wave long, standing over the board as its ground, is the simplest antenna there is, and the spring on this radio is that wire wound up. Without an antenna, what the amplifier makes cannot leave and comes back into it. The radio is for 3.3 V altogether, its supply and every pin: a board of 3.3 V speaks to it as it is.",
+                "A wavelength is the speed of light over the frequency. A quarter of it is the wire.",
+                &["λ = {300|433} m = 69.3 cm", "{λ|4} = 17.3 cm of wire"],
+                &[(T, "15-13"), (F, "14-1")],
+            )
+            .watch("monopole"),
+            stage(
+                "The finished link",
+                "Two boards with a radio each. The first sends a line of text every two seconds and says how long it was in the air. The second prints it, with how strong it came in and how far it stood from the noise. A knob on each chooses the spreading factor.",
+                "Run it. Put the second radio three kilometres off, and then thirty. Then turn both knobs up, and hold what the boards print against the sums.",
+                &[
+                    "3 km over the field: −102 dBm, as worked out",
+                    "30 km: −129 dBm, 12 dB under the noise, where SF 7 reads to 7.5 dB under it",
+                    "SF 12 reads to 20 dB under it, and takes 991 ms for ten bytes",
+                ],
+                &[(F, "9-7"), (T, "14-12")],
+            )
+            .open("lora-link")
+            .lacking("The radios of Kislap stand on one line, and the way between two of them is a sum. A hill, a wet wood and the curve of the earth between two low antennas are not in it, and neither is the rule of a country for how long a radio may send in an hour."),
+        ],
+    },
 ];
 
 /// A chapter of a book: its number as the book writes it, its title, and its sections by
@@ -2266,7 +2460,7 @@ mod tests {
         }
         println!("{used} of the {all} sections of the three books are put to use");
         assert_eq!(all, 683, "the three books have another number of sections than is written in docs/NEXT.md");
-        assert!(used >= 127, "{used} sections are put to use, and there were 127");
+        assert!(used >= 142, "{used} sections are put to use, and there were 142");
     }
 
     #[test]

@@ -14,6 +14,7 @@ mod oled;
 pub mod stk500;
 mod tiny;
 
+pub use io::{SpiPeer, SpiSlot};
 pub use isp::Isp;
 pub use oled::Ssd1306;
 
@@ -85,10 +86,44 @@ pub trait Model: Default {
     fn receive(&mut self, byte: u8);
     /// The memory that keeps what it holds without power.
     fn eeprom(&mut self) -> &mut Vec<u8>;
+    /// Takes over from the chip as it was before a reset whatever is outside it and stays:
+    /// what is wired to its bus. `now` is the clock cycle the old one had reached.
+    fn carry_over(&mut self, _old: &mut Self, _now: u64) {}
+    /// The chip is held in reset and lets go of every pin: what is outside is told so.
+    fn let_go(&mut self, _now: u64) {}
 }
 
 /// The ATmega328P of an Arduino Uno or Nano.
 pub type Avr = Core<io::Io>;
+
+impl Core<io::Io> {
+    /// What is on its four-wire bus and is spoken to a byte at a time: see [`SpiSlot`].
+    /// It stays through a reset of the chip, as what is soldered to a board does.
+    pub fn spi_peers(&mut self) -> &mut Vec<SpiSlot> {
+        &mut self.io.peers
+    }
+
+    /// Says what the time of the circuit is, in seconds, at the clock cycle the chip has
+    /// reached: what is on its bus is told its times by that.
+    pub fn set_peer_time(&mut self, seconds: f64) {
+        self.io.peer_time = (seconds, self.cycles);
+        self.io.peer_hertz = self.hertz().max(1);
+    }
+
+    /// The port (B, C, D as 0, 1, 2) and the bit of a pin, as an Arduino numbers its pins.
+    pub fn place_of(pin: u8) -> (usize, u8) {
+        <io::Io as Model>::place(pin)
+    }
+
+    /// A pin, as port and bit, has nothing on it but a wire of something on the bus that
+    /// is told of it as it moves ([`SpiSlot`]): the chip need not stop for the circuit to
+    /// look each time the program moves it. It stays so through a reset.
+    pub fn quiet_pin(&mut self, pin: (usize, u8)) {
+        if let Some(port) = self.io.quiet.get_mut(pin.0) {
+            *port |= 1u8.checked_shl(u32::from(pin.1)).unwrap_or(0);
+        }
+    }
+}
 /// The ATtiny85: eight pins, five or six of them for the program.
 pub type Tiny85 = Core<tiny::Io>;
 
@@ -332,6 +367,7 @@ impl<M: Model> Core<M> {
 
     /// As the reset button does: the program starts again, the memory is as it was left.
     pub fn reset(&mut self) {
+        let lived = self.cycles;
         self.data[..M::RAM_START].fill(0);
         self.pc = 0;
         self.sp = (M::DATA_END - 1) as u16;
@@ -347,6 +383,7 @@ impl<M: Model> Core<M> {
         self.asking = true;
         let mut kept = M::default();
         std::mem::swap(kept.eeprom(), self.io.eeprom());
+        kept.carry_over(&mut self.io, lived);
         self.io = kept;
         for display in &mut self.displays {
             display.reset();
@@ -428,6 +465,9 @@ impl<M: Model> Core<M> {
         }
         if held != self.held {
             self.changed = true;
+            if held {
+                self.io.let_go(self.cycles);
+            }
         }
         self.held = held;
     }
@@ -1611,7 +1651,26 @@ mod tests {
     use super::*;
 
     /// The programs that come with Kislap for the ATmega328P, and for the ATtiny85.
-    const FOR_THE_MEGA: [&str; 14] = ["blink", "button", "esc-throttle", "fade", "isp", "motors", "nightlight", "obstacle", "oled", "servo-ends", "servo-knob", "servo-sweep", "stepper", "voltmeter"];
+    const FOR_THE_MEGA: [&str; 18] = [
+        "blink",
+        "button",
+        "esc-throttle",
+        "fade",
+        "isp",
+        "lora-receive",
+        "lora-send",
+        "motors",
+        "nightlight",
+        "nrf-receive",
+        "nrf-send",
+        "obstacle",
+        "oled",
+        "servo-ends",
+        "servo-knob",
+        "servo-sweep",
+        "stepper",
+        "voltmeter",
+    ];
     const FOR_THE_TINY: [&str; 3] = ["tiny-blink", "tiny-breathe", "tiny-button"];
 
     /// Those two lists are every program there is: one that is added to `assets/firmware`

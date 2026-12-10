@@ -50,6 +50,194 @@ impl App {
         Some((first, Some(ohms(drain, threshold)?), farads))
     }
 
+    /// What the simulation shows of a radio on the four-wire bus, by its part.
+    pub(crate) fn radio_view(&self, id: crate::doc::PartId) -> Option<&crate::radiolive::RadioView> {
+        let index = self.netlist.units.iter().position(|link| link.part == id)?;
+        self.snap.radios.get(index)?.as_ref()
+    }
+
+    /// The cards of a radio: what its link has to spend and how far that reaches, what a
+    /// packet is and how long it is in the air, and what the radio is set to just now.
+    fn radio_cards(&self, ui: &mut Ui, name: &str, chip: units::Radios) {
+        use crate::radiolive::Detail;
+        use kislap_esp::radios;
+        let spec = chip.spec();
+        let view = self.doc.parts.iter().find(|part| part.name == name).and_then(|part| self.radio_view(part.id));
+        let set = self.doc.parts.iter().find(|part| part.name == name).and_then(|part| match &part.kind {
+            PartKind::Unit { set, .. } => Some(units::radio_set(set)),
+            _ => None,
+        });
+        let (metres, place) = set.unwrap_or((0.0, units::RADIO_USUAL_PLACE));
+        let (where_it_is, exponent) = units::RADIO_PLACES[place];
+        let dbm = |value: f64| format!("{value:.0} dBm");
+        let far = |metres: f64| format_si(metres, "m");
+        card(ui, "What a link has to spend", |ui| {
+            formula(ui, vec![sub("P", "there"), t("="), sub("P", "sent"), t("+"), sub("G", "1"), t("+"), sub("G", "2"), t("−"), sub("L", "way")]);
+            formula(ui, vec![sub("L", "way"), t("= 20 log"), frac(vec![t("4π f")], vec![t("c")]), t("+ 10 n log d")]);
+            note(
+                ui,
+                "What is sent, in dBm, plus what the two antennas add, less what the way takes, is what arrives. The way takes what empty space takes over the first metre, and then ten times n decibels for every tenfold of the distance: n is 2 in empty space and more wherever there is ground, houses or walls.",
+            );
+            note(ui, format!("This one stands at {}, and its place is \"{}\": n = {exponent}.", far(metres), where_it_is.to_lowercase()));
+            match view {
+                Some(view) => {
+                    let first = radios::path_loss(1.0, exponent, view.hertz);
+                    note(
+                        ui,
+                        format!(
+                            "Now: it sends {} and reads down to {}, with an antenna of {:.0} dB at each end. That is {:.0} dB to spend, of which the first metre takes {first:.0} dB: another like it hears it {} away.",
+                            dbm(view.dbm),
+                            dbm(view.least),
+                            view.place.gain,
+                            view.dbm - view.least + 2.0 * view.place.gain,
+                            far(view.reach())
+                        ),
+                    );
+                    // The sum is the whole of the way here, and the earth is flat in it.
+                    if view.reach() > 10_000.0 {
+                        note(
+                            ui,
+                            "That is further than two antennas at the height of a head see each other: past some ten kilometres the curve of the earth is between them, and this sum knows nothing of it. A link as long as that wants its antennas up high.",
+                        );
+                    }
+                    if let Some((strength, _)) = view.heard {
+                        let spare = strength - view.least;
+                        note(
+                            ui,
+                            if spare >= 0.0 {
+                                format!("The last packet that passed it was {} here: {spare:.0} dB more than it needs.", dbm(strength))
+                            } else {
+                                format!("The last packet that passed it was {} here: {:.0} dB less than it needs.", dbm(strength), -spare)
+                            },
+                        );
+                    }
+                }
+                None => faint(ui, "Run the circuit, and the figures of this radio stand here."),
+            }
+        });
+        if spec.lora {
+            card(ui, "Slower reaches further", |ui| {
+                formula(ui, vec![t("N = −168 dBm + 10 log BW")]);
+                formula(ui, vec![sub("P", "least"), t("= N +"), sub("SNR", "SF")]);
+                formula(ui, vec![sub("T", "symbol"), t("="), frac(vec![sup("2", "SF")], vec![t("BW")])]);
+                note(
+                    ui,
+                    "The noise in a hertz is -174 dBm, its receiver adds 6 dB to that, and a band of BW hertz lets in that many times more: that is N. A chirp is found below that noise: 7.5 dB below at a spreading factor of 7, and 2.5 dB further for each step up to 12. Each step also doubles the time a symbol takes, so what reaches further is longer in the air.",
+                );
+                match view.map(|view| (&view.detail, view)) {
+                    Some((Detail::Lora { is_lora, spreading, width, coding, preamble, sync, checks, boosted, air, above, strength }, view)) => {
+                        if !is_lora {
+                            note(ui, "Now: it is set to be the other kind of modem, which Kislap does not have. A sketch sets it to LoRa while it sleeps.");
+                            return;
+                        }
+                        let symbol = radios::lora_symbol(*spreading, *width);
+                        let rate = f64::from(*spreading) * 4.0 / f64::from(coding + 4) / symbol;
+                        note(
+                            ui,
+                            format!(
+                                "Now: {:.1} MHz, a spreading factor of {spreading} in {}, coded 4/{}. A symbol takes {}, which is {} of data, and the noise is {}: it reads down to {}.",
+                                view.hertz / 1e6,
+                                format_si(*width, "Hz"),
+                                coding + 4,
+                                format_si(symbol, "s"),
+                                format_si(rate, "bit/s"),
+                                dbm(radios::lora_floor(*width)),
+                                dbm(view.least)
+                            ),
+                        );
+                        note(
+                            ui,
+                            format!(
+                                "Its packets have {preamble} chirps of preamble, the sync word 0x{sync:02X}{}. The one it last made up is {} in the air.",
+                                if *checks { " and a check" } else { " and no check" },
+                                format_si(*air, "s")
+                            ),
+                        );
+                        if !boosted {
+                            note(ui, "It is set to send through the output that this board does not wire to its antenna: next to nothing leaves it. A sketch chooses the boosted one.");
+                        }
+                        if view.tally.received > 0 {
+                            note(
+                                ui,
+                                format!(
+                                    "The last packet it took: {above:+.1} dB against the noise, and {strength:.0} dBm as the usual sum makes it from its register. Below the noise that register holds the noise."
+                                ),
+                            );
+                        }
+                    }
+                    _ => faint(ui, "Run the circuit, and what a sketch has set it to stands here."),
+                }
+            });
+        } else {
+            card(ui, "A packet, and its answer", |ui| {
+                formula(ui, vec![sub("T", "air"), t("="), frac(vec![t("8 + 8 A + 9 + 8 N + 8 C")], vec![t("bits a second")])]);
+                note(
+                    ui,
+                    "A byte of preamble, an address of A bytes, nine bits that number the packet, N bytes that it carries and C bytes of check. The other end answers 130 µs after the last bit, with a packet that carries nothing. The sender waits for that, sends again if it does not come, and gives up after as many tries as it is set to.",
+                );
+                match view.map(|view| (&view.detail, view)) {
+                    Some((Detail::Nrf { channel, rate, sends_to, pipes, wait, tries, observed, waiting, check, air, listens }, view)) => {
+                        let written = |address: &[u8]| {
+                            if address.iter().all(|byte| byte.is_ascii_graphic()) {
+                                format!("\"{}\"", String::from_utf8_lossy(address))
+                            } else {
+                                address.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ")
+                            }
+                        };
+                        note(
+                            ui,
+                            format!(
+                                "Now: channel {channel}, which is {:.0} MHz, at {}, with {check} byte{} of check. A packet of 32 bytes is {} in the air.",
+                                view.hertz / 1e6,
+                                format_si(f64::from(*rate), "bit/s"),
+                                if *check == 1 { "" } else { "s" },
+                                format_si(*air, "s")
+                            ),
+                        );
+                        if *listens {
+                            let heard: Vec<String> = pipes.iter().map(|(pipe, address)| format!("{} on pipe {pipe}", written(address))).collect();
+                            note(
+                                ui,
+                                format!(
+                                    "It listens for {}, and has {} waiting to be read.",
+                                    if heard.is_empty() { "nothing, as no pipe is open".to_owned() } else { heard.join(", ") },
+                                    waiting.1
+                                ),
+                            );
+                        } else {
+                            note(
+                                ui,
+                                format!(
+                                    "It sends to {}, waits {} for the answer and tries {tries} times more. Its last packet was sent again {} time{}; {} given up since the channel was set.",
+                                    written(sends_to),
+                                    format_si(*wait, "s"),
+                                    observed.0,
+                                    if observed.0 == 1 { "" } else { "s" },
+                                    observed.1
+                                ),
+                            );
+                            let answer = radios::NRF_SETTLES + (8.0 + 8.0 * sends_to.len() as f64 + 9.0 + 8.0 * f64::from(*check)) / f64::from(*rate);
+                            if answer > *wait {
+                                note(ui, format!("An answer needs {} at this speed, and it waits only {}: every answer comes too late. A sketch sets a longer wait.", format_si(answer, "s"), format_si(*wait, "s")));
+                            }
+                        }
+                    }
+                    _ => faint(ui, "Run the circuit, and what a sketch has set it to stands here."),
+                }
+            });
+        }
+        card(ui, "What it takes", |ui| {
+            let high = if spec.boost.0 > 0.0 { "115 mA while it sends and 45 mA while it listens" } else if spec.lora { "87 mA while it sends at 17 dBm and 11.5 mA while it listens" } else { "11.3 mA while it sends and 13.5 mA while it listens" };
+            note(
+                ui,
+                format!("{high}, for the thousandths of a second that takes, and next to nothing between. What feeds it has to give that without sagging: a capacitor right at its pins carries the moment."),
+            );
+            if let Some(view) = view {
+                note(ui, format!("Now: {}.", format_reading(view.amps, "A")));
+            }
+        });
+    }
+
     pub(crate) fn unit_cards(&self, ui: &mut Ui, name: &str, def: &UnitDef, live: Option<&PartLive>) {
         // What a part is made for is written as on the part; what is read off it while it
         // runs, with all three of its digits whatever they are, so that the line it stands
@@ -1076,6 +1264,7 @@ impl App {
                     );
                 });
             }
+            Model::Radio { chip } => self.radio_cards(ui, name, chip),
             Model::Esc { amps: most, bec, .. } => {
                 let spec = def.esc();
                 let shown = live.map(|live| live.unit);

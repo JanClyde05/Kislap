@@ -929,3 +929,129 @@ ones it copies
   gives grow from nothing to everything in a third of a second.
 - **Not in:** it does not learn the range of a throttle, has no brake and no setting
   to change, and says nothing but its three kinds of beep.
+
+## 13. Looked up on 10 December 2026, for radios on the four-wire bus (0.1.15)
+
+What `kislap-esp/src/radios.rs`, the three radio boards in `units.rs` and the air of a
+circuit rest on. What comes from a sheet is said to; what does not, says "typical" or
+"fitted", and to what.
+
+### 13.1 The nRF24L01+
+
+From Nordic Semiconductor, *nRF24L01+ Single Chip 2.4GHz Transceiver, Product
+Specification v1.0*:
+
+| | |
+|---|---|
+| Supply | 1.9 to 3.6 V; its inputs stand 5.25 V |
+| Channels | 126, a megahertz apart from 2400 MHz |
+| Speeds | 250 kbit/s, 1 and 2 Mbit/s |
+| Power | -18, -12, -6 and 0 dBm |
+| Reads down to | -94, -85 and -82 dBm at its three speeds |
+| Takes | 0.9 µA powered down, 26 µA standing by, 320 µA ready to send with nothing to send; 12.6, 13.1 and 13.5 mA listening at its three speeds; 7.0, 7.5, 9.0 and 11.3 mA sending at its four powers |
+| Wakes | 1.5 ms from powered down, with a crystal; 130 µs from standing by to sending or listening |
+| A packet | a byte of preamble, three to five of address, nine bits (its length, its number among four, whether it wants an answer), up to 32 bytes, one or two of check |
+| An answer | begins 130 µs after the packet ends; can carry a payload back |
+| Sending again | after a wait of 250 µs to 4 ms, in steps of 250 µs, up to fifteen times; then a flag, and nothing more until the flag is taken down |
+| Its queues | three payloads each way |
+| It listens for | six addresses, four of which share all but a byte with the second |
+
+- **Its registers are the model.** What a sketch writes to them does what the sheet says
+  it does, and what a sketch never sees is not there. The three libraries that were
+  read, RF24 1.6.2, NRFLite 3.1.2 and LoRa 0.8.0, are what the model has to satisfy: a
+  test runs the sketches that come with Kislap as their compiler made them, and RF24 was
+  tried by hand with two sketches built in the Arduino IDE (it found the chip, took it
+  for the "+" kind, had a packet answered in 556 µs, and gave one up after 26.2 ms and
+  fifteen tries more).
+- **Where the sheet and the wait of a library meet.** At 250 kbit/s an answer that
+  carries a payload is longer than a wait of 500 µs: it comes after the sender has
+  stopped waiting, and is lost. The sheet warns of it, and a test holds it.
+- **Typical, not from a sheet:** that a packet is read whole or not at all at the figure
+  above, and that of two signals that lie over each other the stronger is read when it
+  is 6 dB the stronger.
+- **Not in the model:** a carrier without a packet (for testing), bits that are wrong,
+  and a neighbour a megahertz away that is strong enough to get in. What it says of a
+  carrier is the one bit of its sheet: something stronger than -64 dBm is there, or
+  not.
+
+### 13.2 The board with an amplifier
+
+What is sold as "nRF24L01+ PA LNA" has an RFX2401C between the chip and an antenna that
+is screwed on. Its figures are **what its sellers give**, and no sheet of the board:
+20 dBm out at the highest of the four steps, a signal read 10 dB fainter (-104 dBm at
+250 kbit/s), 115 mA while it sends and 45 mA while it listens, a supply from 2.7 V, and
+an antenna of 2 dB. Kislap adds the 20 dB to each of the four powers of the chip.
+
+### 13.3 The SX1278, and the Ra-02
+
+From Semtech, *SX1276/77/78/79, 137 MHz to 1020 MHz Low Power Long Range Transceiver,
+rev. 7*, and *AN1200.13, LoRa Modem Designer's Guide*:
+
+| | |
+|---|---|
+| Supply | 1.8 to 3.7 V, 3.9 V at the very most; no pin more than 0.3 V above it |
+| Frequency | three bytes, in steps of 32 MHz / 2¹⁹ = 61 Hz; the SX1278 is for 137 to 525 MHz |
+| Spreading factor | 6 to 12: a symbol is 2^SF chips, and lasts 2^SF / BW |
+| Bandwidth | ten, from 7.8 to 500 kHz |
+| Coding | 4/5 to 4/8 |
+| Read below the noise | -5 dB at 6, -7.5 at 7, -10 at 8, -12.5 at 9, -15 at 10, -17.5 at 11, -20 dB at 12 |
+| Power | 2 to 17 dBm through its boosted output, 20 dBm with its high-power setting; -4 to 15 dBm through the other |
+| Takes | 0.2 µA asleep, 1.6 mA standing by, 11.5 mA listening, 87 mA sending at 17 dBm and 120 mA at 20 dBm, 29 mA at 13 dBm through the other output |
+| A packet | a preamble (8 symbols as it comes), 4.25 symbols of sync, a header or none, up to 255 bytes, a check or none |
+
+- **How long a packet is in the air** is the formula of the guide: the preamble and
+  4.25 symbols, then 8 and, for what it carries, the next whole number of
+  (8 PL − 4 SF + 28 + 16 CRC − 20 H) / (4 (SF − 2 DE)) times (CR + 4). Ten bytes at 125
+  kHz, coded 4/5, with a header and a check: 40.25 symbols of 1.024 ms at 7, which is
+  41 ms; 30.25 symbols of 32.8 ms at 12, with the setting for long symbols, which is
+  991 ms. A test holds both, and the sketch measures the same with its own clock.
+- **How weak a signal it reads** is reckoned, not read off the table of the sheet: the
+  noise in a hertz (-174 dBm), ten times the logarithm of the bandwidth, 6 dB for the
+  receiver itself, and the figure of the spreading factor above. At 125 kHz that is
+  -124.5 dBm at 7 and -137 dBm at 12. The table of the sheet for that bandwidth has
+  about -123 and -136 dBm: the 6 dB are **fitted** to it, to within a decibel and a
+  half, and are one figure for every band.
+- **What it says of a packet** is what its registers would hold: how far the packet
+  stood from the noise, in quarters of a decibel, and a strength that is the noise
+  itself when the packet was below it. The library works the same sum on both, which
+  is why a line from thirty kilometres is printed as -117 dBm when -129 dBm arrived.
+  How far above the noise is never said to be more than 12 dB: that is **typical** of
+  where a real modem's figure stops rising, and not from the sheet.
+- **The Ra-02** of Ai-Thinker is that chip for 410 to 525 MHz with a spring for an
+  antenna, a quarter of a wave of wire wound up, which Kislap takes as 0 dB. Only the
+  boosted output reaches its antenna: a sketch that chooses the other is 60 dB the
+  weaker, a figure that is **typical** of a pin that goes nowhere and not measured.
+- **Typical, not from a sheet:** what it takes while it sends at less than 17 dBm (a
+  straight line from 45 mA at 2 dBm to the 87 mA of the sheet), and 5.8 mA while it
+  settles.
+- **Not in the model:** its other kind of modem (FSK and OOK); listening for one packet
+  with a time after which it gives up, which is taken as listening on; hopping; an
+  offset between two crystals, which a real pair has and which costs a narrow
+  bandwidth its packets; and what a spreading factor of 6 needs set that the others do
+  not.
+
+### 13.4 The way between two radios
+
+- **The first metre** is what empty space takes of a signal at its frequency,
+  20 log (4π f / c): 40.3 dB at 2476 MHz and 25.2 dB at 433 MHz.
+- **After it**, ten times an exponent for every tenfold of the distance: 2 in empty
+  space, which is the law; 2.7 near the ground out of doors, 3.5 between houses and 4.5
+  through walls, which are **typical** of what is measured in such places and not from
+  one source.
+- **The 2.7 is fitted** to the one figure every seller of the plain nRF24L01+ board
+  gives, "100 m in the open": with it the board is heard 97 m off at 250 kbit/s and
+  0 dBm, and 45 m off at 1 Mbit/s, which is what people find on a field.
+- **What that leaves out** is said in `docs/NEXT.md` under 0.1.15: one exponent for the
+  whole of the way, a flat earth, no hills, nothing that fades. For a link of some tens
+  or hundreds of metres it is near what is found. For kilometres near the ground it is
+  kind: at three kilometres over a flat field the rule of the two rays, which the radio
+  bench uses, takes about 8 dB more than this sum does, and past ten kilometres two
+  antennas at the height of a head no longer see each other at all.
+
+### 13.5 The libraries, and under what they come
+
+| Library | Version | Licence | In Kislap |
+|---|---|---|---|
+| NRFLite, by Dave Parson | 3.1.2 | MIT | the two sketches for the nRF24L01+; in `assets/esp/libraries` |
+| LoRa, by Sandeep Mistry | 0.8.0 | MIT | the four sketches for the Ra-02; in `assets/esp/libraries` |
+| RF24, by TMRh20 and others | 1.6.2 | GPL 2 | not in Kislap, which carries nothing under a GPL; tried on its radio by hand |

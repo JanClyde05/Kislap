@@ -40,6 +40,8 @@ pub struct Editor {
     pub wire_from: Option<P>,
     pub wire_horizontal_first: bool,
     pub pressed_button: Option<PartId>,
+    /// When that push button went down, by the clock of the application.
+    pub pressed_since: f64,
     /// A button of a board of the ESP32 family that is held down with the mouse, and
     /// whether its BOOT button is held with it (Shift).
     pub pressed_board: Option<(PartId, crate::esp::Button, bool)>,
@@ -56,6 +58,8 @@ pub struct Editor {
 /// How long a part takes to settle after it is put down, and a new wire to stop shining.
 const SETTLE: f64 = 0.18;
 const SHINE: f64 = 0.4;
+/// The shortest a push button is down when it is clicked, s: the quickest tap of a finger.
+const SHORTEST_TAP: f64 = 0.05;
 /// How long a circuit takes to appear when it is opened.
 const APPEAR: f64 = 0.22;
 
@@ -77,6 +81,7 @@ impl Default for Editor {
             wire_from: None,
             wire_horizontal_first: true,
             pressed_button: None,
+            pressed_since: 0.0,
             pressed_board: None,
             moved: false,
             opened: f64::NEG_INFINITY,
@@ -695,10 +700,12 @@ impl App {
             }
         }
 
-        // A push button is held down only while the mouse button is.
+        // A push button is held down only while the mouse button is: but no shorter than
+        // the quickest tap of a finger. A click of the mouse can be over within one
+        // picture of the screen, which is sooner than a program looks at its pin.
         let primary_down = ctx.input(|input| input.pointer.primary_down());
         if let Some(id) = self.editor.pressed_button {
-            if !primary_down {
+            if !primary_down && self.clock - self.editor.pressed_since >= SHORTEST_TAP {
                 if let Some(PartKind::PushButton { pressed }) =
                     self.doc.part_mut(id).map(|part| &mut part.kind)
                 {
@@ -706,6 +713,8 @@ impl App {
                 }
                 self.editor.pressed_button = None;
                 self.update_part(id);
+            } else if !primary_down {
+                ctx.request_repaint();
             }
         }
 
@@ -746,6 +755,7 @@ impl App {
                                 *pressed = true;
                             }
                             self.editor.pressed_button = Some(id);
+                            self.editor.pressed_since = self.clock;
                             self.editor.sel_parts = vec![id];
                             self.editor.sel_wires.clear();
                             self.update_part(id);
@@ -917,7 +927,7 @@ impl App {
         };
         let mut places = Vec::with_capacity(self.doc.parts.len());
         for part in &self.doc.parts {
-            if part.kind == PartKind::Ground {
+            if matches!(part.kind, PartKind::Ground | PartKind::Label { .. }) {
                 places.push(None);
                 continue;
             }

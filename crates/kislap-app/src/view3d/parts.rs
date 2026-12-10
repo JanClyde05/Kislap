@@ -1857,6 +1857,13 @@ pub fn build(doc: &Doc) -> Scene {
                 b.cuboid(Vec3::new(0.0, MARK, 0.375), Vec3::new(0.05, 0.001, 0.375), &silk());
                 (0.1, 0.9)
             }
+            PartKind::Label { .. } => {
+                // Where a wire goes under the board, to come up again at another label of
+                // its name: a ring of copper round a hole.
+                b.ring(Vec3::new(0.0, MARK, 0.0), Vec3::Y, 0.15, 0.36, 20, &gold());
+                b.disc(Vec3::new(0.0, MARK + 0.001, 0.0), Vec3::Y, 0.15, 16, &dark());
+                (0.1, 0.5)
+            }
             PartKind::Battery { .. } => (terminal_block(&mut b), 2.3),
             PartKind::FunctionGen { .. } => (bnc_socket(&mut b), 2.2),
             PartKind::Resistor { ohms, watts, make } => (resistor(&mut b, *ohms, *watts, *make), 1.9),
@@ -1918,6 +1925,7 @@ pub fn build(doc: &Doc) -> Scene {
         // Its name, printed in front of it. How far in front depends on which way it lies.
         let (half_x, half_z) = match &part.kind {
             PartKind::Ground => (0.0, 0.0),
+            PartKind::Label { .. } => (0.5, 0.5),
             PartKind::Resistor { .. } | PartKind::Diode { .. } | PartKind::Zener { .. } => (2.1, 0.6),
             PartKind::Capacitor { polarized: false, .. } => (2.1, 0.5),
             PartKind::Capacitor { .. } | PartKind::Led { .. } => (2.1, 1.25),
@@ -2004,17 +2012,45 @@ pub fn build(doc: &Doc) -> Scene {
             ));
         }
     }
+    // A label is printed with the name it gives its wire, right beside its hole, on the
+    // side its flag points to on the schematic: five of them in a row stay five lines.
+    // They are there first, so that the names of the parts keep clear of them.
+    let label_area = |part: &Part| -> Option<Area> {
+        let PartKind::Label { name } = &part.kind else {
+            return None;
+        };
+        let wide = silk::width(name.trim(), NAME_HEIGHT);
+        let (x, z) = (part.pos.x as f32, part.pos.y as f32);
+        let (ahead_x, ahead_z) = part.place(1.0, 0.0);
+        let (dx, dz) = (ahead_x - x, ahead_z - z);
+        Some(if dx.abs() > dz.abs() {
+            let near = x + 0.6 * dx.signum();
+            let far = near + wide * dx.signum();
+            [near.min(far), z - 0.5 * NAME_HEIGHT, near.max(far), z + 0.5 * NAME_HEIGHT]
+        } else {
+            let near = z + 0.55 * dz.signum();
+            let far = near + NAME_HEIGHT * dz.signum();
+            [x - 0.5 * wide, near.min(far), x + 0.5 * wide, near.max(far)]
+        })
+    };
+    obstacles.extend(doc.parts.iter().filter_map(label_area).map(|area| (area, 3.0)));
     let mut names = Vec::new();
     for (part, footprint) in doc.parts.iter().zip(&footprints) {
         if part.kind == PartKind::Ground {
             names.push(None);
             continue;
         }
-        let size = (silk::width(&part.name, NAME_HEIGHT), NAME_HEIGHT);
+        if let (Some(area), PartKind::Label { name }) = (label_area(part), &part.kind) {
+            silk::print(&mut b, name.trim(), 0.5 * (area[0] + area[2]), MARK, area[3], NAME_HEIGHT, &ink);
+            names.push(Some(area));
+            continue;
+        }
+        let printed = part.name.as_str();
+        let size = (silk::width(printed, NAME_HEIGHT), NAME_HEIGHT);
         let area = name_place(footprint, size, &obstacles, &board);
         silk::print(
             &mut b,
-            &part.name,
+            printed,
             0.5 * (area[0] + area[2]),
             MARK,
             area[3],

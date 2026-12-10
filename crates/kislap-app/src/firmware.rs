@@ -45,6 +45,26 @@ pub const SKETCHES: &[Sketch] = &[
     sketch!("servo-ends", "End to end", "A servo on pin 9 goes to one end and to the other, a second and a half for each, and the serial port says when the program begins."),
     sketch!("stepper", "Stepper", "A 28BYJ-48 on its ULN2003 board makes one turn, rests, and makes the turn back: IN1 to IN4 on pins 8 to 11."),
     sketch!("esc-throttle", "Throttle", "A speed controller on pin 9 is armed with the throttle at zero for three seconds; after that a knob on A0 is the throttle of its brushless motor."),
+    sketch!(
+        "nrf-send",
+        "Radio: send a knob",
+        "Ten times a second the knob on A0 is sent by an nRF24L01+ (CE on pin 9, CSN on 10, SCK on 13, MOSI on 11, MISO on 12, its supply 3.3 V). The light on pin 3 is on while the packets are answered. The library is NRFLite by Dave Parson."
+    ),
+    sketch!(
+        "nrf-receive",
+        "Radio: a light that follows",
+        "It listens with an nRF24L01+ on the same pins, and makes the light on pin 3 as bright as the knob of the other board says. Half a second without a packet and the light goes out."
+    ),
+    sketch!(
+        "lora-send",
+        "LoRa: send a line",
+        "Every two seconds a line of text is sent by a Ra-02 on 433 MHz (NSS on pin 10, RST on 9, SCK on 13, MOSI on 11, MISO on 12, its supply 3.3 V). The knob on A0 chooses the spreading factor, 7 to 12. The library is LoRa by Sandeep Mistry."
+    ),
+    sketch!(
+        "lora-receive",
+        "LoRa: read a line",
+        "It prints every packet a Ra-02 takes, with how strong it was and how far it stood above or below the noise, and lights pin 3 for a moment. The knob on A0 has to choose the spreading factor the other end sends with."
+    ),
 ];
 
 /// Sketches for an ATtiny85, compiled for its own clock at 8 MHz.
@@ -163,6 +183,20 @@ pub const ESP_SKETCHES: &[EspSketch] = &[
         says: "The board serves a page with a slider, and sends a servo on GPIO 4 to the angle the slider is at: fifty pulses a second, made by the chip itself with ledcAttach and ledcWrite, with no library. Press \"Open its page\" under its radio, below.",
         files: &[esp_file!("esp-servo", "esp-servo.ino")],
         images: &[esp_image!("esp-servo", Esp32S3, "esp32s3"), esp_image!("esp-servo", Esp32C3, "esp32c3"), esp_image!("esp-servo", Esp32, "esp32")],
+    },
+    EspSketch {
+        name: "esp-lora-send",
+        title: "LoRa: send a line",
+        says: "Every two seconds a line of text is sent by a Ra-02 on 433 MHz, and the board says how long it was in the air. The knob on GPIO 0 chooses the spreading factor, 7 to 12. On an ESP32-C3 SuperMini the radio is on GPIO 4 (SCK), 5 (MISO), 6 (MOSI), 7 (NSS), 10 (RST) and 3 (DIO0). The library is LoRa by Sandeep Mistry, which comes with Kislap.",
+        files: &[esp_file!("esp-lora-send", "esp-lora-send.ino")],
+        images: &[esp_image!("esp-lora-send", Esp32S3, "esp32s3"), esp_image!("esp-lora-send", Esp32C3, "esp32c3"), esp_image!("esp-lora-send", Esp32, "esp32")],
+    },
+    EspSketch {
+        name: "esp-lora-receive",
+        title: "LoRa: read a line",
+        says: "It prints every packet its Ra-02 takes, with how strong it was and how far it stood above or below the noise, and lights the blue light of the board for a moment. The knob on GPIO 0 has to choose the spreading factor the other end sends with.",
+        files: &[esp_file!("esp-lora-receive", "esp-lora-receive.ino")],
+        images: &[esp_image!("esp-lora-receive", Esp32S3, "esp32s3"), esp_image!("esp-lora-receive", Esp32C3, "esp32c3"), esp_image!("esp-lora-receive", Esp32, "esp32")],
     },
     EspSketch {
         name: "esp-mirror",

@@ -386,6 +386,11 @@ pub trait World {
         vec![0xFF; out.len()]
     }
 
+    /// A sketch has changed what a pin drives: low, high, or nothing where it has been
+    /// made an input. What hangs on a bus hears its select wire by this at the moment it
+    /// moves, not a step of the circuit later. `micros` is the time of the chip.
+    fn pin_wrote(&mut self, _gpio: u8, _level: Option<bool>, _micros: u64) {}
+
     /// The radio: something the sketch asks of it, and what comes back. One that has to
     /// wait for the world outside says so, and is asked again.
     fn radio(&mut self, _request: &RadioRequest) -> RadioAnswer {
@@ -566,6 +571,10 @@ pub struct Machine {
     radio_raised: bool,
     /// The chip has started again and the world has not yet been told.
     radio_reset: bool,
+    /// Pins, a bit for each by its number, with nothing on them but a wire of something
+    /// that is told of them as they move ([`World::pin_wrote`]): the chip does not stop for
+    /// the circuit to look when a sketch writes one of them. It stays so through a restart.
+    pub quiet: u64,
 }
 
 fn seconds_of(ticks: u64) -> f64 {
@@ -613,6 +622,7 @@ impl Machine {
             radio_routine: 0,
             radio_raised: false,
             radio_reset: false,
+            quiet: 0,
         };
         machine.cpu.program((machine.image.rom_end - crate::cpu::ROM_BASE) as usize + 4);
         machine.restart();
@@ -1390,7 +1400,9 @@ impl Machine {
                             pin.pwm = None;
                         }
                         pin.analog = None;
+                        let drives = pin.output.then_some(pin.out);
                         self.changed = true;
+                        world.pin_wrote(a[0] as u8, drives, (self.ticks - self.boot) / TICKS_PER_MICRO);
                     }
                     None => {
                         let line = format!("E ({}) gpio: gpio_config: GPIO{} does not exist on this chip\r\n", self.micros() / 1000, a[0] as i32);
@@ -1401,6 +1413,7 @@ impl Machine {
             call::PIN_WRITE => {
                 let level = a[1] != 0;
                 let mut changed = false;
+                let mut told = false;
                 if let Some(pin) = self.pin_mut(a[0]) {
                     pin.used = true;
                     if pin.pwm.is_some() {
@@ -1410,9 +1423,15 @@ impl Machine {
                     if pin.out != level {
                         pin.out = level;
                         changed |= pin.output;
+                        told = pin.output;
                     }
                 }
-                self.changed |= changed;
+                // A pin that only such a wire hangs on moves nothing in the circuit.
+                let quiet = a[0] < 64 && self.quiet >> a[0] & 1 != 0;
+                self.changed |= changed && !quiet;
+                if told {
+                    world.pin_wrote(a[0] as u8, Some(level), (self.ticks - self.boot) / TICKS_PER_MICRO);
+                }
             }
             call::PIN_READ => {
                 let ticks = self.ticks;

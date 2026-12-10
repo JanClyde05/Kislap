@@ -15,6 +15,7 @@ pub mod elf;
 pub mod machine;
 pub mod make;
 pub mod parts;
+pub mod radios;
 
 pub use cpu::{Cpu, Memory, Stop, Trap};
 pub use elf::Image;

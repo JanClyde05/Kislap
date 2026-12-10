@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **494 tests** in 12 programs of tests. 35 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **517 tests** in 12 programs of tests. 37 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -84,6 +84,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.
+- **A real radio.** The radios on the four-wire bus are what their sheets say a sketch
+  can see of them, and are held to the libraries that drive them: the sketches that come
+  with Kislap run as their compiler made them, and one more library was tried by hand.
+  That a real nRF24L01+ or a real Ra-02 on the bench answers as Kislap's does at every
+  point was not tried, and how far a real one reaches depends on what is not in the sum
+  (`docs/NEXT.md`, 0.1.15: one line, a flat earth, nothing that fades).
 - **The compilers of others.** The Arduino compiler, mikroC and the compilers of Espressif
   are used when they are installed. The tests do not need them, and do not try them.
 - **The list of the Arcade Club on Google.** The script that answers for it is tried
@@ -121,6 +127,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ## Never run by the check
 
+- `examples::tests::the_library_rf24_speaks_to_the_same_radio` (kislap-app): a helper for the bench, not a test: it runs the two boards of the radio link with two programs made with the library RF24, which are named by hand in `KISLAP_TRY_RF24`. That library is under the GPL, and no program made with it is kept here. Without that name it has nothing to run.
 - `esplive::tests::a_program_named_by_hand_draws_on_the_display` (kislap-app): a helper for the bench, not a test: it runs a compiled sketch that is named by hand in `KISLAP_TRY_ELF` and shows what it draws. Without that name it has nothing to run.
 - `looks::tests::what_this_build_does_with_a_second` (kislap-app): a measure for the bench, not a test: it prints what a build of Kislap does with a second of the processor (the solver, a chip, a frame), so that two builds can be compared. It holds nothing against anything, and what it prints depends on the computer.
 - `tests::what_an_instruction_costs` (kislap-avr): a measure for the bench, not a test: it prints what an instruction of the ATmega328P costs when it is taken from the table of a program and when it is taken apart each time, turn about, on the programs that come with Kislap. That the two do the same is held by the tests beside it; how long they take depends on the computer.
@@ -129,7 +136,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-304 tests.
+311 tests.
 
 **about**
 
@@ -181,6 +188,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 **doc**
 
 - a document survives saving and loading · _units_
+- a label off its tile is called by its own designator and one that is named keeps its name · _units_
 - a part made as a chip is saved as one and rated by its size · _units_
 - chip resistors are marked as they are in the shop · _units_
 - designators count up per prefix · _units_
@@ -238,7 +246,9 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 **examples**
 
+- a knob is sent by radio and a light follows it · _units_
 - a knob is the throttle of a brushless motor · _units_
+- a line is sent by lora and a higher spreading factor reaches further · _units_
 - a relay a mosfet and a stepper do in their circuits what they are there for · _units_
 - a supply that gives way is seen and its cure cures it · _units_
 - every example is on one shelf of the menu · _units_
@@ -248,6 +258,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - the blinker blinks · _units_
 - the blinker keeps blinking · _units_
 - the inverting amplifier inverts and amplifies · _units_
+- the library rf24 speaks to the same radio · _never run: see above_
 - the name of every example fits its card · _units_
 - the radio receives the station it is tuned to · _units_
 - what every example shows is said in two lines · _units_
@@ -375,12 +386,15 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - a capacitor of a real kind has resistance in series and an ideal one has none · _units_
 - a ferrite bead lets dc by and stands in the way of what is fast · _units_
+- a label on a pin is as good as a wire to it and one in the middle of a wire makes no dot · _units_
+- a label that is alone is told of and capital letters count · _units_
 - a loop becomes three nets and carries one current · _units_
 - crossing wires do not connect but a tee does · _units_
 - current splits at a junction · _units_
 - missing ground and open pins are reported · _units_
 - parts as they are bought are off within their tolerance and a spent tantalum is a short · _units_
 - parts that lie about unwired do not stop the circuit · _units_
+- wires that carry one name are one net and the current passes between them · _units_
 
 **outside**
 
@@ -608,12 +622,14 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-avr: the ATmega328P and the ATtiny85
 
-10 tests.
+12 tests.
 
 **io**
 
+- a pin that only a peer hangs on is told of and stops nothing · _units_
 - a timer says no later than it is when it next does something · _units_
 - a timer with a pin says when the pin moves · _units_
+- what is on the four wire bus is selected given each byte whole and answers in the same beats · _units_
 
 **oled**
 
@@ -657,7 +673,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-esp: the ESP32 family
 
-37 tests.
+49 tests.
 
 **air**
 
@@ -708,6 +724,21 @@ Said plainly, so that nobody takes a green check for more than it is.
 - it wakes samples into its buffer and pulses its pin · _units_
 - its address follows its address pin and a reset puts it to sleep · _units_
 
+**radios**
+
+- a lora packet is sent and read and at a higher spreading factor far below the noise · _units_
+- a packet is sent answered and read · _units_
+- an answer that comes after the wait is over is lost · _units_
+- an nrf24 answers the bus as the chip does · _units_
+- chirps made otherwise are not read and the modem says why · _units_
+- how far it reaches goes with its speed · _units_
+- how long a lora packet is in the air · _units_
+- payloads that say their length an answer that carries something and one that asks for none · _units_
+- the lora modem is set up as its library does it · _units_
+- two that send at once spoil each other unless one is much the stronger · _units_
+- what is taken out of the queue before its first bit is not sent · _units_
+- with nobody there it sends again as often as it is set to and gives up · _units_
+
 ### kislap-esp, tests/debug.rs: a look at one sketch, for the bench
 
 1 tests.
@@ -718,10 +749,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-esp, tests/sketches.rs: the sketches that come with Kislap, run as compiled
 
-4 tests.
+5 tests.
 
 **(the file itself)**
 
+- a pin that only a peer hangs on is told of and stops nothing · _units_
 - a sensor that is not there is said to be missing · _units_
 - a sensor that is turned says so and all three stream when asked · _units_
 - blink blinks the light of each board · _units_
@@ -875,7 +907,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app, tests/e2e.rs: the application worked from outside, with mouse and keyboard, in a window
 
-29 tests.
+30 tests.
 
 **(the file itself)**
 
@@ -889,6 +921,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a press on the top bar leaves the watch page · _windows_
 - a saved circuit opens again and runs · _windows_
 - a start that died before its window sets the graphics card aside · _windows_
+- a wire by its name joins and a radio is carried while the circuit runs · _windows_
 - a wrong answer is told so · _windows_
 - an antenna is matched on the radio bench · _windows_
 - an led without a resistor burns out · _windows_

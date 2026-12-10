@@ -7,15 +7,18 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 10 December 2026** Kislap is 0.1.14: one program for everybody, which opens on a home
+**On 10 December 2026** Kislap is 0.1.15: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.14 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). The ten sections after this
-one say what was asked and what was done: first 0.1.14 (what feeds a board and what
+at noon of 9 December and waits for its certification; 0.1.15 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). The eleven sections after this
+one say what was asked and what was done: first 0.1.15 (a wire by its name, the four-wire
+bus on both families of chips, the nRF24L01+ and LoRa with an air between them, and two
+things to design that end in those circuits; it is the third part of "the still not done
+section", and says what follows), then 0.1.14 (what feeds a board and what
 happens when that gives way, a brushless motor with the controller it needs, and two
-things to design that end in those circuits; it is the second part of "the still not done
-section", and says what follows), then 0.1.13 (relays and MOSFETs on their
+things to design that end in those circuits; the second part of it), then 0.1.13 (relays
+and MOSFETs on their
 boards, the ULN2003A, a stepper, and three things to design that end in a circuit; the
 first part of it), then 0.1.12 (a
 circuit that is not saved kept against a fault, a start that died told to the next one,
@@ -54,6 +57,217 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.15: a wire by its name, and radios on a bus (still the twelfth message)
+
+He has said nothing new: this goes on from his "dont stop until you finish the still not
+done section. and include those app lessons." It is the third part of what was still not
+done: U2 (net labels), which the circuits of this part needed first, and A1 to A3 (the
+four-wire bus on the chips, the nRF24L01+, LoRa), with two things to design that end in
+the circuits. L1 follows in the version after this one. He has not said A, B or C for the
+voice (G8): it is as it was.
+
+### Done, each tried by a test
+
+- [x] **A wire by its name** (U2: `PartKind::Label` in `doc.rs`, `netlist.rs`,
+      `symbols.rs`, `inspector.rs`, `view3d/parts.rs`). A label names the wire it sits
+      on, and every wire that carries the same name is one wire: what flows from one
+      piece into another is counted, so the dots go on moving. A label whose name no
+      other has is told of, with the name it was perhaps meant to have ("There is a
+      supply: capital letters count"), and so is one that sits on nothing. Off its tile a
+      label is called by its own designator, NET1, NET2, so that two new ones are not
+      joined before they are named. It makes no dot where it sits on a wire, and on a
+      pin it is as good as a wire to it. Its tile is beside Ground, its symbol is a flag
+      with its name, which is read from below when it stands upright, and its panel has
+      the name to type and a card, "One wire, drawn in pieces". On the board in 3D it is
+      a pad with the name printed beside it. A script names one with `set NET1=name:SCK`.
+- [x] **The four-wire bus on an Arduino** (A1: `SpiPeer` and `SpiSlot` in
+      `kislap-avr/src/io.rs`). Until now nothing answered on it. What has
+      its clock, its data-in and its data-out on pins 13, 11 and 12 of a board is found
+      when the circuit is read, with whichever pins its select wire and the wire beside
+      it are on. A byte the program writes goes to whatever is selected, whole, and the
+      answer is in the register when the eight beats of the clock are over and not
+      before. It hears its select wire at the moment the program moves it. It stays
+      through a reset of the chip, and is told when the chip lets go of every wire.
+- [x] **And on a board of the ESP32 family** (`World::spi` and `World::pin_wrote` in
+      `kislap-esp/src/machine.rs`, `Wires` in `esplive.rs`): `SPI.begin(sck, miso, mosi)`
+      on any pins, and a transfer goes to the radio that is on those three wires and
+      is selected.
+- [x] **A wire that only the radio hangs on stops nothing** (`net_pins` in `netlist.rs`,
+      `quiet` in both chips). Every edge of a select wire was a moment at which the chip
+      stopped for the circuit to be worked out, though nothing in the circuit feels that
+      wire: a library asks its radio some thousands of times a second whether it is
+      done. A pin with nothing on it but such a wire no longer stops the chip. The two
+      ESP32 with their modems took 30 thousand steps of the solver a second, and take
+      two thousand. And where there are radios, no chip runs past the moment the air
+      next has something to give: a sketch that waits for an answer finds it when it
+      has come.
+- [x] **Three radios** (A2, A3: `Model::Radio` and `Radios` in `units.rs`,
+      `kislap-esp/src/radios.rs`, `radiolive.rs`): the **nRF24L01+** on its small board
+      with its antenna as a track; the same chip behind an RFX2401C, with an antenna
+      that is screwed on (20 dBm out, read 10 dB fainter, 115 mA sending and 45 mA
+      listening); and the **Ra-02**, the SX1278 of Semtech for 433 MHz with a spring for
+      an antenna. To the solver each is what it takes from its supply in what it is
+      doing, and the pin it asks with. Beside the solver it is the chip: its registers
+      and what writing them does. More than its sheet allows at its supply ends it (the
+      5 V of a board does), and a Ra-02 says so when a pin is driven above its supply.
+- [x] **The nRF24L01+ as its sheet has it**: the registers of the library, three
+      payloads waiting each way, six addresses to listen for, 126 channels, three
+      speeds and four powers; packets that are numbered, checked and answered by
+      themselves 130 µs after their last bit; an answer that carries something back;
+      payloads that say their own length; sending again after a wait that is set, as
+      often as is set, and giving up with a flag that has to be taken down; a packet it
+      has twice is answered twice and kept once. It reads down to -94, -85 and -82 dBm
+      at its three speeds, and takes 0.9 µA asleep, 26 µA standing by, 12.6 to 13.5 mA
+      listening and 7 to 11.3 mA sending.
+- [x] **The SX1278 in its LoRa mode**: spreading factors 6 to 12, ten bandwidths, four
+      coding rates, the preamble, the sync word, a header or none, a check or none,
+      chirps the other way up, and the setting for long symbols. How long a packet is
+      in the air is the formula of Semtech's guide (ten bytes at 7 and 125 kHz: 41 ms;
+      at 12: 991 ms). How weak a signal it reads is the noise in its bandwidth with 6 dB
+      of its own, less what its spreading factor lets it read below that: 7.5 dB at 7,
+      20 dB at 12. What it says of the strength and of the noise is what its registers
+      would hold, and below the noise they hold the noise. Of its two outputs only the
+      boosted one reaches the antenna of a Ra-02: a sketch that sends on the other is
+      60 dB the weaker for it. As the other kind of modem (FSK) it keeps its registers
+      and does nothing.
+- [x] **An air between them** (`Air`, `Place`, `path_loss`): every radio of a circuit
+      stands so many metres along one line ("Stands at"), in one of four kinds of
+      place ("Where": open sky and in sight, near the ground, between houses, through
+      walls). The way takes what empty space takes over the first metre, and then ten
+      times an exponent for every tenfold of the distance: 2, 2.7, 3.5 or 4.5. A packet
+      arrives whole at its end, as strong as that leaves it, or it is not read. Two
+      that lie over each other in the same part of the band spoil each other unless
+      one is 6 dB the stronger; chirps of two spreading factors leave each other alone.
+      A radio that is carried somewhere else while the circuit runs goes on with what
+      it was doing.
+- [x] **The panel of a radio** (`radio_cards` in `unitpanel.rs`): the sum of its link
+      with the figures it has now (what it sends, what it reads down to, what the first
+      metre takes, how far another like it hears it), the packet and its answer or the
+      spreading factor and its price, and what it takes. Its line says what it is
+      doing, how many packets it sent, sent again, gave up and took, and what became of
+      the last one that passed it: taken, answered, or why not, in words (another
+      channel, another speed, another address, weaker than it can read, its buffer
+      full, another signal over it, and a dozen more).
+- [x] **Six sketches**, as the compiler made them: `nrf-send`, `nrf-receive`,
+      `lora-send` and `lora-receive` for an Arduino, `esp-lora-send` and
+      `esp-lora-receive` for the ESP32 family. They use the libraries NRFLite 3.1.2 and
+      LoRa 0.8.0 as they are (MIT), which `tools/make_firmware.py` fetches and
+      `assets/esp/libraries` carries. The library most people use for the nRF24L01+,
+      RF24, is under the GPL and is not in Kislap; two sketches with it, compiled with
+      the Arduino IDE, were run on the radio and did what they do on a real one (a
+      helper among the tests, which is not run: it needs their two files).
+- [x] **Two circuits** (`examples.rs`), each run by a test for what it is there for. "A
+      knob here, a light there": two Arduino Nanos, each with an nRF24L01+ on a
+      regulator of 3.3 V; the knob of the first is the brightness of the light of the
+      second, every packet is answered, and with the second radio 60 m off each is sent
+      sixteen times and given up until it is brought back to 30 m. "A reading from far
+      away": two ESP32-C3 with a Ra-02 each; a line arrives at -102 dBm from three
+      kilometres, not at all from thirty, and from thirty with both knobs at a
+      spreading factor of 12, a second in the air and 12 dB under the noise. The light
+      of the board that sends is lit for as long as a line is in the air, and its pin
+      is the trace.
+- [x] **Two things to design that end in a circuit** (`apply.rs`): a lamp that follows a
+      knob thirty metres away (eight stages: a band that needs no licence, four wires to
+      a chip, what is in a packet, an answer for every packet, what arrives thirty
+      metres away, how much is to spare and how to have more, its supply, the finished
+      link) and a tank in a field that is read three kilometres away (nine: why the
+      radio of the board will not do, a chirp for every symbol, under the noise, what
+      three kilometres take, which spreading factor, what slow costs, how long two cells
+      last, the antenna and the wires, the finished link). 25 things to design in 137
+      stages now, and 142 of the 683 sections of the three books put to use.
+- [x] **A test in a real window** (`tests/e2e/radios.script`): a label is put down from
+      its tile with the mouse, two of them join two pieces of a wire once they have one
+      name, and a radio is carried off and back while its circuit runs.
+- [x] **A click is a tap** (`esplive.rs`, `editor.rs`). A click of the mouse on a button
+      of a board, or on a push button of the canvas, could be over before a sketch had
+      looked at its pin once, when the computer was busy: the regular check found it
+      (`docs/LEARNED.md`, 106). A button now stays down for a twentieth of a second of
+      the circuit's time at the least, as under the quickest finger.
+
+### How heavy the new circuits are
+
+Counted, not timed (`no_example_asks_more_of_the_solver_than_it_did`): the two Arduino
+boards with their radios ask 56 000 solvings of 26 unknowns for a second, which is 1.46
+million, most of it because their scope is set to a thousandth of a second across a
+square; the two ESP32 with their modems 4160 solvings of 23, which is 0.10 million. The
+three heaviest are still the tone (7.6), the two bridges (4.0) and the motor on pulses
+(3.3). What the count does not hold is the chips themselves: the first of the two
+circuits runs two Arduino chips at once, each of which takes a fifth of a processor, and
+is the first circuit that comes with Kislap to do so. It keeps up on the computer Kislap
+is made on, with less room than the others have. The second costs next to nothing: a
+sketch for the ESP32 that waits is passed over.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check: 517 tests, of which 513 were seen to
+  pass and four are never run, each with its reason; every lesson by itself and all of
+  them in a row; 176 places with everything in them pressed (six more than before);
+  2850 files with nonsense in them opened and run; 30 tests in a real window; a real
+  browser; the script of the club; the Kislap that is handed out compiled without a
+  warning, and a circuit built in it.
+- **The check was run twice, and the first run found a fault.** Eleven steps were well
+  and one test in a real window was not: a click on BOOT in the panel of a board went
+  down and came up within one picture, and the sketch, which looks at its pin every few
+  milliseconds of its own time, never saw it. It happened while the computer was busy
+  with other work, and it would happen to anybody on a slow day. A click is now a tap of
+  a twentieth of a second at the least, on the buttons of a board and on a push button
+  in a circuit (`docs/LEARNED.md`, 106). The second run was well in all twelve steps.
+- **The compiler's own second look** (clippy), on the tests too: 89 remarks of style,
+  none of them a fault, and none of them new.
+- **By eye**: the names of the wires on the silk of the board in 3D; the Ra-02 with its
+  spring and the nRF24L01+ with its amplifier as bodies; the two new pages of things to
+  design; the panels of both radios, with where each stands and what arrives there.
+- **What they do in the application**, read off its state: in the circuit of the
+  nRF24L01+ 25 packets were sent and 25 taken, and at 60 m every packet that was given
+  up had been sent again 15 times; at 30 m the signal arrives at −80 dBm; the radio
+  takes 13.1 mA while it listens; at a spreading factor of 12 a line of ten letters is
+  in the air for 991 ms; and at 30 km it arrives at −117 dBm, 12 dB under the noise.
+- **What nobody has heard** is as it was: the sounds of 0.1.14 and the two voices of G8
+  are his to listen to. This pass made no sound of its own.
+
+### What these lines still leave open, said plainly
+
+- **The rest of what was not done**: L1 (lessons with a voice for the club's parts and
+  for the ESP32) with a thing to design for every part that has none. It is the next
+  version.
+- **The air is one line, over a flat earth.** Every radio stands somewhere along it, so
+  three radios cannot stand in a triangle, and nothing is hidden behind anything. The
+  way takes one exponent for all of its length: near the ground it is kind to a long
+  link, where the ground really takes more the further it goes, and there is no
+  horizon. Two modems at the height of a head are told they reach twenty kilometres;
+  the curve of the earth is between them after ten. The panel of a radio says so when
+  its sum comes out further than that, and the thing to design says what is not in the
+  sum. A packet arrives whole or not at all: no bits are wrong, nothing fades from one
+  moment to the next, a frequency is never a little off, and the noise is the same
+  everywhere. The radio bench reckons a link in another way (empty space near by, the
+  two rays further out, the horizon at the end); the air of a circuit does not use it,
+  and the two give other figures for the same two radios.
+- **The bus is the hardware one.** A radio is found on pins 13, 11 and 12 of an Arduino,
+  and on the pins a sketch gives `SPI.begin` on an ESP32. A sketch that makes the bus
+  itself, pin by pin, is not heard by it. Nothing else is on the bus yet: no card, no
+  display, no memory. And the scope shows no clock and no data on its wires for the
+  bytes a radio takes: sixteen edges a byte would be sixteen stops for nothing.
+- **Of the nRF24L01+**: the carrier it can send without a packet, and the old packet
+  without a number, were not tried with a library. An ESP32 has no sketch for it among
+  those that come with Kislap, though the library is there.
+- **Of the SX1278**: its other kind of modem (FSK and OOK) does nothing. Listening for
+  one packet and giving up after a time is taken as listening on. Hopping between
+  frequencies is not in. The library RadioHead was not tried. The Ra-02 is the only
+  board: the RFM95W for 868 and 915 MHz has the same registers and no part number.
+- **What a country allows is not checked.** A sketch can send at 20 dBm all the time on
+  433 MHz, which few places allow; the second thing to design says what the rule is
+  where it is one, and Kislap does not hold anybody to it.
+- **No battery runs down**, still: how long two cells last a tank is a sum in the second
+  thing to design, and is not seen.
+- **These parts have no lesson of their own yet**: they list the lessons there are about
+  the spectrum, the link, the noise and LoRa. Their own come with L1.
+- **G8** waits for his answer, and **the installer and the website are still 0.1.0**, by
+  his word.
+
+### The next pass
+
+0.1.16: L1 (lessons with a voice) and things to design for every part that has none.
 
 ## Version 0.1.14: what feeds a board, and a motor without brushes (still the twelfth message)
 
@@ -1617,14 +1831,20 @@ layout their design ... reference KiCad".
 
 **Stage A: the air.** His words: "SDR ... LoRa communication, or NRF24L01 projects, or maybe
 someone might create a walkie talkie".
-- [ ] A1. Devices on the four-wire bus of the boards (`SPI`), which today answers 0xFF.
-- [ ] A2. nRF24L01+: its registers, its two queues, acknowledgement and sending again, six
+- [x] A1. Devices on the four-wire bus of the boards (`SPI`), which today answers 0xFF.
+      (0.1.15, on both families of chips. Radios are the only devices on it so far.)
+- [x] A2. nRF24L01+: its registers, its two queues, acknowledgement and sending again, six
       pipes, 126 channels, three speeds. `RF24` unchanged. Two boards meet in the air of the
       circuit when channel, address and speed agree, and lose packets as the link of the
       radio bench says they must.
-- [ ] A3. LoRa: SX1276/78 (RFM95W, Ra-02). Spreading factor, bandwidth and coding rate set
+      (0.1.15. `RF24` runs unchanged, and was tried; it is under the GPL, so the sketches
+      that come with Kislap use NRFLite. The air of a circuit reckons a link in a way of
+      its own, simpler than the radio bench does: the section of 0.1.15 says how.)
+- [x] A3. LoRa: SX1276/78 (RFM95W, Ra-02). Spreading factor, bandwidth and coding rate set
       the time in the air and how weak a signal is still heard. `LoRa` and `RadioHead`
       unchanged.
+      (0.1.15, for the Ra-02 and the library `LoRa`. `RadioHead` was not tried, and the
+      RFM95W has no part number yet.)
 - [ ] A4. Radios on a serial port: HC-12, HC-05 with a phone in a window, 433 MHz pairs.
       And a voice: SA818, the module walkie-talkies are built from, with the microphone and
       the speakers of the computer.
@@ -1897,7 +2117,7 @@ dependency.
 - [ ] S7 a circuit that drives the step to its smallest says so instead of seeming to hang.
 
 ### U. The editor and the instruments
-- [x] U1 copy, paste, cut, duplicate (0.1.7: `clip.rs`) · [ ] U2 net labels · [ ] U3 wires that reroute.
+- [x] U1 copy, paste, cut, duplicate (0.1.7: `clip.rs`) · [x] U2 net labels (0.1.15) · [ ] U3 wires that reroute.
 - [ ] U4 sheets within sheets, a circuit saved as a module · [ ] U5 a breadboard view.
 - [ ] U6 scope: cursors (done in 0.1.8), a choice of trigger, X-Y · [ ] U7 a multimeter with probes.
 - [ ] U8 a logic analyser that reads I2C, SPI, UART and 1-Wire · [ ] U9 a bench supply with

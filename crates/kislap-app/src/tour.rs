@@ -203,7 +203,14 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
     // The boards, chips and modules first: "OLED display" has "led" in it. And before
     // them the parts of 0.1.1, whose own lessons are still to be spoken: each is given the
     // lessons there are about what it is made of and what it is used for.
-    let ids: &[&str] = if lower.contains("regulator") {
+    let ids: &[&str] = if lower.contains("lora") {
+        // The radios on a bus: what there is about what they send and how far it goes.
+        &["lora-chirp", "linkbudget", "propagation", "noise", "db", "monopole"]
+    } else if lower.contains("ghz radio") {
+        &["digital", "linkbudget", "propagation", "db", "pcb-antenna", "spectrum"]
+    } else if lower.contains("label") {
+        &["screen", "reading"]
+    } else if lower.contains("regulator") {
         &["zener", "supply-kinds", "heat"]
     } else if lower.contains("555") {
         &["capacitor", "signal", "scope-measure"]
@@ -368,6 +375,9 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "esp-coin" => &["supply-kinds", "mcu", "wave", "first-sketch"],
         // A brushless motor is told what a servo is told, and lives on a battery.
         "brushless" => &["servo", "pwm-adc", "supply-kinds", "first-sketch"],
+        // Two boards and the air between them.
+        "nrf-link" => &["digital", "linkbudget", "propagation", "first-sketch", "pins"],
+        "lora-link" => &["lora-chirp", "linkbudget", "noise", "propagation", "first-sketch"],
         _ => &[],
     };
     ids.iter().filter_map(|id| lesson(id)).collect()

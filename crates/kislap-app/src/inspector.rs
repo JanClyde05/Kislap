@@ -1558,6 +1558,7 @@ impl App {
             | PartKind::IrPair { .. }
             | PartKind::Zener { .. }
             | PartKind::Switch { .. }
+            | PartKind::Label { .. }
             | PartKind::Potentiometer { .. } => true,
             PartKind::Unit { number, .. } => {
                 let def = crate::units::def(number);
@@ -1572,6 +1573,19 @@ impl App {
                     .num_columns(2)
                     .spacing([10.0, 5.0])
                     .show(ui, |ui| match &mut kind {
+                        PartKind::Label { name } => {
+                            ui.label(RichText::new("Name").color(theme::TEXT_DIM));
+                            let response = ui.add(egui::TextEdit::singleline(name).char_limit(20).desired_width(130.0).font(theme::mono(13.0)));
+                            if response.gained_focus() {
+                                edit.begin = true;
+                            }
+                            if response.changed() {
+                                // A name is one word, as in a program.
+                                name.retain(|letter| !letter.is_whitespace() && !letter.is_control());
+                                edit.changed = true;
+                            }
+                            ui.end_row();
+                        }
                         PartKind::Battery { volts, ohms } => {
                             si_field(ui, &mut edit, "Voltage", volts, "V", 0.0..=1000.0);
                             si_field(ui, &mut edit, "Inside resistance", ohms, "Ω", 0.0..=1000.0);
@@ -1808,6 +1822,35 @@ impl App {
                                 choice(ui, &mut edit, "Propeller", &mut which, &options);
                                 *set = vec![which as f64];
                             }
+                            // A radio stands somewhere: how far along a line on which all
+                            // the radios of the circuit stand, and in what kind of place.
+                            if let crate::units::Model::Radio { .. } = crate::units::def(number).model {
+                                let (metres, place) = crate::units::radio_set(set);
+                                *set = vec![metres, place as f64];
+                                let means = "How many metres along a line on which every radio of the circuit stands. Two radios are as far apart as their places on it, and never nearer than a metre.";
+                                ui.label(RichText::new("Stands at").color(theme::TEXT_DIM)).on_hover_text(means);
+                                let speed = (set[crate::units::RADIO_SET_METRES] * 0.02).max(0.2);
+                                let response = ui
+                                    .add(
+                                        DragValue::new(&mut set[crate::units::RADIO_SET_METRES])
+                                            .speed(speed)
+                                            .range(0.0..=crate::units::RADIO_FARTHEST)
+                                            .custom_formatter(|number, _| format_si(number, "m"))
+                                            .custom_parser(parse_si),
+                                    )
+                                    .on_hover_text(means);
+                                if response.drag_started() || response.gained_focus() {
+                                    edit.begin = true;
+                                }
+                                if response.changed() {
+                                    edit.changed = true;
+                                }
+                                ui.end_row();
+                                let mut which = place;
+                                let options: Vec<(usize, &str)> = crate::units::RADIO_PLACES.iter().enumerate().map(|(index, (name, _))| (index, *name)).collect();
+                                choice(ui, &mut edit, "Where", &mut which, &options);
+                                set[crate::units::RADIO_SET_PLACE] = which as f64;
+                            }
                             // What its datasheet says. Each line says more when it is pointed at.
                             for (name, value, means) in crate::units::def(number).facts() {
                                 ui.label(RichText::new(name).color(theme::TEXT_DIM)).on_hover_text(means);
@@ -2011,6 +2054,24 @@ impl App {
                         "Ground is 0 V by definition. Every voltage on the schematic and on the \
                          scope is measured from here.",
                     );
+                });
+            }
+            PartKind::Label { name: ref called } => {
+                let called = called.trim();
+                let same = self.doc.parts.iter().filter(|other| matches!(&other.kind, PartKind::Label { name: theirs } if theirs.trim() == called)).count();
+                card(ui, "One wire, drawn in pieces", |ui| {
+                    note(
+                        ui,
+                        "Every label of one name is on the same wire, as if a line were drawn from each to the others. It is for a wire that would have to cross half the drawing: a supply, a clock, the wires of a bus.",
+                    );
+                    note(
+                        ui,
+                        match same {
+                            0 | 1 => format!("No other label is called {called} yet: this one joins its wire to nothing."),
+                            count => format!("{count} labels are called {called}. Their wires are one."),
+                        },
+                    );
+                    faint(ui, "Capital letters count: SCK and sck are two names.");
                 });
             }
             PartKind::Sensor { sense, level } => {

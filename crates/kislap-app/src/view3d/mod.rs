@@ -934,7 +934,7 @@ impl App {
                 let Some(part) = self.doc.part(slot.id) else {
                     continue;
                 };
-                if part.kind == PartKind::Ground {
+                if matches!(part.kind, PartKind::Ground | PartKind::Label { .. }) {
                     continue;
                 }
                 let Some(anchor) =

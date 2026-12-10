@@ -129,7 +129,7 @@ fn part_of(kind: &PartKind) -> Part {
         PartKind::Oled { .. } => Part::Screen,
         PartKind::Sensor { .. } | PartKind::IrPair { .. } => Part::Sensor,
         PartKind::Crystal { .. } => Part::Crystal,
-        PartKind::Ground => Part::Other,
+        PartKind::Ground | PartKind::Label { .. } => Part::Other,
         PartKind::Unit { number, .. } => {
             use crate::units::Family;
             match crate::units::def(number).family() {
@@ -148,7 +148,7 @@ fn part_of(kind: &PartKind) -> Part {
                 Family::FetBoard => Part::Transistor,
                 Family::Sinks => Part::Chip,
                 Family::Stepper | Family::Brushless => Part::Coil,
-                Family::Esc => Part::Chip,
+                Family::Esc | Family::Radio => Part::Chip,
             }
         }
     }

@@ -796,7 +796,7 @@ mod tests {
 
     #[test]
     fn a_library_that_comes_with_kislap_is_found_and_one_of_the_arduino_ide_goes_before_it() {
-        assert_eq!(own_library_names(), ["Adafruit_BusIO", "Adafruit_GFX_Library", "Adafruit_SSD1306", "PubSubClient", "WebSockets"]);
+        assert_eq!(own_library_names(), ["Adafruit_BusIO", "Adafruit_GFX_Library", "Adafruit_SSD1306", "LoRa", "NRFLite", "PubSubClient", "WebSockets"]);
         let work = std::env::temp_dir().join(format!("kislap-esp-test-{}", std::process::id()));
         let own = own_libraries(&work).expect("the libraries written out");
         let sketch = [Source::new("a.ino", "#include <WiFi.h>\n#include <PubSubClient.h>\nvoid setup() {}\nvoid loop() {}\n")];
@@ -840,6 +840,13 @@ mod tests {
         let of = |name: &str| found.iter().find(|library| library.name == name).map(|library| library.folders[0].clone()).unwrap();
         assert!(of("Adafruit SSD1306").starts_with(&theirs));
         assert!(of("Adafruit_GFX_Library").starts_with(&own) && of("Adafruit_BusIO").starts_with(&own));
+
+        // The two libraries for the radios on the four-wire bus, each with its licence.
+        let sketch = [Source::new("c.ino", "#include <SPI.h>\n#include <LoRa.h>\n#include <NRFLite.h>\nvoid setup() {}\nvoid loop() {}\n")];
+        let found = libraries_for(&sketch, Some(&own), &[]);
+        assert_eq!(names(&found), ["LoRa", "NRFLite"]);
+        assert!(std::fs::read_to_string(own.join("LoRa").join("LICENSE")).is_ok_and(|text| text.contains("Sandeep Mistry")));
+        assert!(std::fs::read_to_string(own.join("NRFLite").join("LICENSE.md")).is_ok_and(|text| text.contains("Dave Parson")));
         let _ = std::fs::remove_dir_all(&work);
     }
 

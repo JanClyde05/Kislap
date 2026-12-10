@@ -1134,6 +1134,152 @@ at the right (82).
 *Rule:* (to 82) a value in the table of a part is three or four words. The sentence
 goes into what is shown when the line is pointed at.
 
+### 0.1.15, 10 December 2026
+
+The third part of "the still not done section": a wire by its name, the four-wire bus,
+and two radios with an air between them.
+
+**95. A knob that counted from its other end.** The first of the two boards reads a knob
+that the circuit puts at 35 hundredths, and the test held what it reads to 358 of 1023.
+It read the other 65 hundredths. The share of a potentiometer is counted from its first
+pin, and the part was drawn with that pin on the 5 V.
+*Found by* the test of the circuit, the first time it was run.
+*Mended:* the part is turned over in the drawing, so that its first pin is the grounded
+one, and the text of the circuit says what the board then reads.
+*Rule:* a part with two ends is tried for which end is which before a figure of it is
+written into a text or a test.
+
+**96. A modem that began to listen again every time it was asked.** The library LoRa
+writes a setting of the modem with what it holds already each time a sketch asks whether
+a packet has come: a hundred times a second, in the sketch that comes with Kislap. The
+modem took every such write for a new setting and listened for something else from that
+moment. A packet is 41 ms in the air, so none that came had been listened for from its
+beginning, and none was read.
+*Found by* the line of the modem, which gives the reason for the last packet it let
+pass: "while it was not listening".
+*Mended:* writing a register with what it holds changes nothing, in both radios.
+*Rule:* a chip is held to what a library does to it, not to what its sheet shows a
+careful program doing. And a part that says why it did nothing finds its own faults.
+
+**97. A line that changed with every packet.** A radio that sends is between two packets
+nearly all the time. Its line said "Sending" for the half of a thousandth of a second a
+packet takes, and "Standing by" for the rest: ten times a second the words changed, and
+what stands under them moved with them (86 again).
+*Found by* the test that nothing jumps in any circuit.
+*Mended:* a radio is told by what it is for, the one that sends and the one that listens,
+and not by what it does in this instant.
+*Rule:* (to 86) before a state is put into words, ask how long it lasts. What lasts less
+than a reader needs is counted, not named.
+
+**98. A row and a formula too wide for their panel, a third time.** The choice of where a
+radio stands, and a formula of the link written on one line, made the panel of a radio
+wider than it is, and everything under them was cut at the right (82, 94).
+*Found by* the tests of the look, at once.
+*Mended:* shorter names for the places, and the formula on two lines.
+*Rule:* (to 82) the tests find it in a minute every time. It is still cheaper to count
+the letters of a name before it is given.
+
+**99. An example outside the band its lesson is about.** The four sketches of the first
+circuit sent on channel 100, which is 2500 MHz. The band that needs no licence ends at
+2483.5 MHz.
+*Found by* the first stage of the thing to design, "A band that needs no licence", whose
+sum is the frequency of a channel: the sum came out above the band it had just named.
+*Mended:* channel 76, 2476 MHz, in the sketches, the circuit, its test and its texts.
+*Rule:* what comes with a program that teaches is copied on to real boards. An example
+is held to the rule it stands beside, by working its own sum.
+
+**100. Every edge of a wire nobody feels was a moment the circuit was worked out.** A
+chip is stopped whenever its program changes a pin, so that the circuit is solved at that
+moment. The select wire of a radio goes down and up for every question a library asks
+it, some thousands of times a second, and nothing in the circuit feels that wire: the
+radio is told of it by the chip itself. Two boards with a modem each took thirty
+thousand steps of the solver a second, and ran slower than a watch.
+*Found by* the count of steps at the foot of the window, which was too high for a circuit
+in which nothing moves fast.
+*Mended:* the netlist counts the pins on every net. A pin with nothing on it but the
+select wire of a radio, or the wire beside it, no longer stops the chip (`quiet`, in both
+chips). Two thousand steps a second. A probe on such a wire is a pin more on its net, and
+then every edge is seen again.
+*Rule:* before a chip is stopped for the circuit, ask what in the circuit can feel it.
+And read the count at the foot of the window for every new circuit: it costs a glance.
+
+**101. A radio that was carried began its circuit again.** The test of the two radios
+moves one of them with the command of the bench, and the circuit goes on. The panel does
+it another way, through the function that passes on a changed part, and that function
+knew a motor's shaft and a sensor's tilt as things a hand does, and not where a radio
+stands: every change of "Stands at" made the circuit anew, with both sketches from their
+beginning, at every step of a drag.
+*Found by* reading that function while a way for a script to move a radio was written.
+No test had gone that way.
+*Mended:* where a radio stands is a thing a hand does. A test in a real window
+(`tests/e2e/radios.script`) carries one off and back, and holds that the time of the
+circuit went on and that what the board had said is still there.
+*Rule:* a test changes a thing the way the user's hand does, or the way the hand goes
+has no test. When a new kind of part joins a list that is kept by hand, look for the
+other lists it belongs on.
+
+**102. A packet that was taken back went out all the same.** When a packet is given up,
+the library NRFLite takes the flag down, which lets the chip begin the same packet once
+more, and empties the queue 40 µs later. A real chip needs 130 µs to settle before its
+first bit and finds its queue empty by then. Kislap's put the packet into the air the
+moment it was allowed to: one more than the fifteen it is set to.
+*Found by* a count that did not divide: 272 sent again for 17 given up is sixteen each,
+in a test in a window that was written for something else.
+*Mended:* what a radio is about to send stays with it until its first bit, and a queue
+that is emptied before that takes it back (`take_sent`, and the command that empties the
+queue). A test does what the library does.
+*Rule:* divide the counts. A figure that should be a whole number of times another, and
+is not, is a fault that no threshold of a test would have found: the test said "at
+least fifteen times".
+
+**103. A name that read as another, and letters the board could not print.** The 3.3 V of
+the first board was named `3V3` and the number of the board, as every other wire of it
+is: `3V31`. And when it was named `3V3_1` instead, the board in 3D printed `3V31` again:
+its lettering had letters, figures, a plus and a minus, and drew nothing for the rest.
+*Found by* the pictures, both times.
+*Mended:* the name, and the lettering has the marks a name of a wire may have: the
+underline, the stop, the colon, the stroke, the tilde, the hash and the equals sign.
+*Rule:* read a made-up name aloud before it is drawn fifty times. And what prints text
+that somebody types says what it does with a letter it does not have: here it left it
+out without a word.
+
+**104. A trace with nothing on it.** The circuit of the two modems got a probe, and its
+picture showed a straight line. What the probe is for happens for 41 ms once in two
+seconds, and the scope was set to a fifth of a second across. And what the board that
+listens says of every packet was a line of fifty letters in a monitor that shows
+thirty-six: "-12.00 dB ag".
+*Found by* the picture.
+*Mended:* the scope of that circuit shows two seconds, so that the last packet is always
+on it, and the sketch writes two short lines for each packet.
+*Rule:* a circuit that comes with Kislap is looked at as it opens, for as long as its
+slowest thing takes. What it shows in that time is what it teaches.
+
+**105. A count in a paragraph of history, written over twice.** A test reads the README
+for how many things to design there are. The only place that said so was the paragraph
+about version 0.1.6, and for two versions that paragraph was given the new count: it
+said that 0.1.6 had 23 things to design, when it had 18.
+*Found by* writing the count for the third time.
+*Mended:* the paragraph of 0.1.6 says 18 again, and the count of now stands in the
+paragraph of now.
+*Rule:* a test that holds a count in a text does not say where in the text. Put the
+count where it is true, before the test is made to pass.
+
+**106. A click that was over before the sketch looked.** A click of the mouse is down in
+one picture of the screen and up in the next, a sixtieth of a second apart. The button
+of a board was down for exactly that long, and a sketch that looks at its pin a hundred
+times a second saw it, as long as the thread of the circuit took its two messages one
+after the other with some of the circuit's time between them. On a computer that is busy
+it takes them together: the button went down and up in the same moment of the circuit,
+and no press was counted.
+*Found by* the regular check, in the one run during which somebody was working on the
+computer: a test in a window that had passed every time before failed once.
+*Mended:* a button of a board, and a push button on the canvas, stays down for a
+twentieth of a second of the circuit's time at the least, which is about the quickest tap
+of a finger. A test presses and lets go in the same moment, and the sketch counts it.
+*Rule:* a test that fails once on a busy computer is not to be run again until it
+passes. It has found the one case in which two things that are meant to follow each
+other arrive together. And what stands in for a hand is given the limits of a hand.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -1268,6 +1414,23 @@ to another since, and would be left by a fault that is told in a window. Each wa
 of before the first line was written, and each is a line of a test. And what the mark
 leads to, a Kislap that draws slowly from then on, says so at its foot and has its way
 back in the File menu: what is set aside for good needs a way back that is in sight.
+
+**A rule that became a test costs a minute the second time.** Text for a Rust file was
+once more written from a string of a tool that was not marked as raw, and lost the marks
+that join its lines (91). In 0.1.14 that cost an hour and was found by a picture. This
+time the test that came of it, which reads the source for a sentence with a hole in it,
+named the line before anything was built on it.
+
+**A part that says why it did nothing.** A radio keeps what became of the last packet
+that passed it, in one of twenty ways, and its line says it in words. That was written
+for whoever uses Kislap. It was the first thing looked at whenever a link did not work
+while it was being made, and it found 96 by itself.
+
+**The library as the specification.** Three libraries were read before the chips were
+written, and each sketch that comes with Kislap is run by a test as its compiler made
+it. A register the libraries never touch was left as a number that is kept. What a
+library does in an order no sheet shows (96, 102) was found because the library ran, and
+not a program written to suit the model.
 
 ## What is still done by eye
 
