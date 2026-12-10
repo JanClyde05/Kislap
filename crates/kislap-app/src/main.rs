@@ -57,6 +57,8 @@ mod inspector;
 mod intro;
 mod kept;
 mod kinds;
+#[cfg(test)]
+mod laws;
 mod lessons;
 mod library;
 mod live;

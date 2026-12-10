@@ -44,6 +44,7 @@ TOPICS = [
     ("op-amps, what they are built into", "Op-amps: adding, subtracting, integrating, clipping"),
     ("op-amps", "Op-amps: the gain two resistors set, for every op-amp on the list"),
     ("op-amps, their limits", "Op-amps: how far they swing and how fast they are, for every op-amp on the list"),
+    ("parts as they are bought", "Parts as they are bought: between their worst cases, and exact for the pieces as they came"),
 ]
 
 HEAD = """# The sums Kislap is held to
@@ -70,9 +71,11 @@ not held, and `tools\\check.ps1` counts them in its step `byhand`.
 
 ## What it does not hold
 
-- **The parts as they are bought.** Every part here has the value that is printed on it. With
-  "parts as they are bought" switched on, each is off by something within its tolerance, and
-  the sums are off with it, as on a bench.
+- **More of real parts than their tolerance.** Every part has the value that is printed on
+  it, but for the last part of this page. There "Parts as they are bought" is switched on: each
+  piece is off by its own share of what its kind allows, and the circuit is held between its
+  worst cases, reckoned by hand from the tolerances, and to the sum itself with the pieces as
+  they came. No part drifts with its age here, and no two pieces of a circuit are matched.
 - **Heat.** What a part turns into heat is held; how warm it gets, and what burns, is the
   application's (`docs/TESTS.md`).
 - **Radio, motors, boards and their programs.** They have tests of their own, against their

@@ -38,5 +38,5 @@ pub use device::{
     RegPoint, Waveform, GMIN, GND, VT,
 };
 pub use signal::{analyze, describe, SignalKind, WaveStats};
-pub use sim::{Gauge, SimError, SimOptions, SimStats, Simulator};
+pub use sim::{Gauge, Ledger, SimError, SimOptions, SimStats, Simulator};
 pub use units::{format_percent, format_reading, format_si, format_si_digits, parse_si};

@@ -8,6 +8,7 @@ it and plays them; it needs no speech program itself.
 
     PYTHON tools/make_voice.py            every lesson
     PYTHON tools/make_voice.py first      only the lesson called "first"
+    PYTHON tools/make_voice.py --dry      says which steps would be spoken, and speaks none
 
 PYTHON is one with kokoro-onnx, soundfile and numpy: `voice_python` of tools/local.json on
 the computer Kislap is made on (tools/local.py says what that file is).
@@ -34,10 +35,19 @@ from pathlib import Path
 import numpy as np
 from kokoro_onnx import Kokoro
 
+from kva import packed
 from local import place
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "voice"
+# What each recording was made from: the voice, its speed and the sounds asked of it. It
+# is kept with the recordings, so that it is known of each of them whether it still says
+# what its step says, on any computer and after any clearing out. For a year it was known
+# only by the plain recordings in target/voice, a folder that is nobody's to keep: had it
+# been cleared, every one of 1555 steps would have been spoken again, six hours of it.
+RECIPES = OUT / "recipes.json"
+# Plain recordings, for the films and for listening: made beside the packed ones, and
+# needed for nothing.
 WORK = ROOT / "target" / "voice"
 VOICE = "af_heart"
 # A little slower than the voice speaks by itself: the owner found the lessons too fast.
@@ -207,16 +217,6 @@ STAND_INS = ["Zanzibar", "Kalamazoo", "Timbuktu", "Chattanooga", "Albuquerque"]
 HEAD = 0.03
 TAIL = 0.14
 
-STEPS = [
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73,
-    80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494,
-    544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499,
-    2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
-    11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
-]
-MOVES = [-1, -1, -1, -1, 2, 4, 6, 8]
-
-
 
 def spoken(text):
     """What is written for the eye, as it is said."""
@@ -256,38 +256,6 @@ def trimmed(audio, rate):
     piece[:fade] *= np.linspace(0.0, 1.0, fade)
     piece[-fade:] *= np.linspace(1.0, 0.0, fade)
     return piece * (0.89 / max(float(np.abs(piece).max()), 1e-6))
-
-
-def packed(rate, samples):
-    """Samples at four bits each: see voice.rs for the other half of this."""
-    out = bytearray(b"KVA1")
-    out += struct.pack("<IIhBB", rate, len(samples), samples[0], 0, 0)
-    sample = samples[0]
-    index = 0
-    codes = []
-    for target in samples[1:]:
-        step = STEPS[index]
-        difference = target - sample
-        code = 0
-        if difference < 0:
-            code = 8
-            difference = -difference
-        size = step
-        change = step >> 3
-        for bit in (4, 2, 1):
-            if difference >= size:
-                code |= bit
-                difference -= size
-                change += size
-            size >>= 1
-        sample = sample - change if code & 8 else sample + change
-        sample = max(-32768, min(32767, sample))
-        index = max(0, min(88, index + MOVES[code & 7]))
-        codes.append(code)
-    if len(codes) % 2:
-        codes.append(0)
-    out += bytes(low | (high << 4) for low, high in zip(codes[0::2], codes[1::2]))
-    return bytes(out)
 
 
 def write_index(spoken_now):
@@ -335,7 +303,10 @@ def write_index(spoken_now):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    wanted = set(sys.argv[1:])
+    asked = sys.argv[1:]
+    # `--dry` says what would be spoken, and speaks and writes nothing.
+    dry = "--dry" in asked
+    wanted = {name for name in asked if not name.startswith("--")}
     (WORK / "wav").mkdir(parents=True, exist_ok=True)
     place = next((place for place in MODEL_PLACES if (place / "kokoro-v1.0.onnx").exists()), None)
     if place is None:
@@ -350,57 +321,63 @@ def main():
     subprocess.run([program, "--tour-texts", str(texts)], check=True)
     steps = json.loads(texts.read_text(encoding="utf-8"))
 
-    # What has been spoken before, by what was asked of the voice: words that have only moved
-    # to another step, or are said in two lessons, are not spoken again. They are read now,
-    # before anything is written, because a step may take the place of the one it copies.
+    # What each recording was made from, and with it what has been spoken before: words
+    # that have only moved to another step, or are said in two lessons, are not spoken
+    # again. They are read now, before anything is written, because a step may take the
+    # place of the one it copies.
+    recipes = json.loads(RECIPES.read_text(encoding="utf-8")) if RECIPES.exists() else {}
     spoken_before = {}
-    for made_from in (WORK / "wav").glob("*.txt"):
-        lesson, _, step = made_from.stem.rpartition("-")
-        plain = made_from.with_suffix(".wav")
-        packed_clip = OUT / lesson / f"{step}.kva"
-        if plain.exists() and packed_clip.exists():
-            spoken_before.setdefault(
-                made_from.read_text(encoding="utf-8"), (plain.read_bytes(), packed_clip.read_bytes())
-            )
+    for key, recipe in recipes.items():
+        packed_clip = OUT / f"{key}.kva"
+        if packed_clip.exists():
+            spoken_before.setdefault(recipe, key)
+    before = {recipe: (OUT / f"{key}.kva").read_bytes() for recipe, key in spoken_before.items()} if not dry else {}
 
     log = []
     done = []
     seconds = 0.0
     size = 0
+    to_speak = 0
     for entry in steps:
         lesson, step, text = entry["lesson"], entry["step"], entry["say"]
         if wanted and lesson not in wanted:
             continue
         phonemes = sounds_of(kokoro.tokenizer, spoken(text))
+        key = f"{lesson}/{step:02d}"
         plain = WORK / "wav" / f"{lesson}-{step:02d}.wav"
         target = OUT / lesson / f"{step:02d}.kva"
-        made_from = WORK / "wav" / f"{lesson}-{step:02d}.txt"
         recipe = f"{VOICE}|{SPEED}|{phonemes}"
         log.append(f"{lesson} {step + 1}: {text}\n    {phonemes}")
         done.append(entry)
-        if not (plain.exists() and target.exists() and made_from.exists() and made_from.read_text(encoding="utf-8") == recipe):
+        if not (target.exists() and recipes.get(key) == recipe):
+            if dry:
+                to_speak += recipe not in spoken_before
+                print(f"{'moved ' if recipe in spoken_before else 'to say'}  {lesson} {step + 1:2d}  {text[:70]}")
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            if recipe in spoken_before:
-                plain_bytes, packed_bytes = spoken_before[recipe]
-                plain.write_bytes(plain_bytes)
-                target.write_bytes(packed_bytes)
-                made_from.write_text(recipe, encoding="utf-8")
+            if recipe in before:
+                target.write_bytes(before[recipe])
             else:
                 raw, rate = kokoro.create(phonemes, voice=VOICE, speed=SPEED, is_phonemes=True)
                 audio = trimmed(np.asarray(raw, dtype=np.float32), rate)
                 samples = [int(value) for value in np.clip(audio * 32767.0, -32768, 32767)]
-                # As plain sound, for the films and for checking; and packed, for the application.
-                made_from.write_text(recipe, encoding="utf-8")
+                # As plain sound, for the films and for listening; and packed, for the application.
                 with wave.open(str(plain), "wb") as clip:
                     clip.setnchannels(1)
                     clip.setsampwidth(2)
                     clip.setframerate(rate)
                     clip.writeframes(struct.pack(f"<{len(samples)}h", *samples))
                 target.write_bytes(packed(rate, samples))
+                before[recipe] = target.read_bytes()
                 print(f"{lesson} {step + 1:2d}  {len(samples) / rate:5.1f} s  {phonemes[:70]}", flush=True)
-        with wave.open(str(plain), "rb") as clip:
-            seconds += clip.getnframes() / clip.getframerate()
+            recipes[key] = recipe
+        rate, count = struct.unpack_from("<II", target.read_bytes()[:12], 4)
+        seconds += count / rate
         size += target.stat().st_size
+
+    if dry:
+        print(f"{to_speak} step(s) would be spoken. Nothing was written.")
+        return
 
     # Recordings of steps that are no longer there are cleared away, when every lesson was
     # gone through.
@@ -409,12 +386,14 @@ def main():
         for clip in list(OUT.glob("*/*.kva")):
             if (clip.parent.name, int(clip.stem)) not in there:
                 clip.unlink()
+                recipes.pop(f"{clip.parent.name}/{clip.stem}", None)
                 for left_over in (WORK / "wav").glob(f"{clip.parent.name}-{clip.stem}.*"):
                     left_over.unlink()
         for folder in OUT.iterdir():
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
 
+    RECIPES.write_text(json.dumps(dict(sorted(recipes.items())), ensure_ascii=False, indent=0) + "\n", encoding="utf-8", newline="\n")
     write_index({(entry["lesson"], entry["step"]): entry["say"] for entry in done})
     (WORK / "said.txt").write_text("\n".join(log) + "\n", encoding="utf-8")
 

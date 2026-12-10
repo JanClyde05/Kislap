@@ -319,6 +319,209 @@ pub struct Simulator {
     /// summed over time, V²·s.
     flux: Vec<[f64; 2]>,
     gauges: Vec<GaugeRt>,
+    /// The books of the circuit, when they are kept.
+    books: Option<Box<Books>>,
+}
+
+/// The books of a circuit, kept while it runs when they are asked for
+/// ([`Simulator::keep_books`]).
+///
+/// A simulator solves its equations to a tolerance, and then says device by device what
+/// flows into each leg and what is turned into heat. The two are worked out in two places
+/// and can differ: a device that is written into the equations one way and into what it
+/// reports another way shows figures that no circuit could have, and every equation is
+/// still solved. So what is reported is held to what every circuit obeys, at the end of
+/// every step. Nothing collects at a node: the currents the devices report there add up to
+/// nothing. Nothing collects in a device: what goes in at one leg comes out at another.
+/// And the power that goes into a device through its legs is, at that moment, the heat it
+/// gives off and the rate at which what it holds grows.
+#[derive(Clone, Debug)]
+struct Books {
+    steps: u64,
+    unsettled: u64,
+    /// The power into each device through its legs at the end of the last step, W.
+    power: Vec<f64>,
+    /// The work done on each device through its legs since the books began, J.
+    work: Vec<f64>,
+    /// What each device had given off as heat, and what it held, when they began, J.
+    heat_first: Vec<f64>,
+    held_first: Vec<f64>,
+    /// Devices whose value was changed from outside while the books were kept: a
+    /// capacitor made smaller holds less for no work that was done through its legs.
+    changed: Vec<bool>,
+    /// For each unknown: the node of the circuit it is, or `usize::MAX`.
+    node_of: Vec<usize>,
+    /// The currents into the devices at each node, summed, and the sum of their sizes.
+    sums: Vec<f64>,
+    sizes: Vec<f64>,
+    /// The node that was furthest out, and the legs there as they were at that moment:
+    /// device, leg, amperes.
+    node_share: f64,
+    node_amps: f64,
+    node: usize,
+    node_time: f64,
+    node_legs: Vec<(usize, usize, f64)>,
+    /// The device whose legs were furthest from adding up to nothing.
+    device_amps: f64,
+    device: usize,
+    /// The device that was furthest from its own balance of power: by what share, the
+    /// power into its legs, its heat and the rate at which what it holds grew, in watts,
+    /// which device, and the moment.
+    power_share: f64,
+    power_watts: [f64; 3],
+    power_device: usize,
+    power_time: f64,
+    /// The moment the books began.
+    began: f64,
+}
+
+/// Two moments nearer to each other than this share of the time they are at are one
+/// moment: no step is taken from the one to the other ([`Simulator::step`]).
+const NO_STEP: f64 = 1e-12;
+
+/// What flows through a node is counted as at least this much, A, when what collects
+/// there is taken as a share of it.
+const BOOKS_FLOOR: f64 = 1e-6;
+
+/// A current this small that collects at a node is not held against it, A: the solver is
+/// asked for a billionth of an ampere at each of its unknowns, and a node where a
+/// thousandth of an ohm meets a thousand million of them keeps a hundred of those.
+const NODE_FLOOR: f64 = 1e-7;
+
+/// A power this small is not held against a device, W.
+const WATTS_FLOOR: f64 = 1e-9;
+
+impl Books {
+    fn enter(&mut self, kinds: &[DeviceKind], rt: &[DevRt], x: &[f64], h: f64, time: f64, forced: bool) {
+        self.sums.fill(0.0);
+        self.sizes.fill(0.0);
+        self.steps += 1;
+        for (device, (kind, rt)) in kinds.iter().zip(rt).enumerate() {
+            let mut power = 0.0;
+            let mut legs = 0.0;
+            for pin in 0..kind.pin_count() {
+                let (amps, at) = (rt.pin_i[pin], rt.n[pin]);
+                self.sums[at] += amps;
+                self.sizes[at] += amps.abs();
+                power += x[at] * amps;
+                legs += amps;
+            }
+            self.work[device] += 0.5 * (self.power[device] + power) * h;
+            self.power[device] = power;
+            if forced {
+                continue;
+            }
+            if legs.abs() > self.device_amps {
+                self.device_amps = legs.abs();
+                self.device = device;
+            }
+            if !gives(kind) {
+                let rate = held_rate(kind, rt);
+                let share = ((power - rt.heat - rate).abs() - WATTS_FLOOR).max(0.0) / (power.abs() + rt.heat.abs() + rate.abs() + WATTS_FLOOR);
+                if share > self.power_share {
+                    self.power_share = share;
+                    self.power_watts = [power, rt.heat, rate];
+                    self.power_device = device;
+                    self.power_time = time;
+                }
+            }
+        }
+        // A step the solver could not settle is counted, and held to no law.
+        if forced {
+            self.unsettled += 1;
+            return;
+        }
+        for (at, (&sum, &size)) in self.sums.iter().zip(&self.sizes).enumerate() {
+            let node = self.node_of[at];
+            if node == usize::MAX {
+                continue;
+            }
+            let share = (sum.abs() - NODE_FLOOR).max(0.0) / (size + BOOKS_FLOOR);
+            if share > self.node_share {
+                self.node_share = share;
+                self.node_amps = sum.abs();
+                self.node = node;
+                self.node_time = time;
+                self.node_legs.clear();
+                for (device, (kind, rt)) in kinds.iter().zip(rt).enumerate() {
+                    for pin in (0..kind.pin_count()).filter(|&pin| rt.n[pin] == at) {
+                        self.node_legs.push((device, pin, rt.pin_i[pin]));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether a device gives what nothing was done to it to give: a source.
+fn gives(kind: &DeviceKind) -> bool {
+    matches!(kind, DeviceKind::VoltageSource { .. } | DeviceKind::CurrentSource { .. })
+}
+
+/// The energy a device holds: in the field of a capacitor or a coil, and in the two
+/// junctions of a transistor, J.
+fn held(kind: &DeviceKind, rt: &DevRt) -> f64 {
+    let (first, second) = (rt.st[0].x, rt.st[1].x);
+    match *kind {
+        DeviceKind::Capacitor { farads } => 0.5 * farads * first * first,
+        DeviceKind::Inductor { henries, .. } => 0.5 * henries * first * first,
+        DeviceKind::Bjt(model) => 0.5 * model.cbe * first * first + 0.5 * model.cbc * second * second,
+        DeviceKind::Mosfet(model) => 0.5 * model.cgs * first * first + 0.5 * model.cgd * second * second,
+        _ => 0.0,
+    }
+}
+
+/// How fast what a device holds grows, W: by the voltage or the current it stores and how
+/// fast that changes. For a coil this is not said twice: what goes into its legs is worked
+/// out from the voltages at them, and this from how fast its current changes.
+fn held_rate(kind: &DeviceKind, rt: &DevRt) -> f64 {
+    let of = |state: usize| rt.st[state].x * rt.st[state].dx;
+    match *kind {
+        DeviceKind::Capacitor { farads } => farads * of(0),
+        DeviceKind::Inductor { henries, .. } => henries * of(0),
+        DeviceKind::Bjt(model) => model.cbe * of(0) + model.cbc * of(1),
+        DeviceKind::Mosfet(model) => model.cgs * of(0) + model.cgd * of(1),
+        _ => 0.0,
+    }
+}
+
+/// What the books of a circuit say ([`Simulator::ledger`]). Every share in it is nothing
+/// in a circuit that could exist, and next to nothing in one that is solved to a tolerance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ledger {
+    /// The steps the books were kept for, and how many of them the solver could not
+    /// settle: those are counted ([`SimStats::nonconverged`]) and held to no law.
+    pub steps: u64,
+    pub unsettled: u64,
+    /// The node that was furthest out: the currents its devices report, summed, as a
+    /// share of what flowed through it; that sum in amperes; the node, and the moment.
+    pub node_share: f64,
+    pub node_amps: f64,
+    pub node: usize,
+    pub node_time: f64,
+    /// The legs at that node, as they were then: device, leg, amperes.
+    pub node_legs: Vec<(usize, usize, f64)>,
+    /// The device whose legs were furthest from adding up to nothing, A.
+    pub device_amps: f64,
+    pub device: usize,
+    /// The device, other than a source, that was furthest from its own balance of power
+    /// at one moment: the power into its legs, less its heat and the rate at which what it
+    /// holds grew, as a share of the three; those three in watts; the device, the moment.
+    pub power_share: f64,
+    pub power_watts: [f64; 3],
+    pub power_device: usize,
+    pub power_time: f64,
+    /// For each device, in joules since the books began: the work done on it through its
+    /// legs, the heat it gave off, and how much more it holds than it did. The work is
+    /// summed from the two ends of each step: where a step is long against what the
+    /// device does in it (a small capacitor that charges within one), it is not what was
+    /// done. The power above is held at every moment, and needs no sum.
+    pub energy: Vec<[f64; 3]>,
+    /// The devices whose value was changed from outside meanwhile: what they hold is not
+    /// to be held against the work done on them.
+    pub changed: Vec<bool>,
+    /// How long the books were kept, s.
+    pub seconds: f64,
 }
 
 /// What a meter is clipped to, to be read as a meter reads: on average, and as the steady
@@ -872,6 +1075,42 @@ fn stamp_nonlinear(
     }
 }
 
+/// How far a try may still move the voltage across a junction, V, and be taken for the
+/// answer. A node may move by a thousandth of its own voltage: at twelve volts that is
+/// twelve millivolts, and the current of a junction that hangs on that node goes with the
+/// exponential of them. The equations are then solved to within what was asked, and the
+/// current the junction reports is not the current they were solved with: at the node
+/// where a transistor meets a resistor the two no longer agreed, by a few parts in a
+/// hundred where the circuit moved fast, and by all of it at a node five hundred volts
+/// from ground. Half a millivolt across a junction is a fiftieth of what its current
+/// grows by e over, and its current is then right to two parts in ten thousand.
+const JUNCTION_VOLTS: f64 = 0.5e-3;
+
+/// The same for the voltages that open a MOSFET, V. Its current goes with their square,
+/// and one made to switch amperes gains ten of them for a volt squared: a tenth of a
+/// millivolt keeps it right to a tenth of a microampere.
+const CHANNEL_VOLTS: f64 = 0.1e-3;
+
+/// So many tries one after another that no node could tell apart are taken for the
+/// answer, whatever the junctions still say: it comes no nearer.
+const CLOSE_TRIES: u32 = 30;
+
+/// How far the voltages that the currents of a device hang on moved between two tries,
+/// in units of what they may move by: those across its junctions, or across what bends
+/// as sharply.
+fn junction_move(kind: &DeviceKind, rt: &DevRt, old: &[f64], new: &[f64]) -> f64 {
+    let p = &rt.n;
+    let across = |a: usize, b: usize| ((new[p[a]] - new[p[b]]) - (old[p[a]] - old[p[b]])).abs();
+    match kind {
+        DeviceKind::Diode(_) => across(0, 1) / JUNCTION_VOLTS,
+        DeviceKind::Bjt(_) => across(1, 2).max(across(1, 0)) / JUNCTION_VOLTS,
+        DeviceKind::Mosfet(_) => across(1, 2).max(across(1, 0)) / CHANNEL_VOLTS,
+        DeviceKind::Opto(_) => across(0, 1).max(across(2, 3)) / JUNCTION_VOLTS,
+        DeviceKind::Regulator(_) => across(0, 2).max(across(1, 2)).max(across(3, 2)) / JUNCTION_VOLTS,
+        _ => 0.0,
+    }
+}
+
 /// Pin currents and heat of a device for the accepted solution `x`.
 fn outputs(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> ([f64; MAX_PINS], f64) {
     let p = &rt.n;
@@ -1190,6 +1429,7 @@ impl Simulator {
             stop: None,
             flux: vec![[0.0; 2]; node_count],
             gauges: Vec::new(),
+            books: None,
         };
         simulator.refresh_step_limits();
         Ok(simulator)
@@ -1298,6 +1538,75 @@ impl Simulator {
         }
     }
 
+    /// Begins to keep the books of the circuit from this moment (see [`Ledger`]), or begins
+    /// them anew. It costs a pass over every leg at every step, and is for tests.
+    pub fn keep_books(&mut self) {
+        let mut node_of = vec![usize::MAX; self.n];
+        for (node, &at) in self.node_at.iter().enumerate() {
+            node_of[at] = node;
+        }
+        let power = self
+            .kinds
+            .iter()
+            .zip(&self.rt)
+            .map(|(kind, rt)| (0..kind.pin_count()).map(|pin| self.x[rt.n[pin]] * rt.pin_i[pin]).sum())
+            .collect();
+        self.books = Some(Box::new(Books {
+            steps: 0,
+            unsettled: 0,
+            power,
+            work: vec![0.0; self.kinds.len()],
+            heat_first: self.rt.iter().map(|rt| rt.heat_energy).collect(),
+            held_first: self.kinds.iter().zip(&self.rt).map(|(kind, rt)| held(kind, rt)).collect(),
+            changed: vec![false; self.kinds.len()],
+            node_of,
+            sums: vec![0.0; self.n],
+            sizes: vec![0.0; self.n],
+            node_share: 0.0,
+            node_amps: 0.0,
+            node: 0,
+            node_time: 0.0,
+            node_legs: Vec::new(),
+            device_amps: 0.0,
+            device: 0,
+            power_share: 0.0,
+            power_watts: [0.0; 3],
+            power_device: 0,
+            power_time: 0.0,
+            began: self.time,
+        }));
+    }
+
+    /// What the books say, where they are kept.
+    pub fn ledger(&self) -> Option<Ledger> {
+        let books = self.books.as_ref()?;
+        let energy = self
+            .kinds
+            .iter()
+            .zip(&self.rt)
+            .enumerate()
+            .map(|(device, (kind, rt))| [books.work[device], rt.heat_energy - books.heat_first[device], held(kind, rt) - books.held_first[device]])
+            .collect();
+        Some(Ledger {
+            steps: books.steps,
+            unsettled: books.unsettled,
+            node_share: books.node_share,
+            node_amps: books.node_amps,
+            node: books.node,
+            node_time: books.node_time,
+            node_legs: books.node_legs.clone(),
+            device_amps: books.device_amps,
+            device: books.device,
+            power_share: books.power_share,
+            power_watts: books.power_watts,
+            power_device: books.power_device,
+            power_time: books.power_time,
+            energy,
+            changed: books.changed.clone(),
+            seconds: self.time - books.began,
+        })
+    }
+
     /// The size of the last accepted step, s.
     pub fn last_step(&self) -> f64 {
         self.last_step
@@ -1328,6 +1637,9 @@ impl Simulator {
         }
         if self.kinds[index] != kind {
             self.kinds[index] = kind;
+            if let Some(books) = &mut self.books {
+                books.changed[index] = true;
+            }
             self.refresh_step_limits();
             // A source that hangs is felt by nothing else in the circuit: its free end goes
             // where it now holds it, and the solver carries on as it was.
@@ -1354,6 +1666,9 @@ impl Simulator {
             self.rt[device].st[0].x = value;
             self.rt[device].st[0].dx = 0.0;
             self.restart = true;
+            if let Some(books) = &mut self.books {
+                books.changed[device] = true;
+            }
         }
     }
 
@@ -1454,6 +1769,8 @@ impl Simulator {
         let can_cut = self.level < self.max_level;
         // The nearest a try has come to changing nothing, and the tries since.
         let (mut nearest, mut tries_since) = (f64::INFINITY, 0u32);
+        // The tries, one after another, that no node could tell from the one before.
+        let mut close = 0u32;
         let mut settled = false;
         for iteration in 0..self.opts.max_newton {
             self.a.copy_from_slice(&self.cache[cache_index].matrix);
@@ -1492,9 +1809,25 @@ impl Simulator {
                 moved = moved.max((new - old).abs() / (self.opts.reltol * new.abs().max(old.abs()) + floor));
             }
             if !limited && moved <= 1.0 {
-                settled = true;
-                break;
+                // No node can tell this try from the last. A junction still can, where the
+                // voltage across it moved by more than its current forgives.
+                close += 1;
+                let mut junction = 0.0f64;
+                for (kind, rt) in self.kinds.iter().zip(&self.rt) {
+                    if kind.is_nonlinear() {
+                        junction = junction.max(junction_move(kind, rt, &self.iter, &self.next));
+                    }
+                }
+                if junction <= 1.0 || close >= CLOSE_TRIES || iteration + 1 == self.opts.max_newton {
+                    settled = true;
+                    break;
+                }
+                // It is not going round and round: it is on its way down an exponential, by
+                // so much at each try. It goes on from where this try came to, whole.
+                self.iter[..few].copy_from_slice(&self.next[..few]);
+                continue;
             }
+            close = 0;
 
             // A solving that comes no nearer is on its way round and round. Where a
             // shorter step can be asked for, that is asked for now, and not after sixty
@@ -1588,7 +1921,9 @@ impl Simulator {
         self.iter[0] = 0.0;
     }
 
-    /// Advances the simulation by one time step and returns its size.
+    /// Advances the simulation by one time step and returns its size. Where a moment to
+    /// stop at is nearer than a clock can tell, the time is set to it and no step is
+    /// taken: the size returned is then nothing.
     pub fn step(&mut self) -> Result<f64, SimError> {
         if self.restart {
             self.level = self.level.max(RESTART_LEVEL.min(self.max_level));
@@ -1599,6 +1934,20 @@ impl Simulator {
             (Some(corner), Some(stop)) => Some(corner.min(stop)),
             (corner, stop) => corner.or(stop),
         };
+        // A moment to stop at that is no further off than a clock can tell is reached
+        // without a step. Two clocks that mean the same moment do not say it alike: twelve
+        // times a fiftieth of a second is not 0.24 s to the last figure. The step between
+        // the two was a millionth of a billionth of a second long, and what a capacitor
+        // does in that time is nothing that can be told from the rounding of its voltage:
+        // its current, which is how fast its voltage changes, came out as nothing or as
+        // anything, at a node whose other currents no longer added up, and the step after
+        // set out from that slope.
+        if let Some(corner) = breakpoint {
+            if corner - self.time <= NO_STEP * self.time.abs().max(1e-3) {
+                self.time = corner;
+                return Ok(0.0);
+            }
+        }
 
         loop {
             let nominal = self.dt_max_eff / (1u64 << self.level) as f64;
@@ -1744,6 +2093,9 @@ impl Simulator {
                 rt.heat_energy += 0.5 * (rt.heat + heat) * h;
                 rt.pin_i = pins;
                 rt.heat = heat;
+            }
+            if let Some(books) = self.books.as_mut() {
+                books.enter(&self.kinds, &self.rt, &self.x, h, self.time, forced);
             }
             // What the meters read: `next` holds what the nodes were before this step.
             for (flux, &at) in self.flux.iter_mut().zip(&self.node_at) {

@@ -17,14 +17,16 @@ against Kislap itself, every time the tests are run (`crates/kislap-app/src/byha
   0.2 V) it is a few hundredths, and where that is so there is usually a second line with the
   sum done to the end, which agrees far closer.
 
-There are 483 sums on this page, in 299 circuits. A test fails when one of them is
+There are 519 sums on this page, in 317 circuits. A test fails when one of them is
 not held, and `tools\check.ps1` counts them in its step `byhand`.
 
 ## What it does not hold
 
-- **The parts as they are bought.** Every part here has the value that is printed on it. With
-  "parts as they are bought" switched on, each is off by something within its tolerance, and
-  the sums are off with it, as on a bench.
+- **More of real parts than their tolerance.** Every part has the value that is printed on
+  it, but for the last part of this page. There "Parts as they are bought" is switched on: each
+  piece is off by its own share of what its kind allows, and the circuit is held between its
+  worst cases, reckoned by hand from the tolerances, and to the sum itself with the pieces as
+  they came. No part drifts with its age here, and no two pieces of a circuit are matched.
 - **Heat.** What a part turns into heat is held; how warm it gets, and what burns, is the
   application's (`docs/TESTS.md`).
 - **Radio, motors, boards and their programs.** They have tests of their own, against their
@@ -63,6 +65,7 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | Op-amps: adding, subtracting, integrating, clipping | 15 |
 | Op-amps: the gain two resistors set, for every op-amp on the list | 145 |
 | Op-amps: how far they swing and how fast they are, for every op-amp on the list | 145 |
+| Parts as they are bought: between their worst cases, and exact for the pieces as they came | 36 |
 
 ## The amplifier that was compared with another program
 
@@ -601,3 +604,44 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | uA741 set for ten times, at 100 kHz | at GBW / 10 the gain is down to 10 / √2, GBW = 1.00 MHz | 7.0711 times | 7.0330 times | 0.54 % | 2 % |
 | 〃 | and an eighth of a turn late | -45.00° | -45.30° | 0.30° | 2.50° |
 | uA741 as a follower, its input leaping by 10 V | its output moves at its slew rate: 500 mV a microsecond | 500 kV/s | 500 kV/s | 0.07 % | 2 % |
+
+## Parts as they are bought: between their worst cases, and exact for the pieces as they came
+
+| the circuit | the sum | by hand | on the bench | apart | allowed |
+|---|---|---|---|---|---|
+| draw 1: 9 V over 10 kΩ of carbon film (5 %) and 4.7 kΩ of metal film (1 %) | Vout = V × R2 / (R1 + R2), R1 at its most with R2 at its least, and the other way | from 2.76 V to 3.00 V | 2.83 V | 30 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 2.83 V | 2.83 V | 0.00 % | 0.1 % |
+| draw 1: 10 kΩ of metal film (1 %) and 10 nF of X7R ceramic (10 %), at the 1.59 kHz their marks give | Vout / Vin = 1 / √(1 + (2 π f R C)²), both at their most, and both at their least | from 0.6690 times to 0.7466 times | 0.7030 times | 44 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 0.7030 times | 0.7030 times | 0.00 % | 0.5 % |
+| draw 1: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground | gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way | from 9.5594 times to 10.6515 times | 10.5226 times | 88 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 10.5231 times | 10.5226 times | 0.01 % | 0.5 % |
+| draw 2: 9 V over 10 kΩ of carbon film (5 %) and 4.7 kΩ of metal film (1 %) | Vout = V × R2 / (R1 + R2), R1 at its most with R2 at its least, and the other way | from 2.76 V to 3.00 V | 2.86 V | 39 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 2.86 V | 2.86 V | 0.00 % | 0.1 % |
+| draw 2: 10 kΩ of metal film (1 %) and 10 nF of X7R ceramic (10 %), at the 1.59 kHz their marks give | Vout / Vin = 1 / √(1 + (2 π f R C)²), both at their most, and both at their least | from 0.6690 times to 0.7466 times | 0.7333 times | 83 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 0.7333 times | 0.7333 times | 0.00 % | 0.5 % |
+| draw 2: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground | gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way | from 9.5594 times to 10.6515 times | 10.0300 times | 43 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 10.0305 times | 10.0300 times | 0.01 % | 0.5 % |
+| draw 3: 9 V over 10 kΩ of carbon film (5 %) and 4.7 kΩ of metal film (1 %) | Vout = V × R2 / (R1 + R2), R1 at its most with R2 at its least, and the other way | from 2.76 V to 3.00 V | 2.94 V | 76 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 2.94 V | 2.94 V | 0.00 % | 0.1 % |
+| draw 3: 10 kΩ of metal film (1 %) and 10 nF of X7R ceramic (10 %), at the 1.59 kHz their marks give | Vout / Vin = 1 / √(1 + (2 π f R C)²), both at their most, and both at their least | from 0.6690 times to 0.7466 times | 0.7259 times | 73 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 0.7259 times | 0.7259 times | 0.00 % | 0.5 % |
+| draw 3: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground | gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way | from 9.5594 times to 10.6515 times | 10.4322 times | 80 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 10.4328 times | 10.4322 times | 0.01 % | 0.5 % |
+| draw 4: 9 V over 10 kΩ of carbon film (5 %) and 4.7 kΩ of metal film (1 %) | Vout = V × R2 / (R1 + R2), R1 at its most with R2 at its least, and the other way | from 2.76 V to 3.00 V | 2.91 V | 62 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 2.91 V | 2.91 V | 0.00 % | 0.1 % |
+| draw 4: 10 kΩ of metal film (1 %) and 10 nF of X7R ceramic (10 %), at the 1.59 kHz their marks give | Vout / Vin = 1 / √(1 + (2 π f R C)²), both at their most, and both at their least | from 0.6690 times to 0.7466 times | 0.7344 times | 84 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 0.7344 times | 0.7344 times | 0.00 % | 0.5 % |
+| draw 4: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground | gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way | from 9.5594 times to 10.6515 times | 9.8256 times | 24 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 9.8261 times | 9.8256 times | 0.00 % | 0.5 % |
+| draw 5: 9 V over 10 kΩ of carbon film (5 %) and 4.7 kΩ of metal film (1 %) | Vout = V × R2 / (R1 + R2), R1 at its most with R2 at its least, and the other way | from 2.76 V to 3.00 V | 2.96 V | 86 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 2.96 V | 2.96 V | 0.00 % | 0.1 % |
+| draw 5: 10 kΩ of metal film (1 %) and 10 nF of X7R ceramic (10 %), at the 1.59 kHz their marks give | Vout / Vin = 1 / √(1 + (2 π f R C)²), both at their most, and both at their least | from 0.6690 times to 0.7466 times | 0.6827 times | 18 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 0.6827 times | 0.6827 times | 0.00 % | 0.5 % |
+| draw 5: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground | gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way | from 9.5594 times to 10.6515 times | 10.0321 times | 43 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 10.0326 times | 10.0321 times | 0.01 % | 0.5 % |
+| draw 6: 9 V over 10 kΩ of carbon film (5 %) and 4.7 kΩ of metal film (1 %) | Vout = V × R2 / (R1 + R2), R1 at its most with R2 at its least, and the other way | from 2.76 V to 3.00 V | 2.80 V | 17 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 2.80 V | 2.80 V | 0.00 % | 0.1 % |
+| draw 6: 10 kΩ of metal film (1 %) and 10 nF of X7R ceramic (10 %), at the 1.59 kHz their marks give | Vout / Vin = 1 / √(1 + (2 π f R C)²), both at their most, and both at their least | from 0.6690 times to 0.7466 times | 0.7043 times | 45 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 0.7043 times | 0.7043 times | 0.00 % | 0.5 % |
+| draw 6: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground | gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way | from 9.5594 times to 10.6515 times | 10.0808 times | 48 % of the way up | anywhere between the two |
+| 〃 | the same sum with the two as they came | 10.0813 times | 10.0808 times | 0.01 % | 0.5 % |

@@ -1500,3 +1500,457 @@ fn a_small_capacitance_is_judged_by_its_charge() {
     assert_close(small.1, 5.0, 1e-6, "ten picofarads after half a period");
     assert_close(large.1, 5.0, 1e-6, "a hundred nanofarads after half a period");
 }
+
+
+/// What the books of a circuit are held to (`Ledger`), at the end of every step: nothing
+/// collects at a node or in a device, and the power that goes into a device through its
+/// legs is its heat and the rate at which what it holds grows.
+fn assert_books(sim: &Simulator, circuit: &Circuit, what: &str) {
+    let ledger = sim.ledger().expect("the books are kept");
+    assert!(ledger.steps > 0, "{what}: no step was entered");
+    assert!(
+        ledger.node_share <= 1e-3,
+        "{what}: node {} was out by {:.3e} A, {:.2e} of what flowed through it, at {:.3e} s",
+        ledger.node,
+        ledger.node_amps,
+        ledger.node_share,
+        ledger.node_time
+    );
+    assert!(ledger.device_amps <= 1e-12, "{what}: the legs of device {} add up to {:.3e} A", ledger.device, ledger.device_amps);
+    let [into, heat, rate] = ledger.power_watts;
+    assert!(
+        ledger.power_share <= 1e-6,
+        "{what}: device {} ({:?}) took {into:.6e} W through its legs, gave off {heat:.6e} W and what it holds grew by {rate:.6e} W at {:.3e} s",
+        ledger.power_device,
+        circuit.devices[ledger.power_device].kind,
+        ledger.power_time
+    );
+}
+
+/// A capacitor charged through a resistor: the source gives C V², half of it stays in
+/// the capacitor and the other half is the heat of the resistor, whatever the resistor
+/// is. It is the sum every textbook does once, and here it is read off the books.
+#[test]
+fn half_of_what_charges_a_capacitor_is_lost_whatever_the_resistor() {
+    for ohms in [100.0, 1000.0, 22_000.0] {
+        let mut circuit = Circuit::new();
+        let input = circuit.node();
+        let output = circuit.node();
+        let source = circuit.add(dc_source(5.0), &[input, GND]);
+        let resistor = circuit.add(DeviceKind::Resistor { ohms }, &[input, output]);
+        let capacitor = circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[output, GND]);
+        let tau = ohms * 1e-6;
+        let mut sim = Simulator::new(&circuit, options(tau / 50.0)).unwrap();
+        sim.keep_books();
+        sim.run_until(12.0 * tau, 1_000_000).unwrap();
+        assert_books(&sim, &circuit, "a capacitor that charges");
+        let ledger = sim.ledger().unwrap();
+        let kept = 0.5 * 1e-6 * 25.0;
+        assert_close(ledger.energy[capacitor][2], kept, 1e-3, "what the capacitor holds");
+        assert_close(ledger.energy[resistor][1], kept, 2e-3, "what the resistor lost");
+        assert_close(-ledger.energy[source][0], 2.0 * kept, 2e-3, "what the source gave");
+    }
+}
+
+/// A coil that carries a current and is left to a resistor: all it held becomes heat, in
+/// the resistor and in its own wire, in the shares of their resistances.
+#[test]
+fn what_a_coil_held_is_the_heat_of_what_it_is_left_to() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let coil = circuit.add(DeviceKind::Inductor { henries: 10e-3, series_ohms: 5.0 }, &[top, GND]);
+    let resistor = circuit.add(DeviceKind::Resistor { ohms: 45.0 }, &[top, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-6)).unwrap();
+    sim.set_state(coil, 0.1);
+    sim.keep_books();
+    // Fifty ohms and ten millihenries: a fifth of a millisecond. Thirty of those.
+    sim.run_until(6e-3, 1_000_000).unwrap();
+    assert_books(&sim, &circuit, "a coil that is let go");
+    let ledger = sim.ledger().unwrap();
+    let held = 0.5 * 10e-3 * 0.01;
+    assert_close(-ledger.energy[coil][2], held, 1e-3, "what the coil gave up");
+    assert_close(ledger.energy[resistor][1], 0.9 * held, 5e-3, "the heat of the resistor");
+    assert_close(ledger.energy[coil][1], 0.1 * held, 5e-3, "the heat of its own wire");
+}
+
+/// Every kind of device in one circuit that swings, with its books kept: a diode, the
+/// two transistors, an op-amp on its supplies, a regulator, an opto-coupler, a
+/// transformer, a knob and a switch. What each reports of its legs and of its heat is
+/// written in one place and what the equations hold of it in another.
+#[test]
+fn every_kind_of_device_keeps_its_books() {
+    let mut circuit = Circuit::new();
+    let (mains, rail, minus) = (circuit.node(), circuit.node(), circuit.node());
+    circuit.add(
+        DeviceKind::VoltageSource { wave: Waveform::Sine { offset: 0.0, amplitude: 3.0, freq: 1000.0, phase_deg: 0.0 }, series_ohms: 50.0 },
+        &[mains, GND],
+    );
+    circuit.add(DeviceKind::VoltageSource { wave: Waveform::Dc(12.0), series_ohms: 0.5 }, &[rail, GND]);
+    circuit.add(DeviceKind::VoltageSource { wave: Waveform::Dc(-12.0), series_ohms: 0.5 }, &[minus, GND]);
+    // A rectifier into a capacitor and a load.
+    let peak = circuit.node();
+    circuit.add(DeviceKind::Diode(DiodeModel::signal()), &[mains, peak]);
+    circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[peak, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[peak, GND]);
+    // A transistor that amplifies, biased by a divider.
+    let (base, collector, emitter) = (circuit.node(), circuit.node(), circuit.node());
+    circuit.add(DeviceKind::Resistor { ohms: 47_000.0 }, &[rail, base]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[base, GND]);
+    circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[mains, base]);
+    circuit.add(DeviceKind::Resistor { ohms: 4700.0 }, &[rail, collector]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[emitter, GND]);
+    circuit.add(DeviceKind::Bjt(BjtModel::npn_small_signal()), &[collector, base, emitter]);
+    // A MOSFET that switches a load when the sine is up.
+    let drain = circuit.node();
+    circuit.add(DeviceKind::Resistor { ohms: 220.0 }, &[rail, drain]);
+    circuit.add(DeviceKind::Mosfet(MosModel::n_small_signal()), &[drain, mains, GND]);
+    // An inverting amplifier, on both supplies.
+    let (inverting, out) = (circuit.node(), circuit.node());
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[mains, inverting]);
+    circuit.add(DeviceKind::Resistor { ohms: 20_000.0 }, &[inverting, out]);
+    circuit.add(DeviceKind::OpAmp(OpAmpModel::lm741()), &[GND, inverting, out, rail, minus]);
+    circuit.add(DeviceKind::Resistor { ohms: 2000.0 }, &[out, GND]);
+    // A regulator from the rail, with its load.
+    let five = circuit.node();
+    circuit.add(DeviceKind::Regulator(RegModel::fixed(5.0)), &[rail, five, GND, rail]);
+    circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[five, GND]);
+    circuit.add(DeviceKind::Capacitor { farads: 1e-7 }, &[five, GND]);
+    // A transformer with a load, a coil in series with it.
+    let (first, second) = (circuit.node(), circuit.node());
+    circuit.add(DeviceKind::Inductor { henries: 1e-3, series_ohms: 1.0 }, &[mains, first]);
+    circuit.add(DeviceKind::Coupling { ratio: 2.0 }, &[first, GND, second, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 470.0 }, &[second, GND]);
+    // A knob and a switch.
+    let wiper = circuit.node();
+    circuit.add(DeviceKind::Potentiometer { ohms: 10_000.0, wiper: 0.3 }, &[rail, GND, wiper]);
+    circuit.add(DeviceKind::Switch { closed: true, on_ohms: 0.05, off_ohms: 1e9 }, &[wiper, peak]);
+    let mut sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+    sim.run_until(5e-3, 10_000_000).unwrap();
+    sim.keep_books();
+    sim.run_until(15e-3, 10_000_000).unwrap();
+    assert_eq!(sim.stats().nonconverged, 0);
+    assert_books(&sim, &circuit, "one of each");
+}
+
+
+/// Two clocks that mean the same moment do not say it alike, and the solver is told to
+/// stop at both: the second is a hair after the first. No step is taken across the hair.
+/// One was: it was a millionth of a billionth of a second long, the current of a capacitor
+/// (how fast its voltage changes) came out of it as nothing or as anything, and the node
+/// it hangs on no longer added up. The books of every circuit that the tests of the
+/// application run found it, in a motor that coasts.
+#[test]
+fn a_moment_to_stop_at_that_is_a_hair_away_is_reached_without_a_step() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let capacitor = circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[top, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+    sim.set_state(capacitor, 5.0);
+    sim.keep_books();
+    let first = 0.24e-3;
+    sim.set_stop(Some(first));
+    sim.run_until(first, 1_000_000).unwrap();
+    assert_eq!(sim.time(), first);
+    let steps = sim.stats().steps;
+    let hair = first * (1.0 + 40.0 * f64::EPSILON);
+    assert!(hair > first);
+    sim.set_stop(Some(hair));
+    sim.run_until(hair, 10).unwrap();
+    assert_eq!(sim.time(), hair, "the moment is reached");
+    assert_eq!(sim.stats().steps, steps, "and no step was taken to reach it");
+    let volts = sim.node_voltage(top);
+    assert_close(sim.pin_current(capacitor, 0), -volts / 1000.0, 1e-3, "the current of the capacitor at the hair");
+    sim.set_stop(None);
+    sim.run_until(1e-3, 1_000_000).unwrap();
+    assert_close(sim.node_voltage(top), 5.0 * (-1.0f64).exp(), 1e-3, "what is left after one time constant");
+    assert_books(&sim, &circuit, "a capacitor that runs down across a hair");
+}
+
+
+/// Numbers that look thrown and are the same at every run (xorshift): a circuit that
+/// fails can be made again from its number.
+struct Dice(u64);
+
+impl Dice {
+    fn new(seed: u64) -> Self {
+        Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+
+    /// A number from nothing up to one.
+    fn roll(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// One of so many, counted from nothing.
+    fn pick(&mut self, of: usize) -> usize {
+        ((self.roll() * of as f64) as usize).min(of - 1)
+    }
+
+    /// A value between two, as likely in each decade between them.
+    fn decades(&mut self, low: f64, high: f64) -> f64 {
+        low * (high / low).powf(self.roll())
+    }
+}
+
+/// A number with two parts, for the sums of alternating current: no more of it than the
+/// four sums need.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Phasor(f64, f64);
+
+impl Phasor {
+    const ZERO: Phasor = Phasor(0.0, 0.0);
+
+    fn plus(self, other: Phasor) -> Phasor {
+        Phasor(self.0 + other.0, self.1 + other.1)
+    }
+
+    fn minus(self, other: Phasor) -> Phasor {
+        Phasor(self.0 - other.0, self.1 - other.1)
+    }
+
+    fn times(self, other: Phasor) -> Phasor {
+        Phasor(self.0 * other.0 - self.1 * other.1, self.0 * other.1 + self.1 * other.0)
+    }
+
+    fn over(self, other: Phasor) -> Phasor {
+        let size = other.0 * other.0 + other.1 * other.1;
+        Phasor((self.0 * other.0 + self.1 * other.1) / size, (self.1 * other.0 - self.0 * other.1) / size)
+    }
+
+    fn size(self) -> f64 {
+        self.0.hypot(self.1)
+    }
+}
+
+/// The node equations of a circuit, written and solved here and not by the solver: the
+/// admittance between each two nodes, and the current pushed into each. Nodes are counted
+/// from one; nothing is ground. It is the method of a first course in circuits, done by
+/// elimination with the largest pivot, and it shares no line with what it checks.
+struct NodeEquations {
+    nodes: usize,
+    admittance: Vec<Phasor>,
+    pushed: Vec<Phasor>,
+}
+
+impl NodeEquations {
+    fn new(nodes: usize) -> Self {
+        Self { nodes, admittance: vec![Phasor::ZERO; nodes * nodes], pushed: vec![Phasor::ZERO; nodes] }
+    }
+
+    fn between(&mut self, a: usize, b: usize, admittance: Phasor) {
+        for (row, column, sign) in [(a, a, 1.0), (b, b, 1.0), (a, b, -1.0), (b, a, -1.0)] {
+            if row > 0 && column > 0 {
+                let at = (row - 1) * self.nodes + column - 1;
+                self.admittance[at] = self.admittance[at].plus(Phasor(sign * admittance.0, sign * admittance.1));
+            }
+        }
+    }
+
+    /// A current pushed out of the first node and into the second.
+    fn push(&mut self, from: usize, to: usize, amps: Phasor) {
+        if from > 0 {
+            self.pushed[from - 1] = self.pushed[from - 1].minus(amps);
+        }
+        if to > 0 {
+            self.pushed[to - 1] = self.pushed[to - 1].plus(amps);
+        }
+    }
+
+    /// The voltage of every node, ground first.
+    fn solve(mut self) -> Vec<Phasor> {
+        let n = self.nodes;
+        for column in 0..n {
+            let pivot = (column..n).max_by(|&a, &b| self.admittance[a * n + column].size().total_cmp(&self.admittance[b * n + column].size())).unwrap();
+            assert!(self.admittance[pivot * n + column].size() > 0.0, "a node of the made-up circuit hangs");
+            if pivot != column {
+                for at in 0..n {
+                    self.admittance.swap(pivot * n + at, column * n + at);
+                }
+                self.pushed.swap(pivot, column);
+            }
+            for row in column + 1..n {
+                let factor = self.admittance[row * n + column].over(self.admittance[column * n + column]);
+                for at in column..n {
+                    self.admittance[row * n + at] = self.admittance[row * n + at].minus(factor.times(self.admittance[column * n + at]));
+                }
+                self.pushed[row] = self.pushed[row].minus(factor.times(self.pushed[column]));
+            }
+        }
+        let mut volts = vec![Phasor::ZERO; n + 1];
+        for row in (0..n).rev() {
+            let mut left = self.pushed[row];
+            for at in row + 1..n {
+                left = left.minus(self.admittance[row * n + at].times(volts[at + 1]));
+            }
+            volts[row + 1] = left.over(self.admittance[row * n + row]);
+        }
+        volts
+    }
+}
+
+/// Four hundred circuits of resistors and steady sources that nobody drew: each is a
+/// tree of resistors that reaches every node, a few more across it, and sources of
+/// voltage (each with something in series) and of current put where the dice say. The
+/// solver's voltages and currents are held to those of the node equations solved above,
+/// and the books of every one are read.
+#[test]
+fn circuits_that_nobody_drew_stand_where_the_node_equations_put_them() {
+    for number in 1..=400u64 {
+        let mut dice = Dice::new(number);
+        let nodes = 2 + dice.pick(6);
+        let mut circuit = Circuit::new();
+        let at: Vec<usize> = std::iter::once(GND).chain((0..nodes).map(|_| circuit.node())).collect();
+        let mut equations = NodeEquations::new(nodes);
+        let mut resistors = Vec::new();
+        let mut resistor = |circuit: &mut Circuit, equations: &mut NodeEquations, a: usize, b: usize, dice: &mut Dice| {
+            let ohms = dice.decades(10.0, 1e6);
+            resistors.push((circuit.add(DeviceKind::Resistor { ohms }, &[at[a], at[b]]), a, b, ohms));
+            equations.between(a, b, Phasor(1.0 / ohms, 0.0));
+        };
+        // A tree: every node hangs on one that is already there.
+        for node in 1..=nodes {
+            let onto = dice.pick(node);
+            resistor(&mut circuit, &mut equations, node, onto, &mut dice);
+        }
+        for _ in 0..dice.pick(nodes + 1) {
+            let (a, b) = (dice.pick(nodes + 1), dice.pick(nodes + 1));
+            if a != b {
+                resistor(&mut circuit, &mut equations, a, b, &mut dice);
+            }
+        }
+        for _ in 0..1 + dice.pick(3) {
+            let (plus, minus) = (1 + dice.pick(nodes), dice.pick(nodes + 1));
+            if plus == minus {
+                continue;
+            }
+            let (volts, series) = (dice.roll() * 30.0 - 15.0, dice.decades(0.01, 1000.0));
+            circuit.add(DeviceKind::VoltageSource { wave: Waveform::Dc(volts), series_ohms: series }, &[at[plus], at[minus]]);
+            // The same source as one of current beside its resistance.
+            equations.between(plus, minus, Phasor(1.0 / series, 0.0));
+            equations.push(minus, plus, Phasor(volts / series, 0.0));
+        }
+        for _ in 0..dice.pick(3) {
+            let (from, to) = (dice.pick(nodes + 1), dice.pick(nodes + 1));
+            if from == to {
+                continue;
+            }
+            let amps = dice.decades(1e-6, 0.1);
+            circuit.add(DeviceKind::CurrentSource { wave: Waveform::Dc(amps) }, &[at[from], at[to]]);
+            equations.push(from, to, Phasor(amps, 0.0));
+        }
+        // The solver lets every node leak to ground through a million megohms, so that
+        // none hangs: a megohm in the circuit feels it by a millionth. It is part of what
+        // is solved, and so it is written here too.
+        for node in 1..=nodes {
+            equations.between(node, 0, Phasor(crate::GMIN, 0.0));
+        }
+        let expected = equations.solve();
+        let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap_or_else(|error| panic!("circuit {number}: {error}"));
+        sim.keep_books();
+        sim.run_until(1e-3, 10_000).unwrap_or_else(|error| panic!("circuit {number}: {error}"));
+        let scale = expected.iter().map(|volts| volts.0.abs()).fold(1e-3, f64::max);
+        for node in 1..=nodes {
+            let (got, wanted) = (sim.node_voltage(at[node]), expected[node].0);
+            assert!((got - wanted).abs() <= 1e-8 * scale + 1e-10, "circuit {number}: node {node} is at {got} V, and the node equations put it at {wanted} V");
+        }
+        for &(device, a, b, ohms) in &resistors {
+            let (got, wanted) = (sim.pin_current(device, 0), (expected[a].0 - expected[b].0) / ohms);
+            assert!((got - wanted).abs() <= 1e-8 * scale / ohms + 1e-12, "circuit {number}: {got} A through a resistor of {ohms} ohms, and the node equations say {wanted} A");
+        }
+        assert_books(&sim, &circuit, &format!("circuit {number}"));
+    }
+}
+
+/// A hundred and twenty circuits of resistors, capacitors and coils that nobody drew, fed
+/// by one source of alternating voltage: every node is held, in how large its voltage is
+/// and how late, to the node equations in phasors. What the solver gives is read as a
+/// meter with two references reads it: the tone taken against the sine and against the
+/// cosine of the source over four whole turns, after sixty for whatever the start left.
+#[test]
+fn circuits_of_coils_and_capacitors_that_nobody_drew_swing_as_their_phasors_say() {
+    use std::f64::consts::TAU;
+    for number in 1..=120u64 {
+        let mut dice = Dice::new(1000 + number);
+        let nodes = 2 + dice.pick(4);
+        let hertz = dice.decades(50.0, 20_000.0);
+        let (omega, turn) = (TAU * hertz, 1.0 / hertz);
+        let mut circuit = Circuit::new();
+        let at: Vec<usize> = std::iter::once(GND).chain((0..nodes).map(|_| circuit.node())).collect();
+        let mut equations = NodeEquations::new(nodes);
+        // A tree of resistors, so that every node has a way to ground for what is steady.
+        let mut resistors = Vec::new();
+        for node in 1..=nodes {
+            let (onto, ohms) = (dice.pick(node), dice.decades(100.0, 10_000.0));
+            circuit.add(DeviceKind::Resistor { ohms }, &[at[node], at[onto]]);
+            equations.between(node, onto, Phasor(1.0 / ohms, 0.0));
+            resistors.push(ohms);
+        }
+        // Capacitors and coils across it, each sized against the resistors it meets so
+        // that what it does is neither nothing nor everything at this frequency, and
+        // nothing rings for longer than a few turns.
+        for _ in 0..2 + dice.pick(nodes + 1) {
+            let (a, b) = (dice.pick(nodes + 1), dice.pick(nodes + 1));
+            if a == b {
+                continue;
+            }
+            let ohms = resistors[dice.pick(resistors.len())];
+            if dice.roll() < 0.6 {
+                let farads = dice.decades(0.05, 3.0) / (omega * ohms);
+                circuit.add(DeviceKind::Capacitor { farads }, &[at[a], at[b]]);
+                equations.between(a, b, Phasor(0.0, omega * farads));
+            } else {
+                let henries = dice.decades(0.05, 3.0) * ohms / omega;
+                let series = dice.decades(0.2, 2.0) * omega * henries;
+                circuit.add(DeviceKind::Inductor { henries, series_ohms: series }, &[at[a], at[b]]);
+                equations.between(a, b, Phasor(1.0, 0.0).over(Phasor(series, omega * henries)));
+            }
+        }
+        let (plus, series, amplitude) = (1 + dice.pick(nodes), dice.decades(1.0, 1000.0), dice.decades(0.1, 20.0));
+        circuit.add(
+            DeviceKind::VoltageSource { wave: Waveform::Sine { offset: 0.0, amplitude, freq: hertz, phase_deg: 0.0 }, series_ohms: series },
+            &[at[plus], GND],
+        );
+        equations.between(plus, 0, Phasor(1.0 / series, 0.0));
+        equations.push(0, plus, Phasor(amplitude / series, 0.0));
+        let expected = equations.solve();
+
+        let mut sim = Simulator::new(&circuit, options(turn / 400.0)).unwrap_or_else(|error| panic!("circuit {number}: {error}"));
+        let (from, until) = (60.0 * turn, 64.0 * turn);
+        sim.set_stop(Some(from));
+        sim.run_until(from, 10_000_000).unwrap();
+        sim.keep_books();
+        sim.set_stop(Some(until));
+        // Against the sine and against the cosine, summed over each step by its two ends.
+        let mut sums = vec![[0.0f64; 2]; nodes + 1];
+        let read = |sim: &Simulator| -> Vec<[f64; 2]> {
+            let angle = omega * sim.time();
+            (0..=nodes).map(|node| [sim.node_voltage(at[node]) * angle.sin(), sim.node_voltage(at[node]) * angle.cos()]).collect()
+        };
+        let mut before = read(&sim);
+        while sim.time() < until {
+            let step = sim.step().unwrap();
+            let now = read(&sim);
+            for ((sum, before), now) in sums.iter_mut().zip(&before).zip(&now) {
+                sum[0] += 0.5 * (before[0] + now[0]) * step;
+                sum[1] += 0.5 * (before[1] + now[1]) * step;
+            }
+            before = now;
+        }
+        let scale = expected.iter().map(|volts| volts.size()).fold(1e-6, f64::max);
+        for node in 1..=nodes {
+            let got = Phasor(sums[node][0] * 2.0 / (until - from), sums[node][1] * 2.0 / (until - from));
+            let off = got.minus(expected[node]).size();
+            assert!(
+                off <= 3e-3 * scale,
+                "circuit {number} at {hertz:.0} Hz: node {node} swings as {got:?} V, and its phasor is {:?} V: {:.2} % of the largest out",
+                expected[node],
+                100.0 * off / scale
+            );
+        }
+        assert_books(&sim, &circuit, &format!("circuit {number} of coils and capacitors"));
+    }
+}

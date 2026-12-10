@@ -131,7 +131,9 @@ pub struct PartState {
     pub live: PartLive,
     /// Seconds spent beyond what the part survives.
     pub overheat: f32,
-    /// Seconds its supply has been the wrong way round: an op-amp does not survive that.
+    /// Seconds it has stood at its supply what it does not survive: the wrong way round,
+    /// or more volts than it is made for. Counted apart from the seconds it has been too
+    /// hot (`overheat`), which come and go with its heat.
     pub wrong_way: f32,
     /// For a regulator: it has shut itself down because it is too hot, and waits to cool.
     pub shut: bool,
@@ -1882,7 +1884,11 @@ impl App {
                     if state.overheat > 0.45 {
                         destroyed = Some(format!("{} as heat, about {:.0} °C.", format_si(live.watts as f64, "W"), live.temp));
                     }
-                } else if !matches!(link.def.model, crate::units::Model::Regulator { .. }) {
+                } else if !matches!(link.def.model, crate::units::Model::Lamp { .. } | crate::units::Model::Fuse { .. }) {
+                    // A lamp and a fuse count for themselves, below, what their wire stands.
+                    // What a chip stands at its supply is counted apart (`wrong_way`):
+                    // counted in this, it was taken off here as fast as it was put on, and
+                    // a 555 fed the wrong way round stayed whole for ever.
                     state.overheat = (state.overheat - dt).max(0.0);
                 }
             } else {
@@ -1897,17 +1903,20 @@ impl App {
                     // itself down, cools, and starts again, for as long as it is asked to.
                     let sign = if negative { -1.0 } else { 1.0 };
                     let input = sign * f64::from(live.volts[crate::units::REG_IN] - live.volts[crate::units::REG_REF]);
-                    if input > most && !part.burnt {
-                        state.overheat += dt;
-                        if state.overheat > 0.5 {
-                            destroyed = Some(format!(
-                                "{} at the input of a regulator that stands {}.",
-                                format_si(sign * input, "V"),
-                                format_si(sign * most, "V")
-                            ));
+                    // And so does an input that is the wrong way round: what is inside it
+                    // conducts where it should block. It said "Nothing at its input" to
+                    // that, and stayed whole.
+                    if (input > most || input < -0.6) && !part.burnt {
+                        state.wrong_way += dt;
+                        if state.wrong_way > 0.5 {
+                            destroyed = Some(if input < 0.0 {
+                                "Its input was connected the wrong way round.".to_owned()
+                            } else {
+                                format!("{} at the input of a regulator that stands {}.", format_si(sign * input, "V"), format_si(sign * most, "V"))
+                            });
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                     let hot = live.temp > SHUTS_AT;
                     let cool = live.temp < STARTS_AGAIN_AT;
@@ -1977,16 +1986,16 @@ impl App {
                     };
                     let supply = f64::from(live.volts[up] - live.volts[down]);
                     if (supply > most * 1.12 || supply < -0.6) && !part.burnt {
-                        state.overheat += dt;
-                        if state.overheat > 0.5 {
+                        state.wrong_way += dt;
+                        if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its supply was connected the wrong way round.".to_owned()
                             } else {
                                 format!("{} on a chip made for {} at the most.", format_si(supply, "V"), format_si(most, "V"))
                             });
                         }
-                    } else if live.temp as f64 <= link.def.thermal().map_or(f64::INFINITY, |thermal| thermal.fail_c) {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                    } else {
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                     if let Model::Timer { .. } = link.def.model {
                         // Too quick to follow, it is as bright as it is high of the time.
@@ -2015,12 +2024,12 @@ impl App {
                     live.glow += (shown[0] - live.glow) * ease(0.05);
                     let supply = f64::from(live.volts[crate::units::MOTION_VCC] - live.volts[crate::units::MOTION_GND]);
                     if supply > 6.5 && !part.burnt {
-                        state.overheat += dt;
-                        if state.overheat > 0.5 {
+                        state.wrong_way += dt;
+                        if state.wrong_way > 0.5 {
                             destroyed = Some(format!("{} at the VCC of a sensor whose regulator stands 6 V.", format_si(supply, "V")));
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                 }
                 Model::Driver { chip } => {
@@ -2031,8 +2040,8 @@ impl App {
                     // does that supply the wrong way round.
                     let supply = f64::from(live.volts[at.motors] - live.volts[at.ground]);
                     if (supply > spec.ends || supply < -0.6) && !part.burnt {
-                        state.overheat += dt;
-                        if state.overheat > 0.5 {
+                        state.wrong_way += dt;
+                        if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its supply was connected the wrong way round.".to_owned()
                             } else {
@@ -2040,7 +2049,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                     // Too much heat does not end it: it lets its motors go, cools, and
                     // drives them again, for as long as it is asked to.
@@ -2063,16 +2072,16 @@ impl App {
                     // supply the wrong way round.
                     let supply = f64::from(live.volts[crate::units::SERVO_PLUS] - live.volts[crate::units::SERVO_GND]);
                     if (supply > most || supply < -0.6) && !part.burnt {
-                        state.overheat += dt;
-                        if state.overheat > 0.5 {
+                        state.wrong_way += dt;
+                        if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its supply was connected the wrong way round.".to_owned()
                             } else {
                                 format!("{} on a servo made for {} at the most.", format_si(supply, "V"), format_si(most / 1.2, "V"))
                             });
                         }
-                    } else if live.temp as f64 <= link.def.thermal().map_or(f64::INFINITY, |thermal| thermal.fail_c) {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                    } else {
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                 }
                 Model::Esc { .. } => {
@@ -2084,8 +2093,8 @@ impl App {
                     // wrong way round ends it at once: nothing in it stands against that.
                     let supply = f64::from(live.volts[ESC_PLUS] - live.volts[ESC_MINUS]);
                     if (supply > spec.ends || supply < -0.6) && !part.burnt {
-                        state.overheat += dt * if supply < 0.0 { 4.0 } else { 1.0 };
-                        if state.overheat > 0.5 {
+                        state.wrong_way += dt * if supply < 0.0 { 4.0 } else { 1.0 };
+                        if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its battery was connected the wrong way round.".to_owned()
                             } else {
@@ -2093,7 +2102,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                     // Too much heat does not end it: it lets its motor go, cools, and
                     // drives it again.
@@ -2132,8 +2141,8 @@ impl App {
                     let spec = chip.spec();
                     let supply = f64::from(live.volts[RADIO_VCC] - live.volts[RADIO_GND]);
                     if (supply > spec.ends || supply < -0.6) && !part.burnt {
-                        state.overheat += dt * if supply < 0.0 { 4.0 } else { 1.0 };
-                        if state.overheat > 0.5 {
+                        state.wrong_way += dt * if supply < 0.0 { 4.0 } else { 1.0 };
+                        if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its supply was connected the wrong way round.".to_owned()
                             } else {
@@ -2141,7 +2150,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - dt).max(0.0);
                     }
                 }
                 Model::Brushless { pairs, .. } => {

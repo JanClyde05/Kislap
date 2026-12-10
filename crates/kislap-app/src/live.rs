@@ -2492,6 +2492,19 @@ pub(crate) struct Bench {
     pub(crate) netlist: crate::netlist::Netlist,
 }
 
+/// A test that lets go of a bench has its books read (`crate::laws`).
+#[cfg(test)]
+impl Drop for Bench {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+        if let Some(ledger) = self.books() {
+            crate::laws::judge(&self.netlist, &ledger);
+        }
+    }
+}
+
 #[cfg(test)]
 impl Bench {
     pub(crate) fn new(doc: &crate::doc::Doc) -> Self {
@@ -2510,7 +2523,7 @@ impl Bench {
             esps: crate::esplive::esp_setups(doc, &netlist),
             displays: crate::esplive::display_setups(&netlist),
         });
-        Self { worker, netlist }
+        Self::with_books(worker, netlist)
     }
 
     /// The circuit as it goes on after its drawing was changed while it ran: a part taken
@@ -2543,7 +2556,22 @@ impl Bench {
             esps: crate::esplive::esp_setups(doc, &netlist),
             displays: crate::esplive::display_setups(&netlist),
         });
+        Self::with_books(worker, netlist)
+    }
+
+    /// The bench with its books begun (`kislap_sim::Ledger`): every circuit a test runs is
+    /// held to what no circuit can break, and that is read when the test lets go of it.
+    fn with_books(mut worker: Worker, netlist: crate::netlist::Netlist) -> Self {
+        if let Some(sim) = &mut worker.sim {
+            sim.keep_books();
+        }
         Self { worker, netlist }
+    }
+
+    /// What the books of the circuit say; nothing where there is no circuit or it took
+    /// no step.
+    pub(crate) fn books(&self) -> Option<kislap_sim::Ledger> {
+        self.worker.sim.as_ref()?.ledger().filter(|ledger| ledger.steps > 0)
     }
 
     /// What an Arduino board is doing.

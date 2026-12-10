@@ -1,13 +1,17 @@
 # The regular check of Kislap: one command that tries everything there is a test for, and
 # says at the end what is well and what is not.
 #
-#   tools\check.ps1              everything (about 55 minutes; it opens windows)
+#   tools\check.ps1              everything (about an hour; it opens windows)
 #   tools\check.ps1 -Quick       what needs no window: it builds, and runs the unit tests
 #   tools\check.ps1 -Only lessons,windows     only the steps that are named
 #
 # The steps, in the order they are run:
 #
 #   units     every unit test of the six crates, and how each screen looks at every size
+#   laws      the laws no circuit can break (laws.rs): every bench the unit tests set up
+#             keeps its books, and a circuit whose books are out fails its test. Here
+#             the books are counted, and how near the worst came to each limit is
+#             said (tools\laws_ledger.py)
 #   guest     what somebody sees who is not signed in to the Arcade Club: the home page, the
 #             page where a member signs in, the locks on what is the club's
 #   byhand    the sums of the textbook against the bench: each circuit a student reckons
@@ -29,6 +33,17 @@
 #             and speaks to it over a WebSocket (tools\browser_check.py)
 #   club      the script that goes on the club's sheet answers as it should, tried without
 #             Google (tools\club\check.js; left out where there is no Node)
+#   debug     the unit tests of the solver and of the chips once more, built as a
+#             debug build is: a sum that overflows, and whatever the code asserts of
+#             itself, stops there, and passes unseen in a release
+#   style     what clippy remarks on: no more remarks than were counted when the
+#             count was last written down (tools\clippy-baseline.txt)
+#   docs      what is written about Kislap agrees with Kislap: the version in every
+#             place that says it, every link and picture there, the listing of the
+#             Store within its lengths (tools\docs_check.py)
+#   deps      no crate Kislap is built from has a known hole: Cargo.lock against the
+#             list of RustSec (cargo audit; left out where there is no cargo-audit,
+#             or where the list cannot be fetched)
 #   build     the Kislap that is handed out is compiled, as one piece (the profile
 #             `ship`), and may not leave a warning
 #   ship      that Kislap says its version, and is nobody's until somebody signs in: it
@@ -67,7 +82,7 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 # The Kislap that is handed out, and the one the tests are run on.
 $program = Join-Path $root "$TargetDir\ship\kislap.exe"
 $forTests = Join-Path $root "$TargetDir\release\kislap.exe"
-$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'guest', 'byhand', 'club', 'build', 'words') } else { @('units', 'guest', 'byhand', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'build', 'ship', 'words', 'every') }
+$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'laws', 'guest', 'byhand', 'club', 'docs', 'build', 'words') } else { @('units', 'laws', 'guest', 'byhand', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'debug', 'style', 'docs', 'deps', 'build', 'ship', 'words', 'every') }
 # What an earlier run printed is not what this one found: a full run begins with no logs.
 if ($Only.Count -eq 0 -and -not $Quick) { Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue }
 $results = [System.Collections.Generic.List[object]]::new()
@@ -118,7 +133,12 @@ foreach ($step in $steps) {
     $began = Get-Date
     switch ($step) {
         'units' {
+            # Every bench a test sets up writes what its books say: `laws` counts them.
+            $books = Join-Path $logs 'books.tsv'
+            Remove-Item $books -ErrorAction SilentlyContinue
+            $env:KISLAP_BOOKS = $books
             $lines = Cargo 'units' "test --release --workspace --target-dir $TargetDir"
+            Remove-Item Env:KISLAP_BOOKS -ErrorAction SilentlyContinue
             $counts = Count $lines
             $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -gt 0)
             Note $step $well "$($counts[0]) passed, $($counts[1]) failed" ((Get-Date) - $began).TotalSeconds
@@ -145,7 +165,7 @@ foreach ($step in $steps) {
             $ledger = Join-Path $logs 'byhand-ledger.txt'
             cmd /c "python tools\byhand_ledger.py --check `"$(Join-Path $logs 'byhand.txt')`" > `"$ledger`" 2>&1"
             $listed = ($LASTEXITCODE -eq 0)
-            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 11) -and ($held -ge 450) -and ($not -eq 0) -and $listed
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 11) -and ($held -ge 500) -and ($not -eq 0) -and $listed
             $says = "$held sums held against the bench, $not not held"
             if (-not $listed) { $says += ': see byhand-ledger.txt' }
             Note $step $well $says ((Get-Date) - $began).TotalSeconds
@@ -206,6 +226,70 @@ foreach ($step in $steps) {
                 Note $step ($code -eq 0) "$last" ((Get-Date) - $began).TotalSeconds
             } else {
                 Note $step $true 'there is no Node here: the script of the sheet was not tried' ((Get-Date) - $began).TotalSeconds
+            }
+        }
+        'laws' {
+            $books = Join-Path $logs 'books.tsv'
+            if ($steps -notcontains 'units') {
+                # Asked for by itself: the tests that set up a bench are run for it.
+                Remove-Item $books -ErrorAction SilentlyContinue
+                $env:KISLAP_BOOKS = $books
+                $lines = Cargo 'laws' "test --release -p kislap-app --target-dir $TargetDir --bin kislap -- byhand:: examples:: units:: supply:: esplive:: laws::"
+                Remove-Item Env:KISLAP_BOOKS -ErrorAction SilentlyContinue
+            }
+            $said = Join-Path $logs 'laws-ledger.txt'
+            cmd /c "python tools\laws_ledger.py --check `"$books`" > `"$said`" 2>&1"
+            $code = $LASTEXITCODE
+            $last = (Get-Content $said -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            Note $step ($code -eq 0) "$last" ((Get-Date) - $began).TotalSeconds
+        }
+        'debug' {
+            # No `--release`: sums are checked for overflow, and what the code asserts
+            # of itself is asserted.
+            $lines = Cargo 'debug' "test -p kislap-sim -p kislap-avr -p kislap-pic -p kislap-esp --target-dir $TargetDir"
+            $counts = Count $lines
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 150)
+            Note $step $well "$($counts[0]) passed, $($counts[1]) failed, built as a debug build is" ((Get-Date) - $began).TotalSeconds
+        }
+        'style' {
+            $lines = Cargo 'style' "clippy --workspace --all-targets --target-dir $TargetDir --message-format short"
+            $remarks = @($lines | Where-Object { $_ -match ': warning: ' }).Count
+            $most = [int](Get-Content 'tools\clippy-baseline.txt' | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1)
+            $well = ($script:code -eq 0) -and ($remarks -le $most)
+            Note $step $well "clippy has $remarks remarks, and $most is the most there may be" ((Get-Date) - $began).TotalSeconds
+        }
+        'docs' {
+            $log = Join-Path $logs 'docs.txt'
+            cmd /c "python tools\docs_check.py > `"$log`" 2>&1"
+            $code = $LASTEXITCODE
+            $last = (Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            # And the search itself: a page that points at nothing has to be seen.
+            cmd /c "python tools\docs_check.py --try >> `"$log`" 2>&1"
+            $sees = ($LASTEXITCODE -eq 0)
+            Note $step (($code -eq 0) -and $sees) "$last$(if (-not $sees) { ': and the search does not see a link that points at nothing' })" ((Get-Date) - $began).TotalSeconds
+        }
+        'deps' {
+            $log = Join-Path $logs 'deps.txt'
+            $audit = Join-Path $root "$TargetDir\tools\bin\cargo-audit.exe"
+            if (-not (Test-Path $audit)) {
+                $found = Get-Command cargo-audit -ErrorAction SilentlyContinue
+                $audit = if ($found) { $found.Source } else { '' }
+            }
+            if ($audit) {
+                cmd /c "`"$audit`" audit --db `"$(Join-Path $root "$TargetDir\advisory-db")`" > `"$log`" 2>&1"
+                $code = $LASTEXITCODE
+                $lines = Get-Content $log -ErrorAction SilentlyContinue
+                $holes = @($lines | Where-Object { $_ -match '^ID:\s+RUSTSEC' }).Count
+                $scanned = ($lines | Where-Object { $_ -match 'Scanning .* \((\d+) crate' } | Select-Object -First 1)
+                if (-not $scanned) {
+                    Note $step $true 'the list of RustSec could not be fetched: the crates were not held against it' ((Get-Date) - $began).TotalSeconds
+                } else {
+                    $crates = if ($scanned -match '\((\d+) crate') { $Matches[1] } else { '?' }
+                    $warned = @($lines | Where-Object { $_ -match '^Warning:\s' }).Count
+                    Note $step (($code -eq 0) -and ($holes -eq 0)) "$crates crates held against the list of RustSec: $holes with a known hole, $warned remarked on" ((Get-Date) - $began).TotalSeconds
+                }
+            } else {
+                Note $step $true 'there is no cargo-audit here: the crates were not held against the list of RustSec' ((Get-Date) - $began).TotalSeconds
             }
         }
         'build' {

@@ -24,7 +24,7 @@
 //! `docs/CALCULATIONS.md`, where they can be read: the circuit, the sum, what it comes to
 //! by hand, what the bench gave, and how far apart the two were.
 
-use crate::doc::{Doc, LedColor, OpAmpType, PartId, PartKind, WaveShape, Wire, P};
+use crate::doc::{CapKind, Doc, LedColor, OpAmpType, PartId, PartKind, ResKind, WaveShape, Wire, P};
 use crate::library;
 use crate::live::Bench;
 use crate::netlist::{Issue, Netlist};
@@ -116,6 +116,21 @@ impl Ledger {
             format!("at most {}", written(bound, unit)),
             written(measured, unit),
             "below it".to_owned(),
+        );
+    }
+
+    /// Holds what the bench gave between the least and the most the sum can come to.
+    fn hold_between(&mut self, circuit: &str, sum: &str, least: f64, most: f64, measured: f64, unit: &str) {
+        let (least, most) = (least.min(most), least.max(most));
+        // Where in its band it lies: nothing at the one end, one at the other.
+        let place = (measured - least) / (most - least).max(1e-30);
+        self.note(
+            (0.0..=1.0).contains(&place),
+            circuit,
+            sum,
+            format!("from {} to {}", written(least, unit), written(most, unit)),
+            written(measured, unit),
+            format!("{:.0} % of the way up apart, anywhere between the two allowed", 100.0 * place),
         );
     }
 
@@ -1611,4 +1626,115 @@ fn the_amplifier_of_the_comparison_gives_what_the_other_program_gives() {
         "V",
     );
     ledger.close();
+}
+
+/// A resistor of a kind that is sold: carbon film is within 5 % of its mark, metal film within 1 %.
+fn resistor_of(ohms: f64, make: ResKind) -> PartKind {
+    PartKind::Resistor { ohms, watts: 0.25, make }
+}
+
+/// A capacitor of a kind that is sold, with the tolerance that kind has.
+fn capacitor_of(farads: f64, make: CapKind) -> PartKind {
+    PartKind::Capacitor {
+        farads,
+        polarized: false,
+        volts: 50.0,
+        make,
+    }
+}
+
+/// What a resistor or a capacitor of a circuit really is, as the solver is given it: the
+/// ohms of the one, the farads of the other. With parts as they are bought that is not
+/// what is marked on it.
+fn real(rig: &Rig, part: PartId) -> f64 {
+    let netlist = Netlist::build(&rig.doc);
+    match netlist.circuit.devices[netlist.part_device[&part]].kind {
+        DeviceKind::Resistor { ohms } => ohms,
+        DeviceKind::Capacitor { farads } => farads,
+        ref other => panic!("{other:?} has no one value"),
+    }
+}
+
+/// The sums of the book with parts as they are bought. Every other sum here is held with
+/// each part at the value marked on it. A real resistor is within five per cent of its
+/// mark, or within one, and a ceramic capacitor within ten; switched to "Parts as they are
+/// bought", Kislap gives each piece its own share of that, the same every time. Then no
+/// sum of the book comes out to the last figure, and what a student can hold the circuit
+/// to is two things. It lies between the worst cases, which are reckoned by hand from the
+/// tolerances alone. And with the pieces as they came, measured one by one, the sum is as
+/// exact as it ever was. Both are held here, for six draws of pieces of three circuits.
+#[test]
+fn parts_as_they_are_bought_stay_between_their_worst_cases() {
+    let mut ledger = Ledger::new("parts as they are bought");
+    // How far each piece was from its mark, as a share of what its kind allows.
+    let mut leans: Vec<f64> = Vec::new();
+    for draw in 0..6 {
+        // A piece is known by its place among the parts of a circuit: so many more
+        // grounds stand before these, and they are other pieces at each draw.
+        let others = |rig: &mut Rig, ground: P| (0..draw).for_each(|_| rig.ground(ground));
+        let drawn = format!("draw {}", draw + 1);
+
+        // A divider: the one kind of resistor above, the other below.
+        let mut rig = Rig::new(1e-3);
+        rig.doc.as_bought = true;
+        let (_, plus, ground) = rig.source(battery(9.0, 0.0));
+        others(&mut rig, ground);
+        let (upper, middle) = rig.from(resistor_of(10_000.0, ResKind::CarbonFilm), plus);
+        let lower = rig.between(resistor_of(4700.0, ResKind::MetalFilm), middle, ground);
+        let (r1, r2) = (real(&rig, upper), real(&rig, lower));
+        leans.extend([(r1 / 10_000.0 - 1.0) / 0.05, (r2 / 4700.0 - 1.0) / 0.01]);
+        let out = rig.settled(5e-3).volts(middle);
+        let circuit = format!("{drawn}: 9 V over 10 kΩ of carbon film (5 %) and 4.7 kΩ of metal film (1 %)");
+        let share = |upper: f64, lower: f64| 9.0 * lower / (upper + lower);
+        ledger.hold_between(&circuit, "Vout = V × R2 / (R1 + R2), R1 at its most with R2 at its least, and the other way", share(10_500.0, 4653.0), share(9500.0, 4747.0), out, "V");
+        ledger.hold(&circuit, "the same sum with the two as they came", share(r1, r2), out, "V", 0.001);
+
+        // A filter, fed a tone at the corner its marks give.
+        let (ohms, farads) = (10_000.0, 10e-9);
+        let corner = 1.0 / (TAU * ohms * farads);
+        let mut rig = Rig::new(1.0 / corner);
+        rig.doc.as_bought = true;
+        let (_, fed, ground) = rig.source(generator(WaveShape::Sine, 1.0, 0.0, corner, 0.0));
+        others(&mut rig, ground);
+        let (series, out) = rig.from(resistor_of(ohms, ResKind::MetalFilm), fed);
+        let across = rig.between(capacitor_of(farads, CapKind::CeramicX7r), out, ground);
+        let (r, c) = (real(&rig, series), real(&rig, across));
+        leans.extend([(r / ohms - 1.0) / 0.01, (c / farads - 1.0) / 0.10]);
+        let mut bench = rig.start();
+        bench.run(10.0 * ohms * farads + 2.0 / corner);
+        let [(size, _)] = sines(&mut bench, corner, 8, |bench| [bench.volts(out)]);
+        assert_eq!(bench.unsettled(), 0);
+        let circuit = format!("{drawn}: 10 kΩ of metal film (1 %) and 10 nF of X7R ceramic (10 %), at the 1.59 kHz their marks give");
+        // How much comes through when R × C is so many times what is marked.
+        let through = |times: f64| 1.0 / (1.0 + times * times).sqrt();
+        ledger.hold_between(&circuit, "Vout / Vin = 1 / √(1 + (2 π f R C)²), both at their most, and both at their least", through(1.01 * 1.10), through(0.99 * 0.90), size, "×");
+        ledger.hold(&circuit, "the same sum with the two as they came", through(r * c / (ohms * farads)), size, "×", 0.005);
+
+        // An amplifier: its gain is the ratio of two resistors of two kinds.
+        let hertz = 100.0;
+        let mut rig = Rig::new(1.0 / hertz);
+        rig.doc.as_bought = true;
+        let (_, fed, _) = rig.source(generator(WaveShape::Sine, 0.1, 0.0, hertz, 0.0));
+        let amp = amp(&mut rig, OpAmpType::Tl081, 12.0);
+        others(&mut rig, amp.ground);
+        rig.tie(&[fed, amp.plus]);
+        let down = rig.between(resistor_of(1000.0, ResKind::MetalFilm), amp.minus, amp.ground);
+        let back = rig.between(resistor_of(9100.0, ResKind::CarbonFilm), amp.out, amp.minus);
+        rig.between(resistor(100_000.0), amp.out, amp.ground);
+        let (r1, r2) = (real(&rig, down), real(&rig, back));
+        leans.extend([(r1 / 1000.0 - 1.0) / 0.01, (r2 / 9100.0 - 1.0) / 0.05]);
+        let (gain, _) = gain_of(&rig, hertz, fed, amp.out);
+        let circuit = format!("{drawn}: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground");
+        ledger.hold_between(&circuit, "gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way", 1.0 + 8645.0 / 1010.0, 1.0 + 9555.0 / 990.0, gain, "×");
+        ledger.hold(&circuit, "the same sum with the two as they came", 1.0 + r2 / r1, gain, "×", 0.005);
+    }
+    ledger.close();
+    // And they are pieces. Not one is what is marked on it, none is outside what its kind
+    // allows, and they lean both ways: a draw that left every part exact, or pushed all
+    // of them the same way, would pass every line above and show nothing.
+    assert_eq!(leans.len(), 36);
+    assert!(leans.iter().all(|lean| lean.abs() <= 1.0 + 1e-9), "a piece is outside its tolerance: {leans:?}");
+    assert!(leans.iter().all(|lean| lean.abs() > 1e-6), "a piece is exactly what is marked on it: {leans:?}");
+    let (above, below) = (leans.iter().filter(|lean| **lean > 0.25).count(), leans.iter().filter(|lean| **lean < -0.25).count());
+    assert!(above >= 6 && below >= 6, "{above} of the 36 pieces are well above their mark and {below} well below: {leans:?}");
 }

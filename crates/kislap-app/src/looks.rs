@@ -3204,6 +3204,70 @@ mod tests {
         assert!(warned, "nothing was said before it burnt");
     }
 
+    /// A regulator, a 555 and a comparator fed the wrong way round say so, each in its own
+    /// words, and then end as real ones do. Until this was held only the op-amp said it:
+    /// a regulator with its battery turned said "Nothing at its input" and stayed whole,
+    /// and a comparator said it had no supply.
+    #[test]
+    fn a_regulator_a_timer_and_a_comparator_fed_the_wrong_way_round_say_so_and_burn() {
+        crate::outside::keep_hands_off();
+        for (example, number, warns, ends) in [
+            ("regulator", "7805", "Its input is the wrong way round", "Its input was connected the wrong way round"),
+            ("timer", "NE555", "Its supply is the wrong way round", "Its supply was connected the wrong way round"),
+            ("threshold", "LM393", "Its supply is the wrong way round", "Its supply was connected the wrong way round"),
+        ] {
+            let mut stage = Stage::new(Args { example: Some(example.to_owned()), ..Args::default() }, WINDOW);
+            stage.draw();
+            let mut turned = 0;
+            for part in &mut stage.app.doc.parts {
+                if let crate::doc::PartKind::Battery { volts, .. } = &mut part.kind {
+                    *volts = -*volts;
+                    turned += 1;
+                }
+            }
+            assert!(turned > 0, "{example}: there is no battery to turn");
+            stage.app.rebuild(false);
+            let frames = stage.watch(2.0);
+            let chip = stage
+                .app
+                .doc
+                .parts
+                .iter()
+                .find(|part| matches!(&part.kind, crate::doc::PartKind::Unit { number: its, .. } if its == number))
+                .unwrap_or_else(|| panic!("{example}: no {number}"));
+            let legs = stage.app.states.get(&chip.id).map(|state| state.live.volts[..8].to_vec());
+            assert!(chip.burnt, "{example}: the {number} is fed the wrong way round, and is whole: its legs are at {legs:?}");
+            let said: Vec<&str> = stage.app.toasts.iter().map(|toast| toast.text.as_str()).collect();
+            assert!(said.iter().any(|text| text.contains(ends)), "{example}: {said:?}");
+            let warned = frames.iter().any(|frame| frame.words.iter().any(|words| words.text.contains(warns)));
+            let mut heard: Vec<&str> = frames.iter().flat_map(|frame| frame.words.iter().map(|words| words.text.as_str())).filter(|text| text.contains("wrong") || text.contains("input") || text.contains("supply")).collect();
+            heard.sort_unstable();
+            heard.dedup();
+            assert!(warned, "{example}: nothing was said before it burnt: {heard:?}");
+        }
+    }
+
+    /// And a chip fed more than it is made for ends too, and it is said what it stood.
+    /// Neither happened for as long as the seconds a chip stood too much were counted in
+    /// the seconds it was too hot: those were taken off again in the same frame.
+    #[test]
+    fn a_timer_fed_three_times_its_supply_burns() {
+        crate::outside::keep_hands_off();
+        let mut stage = Stage::new(Args { example: Some("timer".to_owned()), ..Args::default() }, WINDOW);
+        stage.draw();
+        for part in &mut stage.app.doc.parts {
+            if let crate::doc::PartKind::Battery { volts, .. } = &mut part.kind {
+                *volts *= 3.0;
+            }
+        }
+        stage.app.rebuild(false);
+        stage.watch(2.0);
+        let chip = stage.app.doc.parts.iter().find(|part| matches!(&part.kind, crate::doc::PartKind::Unit { number, .. } if number == "NE555")).expect("the 555");
+        let said: Vec<&str> = stage.app.toasts.iter().map(|toast| toast.text.as_str()).collect();
+        assert!(chip.burnt, "the 555 stands three times its supply: {said:?}");
+        assert!(said.iter().any(|text| text.contains("on a chip made for")), "{said:?}");
+    }
+
     /// The circuit that was kept by a Kislap which is gone is opened again at the next
     /// start, as a circuit that is not saved, and it is said. Not where something else
     /// was asked for, and not the copy of a Kislap that still runs beside this one.

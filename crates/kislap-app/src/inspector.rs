@@ -1258,6 +1258,32 @@ impl App {
                 .font(theme::heading(20.0))
                 .color(Color32::WHITE),
         );
+        // What should be changed is said without anybody asking, and before everything
+        // else: a part that says of itself that something is wrong is named here, the
+        // first two of them, so that it is seen with no part selected. It stood under the
+        // description of the circuit and the list of its lessons, and under those it was
+        // out of sight in every window that is not tall: a regulator fed the wrong way
+        // round said so for half a second where nobody was looking, and burnt.
+        if self.is_live() {
+            let wrong: Vec<crate::doing::Doing> = self
+                .doc
+                .parts
+                .iter()
+                .filter(|part| !part.burnt)
+                .filter_map(|part| {
+                    let says = self.said.get(&part.id)?.says()?;
+                    (says.mood == crate::doing::Mood::Wrong).then(|| crate::doing::Doing {
+                        mood: says.mood,
+                        says: format!("{}: {}", part.name, says.says),
+                    })
+                })
+                .take(2)
+                .collect();
+            for (place, doing) in wrong.iter().enumerate() {
+                ui.add_space(4.0);
+                verdict(ui, doing, self.clock, if place == 0 { "the first that is wrong" } else { "the second that is wrong" });
+            }
+        }
         if !self.doc.about.is_empty() {
             note(ui, self.doc.about.clone());
         }
@@ -1325,27 +1351,6 @@ impl App {
             self.warmest = named.map(|(id, _)| id);
             if let Some((name, warmth)) = named.and_then(|(id, warmth)| Some((self.doc.part(id)?.name.clone(), warmth))) {
                 note(ui, format!("Warmest part: {name}, about {warmth:.0} °C."));
-            }
-            // What should be changed is said without anybody asking: a part that says of
-            // itself that something is wrong is named here, the first two of them, so
-            // that it is seen with no part selected.
-            let wrong: Vec<crate::doing::Doing> = self
-                .doc
-                .parts
-                .iter()
-                .filter(|part| !part.burnt)
-                .filter_map(|part| {
-                    let says = self.said.get(&part.id)?.says()?;
-                    (says.mood == crate::doing::Mood::Wrong).then(|| crate::doing::Doing {
-                        mood: says.mood,
-                        says: format!("{}: {}", part.name, says.says),
-                    })
-                })
-                .take(2)
-                .collect();
-            for (place, doing) in wrong.iter().enumerate() {
-                ui.add_space(4.0);
-                verdict(ui, doing, self.clock, if place == 0 { "the first that is wrong" } else { "the second that is wrong" });
             }
             let burnt: Vec<PartId> = self
                 .doc

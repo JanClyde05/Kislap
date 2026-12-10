@@ -4246,6 +4246,16 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                     "Shut down by its own heat. It starts again when it has cooled, and shuts down again: it was turning more into heat than its case gives off. Lower the voltage at its input, draw less, or use a switching regulator.",
                 );
             }
+            if input < -0.6 {
+                // Fed the wrong way round, as an op-amp says it of its supply: what is
+                // inside conducts where it should block, and a real one ends.
+                return wrong(format!(
+                    "Its input is the wrong way round: IN is {} {} {}. Swap what feeds it. A real one does not survive that.",
+                    v(-input),
+                    if negative { "above" } else { "below" },
+                    if adjustable { "ADJ" } else { "GND" }
+                ));
+            }
             if input < 0.5 {
                 return rests("Nothing at its input: it gives nothing.");
             }
@@ -4328,6 +4338,12 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
         }
         Model::Comparator { open, least, .. } => {
             let supply = volts(3) - volts(4);
+            if supply < -0.6 {
+                return wrong(format!(
+                    "Its supply is the wrong way round: V+ is {} below V-. Swap what feeds the two. A real one does not survive that.",
+                    v(-supply)
+                ));
+            }
             if supply < 0.9 * least {
                 return if supply < 0.3 {
                     rests("No supply: join V+ to the plus and V- to the minus or to ground.")
