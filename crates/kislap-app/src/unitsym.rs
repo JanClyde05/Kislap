@@ -254,6 +254,22 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
             sym.line(&[(-reach, -reach), (reach, reach)]);
             sym.line(&[(-reach, reach), (reach, -reach)]);
         }
+        Model::Cell { cells, .. } => {
+            // A long thin plate for the plus and a short thick one for the minus: one pair
+            // for a cell, two with dots between them for a row of cells.
+            let pairs: &[f32] = if cells > 1 { &[-0.45, 0.45] } else { &[0.0] };
+            let (first, last) = (pairs[0] - 0.14, pairs[pairs.len() - 1] + 0.14);
+            sym.line(&[(-2.0, 0.0), (first, 0.0)]);
+            sym.line(&[(last, 0.0), (2.0, 0.0)]);
+            for at in pairs {
+                sym.line(&[(at - 0.14, -0.85), (at - 0.14, 0.85)]);
+                sym.line_with(&[(at + 0.14, -0.45), (at + 0.14, 0.45)], thick);
+            }
+            if cells > 1 {
+                sym.line_with(&[(-0.2, 0.0), (0.2, 0.0)], thin);
+            }
+            label(-0.75 + first.min(0.0), -0.7, "+");
+        }
         Model::Microphone { .. } => {
             sym.line(&[(-2.0, 0.0), (-0.75, 0.0)]);
             sym.line(&[(0.75, 0.0), (2.0, 0.0)]);

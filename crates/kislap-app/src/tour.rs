@@ -280,6 +280,10 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
         &["led", "led-uses", "d-kinds", "smd"]
     } else if lower.contains("resistor") {
         &["ohm", "r-kinds", "r-pick", "r-combine", "r-uses", "heat", "smd"]
+    } else if lower.contains("cell") {
+        // A cell that runs down, and a battery of them: how long one lasts, the
+        // resistance inside it, and how a spent one is told from a fresh one.
+        &["supply-kinds", "solve-battery-inside", "battery-tester", "ohm"]
     } else if lower.contains("battery") || lower.contains("supply") || lower.contains("source") {
         &["ohm", "supply-kinds", "reading", "r-combine"]
     } else if lower.contains("potentiometer") {
@@ -391,6 +395,7 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "latch" => &["thyristor", "design-mains", "q-switch"],
         "touch" => &["touch-switch", "transistor", "q-switch"],
         "water" => &["water-alarm", "touch-switch", "q-switch", "buzzer-kinds"],
+        "rundown" => &["supply-kinds", "solve-battery-inside", "battery-tester", "led"],
         "battery-test" => &["battery-tester", "comparator", "divider"],
         "continuity" => &["continuity-tester", "comparator", "divider", "buzzer-kinds"],
         "fan" => &["heat-fan", "comparator", "thermometer", "motor-figures"],

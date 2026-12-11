@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **584 tests** in 12 programs of tests. 37 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **591 tests** in 12 programs of tests. 37 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -15,7 +15,7 @@ whether any slipped out (`python tools\tests_ledger.py --check target-next\check
 |---|---|---|
 | units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
-| byhand | the sums of the textbook against the bench: 519 sums in 317 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
+| byhand | the sums of the textbook against the bench: 529 sums in 324 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
 | laws | the books of every circuit a test ran, counted (`tools/laws_ledger.py`): nothing collected at a node, in a part or inside an amplifier beyond what the solver is allowed, and the power into every part was its heat and what it stores | seconds |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
@@ -165,7 +165,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-336 tests.
+343 tests.
 
 **about**
 
@@ -204,6 +204,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a tone comes through as large and as late as reckoned · _units_
 - an op amp adds subtracts integrates and clips as reckoned · _units_
 - capacitors and coils take the time the sum gives · _units_
+- cells give what is reckoned and last about as long · _units_
 - diodes drop what the book says and rectifiers give what is reckoned · _units_
 - every op amp amplifies by its two resistors · _units_
 - every op amp is as fast and swings as far as its sheet says · _units_
@@ -603,8 +604,13 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a 555 gives one pulse of the length of its formula · _units_
 - a 555 runs at the frequency of its formula · _units_
 - a 555 that goes round tells how it divides its time · _units_
+- a block of nine volts holds less the harder it is drawn on · _units_
 - a brushless motor does what it is sold to do · _units_
 - a brushless motor wants its controller and the controller feeds a board · _units_
+- a cell fills again only if it is of a kind that is charged · _units_
+- a cell gives less and keeps more inside as it empties · _units_
+- a cell goes on from what was left when the circuit is changed · _units_
+- a cell that is spent gives nothing · _units_
 - a coil that is switched off kicks and a diode tames it · _units_
 - a comparator says which is higher and an open collector needs its resistor · _units_
 - a darlington switches an ampere from a pin · _units_
@@ -613,6 +619,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a driver says what it lacks · _units_
 - a driver that is too hot lets go · _units_
 - a driver turns a motor both ways brakes it and lets it go · _units_
+- a fresh cell under a load stands where the sum says · _units_
 - a fuse is a little resistance until it goes · _units_
 - a jfet follows shockley · _units_
 - a lamp rushes when cold and settles when hot · _units_

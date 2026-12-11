@@ -7,14 +7,16 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 11 December 2026** Kislap is 0.1.17: one program for everybody, which opens on a home
+**On 11 December 2026** Kislap is 0.1.18: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.17 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). Nothing of 0.1.17 was sent
-anywhere: by his word no update goes out until the open part is resolved, and the section
-below says what of it is and what is not. The thirteen sections after this one say what
-was asked and what was done: first 0.1.17 (the open list of 0.1.16 taken line by line:
+at noon of 9 December and waits for its certification; 0.1.18 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). Nothing of 0.1.17 or 0.1.18 was
+sent anywhere: by his word no update goes out until the open part is resolved, and the
+section below says what of it is and what is not. The fourteen sections after this one say
+what was asked and what was done: first 0.1.18 (the first line of what 0.1.17 left open:
+cells and batteries that run down; and tests that give a circuit its own time, after three
+of them failed on a busy computer), then 0.1.17 (the open list of 0.1.16 taken line by line:
 sums held with parts as they are bought, three more chips that say they are fed the
 wrong way round, the last 27 lessons with twelve circuits and a microphone, the voice
 written down recording by recording; and checks that check the checks: the books of
@@ -68,6 +70,125 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.18: a battery that runs down, and tests that wait by the clock of the circuit (the fourteenth message, going on)
+
+His word of 11 December stands: "resolve the still open part. until then, we will not
+release a new update. also please improve your verification checking". 0.1.17 took the
+open list of 0.1.16 and left a shorter one. This is the first line of that: no battery ran
+down. **Nothing was released**: 0.1.18 is on GitHub and is packed, and that is all.
+
+### Done, each tried by a test
+
+- [x] **Cells and batteries that run down**: eight parts in a group of their own for the
+  members of the club. A 9 V block, an AA and an AAA cell, four AA cells in a holder, a
+  coin cell, a lithium-ion cell and two of them in a row, a NiMH cell. Each is a voltage
+  with a resistance inside it, and both follow what is left in it: the voltage along the
+  curve of its kind, the resistance with the square of what has been taken
+  (`docs/RESEARCH.md`, 15, has every figure and where it is from).
+  Tests: `a_cell_gives_less_and_keeps_more_inside_as_it_empties`,
+  `a_fresh_cell_under_a_load_stands_where_the_sum_says`.
+- [x] **The harder it is drawn on, the less it gives.** A 9 V block gives 584 mAh on
+  300 Ω, 542 on 70 Ω and 386 on 20 Ω before it is under 4.8 V. Those three figures were
+  worked a second time outside Kislap, and the two agree to a hundredth. Against the chart
+  of its sheet the model is fair at 25 mA and a sixth too generous at 300 mA, which is
+  said in `docs/RESEARCH.md`, 15.3, and in the panel of the block.
+  Test: `a_block_of_nine_volts_holds_less_the_harder_it_is_drawn_on`.
+- [x] **It ends.** Past the share its sheet counts a cell has 3 % more, over which its
+  voltage falls away, and then nothing comes out of it. A dead block still reads a volt
+  and a half on a meter, as a real one does.
+  Test: `a_cell_that_is_spent_gives_nothing`.
+- [x] **It is charged if it is of a kind that is.** A current into a lithium-ion or a NiMH
+  cell fills it. A current into an alkaline cell or a coin does not, and the cell says
+  what that does to a real one. A lithium cell that is full and still fed says that a
+  charger stops there.
+  Test: `a_cell_fills_again_only_if_it_is_of_a_kind_that_is_charged`.
+- [x] **A change to the drawing does not put a fresh one in.** It goes on from what was
+  left. Another share set on it, or "Put another in", is another cell.
+  Test: `a_cell_goes_on_from_what_was_left_when_the_circuit_is_changed`.
+- [x] **Its panel**: "Starts at" (how full it is put in), "Runs down" (not at all, as on a
+  bench, an hour in a minute, an hour in a second), "Put another in", and under "Right
+  now" what it gives, what stays inside it, what is left, and how long that lasts at this
+  drain. A script sets the same: `set BT1=left:50|pace:3600|fresh:1`.
+- [x] **A circuit that shows it**: "A battery that runs down" (`rundown`). A 9 V block
+  feeds an LED through 330 Ω with a voltmeter across it, an hour in every second: 23 mA at
+  first, a day and a half until nothing is left, and the knee at the end is on the
+  oscilloscope. Kislap has 68 circuits now, 41 of them for members.
+- [x] **Ten sums more are held** (`docs/CALCULATIONS.md`, "Cells and batteries"): what a
+  load gets from a fresh block and from one that is half empty, from two cells in a row,
+  from two side by side, from a holder of four; and how long a coin cell and a lithium-ion
+  cell last, where the book takes the voltage printed on the cell and is within six per
+  cent. 529 sums in 324 circuits.
+  Test: `cells_give_what_is_reckoned_and_last_about_as_long`.
+- [x] **Its lessons** are those there are about a battery: how long one lasts, what is
+  inside it, a tester for one. A lesson of its own with a voice was not made.
+
+![A 9 V block feeds a light, an hour in every second: after sixteen hours it is at 7.37 V](pictures/0.1.18/rundown.png)
+
+![The same block at the end: its voltage falls away, and the light with it](pictures/0.1.18/rundown-end.png)
+
+### What the checking gained
+
+- **Tests that wait by the clock of the circuit.** Run three times on a computer that was
+  half taken by other work, the tests failed three times, each time in another place: a
+  motor that was "settled" while its current still fell, a lamp read while it warmed up, a
+  panel that jumped. One cause: the seconds a circuit was given to settle were those of
+  the clock on the wall, and the circuit had got through a fifth of its own time in them.
+  `Stage::settle` now waits for the circuit itself. The three that failed use it, and four
+  more that waited the same way
+  (`docs/LEARNED.md`, 137). The whole of the tests then passed on the same busy computer.
+- **A figure worked a second time, held to a hundredth.** What a 9 V block gives on three
+  loads was a range that a test allowed. It is now the figure of a second working, done
+  outside Kislap in steps a twentieth as long.
+- **A model run to its end.** The first model of a cell had no end: an empty block lit an
+  LED for ever. No test had asked (`docs/LEARNED.md`, 138).
+- **The window of the look grew with the list of parts**, as its own test told it to
+  (`docs/LEARNED.md`, 139).
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check with its nineteen steps, all of them well
+  the first time: 591 tests, of which 587 were seen to pass and four are never run, each
+  with its reason; the 529 sums, each held; the books of 1032 circuits that 102 tests ran,
+  over 12.0 million steps, none of them unsettled, where the worst node kept 0.00016 of
+  what flowed through it; every lesson by itself and all of them in a row; 193 places with
+  everything in them pressed; 3520 files with nonsense in them opened and run; 30 tests in
+  a real window; a real browser; the script of the club; the solver and the chips once
+  more as a debug build, 203 tests; clippy at its 89 remarks; what is written against what
+  there is (the version in every place, 59 links and pictures, 28 tools on their page);
+  the 1780 recordings against their steps; 432 crates against the list of known holes,
+  with none; the Kislap that is handed out compiled without a warning, and a circuit
+  built in it; and no long dash in 360 files. It took 66 minutes, on the mains.
+- **Before that, the whole of the application's tests three times** while the work went
+  on, on a computer half taken by other work. That is where the three failures came from
+  that `Stage::settle` answers (`docs/LEARNED.md`, 137).
+- **By eye**: the two pictures of the circuit, after sixteen hours of its own time and at
+  its end.
+- **What it does in the application**, read off its state: the block stands at 7.37 V
+  after sixteen hours with the light still on, and at its end its voltage falls away and
+  the light with it.
+- **The laptop ran down while a check ran** (`docs/LEARNED.md`, 141). The work was put on
+  a branch and sent to GitHub with seven hundredths of the battery left, and the check
+  was run again from its start on the mains.
+- **The check on GitHub** was well for 0.1.17 (run 28).
+- **What nobody has heard** is as it was: no step of a lesson was added.
+
+### What these lines still leave open, said plainly
+
+- **A cell that rests does not recover, cold does nothing to it, and it loses nothing on
+  the shelf.** At a heavy drain the model is too generous (`docs/RESEARCH.md`, 15.3, 15.4).
+- **The shapes of the curves between their ends are the usual ones**, from no one sheet,
+  and the kelvins for each watt of a cell are taken, not measured.
+- **Nothing drifts with heat**, the air is one line over a flat earth, and the bus is the
+  hardware one: the rest of the list of 0.1.17, which stands as it is written there.
+- **No real part on a real bench**, and nothing of this was sent anywhere.
+
+### The next pass
+
+In this order: radios that stand anywhere on a plane, and the horizon (the method is
+ITU-R P.526-15, 3.1.1 and 3.2, and it is read); a bus that a sketch makes pin by pin;
+drift with heat, as a switch beside "parts as they are bought"; a fresh sixteenth of the
+solver for the audit by changes.
 
 ## Version 0.1.17: the open part, and checks that check the checks (the fourteenth message)
 

@@ -1621,6 +1621,64 @@ one whose decision it is (`docs/NEXT.md`).
 Before it is moved, every place that holds it is looked for, and the one who decides is
 told, not only the tests.
 
+### 0.1.18, 11 December 2026
+
+**137. Three tests failed in three runs, a different one each time, for one cause.** The
+tests that look at the application give a circuit seconds to settle: a lamp warms up, a
+motor gathers speed, a figure becomes a mean. The seconds were those of the clock on the
+wall. On a computer that was half taken by other work the circuit got through a fifth of
+its own time in them. So a motor was "settled" while its current still fell by a tenth, a
+filament was read at twelve resistances in two seconds, and each time the whole of the
+tests was run another of them failed.
+*Found by* running the whole of the tests three times while the computer was busy, and by
+reading what each failure said: 43 pulses where 200 are due, a filament still at a third
+of its heat.
+*Mended:* `Stage::settle` in `looks.rs` waits until the circuit has got through its
+seconds on its own clock, for no longer than eight times as long by the wall, and the
+tests that wait for a circuit use it. The test of the motor holds its current steady as
+well as its voltage before it measures.
+*Rule:* what is waited for is what is counted. A circuit is given its own time, not the
+time of whoever watches it. One test that fails now and then is looked at with its
+neighbours: here three had one cause, and widening each would have hidden it.
+
+**138. A cell that was empty went on giving.** The first model of a cell ended its table
+at the voltage where its sheet stops counting, 0.8 V for an alkaline cell, and held that
+voltage for ever. A 9 V block with nothing left in it lit an LED at 4.8 V for as long as
+anybody watched.
+*Found by* thinking the circuit that was to show it through to its end before drawing
+it: "and then the light goes out" had nothing in the model that would make it so.
+*Mended:* past the share its sheet counts a cell has 3 % more, over which its voltage
+falls away (`CELL_BEYOND`), and a test runs a coin cell until nothing comes out of it.
+*Rule:* a model of a thing that ends is run to its end, and past it.
+
+**139. The window of the look was full, and what was found in the second look was not a
+fault.** The tests look at every circuit in a window so tall that the whole list of parts
+is in sight. Eight tiles more, and it was not. The test said so, for every circuit, as it
+is meant to. It then looked at all 67 circuits a second time at once, as it does where a
+fault was seen, and on a computer that busy one panel jumped.
+*Mended:* the window is 4800 high where it was 4400. The second look stands as it is: it
+is for one circuit with a doubtful reading, and 137 is what makes it safe for many.
+*Rule:* when a check fails for every case alike, the cause is one thing next to the
+check, and what else it reports in that state is read with care.
+
+**140. A slider said 100 % beside a sentence that said 79 %.** The panel of a cell had
+"How full" as what is set on it, and under it "79 % of what it holds is left" as what is
+measured. Both were right: one is how full it was put in.
+*Found by* looking at the picture of the panel, not by a test.
+*Mended:* the setting is called "Starts at", and there is "Put another in" for a cell
+that is spent.
+*Rule:* what is set and what is read are never called by the same words.
+
+**141. The computer ran on its battery while a check ran on the computer.** The tests
+were slow all afternoon, and it was put down to other programs. The laptop was on its
+battery, at 7 % with twelve minutes left when that was seen, in the middle of work on
+batteries that run down.
+*Found by* the title of a window: "Your battery is running low."
+*Mended:* the work was put on a branch and pushed at once, and nothing long was started
+until the computer was fed again.
+*Rule:* before a check of an hour is started, how the computer is fed is asked
+(`Win32_Battery`), and a slow computer is asked why before the tests are blamed.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.

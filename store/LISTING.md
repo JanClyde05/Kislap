@@ -30,7 +30,7 @@ store\update.ps1
 ```
 
 That builds the Kislap that is handed out and writes the package into `store\upload`:
-`Kislap-1.1.17.0.msix` for Kislap 0.1.17 (188 MB: the voice of the lessons is most of it).
+`Kislap-1.1.18.0.msix` for Kislap 0.1.18 (188 MB: the voice of the lessons is most of it).
 By hand it is these two, and `tools\check.ps1` is run before either, for a version that is
 to go out:
 
@@ -41,7 +41,7 @@ python tools\make_msix.py --program target-next\ship\kislap.exe
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.17 is the package 1.1.17.0. Kislap says 0.1.17 of itself, in its window and in
+  Kislap 0.1.18 is the package 1.1.18.0. Kislap says 0.1.18 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -158,7 +158,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.17. Twenty-seven new lessons, 199 in all: a fuse, a JFET, a thyristor that latches, a touch switch, a water alarm, a battery tester, a continuity tester, a fan that starts when it gets warm, a servo tester, a tone decoder, a clap switch, an intercom and more. Three of them are for everybody; the others, and ten of the twelve circuits that were drawn for them, are for members of the Arcade Club. A new part for members, the electret microphone: the sound it stands in is set in its panel. A regulator, a timer and a comparator that are fed the wrong way round now say so and burn out, as the op-amp did. What is wrong with a part is said at the top of its overview. Mended: three faults of the solver that new checks found, the worst of which slowed a circuit to a crawl while its amplifier clipped on batteries; and lines of working that ran off their sheet in twelve lessons. The solver now holds its own readings against the laws of a circuit at every step of every test.
+Version 0.1.18. New for members of the Arcade Club: cells and batteries that run down. A 9 V block, an AA and an AAA cell, four AA cells in a holder, a coin cell, a lithium-ion cell, two of them in a row, and a NiMH cell. Each gives less as it empties and keeps more inside, gives less the harder it is drawn on, and ends. Set how full it starts and how fast it runs down: as on a bench, an hour in a minute, or an hour in a second. Cells that are charged are filled again by a current; the others say what that does to them. A new circuit, "A battery that runs down": a 9 V block feeds a light for a day and a half while you watch its voltage fall. Ten more sums of the textbook are held against the bench, 529 in all. Version 0.1.17 before it brought twenty-seven lessons, 199 in all, an electret microphone, chips that say when they are fed the wrong way round, and three faults of the solver mended.
 ```
 
 **Product features** (one a line)

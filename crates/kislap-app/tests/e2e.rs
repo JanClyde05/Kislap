@@ -919,7 +919,7 @@ fn somebody_who_is_not_signed_in_has_what_the_first_kislap_had() {
     assert!(out.join("member.kislap").exists(), "the member's circuit was not saved");
     let out = run_as("guest", "guest", &[], false, &[]);
     let start = load(&out, "start.json");
-    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.17"), Some(false)));
+    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.18"), Some(false)));
     // A run that a script works opens on the bench, with the first circuit there ever was.
     assert_eq!((start["home"].as_bool(), start["title"].as_str()), (Some(false), Some("LED with a series resistor")));
     // The 25 circuits of the first Kislap, and two of 0.1.17 that are made of nothing but
@@ -977,7 +977,7 @@ fn a_member_signs_in_once_and_everything_opens() {
     // She is called by the name the list has for her, and welcomed by it.
     assert_eq!(member["club_page"]["member"], "Maria Clara Santos");
     assert!(member["club_page"]["says"].as_str().unwrap().starts_with("Welcome to the Arcade Club, Maria."), "{}", member["club_page"]);
-    assert_eq!((count(&member, "tiles"), count(&member, "examples")), (95, 67));
+    assert_eq!((count(&member, "tiles"), count(&member, "examples")), (103, 68));
     assert_eq!(load(&out, "opened.json")["title"], "ESP32: a first sketch");
     // Signed out, it is closed again; the circuit that was open stays.
     let left = load(&out, "out.json");

@@ -352,6 +352,59 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
             b.sphere(Vec3::new(0.0, 2.6, 0.0), 1.0, 20, &Material::linear([0.9, 0.9, 0.86], 0.08).alpha(0.3).emissive(1.4));
             (3.6, 1.6, Some((Vec3::new(0.0, 2.6, 0.0), warm)))
         }
+        Model::Cell { cells, .. } => {
+            // A tenth of an inch is one step of the board.
+            let steps = |millimetres: f32| millimetres / 2.54;
+            let steel = Material::metal([206, 209, 215], 0.3);
+            for side in [-1.0f32, 1.0] {
+                stub(b, (2.0 * side, 0.0), (0.6 * side, 0.0));
+            }
+            match def.pack {
+                Pack::Block9 => {
+                    // 26.5 mm wide, 17.5 mm deep and 48.5 mm tall with its snaps, on end.
+                    let (wide, deep, tall) = (0.5 * steps(26.5), 0.5 * steps(17.5), steps(46.0));
+                    b.cuboid(Vec3::new(0.0, 0.1 + 0.5 * tall, 0.0), Vec3::new(wide, 0.5 * tall, deep), &black_plastic());
+                    b.cuboid(Vec3::new(0.0, 0.1 + 0.3 * tall, 0.0), Vec3::new(wide + 0.02, 0.16 * tall, deep + 0.02), &Material::metal([196, 150, 60], 0.4));
+                    // The small snap is its plus, the wide one its minus.
+                    for (side, across) in [(-1.0f32, 2.9f32), (1.0, 3.9)] {
+                        let at = steps(6.35) * side;
+                        b.cylinder(Vec3::new(at, 0.1 + tall, 0.0), Vec3::new(at, 0.1 + tall + steps(2.5), 0.0), steps(across), 16, &steel, true, true);
+                    }
+                    none((0.1 + tall + steps(2.5), wide + 0.4))
+                }
+                Pack::Coin => {
+                    // 20 mm across and 3.2 mm high, flat in a holder of plastic.
+                    b.cylinder(Vec3::new(0.0, 0.1, 0.0), Vec3::new(0.0, 0.35, 0.0), steps(11.0), 28, &black_plastic(), true, true);
+                    b.cylinder(Vec3::new(0.0, 0.35, 0.0), Vec3::new(0.0, 0.35 + steps(3.2), 0.0), steps(10.0), 32, &steel, true, true);
+                    none((0.35 + steps(3.2), steps(11.0)))
+                }
+                Pack::Holder => {
+                    // Round cells on end in a holder of black plastic: two by two, or two.
+                    let (across, tall) = def.cell_size();
+                    let (radius, pitch) = (0.5 * steps(across), steps(across + 1.5));
+                    let rows = if cells > 2 { 2 } else { 1 };
+                    let (half_wide, half_deep) = (pitch, 0.5 * pitch * rows as f32);
+                    b.cuboid(Vec3::new(0.0, 0.25, 0.0), Vec3::new(half_wide + 0.15, 0.25, half_deep + 0.15), &black_plastic());
+                    for row in 0..rows {
+                        for column in 0..2 {
+                            let x = (column as f32 - 0.5) * pitch;
+                            let z = (row as f32 - 0.5 * (rows - 1) as f32) * pitch;
+                            b.cylinder(Vec3::new(x, 0.5, z), Vec3::new(x, 0.5 + steps(tall), z), radius, 20, &Material::new([52, 96, 168], 0.4), true, true);
+                            b.cylinder(Vec3::new(x, 0.5 + steps(tall), z), Vec3::new(x, 0.5 + steps(tall + 1.0), z), 0.35 * radius, 12, &steel, true, true);
+                        }
+                    }
+                    none((0.5 + steps(tall + 1.0), half_wide.max(half_deep) + 0.5))
+                }
+                _ => {
+                    // A round cell on end, its button up.
+                    let (across, tall) = def.cell_size();
+                    let radius = 0.5 * steps(across);
+                    b.cylinder(Vec3::new(0.0, 0.1, 0.0), Vec3::new(0.0, 0.1 + steps(tall - 1.0), 0.0), radius, 24, &Material::new([52, 96, 168], 0.4), true, true);
+                    b.cylinder(Vec3::new(0.0, 0.1 + steps(tall - 1.0), 0.0), Vec3::new(0.0, 0.1 + steps(tall), 0.0), 0.35 * radius, 12, &steel, true, true);
+                    none((0.1 + steps(tall), radius + 0.3))
+                }
+            }
+        }
         Model::Microphone { .. } => {
             for side in [-1.0f32, 1.0] {
                 stub(b, (2.0 * side, 0.0), (0.5 * side, 0.0));
@@ -891,6 +944,13 @@ pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
         Model::Regulator { .. } => (3.1, 2.1),
         Model::Lamp { .. } | Model::Fuse { .. } | Model::Diac { .. } => (2.2, 1.2),
         Model::Microphone { .. } => (3.9, 3.9),
+        Model::Cell { cells, .. } => match def.pack {
+            Pack::Block9 => (5.6, 3.9),
+            Pack::Coin => (4.6, 4.6),
+            Pack::Holder if cells > 2 => (6.8, 6.8),
+            Pack::Holder => (8.2, 4.4),
+            _ => (0.5 * def.cell_size().0 / 2.54 + 0.5, 0.5 * def.cell_size().0 / 2.54 + 0.5),
+        },
         Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => (2.1, 2.1),
         Model::Motion { small: true } => (4.3, 4.3),
         Model::Motion { .. } => (4.4, 4.3),

@@ -15,15 +15,15 @@ be handed out first, then:
     python tools/make_msix.py --program target-next/ship/kislap.exe
 
 (store\update.ps1 does both, and makes the page an update is sent from.) It writes
-store\upload\Kislap-1.1.17.0.msix for Kislap 0.1.17, and moves a package of an earlier
+store\upload\Kislap-1.1.18.0.msix for Kislap 0.1.18, and moves a package of an earlier
 version that lies there to dist\old: what is in store\upload is what goes to the Store.
 Two things about its version:
 
 - The version of a package has four numbers, and the Store keeps the last for itself.
-- The Store takes no package whose version begins with 0. Kislap's does (0.1.17), so the
-  first number of the package is one more than Kislap's: Kislap 0.1.17 is the package
-  1.1.17.0, and Kislap 1.0.0 will be 2.0.0.0. What Kislap says of itself, in its window and
-  in the Store's listing, stays 0.1.17.
+- The Store takes no package whose version begins with 0. Kislap's does (0.1.18), so the
+  first number of the package is one more than Kislap's: Kislap 0.1.18 is the package
+  1.1.18.0, and Kislap 1.0.0 will be 2.0.0.0. What Kislap says of itself, in its window and
+  in the Store's listing, stays 0.1.18.
 
 The program is asked for its version (kislap.exe --version). One that was built for the
 tests (--features club-test) is not packed: it is signed in to the Arcade Club by an option

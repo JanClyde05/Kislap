@@ -23,7 +23,7 @@ pub const SHELVES: [(&str, Icon, &[&str]); 11] = [
     (
         "Power, timing and switching",
         Icon::Clock,
-        &["regulator", "supply", "fuse", "timer", "relay", "relay-board", "fet-board", "threshold", "latch", "dimmer", "brownout"],
+        &["regulator", "supply", "rundown", "fuse", "timer", "relay", "relay-board", "fet-board", "threshold", "latch", "dimmer", "brownout"],
     ),
     ("Things that move", Icon::Motor, &["motor", "bridge", "robot", "servo", "stepper", "brushless"]),
     ("Sensors", Icon::Target, &["night", "thermo", "ir"]),
@@ -46,7 +46,7 @@ pub const SHELVES: [(&str, Icon, &[&str]); 11] = [
     ("Radio", Icon::Antenna, &["radio", "nrf-link", "lora-link"]),
 ];
 
-pub const EXAMPLES: [Example; 67] = [
+pub const EXAMPLES: [Example; 68] = [
     Example {
         id: "esp-blink",
         name: "ESP32: a first sketch",
@@ -492,6 +492,13 @@ pub const EXAMPLES: [Example; 67] = [
         gist: "Water between two bare wires, a transistor, and a buzzer that says so.",
         hero: || PartKind::Buzzer { active: true, smd: false },
         build: water,
+    },
+    Example {
+        id: "rundown",
+        name: "A battery that runs down",
+        gist: "A 9 V block feeds a light, an hour in every second, until nothing is left in it.",
+        hero: || PartKind::unit("6LR61"),
+        build: rundown,
     },
     Example {
         id: "battery-test",
@@ -1724,6 +1731,44 @@ fn water() -> Doc {
     b.ground(-11, 8);
     b.probe(-8, 4, 0);
     b.probe(-3, 1, 1);
+    b.doc
+}
+
+fn rundown() -> Doc {
+    let mut b = Builder::new(
+        "A battery that runs down",
+        "BT1 is a 9 V block as it is bought: 0.6 Ah in it, and 1.7 Ω inside it while it is \
+         fresh. LED1 and R1 take 23 mA at first and less as its voltage falls: it lasts a day \
+         and a half. Here an hour passes in every second: watch the voltmeter. The voltage \
+         falls quickly at first, then slowly for a long while, and away at the end, and the \
+         light dims with it. \
+         Select BT1 to see how full it is and how much stays inside it, to put another one \
+         in, or to let it run down as slowly as on a bench.",
+        1.0,
+        1.0,
+    );
+    b.part(
+        PartKind::Unit {
+            number: "6LR61".to_owned(),
+            set: vec![1.0, 3600.0],
+        },
+        0,
+        0,
+        1,
+    );
+    b.part(PartKind::Switch { closed: true }, 4, -4, 0);
+    b.part(resistor(330.0), 10, -4, 0);
+    b.part(PartKind::Led { color: LedColor::Red }, 14, 0, 1);
+    b.part(PartKind::Voltmeter, -6, 0, 1);
+    b.wire(&[(0, -2), (0, -4), (2, -4)]);
+    b.wire(&[(6, -4), (8, -4)]);
+    b.wire(&[(12, -4), (14, -4), (14, -2)]);
+    b.wire(&[(14, 2), (14, 4), (0, 4), (0, 2)]);
+    // The meter stands across the block itself.
+    b.wire(&[(-6, -2), (-6, -4), (0, -4)]);
+    b.wire(&[(-6, 2), (-6, 4), (0, 4)]);
+    b.ground(7, 4);
+    b.probe(0, -4, 0);
     b.doc
 }
 

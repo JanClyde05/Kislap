@@ -1854,6 +1854,34 @@ impl App {
                                 }
                                 ui.end_row();
                             }
+                            // A cell is as full as it is put in, and runs down as fast as it
+                            // is told to.
+                            if let crate::units::Model::Cell { .. } = crate::units::def(number).model {
+                                let (left, pace, fresh) = crate::units::cell_set(set);
+                                *set = vec![left, pace, fresh];
+                                ui.spacing_mut().slider_width = 84.0;
+                                let means = "How full it is put in. Move it to put in a fresher one, or an older one. What is left of it now is said under Right now.";
+                                ui.label(RichText::new("Starts at").color(theme::TEXT_DIM)).on_hover_text(means);
+                                let mut percent = 100.0 * set[crate::units::CELL_SET_LEFT];
+                                let slider = egui::Slider::new(&mut percent, 0.0..=100.0).suffix(" %").fixed_decimals(0);
+                                let response = ui.add(slider).on_hover_text(means);
+                                if response.drag_started() {
+                                    edit.begin = true;
+                                }
+                                if response.changed() {
+                                    set[crate::units::CELL_SET_LEFT] = percent / 100.0;
+                                    edit.changed = true;
+                                }
+                                ui.end_row();
+                                choice(ui, &mut edit, "Runs down", &mut set[crate::units::CELL_SET_PACE], &crate::units::CELL_PACES);
+                                ui.label(RichText::new("Spent?").color(theme::TEXT_DIM));
+                                if ui.button("Put another in").on_hover_text("Takes this one out and puts another in its place, as full as is set above.").clicked() {
+                                    set[crate::units::CELL_SET_FRESH] += 1.0;
+                                    edit.begin = true;
+                                    edit.changed = true;
+                                }
+                                ui.end_row();
+                            }
                             // A motor has something on its shaft, or a hand; and so has
                             // the horn of a servo.
                             let turns = match crate::units::def(number).model {

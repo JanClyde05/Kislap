@@ -37,6 +37,7 @@ pub enum Family {
     Fuse,
     /// A microphone: sound in, a small voltage out.
     Microphone,
+    Cell,
     /// A small board with a sensor on it and what the sensor needs around it.
     Module,
     /// A small motor with brushes, with or without a gearbox.
@@ -64,6 +65,83 @@ pub enum Family {
     Esc,
     /// A radio on a small board that a sketch speaks to over the four-wire bus.
     Radio,
+}
+
+/// What a cell is made of. It says how its voltage falls as it empties, how much more
+/// stays inside it then, and whether it can be filled again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chem {
+    /// Zinc and manganese dioxide in lye, the common cell: 1.5 V on its label, and a
+    /// voltage that falls all the way as it empties.
+    Alkaline,
+    /// Lithium and manganese dioxide, the coin: 3 V, and nearly level until it is spent.
+    LithiumCoin,
+    /// Lithium-ion: 4.2 V full, 3.6 V on its label, and done at 3 V. It is charged again.
+    LithiumIon,
+    /// Nickel and metal hydride: 1.2 V and level. It is charged again.
+    NickelHydride,
+}
+
+/// The shares of what a cell holds at which its voltage is given, from full to empty.
+const CELL_SHARES: [f64; 8] = [1.0, 0.9, 0.8, 0.6, 0.4, 0.2, 0.1, 0.0];
+/// How much more a cell holds than its sheet counts, as a share of that: what is still in
+/// it where the sheet calls it empty. Over this its voltage falls away to nothing. No
+/// sheet gives it: their curves end where they stop counting, and are steep there.
+pub const CELL_BEYOND: f64 = 0.03;
+
+impl Chem {
+    /// What one cell gives with nothing drawn from it, V, at each of `CELL_SHARES`.
+    /// `docs/RESEARCH.md`, 15, has where each row is from.
+    const fn volts(self) -> [f64; 8] {
+        match self {
+            Chem::Alkaline => [1.60, 1.50, 1.40, 1.30, 1.20, 1.10, 1.00, 0.80],
+            Chem::LithiumCoin => [3.20, 3.05, 3.00, 2.95, 2.90, 2.80, 2.60, 2.00],
+            Chem::LithiumIon => [4.20, 4.06, 3.98, 3.87, 3.79, 3.74, 3.68, 3.00],
+            Chem::NickelHydride => [1.40, 1.32, 1.28, 1.26, 1.24, 1.21, 1.17, 1.00],
+        }
+    }
+
+    /// How much more stays inside an empty cell than inside a full one, as so many times
+    /// what is inside the full one: it grows with the square of what has been taken.
+    const fn grows(self) -> f64 {
+        match self {
+            Chem::Alkaline => 11.0,
+            Chem::LithiumCoin => 1.7,
+            Chem::LithiumIon | Chem::NickelHydride => 1.0,
+        }
+    }
+
+    /// Whether a current into it fills it again.
+    pub const fn charges(self) -> bool {
+        matches!(self, Chem::LithiumIon | Chem::NickelHydride)
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Chem::Alkaline => "alkaline",
+            Chem::LithiumCoin => "lithium and manganese dioxide",
+            Chem::LithiumIon => "lithium-ion",
+            Chem::NickelHydride => "nickel and metal hydride",
+        }
+    }
+
+    /// What one cell gives with nothing drawn from it when so much of it is left, V.
+    pub fn cell_volts(self, left: f64) -> f64 {
+        let volts = self.volts();
+        if left < 0.0 {
+            // Past where its sheet stops counting: the little that is left goes with the
+            // voltage, and then there is neither.
+            return volts[CELL_SHARES.len() - 1] * (1.0 + left / CELL_BEYOND).max(0.0);
+        }
+        let left = left.min(1.0);
+        for index in 1..CELL_SHARES.len() {
+            if left >= CELL_SHARES[index] {
+                let (high, low) = (CELL_SHARES[index - 1], CELL_SHARES[index]);
+                return volts[index] + (left - low) / (high - low) * (volts[index - 1] - volts[index]);
+            }
+        }
+        volts[CELL_SHARES.len() - 1]
+    }
 }
 
 /// What a part number does, with its numbers.
@@ -125,6 +203,10 @@ pub enum Model {
     /// it gives for a pascal of sound, V, across `load` ohms at its plus leg, and `amps`
     /// what it takes there.
     Microphone { sensitivity: f64, load: f64, amps: f64 },
+    /// A cell, or a row of them in one case: `cells` of `chem`, one after the other. The
+    /// row holds `amp_hours` when it is full, has `ohms` inside it when it is fresh, and
+    /// is made to give `most` amperes.
+    Cell { chem: Chem, cells: u8, amp_hours: f64, ohms: f64, most: f64 },
     /// An MPU-6050 on its board: it measures how it is held and how it is moved, and a
     /// sketch reads it over two wires. `small` is the board with six pads, without the
     /// two for a second sensor behind it.
@@ -975,11 +1057,19 @@ pub enum Pack {
     /// A transformer: a core of iron sheets with its two windings.
     Core,
     Bulb,
-    /// A glass tube between two caps.
     /// A round can of aluminium with felt over its opening and two legs under it: the
     /// capsule of an electret microphone.
     Capsule,
+    /// A glass tube between two caps.
     Glass,
+    /// The block of a 9 V battery, with its two snaps on top.
+    Block9,
+    /// A round cell that stands on end: an AA, an AAA, an 18650.
+    RoundCell,
+    /// A coin of 20 mm in its holder.
+    Coin,
+    /// A holder of plastic with round cells side by side in it.
+    Holder,
     /// A small board that stands on a row of pins.
     Breakout,
     /// A motor by itself: a steel can with two tabs to solder to.
@@ -1314,6 +1404,17 @@ pub static UNITS: &[UnitDef] = &[
         Pack::Capsule,
         "An electret capsule of 9.7 mm: 6.3 mV for a pascal of sound, on 3 V through 2.2 kΩ.",
     ),
+    // ---- Cells and batteries, which run down. What each holds and what is inside it
+    // are its maker's where the maker says it: `docs/RESEARCH.md`, 15, has which figure
+    // is from where, and which is only usual.
+    unit("6LR61", Model::Cell { chem: Chem::Alkaline, cells: 6, amp_hours: 0.6, ohms: 1.7, most: 0.5 }, Pack::Block9, "A 9 V block, alkaline: six small cells in a row. About 600 mAh at 25 mA, and little more than half of that at 300 mA."),
+    unit("LR6", Model::Cell { chem: Chem::Alkaline, cells: 1, amp_hours: 2.8, ohms: 0.15, most: 2.0 }, Pack::RoundCell, "An AA cell, alkaline: 1.5 V, about 2800 mAh at 25 mA."),
+    unit("LR03", Model::Cell { chem: Chem::Alkaline, cells: 1, amp_hours: 1.2, ohms: 0.25, most: 1.0 }, Pack::RoundCell, "An AAA cell, alkaline: 1.5 V, about 1200 mAh at 25 mA."),
+    unit("4xLR6", Model::Cell { chem: Chem::Alkaline, cells: 4, amp_hours: 2.8, ohms: 0.7, most: 2.0 }, Pack::Holder, "Four AA cells in a holder: 6 V, for a small robot."),
+    unit("CR2032", Model::Cell { chem: Chem::LithiumCoin, cells: 1, amp_hours: 0.235, ohms: 15.0, most: 0.015 }, Pack::Coin, "A coin of lithium: 3 V and 235 mAh, for years of a few microamperes. For long it gives 3 mA at most."),
+    unit("INR18650-25R", Model::Cell { chem: Chem::LithiumIon, cells: 1, amp_hours: 2.5, ohms: 0.025, most: 20.0 }, Pack::RoundCell, "A lithium-ion cell of 18 by 65 mm: 3.6 V, 2500 mAh, and 20 A if it must."),
+    unit("2xINR18650-25R", Model::Cell { chem: Chem::LithiumIon, cells: 2, amp_hours: 2.5, ohms: 0.06, most: 20.0 }, Pack::Holder, "Two lithium-ion cells in a holder: 7.2 V on the label, 8.4 V full."),
+    unit("BK-3MCC", Model::Cell { chem: Chem::NickelHydride, cells: 1, amp_hours: 1.9, ohms: 0.03, most: 4.0 }, Pack::RoundCell, "An AA cell that is charged again, nickel and metal hydride: 1.2 V and 1900 mAh."),
     // ---- Fuses.
     unit("F100mA", Model::Fuse { amps: 0.1, slow: false }, Pack::Glass, "Fast, 100 mA."),
     unit("F250mA", Model::Fuse { amps: 0.25, slow: false }, Pack::Glass, "Fast, 250 mA."),
@@ -1876,6 +1977,42 @@ pub const CLAP_DB: f64 = 110.0;
 pub const CLAP_HERTZ: f64 = 2500.0;
 pub const CLAP_SECONDS: f64 = 0.02;
 
+/// The legs of a cell, and which of its devices is the cell.
+pub const CELL_PLUS: usize = 0;
+pub const CELL_MINUS: usize = 1;
+pub const CELL_SOURCE: usize = 0;
+/// What is set on a cell: how full it is as it is put in, as a share, and how many
+/// times faster than a watch it runs down. Nought there is a cell that stays as it is.
+pub const CELL_SET_LEFT: usize = 0;
+pub const CELL_SET_PACE: usize = 1;
+/// And how many times another one was put in its place, as full as is set.
+pub const CELL_SET_FRESH: usize = 2;
+/// Of a cell: how much of what it holds is left, as a share; how full it was put in;
+/// what it gives with nothing drawn from it, V; what is inside it, Ω; and what is drawn
+/// from it, A.
+pub const CELL_LEFT: usize = 0;
+pub const CELL_FROM: usize = 1;
+pub const CELL_EMF: usize = 2;
+pub const CELL_OHMS: usize = 3;
+pub const CELL_AMPS: usize = 4;
+/// And how many were put in its place before this one.
+pub const CELL_FRESH: usize = 5;
+/// The paces a cell can be set to run down at, with what each is called: not at all, as
+/// a watch goes, an hour in a minute, and an hour in a second.
+pub const CELL_PACES: [(f64, &str); 4] = [(0.0, "Not at all"), (1.0, "As on a bench"), (60.0, "An hour in a minute"), (3600.0, "An hour in a second")];
+
+/// What is set on a cell, each within what it can be: the share it is put in with, its
+/// pace, and how many were put in its place. A cell that nothing was set on is full, the
+/// first, and runs down as a watch goes.
+pub fn cell_set(set: &[f64]) -> (f64, f64, f64) {
+    let at = |index: usize| set.get(index).copied().filter(|value| value.is_finite());
+    (
+        at(CELL_SET_LEFT).unwrap_or(1.0).clamp(0.0, 1.0),
+        at(CELL_SET_PACE).unwrap_or(1.0).clamp(0.0, 3600.0),
+        at(CELL_SET_FRESH).unwrap_or(0.0).max(0.0).round(),
+    )
+}
+
 /// What is set on a microphone, each within what it can be: decibels, hertz, claps.
 pub fn mic_set(set: &[f64]) -> (f64, f64, f64) {
     let at = |index: usize| set.get(index).copied().filter(|value| value.is_finite());
@@ -2192,6 +2329,7 @@ impl UnitDef {
             Model::Lamp { .. } => Family::Lamp,
             Model::Fuse { .. } => Family::Fuse,
             Model::Microphone { .. } => Family::Microphone,
+            Model::Cell { .. } => Family::Cell,
             Model::Motion { .. } => Family::Module,
             Model::Motor { .. } => Family::Motor,
             Model::Driver { .. } => Family::Driver,
@@ -2224,7 +2362,7 @@ impl UnitDef {
             Model::Scr { .. } => &PINS_SCR,
             Model::Triac { .. } => &PINS_TRIAC,
             Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } => &PINS_TWO,
-            Model::Microphone { .. } => &PINS_MOTOR,
+            Model::Microphone { .. } | Model::Cell { .. } => &PINS_MOTOR,
             Model::Opto { .. } => &PINS_OPTO,
             Model::Motion { small: true } => &PINS_MOTION_SMALL,
             Model::Motion { .. } => &PINS_MOTION,
@@ -2272,6 +2410,8 @@ impl UnitDef {
             Model::Lamp { .. } => "Lamp",
             Model::Fuse { .. } => "Fuse",
             Model::Microphone { .. } => "Electret microphone",
+            Model::Cell { cells: 1, .. } => "Cell",
+            Model::Cell { .. } => "Battery of cells",
             Model::Motion { .. } => "Motion sensor",
             Model::Motor { ratio, .. } if ratio > 1.0 => "Gear motor",
             Model::Motor { .. } => "DC motor",
@@ -2311,6 +2451,7 @@ impl UnitDef {
             Model::Lamp { .. } => "A filament that glows. Cold, it has a tenth of the resistance it has hot.",
             Model::Fuse { .. } => "A thin wire that melts when too much current passes, before something dearer does.",
             Model::Microphone { .. } => "Turns sound into a small voltage. A transistor inside it does that, and needs a resistor to the supply: the sound rides on the voltage at its plus leg.",
+            Model::Cell { .. } => "Gives a voltage until what it holds is spent. Its voltage falls as it empties, and the more is drawn from it at once, the more of that voltage stays inside it.",
             Model::Motion { .. } => "Feels which way is down and how it is shaken and turned: an accelerometer and a gyroscope in one chip, the MPU-6050. A board reads it over two wires.",
             Model::Motor { ratio, .. } if ratio > 1.0 => "A motor with gears on its nose: they trade speed for push. More voltage turns it faster, the voltage the other way round turns it backwards, and held still it takes many times what it takes running.",
             Model::Motor { .. } => "Turns when current passes through it: faster with more voltage, and backwards with the voltage the other way round. Held still it takes many times what it takes running.",
@@ -2341,6 +2482,7 @@ impl UnitDef {
             Family::Diac => "D",
             Family::Lamp => "LA",
             Family::Microphone => "MK",
+            Family::Cell => "BT",
             Family::Fuse => "F",
             Family::Motor => "M",
             Family::Driver => "U",
@@ -2388,6 +2530,7 @@ impl UnitDef {
             Family::Opto => [-2.0, -1.8, 2.0, 1.8],
             Family::Lamp => [-1.0, -1.0, 1.0, 1.0],
             Family::Microphone => [-1.0, -1.0, 1.0, 1.0],
+            Family::Cell => [-0.9, -1.2, 0.9, 1.2],
             Family::Fuse => [-1.2, -0.5, 1.2, 0.5],
             Family::Module => [-3.0, -3.0, 3.0, 3.0],
             Family::Motor => [-1.1, -1.1, 1.1, 1.1],
@@ -2415,6 +2558,12 @@ impl UnitDef {
             Pack::Dip8 | Pack::Dip4 => 100.0,
             Pack::Round | Pack::Flat => 40.0,
             Pack::Square => 12.0,
+            // A block of 9 V in still air, a round cell, a coin, and a holder with its
+            // cells side by side: taken as usual for their sizes, for no sheet says it.
+            Pack::Block9 => 18.0,
+            Pack::RoundCell => 30.0,
+            Pack::Coin => 100.0,
+            Pack::Holder => 12.0,
             Pack::Block => 60.0,
             Pack::Core | Pack::Bulb | Pack::Capsule | Pack::Glass | Pack::Breakout | Pack::RadioBoard | Pack::RadioCan => 100.0,
             // Its amplifier has the board and a can to give its heat to.
@@ -2462,6 +2611,10 @@ impl UnitDef {
             Model::Lamp { .. } | Model::Fuse { .. } => None,
             // Its sheet lets it work up to 70 degrees.
             Model::Microphone { .. } => spec(pack, 70.0, 125.0),
+            // A cell is sold to work up to 60 degrees. Past a hundred an alkaline cell
+            // vents; a lithium-ion cell goes on by itself from some 130.
+            Model::Cell { chem: Chem::LithiumIon, .. } => spec(pack, 60.0, 130.0),
+            Model::Cell { .. } => spec(pack, 60.0, 100.0),
             Model::Motion { .. } => spec(120.0, 85.0, 150.0),
             // The lacquer of its winding gives way: a motor that is held still for long.
             Model::Motor { .. } => spec(pack, 80.0, 150.0),
@@ -2709,6 +2862,34 @@ impl UnitDef {
         (hot, hot / 12.0)
     }
 
+    /// What a cell or a battery gives with nothing drawn from it when so much of what it
+    /// holds is left, V.
+    pub fn cell_emf(&self, left: f64) -> f64 {
+        let Model::Cell { chem, cells, .. } = self.model else {
+            return 0.0;
+        };
+        f64::from(cells) * chem.cell_volts(left)
+    }
+
+    /// What is inside it then, Ω. It grows as the cell empties, with the square of what
+    /// has been taken: for every ampere, so many volts never leave the cell.
+    pub fn cell_ohms(&self, left: f64) -> f64 {
+        let Model::Cell { chem, ohms, .. } = self.model else {
+            return 0.0;
+        };
+        let taken = 1.0 - left.clamp(0.0, 1.0);
+        ohms * (1.0 + chem.grows() * taken * taken)
+    }
+
+    /// How across and how tall a round cell is, mm.
+    pub fn cell_size(&self) -> (f32, f32) {
+        match self.number {
+            "LR03" => (10.5, 44.5),
+            "INR18650-25R" | "2xINR18650-25R" => (18.3, 65.0),
+            _ => (14.5, 50.5),
+        }
+    }
+
     /// What the diaphragm of a microphone gives the gate of its transistor for a sound
     /// of so many decibels, as the peak of a sine, V. Below one decibel it is silent.
     ///
@@ -2748,7 +2929,7 @@ impl UnitDef {
             Model::Comparator { .. } => &[&[0, 1, 2, 3, 4]],
             Model::Bridge { .. } => &[&[0, 1, 2, 3]],
             Model::Regulator { .. } | Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => &[&[0, 1, 2]],
-            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } | Model::Motor { .. } | Model::Microphone { .. } => &[&[0, 1]],
+            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } | Model::Motor { .. } | Model::Microphone { .. } | Model::Cell { .. } => &[&[0, 1]],
             Model::Motion { small: true } => &[&[0, 1, 2, 3, 4, 5]],
             Model::Motion { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
             Model::Driver { chip: Bridges::L298N | Bridges::L293D } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
@@ -2928,6 +3109,29 @@ impl UnitDef {
                 ("Takes", a(amps), "The current of the transistor inside it. Its sheet says 0.5 mA at most."),
                 ("Load", format_si(load, "Ω"), "The resistor its sensitivity is given with. A larger one gives more signal and leaves less voltage on the capsule."),
                 ("Hears", "20 Hz to 20 kHz".to_owned(), "From every side alike."),
+            ],
+            Model::Cell { chem, cells, amp_hours, ohms, most } => vec![
+                (
+                    "Made of",
+                    if cells == 1 { chem.name().to_owned() } else { format!("{cells} cells, {}", chem.name()) },
+                    if chem.charges() {
+                        "It is charged again when it is empty: a current into it fills it."
+                    } else {
+                        "It is used once. A current into it does not fill it."
+                    },
+                ),
+                (
+                    "Voltage",
+                    format!("{} full, {} empty", v(self.cell_emf(1.0)), v(self.cell_emf(0.0))),
+                    "With nothing drawn from it. What is printed on it stands between the two, and a circuit has to work over the whole of it.",
+                ),
+                ("Holds", format_si(amp_hours, "Ah"), "What can be taken from it at a small current: so many amperes for an hour, or a tenth of that for ten hours."),
+                (
+                    "Inside",
+                    format!("{} fresh, {} empty", format_si(ohms, "Ω"), format_si(self.cell_ohms(0.0), "Ω")),
+                    "For every ampere that is drawn, so many volts stay inside it. It grows as the cell empties: an old cell still shows its voltage on a meter, and loses it under a load.",
+                ),
+                ("Gives", format!("{} at most", a(most)), "What it is made to give for long. More warms it, and wastes what it holds."),
             ],
             Model::Fuse { amps, slow } => vec![
                 ("Rated", a(amps), "It carries this for ever."),
@@ -3838,6 +4042,16 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
         Model::Fuse { .. } => {
             r.resistor(def.fuse_ohms(), Pin(0), Pin(1));
         }
+        Model::Cell { .. } => {
+            // Full, until what is set on it has been looked at (`unitlive.rs`).
+            r.add(
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(def.cell_emf(1.0)),
+                    series_ohms: def.cell_ohms(1.0),
+                },
+                &[Pin(CELL_PLUS), Pin(CELL_MINUS)],
+            );
+        }
         Model::Microphone { amps, .. } => {
             // The transistor inside it is on by itself, as a JFET is, and what the
             // diaphragm gives stands between its gate and its source: nothing, until
@@ -4647,6 +4861,36 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 rests(format!("Warm, but too little to glow: it is made for {}.", made_v(rated)))
             } else {
                 rests("Dark: no voltage across it. Is the loop closed?")
+            }
+        }
+        Model::Cell { chem, most, .. } => {
+            let across = volts(CELL_PLUS) - volts(CELL_MINUS);
+            let (left, own, inside, gives) = (f64::from(live.unit[CELL_LEFT]), f64::from(live.unit[CELL_EMF]), f64::from(live.unit[CELL_OHMS]), f64::from(live.unit[CELL_AMPS]));
+            let share = format!("{:.0} %", 100.0 * left.max(0.0));
+            let then = if chem.charges() { "Charge it." } else { "Put a new one in." };
+            if inside <= 0.0 {
+                // Not looked at yet: nothing is known of it but what stands across it.
+                rests(format!("It stands at {}.", v(across)))
+            } else if gives < -FLOWS && !chem.charges() {
+                wrong(format!("A current of {} is being pushed into it. A cell of this kind is not charged: it leaks, or bursts.", a(-gives)))
+            } else if gives < -FLOWS && left >= 1.0 && chem == Chem::LithiumIon {
+                wrong(format!("Full, and {} are still pushed into it. A lithium cell must not be held above 4.2 V: a charger stops here.", a(-gives)))
+            } else if gives < -FLOWS {
+                works(format!("Being charged with {}. It is {} full.", a(-gives), share))
+            } else if left <= 0.0 && own < 0.05 * def.cell_emf(0.0) {
+                rests(format!("Spent: nothing is left in it, and nothing comes out of it. {then}"))
+            } else if left <= 0.0 {
+                rests(format!(
+                    "Empty. A meter still reads {} on it with nothing drawn, which falls away with whatever is drawn. It has {} inside. {then}",
+                    v(own),
+                    made_ohms(inside)
+                ))
+            } else if gives > most {
+                wrong(format!("Giving {}, more than the {} it is made for: {} stay inside it, and it gets warm.", a(gives), made_a(most), v(gives * inside)))
+            } else if gives > FLOWS {
+                works(format!("Giving {} at {}. With nothing drawn it would have {}: {} stay inside it. {} of what it holds is left.", a(gives), v(across), v(own), v(own - across), share))
+            } else {
+                rests(format!("Nothing is drawn from it. It stands at {}, with {} of what it holds left.", v(across), share))
             }
         }
         Model::Microphone { .. } => {
@@ -7635,5 +7879,203 @@ mod tests {
         rig.step(200, 100.0);
         let made = f64::from(rig.shown()[STEPPER_TURNS]) * per_turn;
         assert!((made - 200.0).abs() < 1.5, "of 200 steps in the right order it made {made}");
+    }
+
+    /// A cell on a load of so many ohms, with `set` set on it: the drawing, the cell and
+    /// its legs. The solver may step a hundredth of a second: nothing here moves faster.
+    fn cell_rig(number: &str, ohms: f64, set: &[f64]) -> (Rig, PartId, Vec<P>) {
+        let mut rig = Rig::new(0.25);
+        let (cell, pins) = rig.unit(number);
+        if let Some(PartKind::Unit { set: held, .. }) = rig.doc.part_mut(cell).map(|part| &mut part.kind) {
+            *held = set.to_vec();
+        }
+        let (_, load) = rig.put(PartKind::Resistor { ohms, watts: 50.0, make: Default::default() });
+        let ground = rig.put(PartKind::Ground).1;
+        rig.tie(&[pins[CELL_PLUS], load[0]]);
+        rig.tie(&[pins[CELL_MINUS], load[1], ground[0]]);
+        (rig, cell, pins)
+    }
+
+    /// What a cell gives and what is inside it are read off its table: full, half and
+    /// empty by hand. And for every cell of the catalogue its voltage only falls and what
+    /// is inside it only grows as it empties, with what is printed on it in between.
+    #[test]
+    fn a_cell_gives_less_and_keeps_more_inside_as_it_empties() {
+        let block = def("6LR61");
+        assert!((block.cell_emf(1.0) - 9.6).abs() < 1e-9 && (block.cell_emf(0.9) - 9.0).abs() < 1e-9);
+        // Half way between 60 % and 40 %: six cells of 1.25 V. Empty: six of 0.8 V.
+        assert!((block.cell_emf(0.5) - 7.5).abs() < 1e-9 && (block.cell_emf(0.0) - 4.8).abs() < 1e-9);
+        // 1.7 Ω fresh. Half taken: 1.7 Ω × (1 + 11 × 0.25). Empty: twelve times 1.7 Ω.
+        assert!((block.cell_ohms(1.0) - 1.7).abs() < 1e-9 && (block.cell_ohms(0.5) - 1.7 * 3.75).abs() < 1e-9);
+        assert!((block.cell_ohms(0.0) - 20.4).abs() < 1e-9);
+        let mut cells = 0;
+        for unit in UNITS {
+            let Model::Cell { chem, cells: row, amp_hours, ohms, most } = unit.model else {
+                continue;
+            };
+            cells += 1;
+            let printed = f64::from(row)
+                * match chem {
+                    Chem::Alkaline => 1.5,
+                    Chem::LithiumCoin => 3.0,
+                    Chem::LithiumIon => 3.6,
+                    Chem::NickelHydride => 1.2,
+                };
+            assert!(unit.cell_emf(0.0) < printed && printed < unit.cell_emf(1.0), "{}: {printed} V is printed on it", unit.number);
+            assert!(amp_hours > 0.0 && ohms > 0.0 && most > 0.0, "{}", unit.number);
+            for step in 0..100 {
+                let (more, less) = (f64::from(step + 1) / 100.0, f64::from(step) / 100.0);
+                assert!(unit.cell_emf(more) >= unit.cell_emf(less) && unit.cell_ohms(more) <= unit.cell_ohms(less), "{} at {less}", unit.number);
+            }
+        }
+        assert_eq!(cells, 8, "the cells of the catalogue");
+    }
+
+    /// A fresh block of 9 V on 360 Ω: 9.6 V behind 1.7 Ω, so by hand 9.6 V × 360 / 361.7
+    /// across the load. Told not to run down, it stays as full as it was put in.
+    #[test]
+    fn a_fresh_cell_under_a_load_stands_where_the_sum_says() {
+        let (rig, cell, pins) = cell_rig("6LR61", 360.0, &[1.0, 0.0]);
+        let mut bench = rig.bench();
+        bench.run(0.5);
+        let by_hand = 9.6 * 360.0 / 361.7;
+        let across = bench.volts(pins[CELL_PLUS]);
+        assert!((across - by_hand).abs() < 1e-3 * by_hand, "{across} V, and by hand {by_hand} V");
+        let shown = bench.shown(cell);
+        assert_eq!(shown[CELL_LEFT], 1.0);
+        assert!((f64::from(shown[CELL_AMPS]) - by_hand / 360.0).abs() < 1e-5, "{} A", shown[CELL_AMPS]);
+        let says = doing(def("6LR61"), &live_of(&bench, cell, &pins)).expect("a cell says what it does");
+        assert!(says.mood == Mood::Works && says.says.starts_with("Giving 26.") && says.says.contains("100 % of what it holds is left"), "{}", says.says);
+        // On 5 Ω it is asked for three times what it is made to give.
+        let (rig, cell, pins) = cell_rig("6LR61", 5.0, &[1.0, 0.0]);
+        let mut bench = rig.bench();
+        bench.run(0.2);
+        let says = doing(def("6LR61"), &live_of(&bench, cell, &pins)).expect("a cell says what it does");
+        assert!(says.mood == Mood::Wrong && says.says.contains("more than the 500 mA it is made for"), "{}", says.says);
+    }
+
+    /// The sheet of a 9 V block says what it gives down to 4.8 V at three drains: some
+    /// 600 mAh at 25 mA, 480 at 100 and 300 at 300. The more is drawn at once, the more
+    /// stays inside it, and the sooner what is left of its voltage is too little. Run down
+    /// an hour in a second, on three loads that draw about those currents.
+    #[test]
+    fn a_block_of_nine_volts_holds_less_the_harder_it_is_drawn_on() {
+        let mut gave = Vec::new();
+        // What each should give was worked out a second time, outside this program, from
+        // the same table and in steps a twentieth as long: 584.4 mAh on 300 Ω, 541.9 on
+        // 70 Ω and 386.3 on 20 Ω. The two have to agree to a hundredth.
+        for (ohms, second) in [(300.0, 0.5844), (70.0, 0.5419), (20.0, 0.3863)] {
+            let (rig, cell, pins) = cell_rig("6LR61", ohms, &[1.0, 3600.0]);
+            let mut bench = rig.bench();
+            let mut left = 1.0;
+            for _ in 0..40_000 {
+                bench.run(0.002);
+                if bench.volts(pins[CELL_PLUS]) < 4.8 {
+                    break;
+                }
+                left = f64::from(bench.shown(cell)[CELL_LEFT]);
+            }
+            let amp_hours = (1.0 - left) * 0.6;
+            assert!((amp_hours - second).abs() < 0.01 * second, "on {ohms} Ω it gave {amp_hours} Ah before it fell under 4.8 V, and worked a second time {second} Ah");
+            gave.push(amp_hours);
+        }
+        assert!(gave[0] > gave[1] && gave[1] > gave[2], "{gave:?}");
+    }
+
+    /// Where its sheet stops counting a cell has a little more in it, and its voltage goes
+    /// with that. A coin cell of 0.235 Ah on 1 kΩ gives some 2.8 mA: run down an hour in
+    /// a second it is at nothing left after about 84 hours. What it has then, 2 V, falls
+    /// to a twentieth of that in another eleven hours or so (the last 3 % of what it
+    /// holds, drawn through 1 kΩ, go as a capacitor empties: with a time of 3.7 hours).
+    /// After that nothing comes out of it, however long it is left on its load.
+    #[test]
+    fn a_cell_that_is_spent_gives_nothing() {
+        let (rig, cell, pins) = cell_rig("CR2032", 1000.0, &[1.0, 3600.0]);
+        let mut bench = rig.bench();
+        let (mut emptied, mut spent) = (None, None);
+        for hour in 1..=200 {
+            bench.run(1.0);
+            let shown = bench.shown(cell);
+            if emptied.is_none() && shown[CELL_LEFT] <= 0.0 {
+                emptied = Some(hour);
+            }
+            if shown[CELL_EMF] < 0.1 {
+                spent = Some(hour);
+                break;
+            }
+        }
+        let (emptied, spent) = (emptied.expect("it runs down"), spent.expect("and what it has goes"));
+        assert!((76..=92).contains(&emptied), "empty after {emptied} hours");
+        assert!((emptied + 8..=emptied + 15).contains(&spent), "empty after {emptied} hours, spent after {spent}");
+        bench.run(30.0);
+        let shown = bench.shown(cell);
+        assert!(shown[CELL_LEFT] < 0.0 && f64::from(shown[CELL_LEFT]) >= -CELL_BEYOND - 1e-6, "{}", shown[CELL_LEFT]);
+        assert!(bench.volts(pins[CELL_PLUS]).abs() < 1e-3 && shown[CELL_AMPS].abs() < 1e-6, "{} V, {} A", bench.volts(pins[CELL_PLUS]), shown[CELL_AMPS]);
+        let says = doing(def("CR2032"), &live_of(&bench, cell, &pins)).expect("a cell says what it does");
+        assert!(says.mood == Mood::Rests && says.says.starts_with("Spent: "), "{}", says.says);
+        // And a change to the drawing does not fill a spent cell again.
+        let mut after = bench.goes_on(&rig.doc);
+        after.run(0.01);
+        assert!(after.shown(cell)[CELL_LEFT] < 0.0, "{}", after.shown(cell)[CELL_LEFT]);
+        // Another one put in its place does, as full as is set: here by half.
+        after.set_unit(cell, &[0.5, 0.0, 1.0]);
+        after.run(0.01);
+        let shown = after.shown(cell);
+        assert!((shown[CELL_LEFT] - 0.5).abs() < 1e-6 && shown[CELL_FRESH] == 1.0, "{} left, the {} after the first", shown[CELL_LEFT], shown[CELL_FRESH]);
+        assert!((after.volts(pins[CELL_PLUS]) - 2.925 * 1000.0 / (1000.0 + 15.0 * (1.0 + 1.7 * 0.25))).abs() < 1e-3, "{} V", after.volts(pins[CELL_PLUS]));
+    }
+
+    /// A cell that is used once is not filled by a current into it, and says so. One that
+    /// is charged again fills: a lithium-ion cell of 2.5 Ah, half full, on 5 V through
+    /// 1 Ω takes 1.13 A at first and a little less as it fills, and half an hour of that
+    /// is a fifth of what it holds.
+    #[test]
+    fn a_cell_fills_again_only_if_it_is_of_a_kind_that_is_charged() {
+        let charger = |number: &str, volts: f64, ohms: f64| {
+            let mut rig = Rig::new(0.25);
+            let (cell, pins) = rig.unit(number);
+            if let Some(PartKind::Unit { set: held, .. }) = rig.doc.part_mut(cell).map(|part| &mut part.kind) {
+                *held = vec![0.5, 3600.0];
+            }
+            let (_, supply) = rig.put(PartKind::Battery { volts, ohms });
+            let ground = rig.put(PartKind::Ground).1;
+            rig.tie(&[pins[CELL_PLUS], supply[0]]);
+            rig.tie(&[pins[CELL_MINUS], supply[1], ground[0]]);
+            (rig.bench(), cell, pins)
+        };
+        let (mut bench, cell, pins) = charger("INR18650-25R", 5.0, 1.0);
+        bench.run(0.01);
+        let by_hand = (5.0 - 0.5 * (3.87 + 3.79)) / (1.0 + 0.025 * 1.25);
+        assert!((bench.shown(cell)[CELL_AMPS] as f64 + by_hand).abs() < 0.01 * by_hand, "{} A, and by hand {by_hand} A into it", bench.shown(cell)[CELL_AMPS]);
+        bench.run(0.5);
+        let left = bench.shown(cell)[CELL_LEFT];
+        assert!((0.69..0.74).contains(&left), "{left}");
+        let says = doing(def("INR18650-25R"), &live_of(&bench, cell, &pins)).expect("a cell says what it does");
+        assert!(says.mood == Mood::Works && says.says.starts_with("Being charged with "), "{}", says.says);
+
+        let (mut bench, cell, pins) = charger("6LR61", 12.0, 100.0);
+        bench.run(1.0);
+        assert!((bench.shown(cell)[CELL_LEFT] - 0.5).abs() < 1e-6, "{}", bench.shown(cell)[CELL_LEFT]);
+        let says = doing(def("6LR61"), &live_of(&bench, cell, &pins)).expect("a cell says what it does");
+        assert!(says.mood == Mood::Wrong && says.says.contains("is not charged"), "{}", says.says);
+    }
+
+    /// A change to the drawing while it runs does not put a full cell in: it goes on from
+    /// what was left. Another share set on it is another cell.
+    #[test]
+    fn a_cell_goes_on_from_what_was_left_when_the_circuit_is_changed() {
+        // An AA cell on 10 Ω gives about 0.15 A: three hours of that are 0.45 of its 2.8 Ah.
+        let (mut rig, cell, _) = cell_rig("LR6", 10.0, &[1.0, 3600.0]);
+        let mut bench = rig.bench();
+        bench.run(3.0);
+        let left = bench.shown(cell)[CELL_LEFT];
+        assert!((0.8..0.9).contains(&left), "{left}");
+        let _ = rig.resistor(1000.0);
+        let mut after = bench.goes_on(&rig.doc);
+        after.run(0.01);
+        assert!((after.shown(cell)[CELL_LEFT] - left).abs() < 0.005, "{} after {left}", after.shown(cell)[CELL_LEFT]);
+        after.set_unit(cell, &[0.5, 3600.0]);
+        after.run(0.01);
+        assert!((after.shown(cell)[CELL_LEFT] - 0.5).abs() < 0.005, "{}", after.shown(cell)[CELL_LEFT]);
     }
 }

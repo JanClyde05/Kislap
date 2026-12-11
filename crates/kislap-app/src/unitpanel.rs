@@ -633,6 +633,47 @@ impl App {
                     }
                 });
             }
+            Model::Cell { amp_hours, most, .. } => {
+                // How long so many hours are, said as a person says it.
+                let lasting = |hours: f64| {
+                    if hours >= 48.0 {
+                        format!("{:.0} days", hours / 24.0)
+                    } else if hours >= 1.0 {
+                        format!("{hours:.1} hours")
+                    } else {
+                        format!("{:.0} minutes", 60.0 * hours)
+                    }
+                };
+                card(ui, "What a load gets", |ui| {
+                    formula(ui, vec![t("V = E − I × r")]);
+                    let usual = 0.1 * most;
+                    note(
+                        ui,
+                        format!(
+                            "E is what it has with nothing drawn from it: {} full, {} empty. r is what is inside it: {} fresh, {} empty. It holds {}: at {} that is {}, for as long as the circuit still works on what is left of its voltage.",
+                            v(def.cell_emf(1.0)),
+                            v(def.cell_emf(0.0)),
+                            format_si(def.cell_ohms(1.0), "Ω"),
+                            format_si(def.cell_ohms(0.0), "Ω"),
+                            format_si(amp_hours, "Ah"),
+                            a(usual),
+                            lasting(amp_hours / usual)
+                        ),
+                    );
+                    if let Some(live) = live {
+                        let left = f64::from(live.unit[crate::units::CELL_LEFT]);
+                        let own = f64::from(live.unit[crate::units::CELL_EMF]);
+                        let inside = f64::from(live.unit[crate::units::CELL_OHMS]);
+                        let gives = f64::from(live.unit[crate::units::CELL_AMPS]);
+                        if inside > 0.0 {
+                            note(ui, format!("Now {:.0} % of it is left: E is {}, and r is {}.", 100.0 * left.max(0.0), read_v(own), format_reading(inside, "Ω")));
+                        }
+                        if left > 0.0 && gives > 1e-6 {
+                            note(ui, format!("It gives {}. At that, what is left lasts {} on a bench.", read_a(gives), lasting(left * amp_hours / gives)));
+                        }
+                    }
+                });
+            }
             Model::Microphone { sensitivity, load, amps } => {
                 let pascals = crate::units::pascals;
                 card(ui, "From a sound to millivolts", |ui| {

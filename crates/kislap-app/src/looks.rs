@@ -415,6 +415,74 @@ impl Stage {
         }
         frames
     }
+
+    /// Whether a circuit is being run: it is asked to, it is not broken, and there is one.
+    fn runs(&self) -> bool {
+        self.app.running && self.app.snap.error.is_none() && !self.app.doc.parts.is_empty()
+    }
+
+    /// Lets the circuit run until it has got through so many seconds of its own time, at
+    /// the pace it is asked to keep, and keeps every frame. On a computer with nothing
+    /// else to do that is as long by the clock on the wall, and [`Stage::watch`] would
+    /// do. The tests run many at a time, beside whatever else the computer is doing,
+    /// and a circuit then gets through a fifth of its time, or less. A lamp was still
+    /// warming up and a motor still gathering speed when the seconds allowed for it had
+    /// passed on the wall, and what was read off them next was held against three tests,
+    /// a different one each time the whole of them was run. So what a circuit is given
+    /// to settle in is counted on its own clock. One that does not run is watched for
+    /// that long by the wall, and none for more than [`LONGEST`] times that.
+    pub(crate) fn settle(&mut self, seconds: f64) -> Vec<Seen> {
+        let began = Instant::now();
+        let mut through = Through::from(self);
+        let mut frames = Vec::new();
+        loop {
+            let frame = Instant::now();
+            frames.push(self.draw());
+            if through.enough(self, began, seconds) {
+                return frames;
+            }
+            if let Some(rest) = Duration::from_millis(16).checked_sub(frame.elapsed()) {
+                std::thread::sleep(rest);
+            }
+        }
+    }
+}
+
+/// How many times the seconds it was given a circuit is waited for at the most, by the
+/// clock on the wall, before it is taken as it is.
+#[cfg(test)]
+const LONGEST: f64 = 8.0;
+
+/// How much of its own time a circuit has got through since it was first asked: in
+/// seconds of a screen, which is its time over the pace it is asked to keep. A circuit
+/// slowed a thousand times gets through a second of a screen in a millisecond of its own.
+#[cfg(test)]
+struct Through {
+    last: f64,
+    seconds: f64,
+}
+
+#[cfg(test)]
+impl Through {
+    fn from(stage: &Stage) -> Self {
+        Self {
+            last: stage.app.snap.time,
+            seconds: 0.0,
+        }
+    }
+
+    /// Whether the circuit has had its seconds: those of the wall, and nine tenths of
+    /// them on its own clock as well, unless it does not run or the wait is the longest.
+    fn enough(&mut self, stage: &Stage, began: Instant, seconds: f64) -> bool {
+        let now = stage.app.snap.time;
+        // A circuit that is built anew begins its clock again: that is no time lost.
+        if now > self.last {
+            self.seconds += (now - self.last) / stage.app.doc.speed.max(1e-12);
+        }
+        self.last = now;
+        let waited = began.elapsed().as_secs_f64();
+        waited >= seconds && (!stage.runs() || self.seconds >= 0.9 * seconds || waited >= LONGEST * seconds)
+    }
 }
 
 /// The graphics card the stages draw their 3D views with: one for all of them, made when
@@ -937,7 +1005,7 @@ const SMALLEST: Vec2 = Vec2::new(1240.0, 660.0);
 /// sight is not drawn, and what is not drawn cannot be read: in this window nothing is
 /// out of sight, so that all of a panel is looked at and not only its head.
 #[cfg(test)]
-const TALL: Vec2 = Vec2::new(1280.0, 4400.0);
+const TALL: Vec2 = Vec2::new(1280.0, 4800.0);
 
 /// A window as tall as the longest page: the page of lessons with every card of it in
 /// sight. What is not drawn cannot be read, and a page that is only looked at as it
@@ -1170,22 +1238,29 @@ fn look_at_circuit(id: &str, seconds: f64) -> Found {
         TALL,
     );
     // The opening second: the simulation starts, a board's program gets going.
-    stage.watch(1.0);
+    stage.settle(1.0);
     let mut views: Vec<(String, Vec<crate::doc::PartId>, Vec<Seen>)> = vec![(format!("{id}, nothing selected"), Vec::new(), Vec::new())];
     for part in &stage.app.doc.parts {
         views.push((format!("{id}, {} selected", part.name), vec![part.id], Vec::new()));
     }
+    // It settles by its own clock ([`Stage::settle`]), and is then looked at for so many
+    // seconds of the wall.
     let began = Instant::now();
-    while began.elapsed().as_secs_f64() < SETTLES_IN + seconds {
+    let mut through = Through::from(&stage);
+    let mut kept_from: Option<Instant> = None;
+    while kept_from.is_none_or(|from| from.elapsed().as_secs_f64() < seconds) {
         for (_, selection, frames) in &mut views {
             stage.app.editor.sel_parts = selection.clone();
             // The first frame after a change is still on its way: the second is kept.
             stage.draw();
             let seen = stage.draw();
-            if began.elapsed().as_secs_f64() >= SETTLES_IN {
+            if kept_from.is_some() {
                 frames.push(seen);
             }
             std::thread::sleep(Duration::from_millis(3));
+        }
+        if kept_from.is_none() && through.enough(&stage, began, SETTLES_IN) {
+            kept_from = Some(Instant::now());
         }
     }
     let mut found = Found::default();
@@ -1224,7 +1299,7 @@ fn look_at_circuit_once(id: &str, scale: f32) -> Found {
         TALL,
     )
     .scaled(scale);
-    stage.watch(0.8);
+    stage.settle(0.8);
     let mut selections = vec![(format!("{id} at {scale}, nothing selected"), Vec::new())];
     for part in &stage.app.doc.parts {
         selections.push((format!("{id} at {scale}, {} selected", part.name), vec![part.id]));
@@ -2732,25 +2807,43 @@ mod tests {
         let part = |stage: &Stage, name: &str| stage.app.doc.parts.iter().find(|part| part.name == name).expect("a part of the circuit").id;
         let (motor, gate, switch) = (part(&stage, "M1"), part(&stage, "R2"), part(&stage, "Q1"));
         stage.app.editor.sel_parts = vec![motor];
-        // It gets up to speed, and is known for what it is: until what is read off it
-        // is the same half a second later. (On a computer that runs many tests at a time
-        // the circuit takes longer over its first second than the clock does.)
+        // It gets up to speed, and is known for what it is: until what is read off it,
+        // its voltage and its current, is the same a quarter of a second later by the
+        // clock of the circuit. Until 0.1.18 that was half a second by the clock on the
+        // wall, and the voltage alone. On a computer that runs many tests at a time the
+        // circuit gets through a fifth of its time, or less: half a second on the wall
+        // was a tenth of a second of the motor's, over which its voltage hardly moves
+        // while it is still gathering speed and its current still falls. The current
+        // then fell by a tenth while it was measured, and that was held against the mean.
         let settles = |stage: &mut Stage, what: &str| {
-            let mut before = f32::NAN;
-            for _ in 0..80 {
-                stage.watch(0.5);
+            let mut before: Option<(f64, crate::reading::Read)> = None;
+            for _ in 0..240 {
+                stage.watch(0.25);
                 // Nothing is known of it before the circuit has answered once, and on a
                 // computer that runs many tests at a time that can be later than this.
                 let Some(state) = stage.app.states.get(&motor) else {
                     continue;
                 };
-                let read = state.live.read;
-                if read.averaged && (read.volts - before).abs() < 0.005 * read.volts.abs() && read.volts > 4.0 {
+                let (now, read) = (stage.app.snap.time, state.live.read);
+                let Some((then, was)) = before else {
+                    before = Some((now, read));
+                    continue;
+                };
+                // A circuit that was built anew begins its clock again.
+                if now < then {
+                    before = Some((now, read));
+                    continue;
+                }
+                if now - then < 0.25 {
+                    continue;
+                }
+                let same = |now: f32, then: f32, within: f32| (now - then).abs() < within * now.abs();
+                if read.averaged && read.volts > 4.0 && same(read.volts, was.volts, 0.005) && same(read.amps, was.amps, 0.01) {
                     return;
                 }
-                before = read.volts;
+                before = Some((now, read));
             }
-            panic!("{what}: the motor does not come to a steady {before} V");
+            panic!("{what}: the motor does not come to rest, {before:?}");
         };
         settles(&mut stage, "at first");
         // Two seconds at the pace of a screen: what is read off it in every frame, and
@@ -2842,7 +2935,7 @@ mod tests {
             .expect("a place for the voltmeter");
         stage.app.rebuild(false);
         settles(&mut stage, "with a voltmeter across it");
-        stage.watch(1.0);
+        stage.settle(1.0);
         let (shows, mean) = (stage.app.states[&meter].live.meter, stage.app.states[&motor].live.read.volts);
         assert!((shows - mean).abs() < 0.05 * mean && mean > 4.0, "the voltmeter shows {shows} V across a motor that has {mean} V on average");
 
@@ -2855,7 +2948,7 @@ mod tests {
             TALL,
         );
         let resistor = part(&stage, "R1");
-        stage.watch(1.5);
+        stage.settle(1.5);
         let live = stage.app.states[&resistor].live;
         assert!(!live.read.averaged && live.read.volts_how == How::Now, "the filter is read by its means");
         assert!((live.read.volts - (live.volts[0] - live.volts[1])).abs() < 1e-4, "{} V is read off it, and it is at {} V", live.read.volts, live.volts[0] - live.volts[1]);
@@ -3007,7 +3100,7 @@ mod tests {
             let part = stage.app.doc.parts.iter().find(|part| part.name == *name).map(|part| part.id);
             stage.app.editor.sel_parts = part.into_iter().collect();
             // The circuit starts, the filament warms up, the first rounds are measured.
-            stage.watch(SETTLES_IN);
+            stage.settle(SETTLES_IN);
             let mut said: Vec<String> = stage
                 .watch(2.0)
                 .iter()
@@ -3199,7 +3292,7 @@ mod tests {
             }
         }
         stage.app.rebuild(false);
-        let frames = stage.watch(2.0);
+        let frames = stage.settle(2.0);
         let amplifier = stage.app.doc.parts.iter().find(|part| matches!(part.kind, crate::doc::PartKind::OpAmp { .. })).expect("the amplifier");
         assert!(amplifier.burnt, "it is fed the wrong way round, and is whole");
         let said: Vec<&str> = stage.app.toasts.iter().map(|toast| toast.text.as_str()).collect();
@@ -3232,7 +3325,7 @@ mod tests {
             }
             assert!(turned > 0, "{example}: there is no battery to turn");
             stage.app.rebuild(false);
-            let frames = stage.watch(2.0);
+            let frames = stage.settle(2.0);
             let chip = stage
                 .app
                 .doc
@@ -3266,7 +3359,7 @@ mod tests {
             }
         }
         stage.app.rebuild(false);
-        stage.watch(2.0);
+        stage.settle(2.0);
         let chip = stage.app.doc.parts.iter().find(|part| matches!(&part.kind, crate::doc::PartKind::Unit { number, .. } if number == "NE555")).expect("the 555");
         let said: Vec<&str> = stage.app.toasts.iter().map(|toast| toast.text.as_str()).collect();
         assert!(chip.burnt, "the 555 stands three times its supply: {said:?}");

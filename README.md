@@ -14,9 +14,25 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-11: version 0.1.17.** The open part of 0.1.16, and checks that check the
-checks. Nothing of it was sent anywhere: no update goes out until what is open is resolved,
-and `docs/NEXT.md` says what still is. There are 27 lessons more, 199 lessons in all, and
+**State on 2026-12-11: version 0.1.18.** A battery that runs down, which is the first line
+of what 0.1.17 left open. Eight cells and batteries are new for members of the club: a 9 V
+block, an AA and an AAA cell, four AA cells in a holder, a coin cell, a lithium-ion cell
+and two of them in a row, and a NiMH cell. Each is a voltage with a resistance inside it,
+and both follow what is left: the voltage falls along the curve of its kind, more stays
+inside as it empties, the harder it is drawn on the less it gives, and at the end its
+voltage falls away. It runs down as on a bench, an hour in a minute or an hour in a second,
+and a new circuit shows it: a 9 V block that feeds a light for a day and a half. Ten sums
+more are held for them, which makes 529 sums in 324 circuits (`docs/CALCULATIONS.md`).
+`docs/RESEARCH.md`, 15, has what the sheets give and how far the model is from them, and
+`docs/LEARNED.md`, 137 to 141, what went wrong on the way: three tests that failed on a
+busy computer for one cause, which is mended in how the tests wait. Nothing of it was sent
+anywhere: no update goes out until what is open is resolved, and `docs/NEXT.md` says what
+still is.
+
+![A 9 V block feeds a light, an hour in every second, and its voltage falls on the oscilloscope](docs/pictures/0.1.18/rundown.png)
+
+Version 0.1.17 before it was the open part of 0.1.16, and checks that check the checks.
+There are 27 lessons more, 199 lessons in all, and
 twelve circuits were drawn for them: a fuse, a JFET, a thyristor that latches, a touch
 switch, a water alarm, a battery tester, a continuity tester, a fan that starts when it
 gets warm, a servo tester, a tone decoder, a clap switch and an intercom. One part was
@@ -25,8 +41,8 @@ and the sound it stands in is set in its panel. 42 of the 199 lessons carry a lo
 whoever is not signed in to the Arcade Club. A regulator, a timer and a comparator that
 are fed the wrong way round say so now and burn out, as the op-amp did. And with "parts
 as they are bought" switched on, sums are held too: between the worst cases that the
-tolerances give, and to the thousandth with the pieces as they came. That makes 519 sums
-in 317 circuits (`docs/CALCULATIONS.md`).
+tolerances give, and to the thousandth with the pieces as they came. That made 519 sums
+in 317 circuits.
 
 What was added to the checking, after reading how others check a simulator
 (`docs/RESEARCH.md`, 14). The solver keeps books: at every step of every circuit that a
@@ -785,7 +801,7 @@ files with nonsense in them of every circuit that comes with Kislap, works the a
 with the mouse, opens the page of a board in a real browser, tries the script of the
 club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
 this one is nobody's until somebody signs in and builds a circuit in it that works, holds
-the sums of the textbook against the bench (519 of them, in 317 circuits, each worked by
+the sums of the textbook against the bench (529 of them, in 324 circuits, each worked by
 hand in the test and measured), holds what every circuit says of itself against the laws
 that no circuit can break (the books of the solver), runs the unit tests of the solver and
 of the chips once more as a debug build, counts what clippy remarks on, holds what is
@@ -855,7 +871,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.17 is 1.1.17.0.
+the package of Kislap 0.1.18 is 1.1.18.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,
@@ -878,13 +894,17 @@ npx --yes netlify-cli deploy --prod --dir site --site a145632d-6b7e-4eef-a238-73
 
 - Nothing here was measured on a real bench. Kislap is held against sums by hand, against
   the laws of a circuit and against itself; `docs/CALCULATIONS.md` lists what a meter
-  should read in 317 small circuits, for whoever has the parts and a meter.
+  should read in 324 small circuits, for whoever has the parts and a meter.
 - No noise analysis and no Monte Carlo run. With "parts as they are bought" each part
   takes one value within its tolerance: one draw, not a statistic.
 - Models are simple where simple is enough for teaching. The antennas and cables of the radio
   bench are typical values, not measurements: a real board is measured and then matched.
 - No value drifts with heat: a part gets hot and burns, and its value does not move on the
-  way there. No battery runs down.
+  way there.
+- A battery runs down only if it is one of the cells of the club (the battery of the first
+  Kislap is a steady voltage, for sums). A cell that rests does not recover, cold does
+  nothing to it, it loses nothing on the shelf, and at a heavy drain it gives a sixth more
+  than the chart of its sheet (`docs/RESEARCH.md`, 15).
 - The air between two radios is one line over flat, open ground, and reach is an estimate
   from the textbook formulas. A bus is the one the chip has in hardware: a sketch that makes
   a bus pin by pin is not understood by the parts on it.

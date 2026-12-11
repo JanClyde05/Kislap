@@ -35,6 +35,7 @@ LEDGER = ROOT / "docs" / "CALCULATIONS.md"
 TOPICS = [
     ("the amplifier of the comparison", "The amplifier that was compared with another program"),
     ("steady currents", "Steady currents: Ohm, Kirchhoff, dividers, a bridge, meters"),
+    ("cells", "Cells and batteries: what a load gets from one, and how long one lasts"),
     ("diodes", "Diodes, LEDs, zeners and rectifiers"),
     ("transistors", "Transistors: switches, bias, gain, MOSFETs and a JFET"),
     ("charging", "Capacitors and coils in time"),

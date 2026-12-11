@@ -44,6 +44,9 @@ fn written(value: f64, unit: &str) -> String {
         "°" => format!("{value:.2}°"),
         "×" => format!("{value:.4} times"),
         "%" => format!("{:.2} %", 100.0 * value),
+        // Hours are counted in hours, however many there are.
+        "h" if value.abs() >= 100.0 => format!("{value:.0} h"),
+        "h" => format!("{value:.2} h"),
         _ => format_reading(value, unit).trim().to_owned(),
     }
 }
@@ -491,6 +494,108 @@ fn steady_currents_are_what_ohm_and_kirchhoff_say() {
     let bench = rig.settled(5e-3);
     ledger.hold("an ammeter in a row with 100 Ω on 5 V", "I = V / (R + 0.1 Ω of the meter)", 5.0 / 100.1, bench.amps(meter, 0), "A", 0.001);
 
+    ledger.close();
+}
+
+/// A cell of the catalogue with so much of what it holds left in it, which runs down so
+/// many times faster than a watch goes: not at all, where a sum is about one moment.
+fn cell(number: &str, left: f64, pace: f64) -> PartKind {
+    PartKind::Unit {
+        number: number.to_owned(),
+        set: vec![left, pace],
+    }
+}
+
+/// A cell is a voltage with a resistance inside it, and both are in its panel: so what a
+/// load gets from one, from two in a row and from two side by side is a sum for a divider.
+/// How long one lasts is what it holds over what is drawn, and there the book rounds: it
+/// takes the voltage printed on the cell all the way, where the cell begins above it and
+/// ends below. The figures here are those of `docs/RESEARCH.md`, 15: an alkaline cell has
+/// 1.60 V fresh and 1.25 V half empty, an AA cell 0.15 Ω inside it, a 9 V block six cells
+/// and 1.7 Ω, which are 1.7 Ω × (1 + 11 × 0.5²) when half of what it holds is taken.
+#[test]
+fn cells_give_what_is_reckoned_and_last_about_as_long() {
+    use crate::units::CELL_LEFT;
+    let mut ledger = Ledger::new("cells");
+
+    // One block on a load, fresh and half empty.
+    for (left, own, inside, name) in [
+        (1.0, 9.6, 1.7, "A fresh 9 V block, 9.6 V with 1.7 Ω inside it, on 330 Ω"),
+        (0.5, 7.5, 6.375, "The same block half empty, 7.5 V with 6.375 Ω inside it, on 330 Ω"),
+    ] {
+        let mut rig = Rig::new(1e-3);
+        let (_, plus, ground) = rig.source(cell("6LR61", left, 0.0));
+        let load = rig.between(resistor(330.0), plus, ground);
+        let bench = rig.settled(5e-3);
+        ledger.hold(name, "V = E × R / (R + r)", own * 330.0 / (330.0 + inside), bench.volts(plus) - bench.volts(ground), "V", 0.001);
+        ledger.hold(name, "I = E / (R + r)", own / (330.0 + inside), bench.amps(load, 0), "A", 0.001);
+    }
+
+    // Two AA cells in a row: their voltages add, and so does what is inside them.
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, between) = {
+        let (id, pins) = rig.put(cell("LR6", 1.0, 0.0));
+        (id, pins[0], pins[1])
+    };
+    let (_, lower) = rig.put(cell("LR6", 1.0, 0.0));
+    rig.tie(&[between, lower[0]]);
+    rig.ground(lower[1]);
+    rig.between(resistor(10.0), plus, lower[1]);
+    let bench = rig.settled(5e-3);
+    ledger.hold("Two fresh AA cells in a row on 10 Ω", "V = 2 E × R / (R + 2 r)", 3.2 * 10.0 / 10.3, bench.volts(plus) - bench.volts(lower[1]), "V", 0.001);
+
+    // Two side by side: the voltage of one, half of what is inside one, and each gives half.
+    let mut rig = Rig::new(1e-3);
+    let (first, plus, ground) = rig.source(cell("LR6", 1.0, 0.0));
+    let (_, second) = rig.put(cell("LR6", 1.0, 0.0));
+    rig.tie(&[plus, second[0]]);
+    rig.tie(&[ground, second[1]]);
+    let load = rig.between(resistor(1.0), plus, ground);
+    let bench = rig.settled(5e-3);
+    let side = "Two fresh AA cells side by side on 1 Ω";
+    ledger.hold(side, "V = E × R / (R + r / 2)", 1.6 / 1.075, bench.volts(plus) - bench.volts(ground), "V", 0.001);
+    ledger.hold(side, "each cell gives half of what the load takes", 0.5 * bench.amps(load, 0), -bench.amps(first, 0), "A", 0.001);
+
+    // A holder of four: the springs and the wires are in what is inside it, 0.7 Ω in all.
+    let mut rig = Rig::new(1e-3);
+    let (_, plus, ground) = rig.source(cell("4xLR6", 1.0, 0.0));
+    rig.between(resistor(10.0), plus, ground);
+    let bench = rig.settled(5e-3);
+    ledger.hold("A holder of four fresh AA cells on 10 Ω", "V = 4 E × R / (R + r)", 6.4 * 10.0 / 10.7, bench.volts(plus) - bench.volts(ground), "V", 0.001);
+
+    // How long one lasts, run down an hour in a second: the hours until nothing is left.
+    let lasts = |number: &str, ohms: f64, step: f64| {
+        let mut rig = Rig::new(200.0 * step);
+        let (unit, plus, ground) = rig.source(cell(number, 1.0, 3600.0));
+        rig.between(resistor(ohms), plus, ground);
+        let mut bench = rig.start();
+        let mut hours = 0.0;
+        while bench.shown(unit)[CELL_LEFT] > 0.0 && hours < 1e5 * step {
+            bench.run(step);
+            hours += step;
+        }
+        hours
+    };
+    // A coin cell of 0.235 Ah on the 15 kΩ its sheet measures it with: 0.2 mA at the 3 V
+    // printed on it. It has 3.2 V at first and 2 V at the end, 2.87 V on average.
+    ledger.hold(
+        "A coin cell, 0.235 Ah, on 15 kΩ until nothing is left",
+        "t = Q / I, with I = V / R at the 3 V printed on it",
+        0.235 / (3.0 / 15_000.0),
+        lasts("CR2032", 15_000.0, 1.0),
+        "h",
+        0.06,
+    );
+    // A lithium-ion cell of 2.5 Ah on 1.44 Ω: 2.5 A at the 3.6 V printed on it, an hour.
+    // It has 4.2 V at first and 3 V at the end, 3.82 V on average.
+    ledger.hold(
+        "A lithium-ion cell, 2.5 Ah, on 1.44 Ω until nothing is left",
+        "t = Q / I, with I = V / R at the 3.6 V printed on it",
+        2.5 / (3.6 / 1.44),
+        lasts("INR18650-25R", 1.44, 0.002),
+        "h",
+        0.06,
+    );
     ledger.close();
 }
 

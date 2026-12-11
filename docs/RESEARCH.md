@@ -1193,3 +1193,85 @@ From Same Sky (formerly CUI Devices), *CMA-4544PF-W*
   fiftieth of a second.
 - **Not in the model:** its own noise, and that a real capsule hears high and low
   pitches a little differently.
+
+## 15. Looked up on 11 December 2026, for cells and batteries that run down (0.1.18)
+
+A battery in Kislap was a voltage with a resistance inside it that never changed. A real
+one is spent in hours, gives less the harder it is drawn on, and keeps more inside as it
+empties. What was looked up is what the sheets of the makers say of that, for the cells a
+student has on the bench.
+
+### 15.1 What the sheets give
+
+| Cell | From its sheet |
+|---|---|
+| 9 V alkaline block (6LR61), Energizer 522 (<https://data.energizer.com/pdfs/522.pdf>) | six cells in a row, 9 V; its chart of capacity down to 4.8 V reads about 600 mAh at 25 mA, 480 at 100 and 300 at 300. A second reading of the same chart gives 550, 450 and 250: it is a chart, not a table |
+| AA alkaline (LR6), Energizer E91 | 1.5 V; 2800 to 3000 mAh at a light load, down to 0.8 V; 150 to 300 mΩ inside when fresh |
+| AAA alkaline (LR03), Energizer E92 | 1.5 V; about 1250 mAh at a light load |
+| Coin cell CR2032 (lithium and manganese dioxide) | 3 V; 235 mAh down to 2.0 V on 15 kΩ; 3 mA for long and 15 mA as a pulse; 10 to 40 Ω inside |
+| Samsung INR18650-25R (lithium-ion) | 3.6 V on its label, 2500 mAh, charged to 4.2 V, cut off at 2.5 V, 20 A for long; no more than 18 mΩ at 1 kHz |
+| Panasonic eneloop BK-3MCC (NiMH, AA) | 1.2 V; at least 1900 mAh; about 25 mΩ inside |
+
+Also read: Energizer, *Alkaline Manganese Dioxide Handbook and Application Manual*, for
+why an alkaline cell gives less at a heavy drain and why its voltage slopes all the way;
+and Texas Instruments, SLVA194, *Characteristics of Rechargeable Batteries*, for the
+shapes of the curves of lithium-ion and NiMH cells.
+
+### 15.2 The model
+
+- **A cell is a voltage with a resistance inside it, and both follow what is left.** The
+  voltage with nothing drawn is read off a table at eight shares of what the cell holds
+  (full, 90 %, 80 %, 60 %, 40 %, 20 %, 10 % and none), in a straight line between two of
+  them. What is inside is what it is when fresh, times one plus a figure times the square
+  of the share that has been taken.
+- **What is drawn is counted.** The current that leaves the cell, over the time it leaves
+  for, is taken off what the cell holds. Nothing else is: a cell on a shelf stays as it is.
+- **The tables**, volts for one cell from full to none: alkaline 1.60, 1.50, 1.40, 1.30,
+  1.20, 1.10, 1.00, 0.80; the coin 3.20, 3.05, 3.00, 2.95, 2.90, 2.80, 2.60, 2.00;
+  lithium-ion 4.20, 4.06, 3.98, 3.87, 3.79, 3.74, 3.68, 3.00; NiMH 1.40, 1.32, 1.28, 1.26,
+  1.24, 1.21, 1.17, 1.00. The ends are those of the sheets (4.2 V and 3.0 V, 0.8 V for an
+  alkaline cell, 2.0 V for the coin). What lies between them is the usual shape of each
+  curve and is from no one sheet.
+- **How much more stays inside an empty cell**: twelve times as much in an alkaline cell
+  (the figure is 11), 2.7 times in the coin, twice in a lithium-ion and a NiMH cell. The
+  11 was chosen so that a 9 V block gives what its chart shows at three drains, see 15.3.
+  The 1.7 Ω of a fresh block and the 0.7 Ω of four AA cells in their holder are usual
+  figures, with the springs and the snaps in them; no sheet gives them.
+- **Past the share the sheet counts** a cell has a little more: 3 % of what it holds,
+  over which its voltage falls away to nothing. No sheet gives this. Their curves end
+  where they stop counting, and are steep there. Without it a block that was "empty"
+  went on lighting an LED for ever at 4.8 V.
+- **Cells that are used once are not filled** by a current into them, and say so. A
+  lithium-ion and a NiMH cell are filled, by the current that goes in. A lithium cell
+  that is full and still fed says that a charger stops there.
+- **Heat**: what stays inside is heat, and the kelvins for each watt of every cell are
+  taken, not measured: no sheet gives them.
+
+### 15.3 The model against the chart of the 9 V block
+
+What a 9 V block gives down to 4.8 V, at a constant current. The model was worked a second
+time outside Kislap, from the same tables, to get the figures below. A test holds Kislap
+to that second working on three loads (584, 542 and 386 mAh on 300, 70 and 20 Ω), to a
+hundredth.
+
+| Drain | The chart reads | The model gives | Apart |
+|---|---|---|---|
+| 25 mA | 600 mAh (550) | 576 mAh | 4 % under (5 % over) |
+| 100 mA | 480 mAh (450) | 509 mAh | 6 % over (13 % over) |
+| 300 mA | 300 mAh (250) | 352 mAh | 17 % over (41 % over) |
+
+The figures in brackets are the second reading of the chart. So the model is fair at a
+light drain and too generous at a heavy one, by a sixth at least. It is said so here and
+in the panel of the block ("little more than half of that at 300 mA").
+
+### 15.4 Not in the model
+
+- **A cell that rests recovers** some of its voltage. Here it does not.
+- **Cold**: a cell gives less in the cold, and every figure here is for a room.
+- **A cell loses what it holds on the shelf**, a NiMH cell fastest. Here nothing is lost
+  that is not drawn.
+- **What a cell gives depends on the drain** in more ways than through what stays inside
+  it: at a heavy drain part of what it holds is never reached. The table of 15.3 shows by
+  how much that is missed.
+- **A cell that is charged wears**, and a lithium cell that is emptied too far is harmed.
+  Here a cell is the same after any number of charges.

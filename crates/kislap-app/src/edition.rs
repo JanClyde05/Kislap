@@ -53,7 +53,7 @@ pub fn name() -> &'static str {
 }
 
 /// What a member has that others do not, in a sentence.
-pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors, radios on a bus (nRF24L01+ and LoRa), labels that join wires by name and fifty more tiles of parts, forty more circuits to open, and forty-two lessons that begin with them.";
+pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors, radios on a bus (nRF24L01+ and LoRa), cells and batteries that run down, labels that join wires by name and fifty-eight more tiles of parts, forty-one more circuits to open, and forty-two lessons that begin with them.";
 
 /// How many of the lessons to watch begin with a circuit of the club, as FOR_MEMBERS says.
 #[cfg(test)]
@@ -224,7 +224,7 @@ mod tests {
         assert_eq!(club_lessons, CLUB_LESSONS, "FOR_MEMBERS says how many lessons are the club's");
         // What is said to be for members is what there is.
         let club_tiles = tiles.iter().filter(|(kind, name)| !(PUBLIC_TILES.contains(name) && public_part(kind))).count();
-        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (50, 40), "FOR_MEMBERS says fifty tiles and forty circuits");
+        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (58, 41), "FOR_MEMBERS says fifty-eight tiles and forty-one circuits");
     }
 
     #[test]

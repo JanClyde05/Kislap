@@ -244,6 +244,7 @@ pub enum Unit {
     Latch(Latch),
     Lamp(Lamp),
     Microphone(Microphone),
+    Cell(Cell),
     Motion(Box<MotionUnit>),
     Motor(Motor),
     Driver(Box<Driver>),
@@ -1544,6 +1545,75 @@ impl Microphone {
     }
 }
 
+/// A cell, or a row of them. What it gives and what is inside it are those of a source in
+/// the circuit, which is set anew as the cell empties: by what is drawn from it, and as
+/// fast as it was set to run down.
+pub struct Cell {
+    source: usize,
+    nodes: [usize; 2],
+    def: &'static UnitDef,
+    /// How much of what it holds is left, as a share, and how full it was put in.
+    left: f64,
+    from: f64,
+    /// How many times faster than a watch it runs down.
+    pace: f64,
+    /// How many were put in its place before this one.
+    fresh: f64,
+    /// When it was last looked at, and what was drawn from it then, A.
+    last: f64,
+    amps: f64,
+    /// What the source was last set to: volts, and ohms inside.
+    given: Option<(f64, f64)>,
+}
+
+/// How far what a cell gives may move before its source is set anew, as a share: a source
+/// that is set at every step has the solver begin anew at every step.
+const CELL_MOVES: f64 = 2e-4;
+
+impl Cell {
+    /// Sets the source inside it to what is left, where that has moved.
+    fn give(&mut self, sim: &mut Simulator) {
+        let (volts, ohms) = (self.def.cell_emf(self.left), self.def.cell_ohms(self.left));
+        if let Some((had_volts, had_ohms)) = self.given {
+            // Near nothing a share of what it gives is nothing too: there it is so many
+            // millivolts that count.
+            if (volts - had_volts).abs() <= CELL_MOVES * had_volts.abs().max(0.05) && (ohms - had_ohms).abs() <= 10.0 * CELL_MOVES * had_ohms {
+                return;
+            }
+        }
+        let _ = sim.update_device(
+            self.source,
+            DeviceKind::VoltageSource {
+                wave: Waveform::Dc(volts),
+                series_ohms: ohms,
+            },
+        );
+        self.given = Some((volts, ohms));
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let now = sim.time();
+        let Model::Cell { chem, amp_hours, .. } = self.def.model else {
+            return None;
+        };
+        let (volts, ohms) = self.given.unwrap_or((self.def.cell_emf(self.left), self.def.cell_ohms(self.left)));
+        let across = sim.node_voltage(self.nodes[0]) - sim.node_voltage(self.nodes[1]);
+        // What leaves its plus leg is what its own voltage drives through what is inside it.
+        self.amps = (volts - across) / ohms.max(1e-9);
+        let passed = (now - self.last).max(0.0);
+        self.last = now;
+        let mut taken = self.amps * passed * self.pace / (3600.0 * amp_hours);
+        // A cell that is used once is not filled by a current into it.
+        if taken < 0.0 && !chem.charges() {
+            taken = 0.0;
+        }
+        // It goes on past where its sheet stops counting, by the little that is left then.
+        self.left = (self.left - taken).clamp(-units::CELL_BEYOND, 1.0);
+        self.give(sim);
+        None
+    }
+}
+
 pub struct Lamp {
     device: usize,
     nodes: [usize; 2],
@@ -1721,6 +1791,34 @@ impl Unit {
                 };
                 microphone.give(sim);
                 Unit::Microphone(microphone)
+            }
+            Model::Cell { .. } => {
+                let (Some(source), Some(&plus), Some(&minus)) = (device(units::CELL_SOURCE), setup.nodes.get(units::CELL_PLUS), setup.nodes.get(units::CELL_MINUS)) else {
+                    return Unit::Still;
+                };
+                let (set_left, pace, fresh) = units::cell_set(&setup.set);
+                // An edit to the circuit does not fill it again: it goes on from what was
+                // left, unless another share has been set on it since, or another one
+                // put in its place.
+                let same = |was: &Shown| (f64::from(was[units::CELL_FROM]) - set_left).abs() < 1e-6 && (f64::from(was[units::CELL_FRESH]) - fresh).abs() < 0.5;
+                let left = match setup.was {
+                    Some(was) if was[units::CELL_OHMS] > 0.0 && same(&was) => f64::from(was[units::CELL_LEFT]),
+                    _ => set_left,
+                };
+                let mut cell = Cell {
+                    source,
+                    nodes: [plus, minus],
+                    def: setup.def,
+                    left,
+                    from: set_left,
+                    pace,
+                    fresh,
+                    last: sim.time(),
+                    amps: 0.0,
+                    given: None,
+                };
+                cell.give(sim);
+                Unit::Cell(cell)
             }
             Model::Motion { small } => {
                 let (Some(driver), Some(&rail)) = (device(units::MOTION_DRIVER), setup.inner.get(units::MOTION_RAIL)) else {
@@ -2072,6 +2170,17 @@ impl Unit {
             Unit::Motion(unit) => unit.sensor.set_motion(motion_of(set)),
             // Another sound, or a clap: the source inside it is set when it is next looked at.
             Unit::Microphone(microphone) => (microphone.sound, microphone.tone, microphone.claps) = units::mic_set(set),
+            Unit::Cell(cell) => {
+                let (left, pace, fresh) = units::cell_set(set);
+                // Another share set on it is a cell put in anew, and so is another one
+                // put in its place. Its pace alone leaves it as full as it is.
+                if (left - cell.from).abs() > 1e-9 || (fresh - cell.fresh).abs() > 0.5 {
+                    cell.left = left;
+                    cell.from = left;
+                    cell.fresh = fresh;
+                }
+                cell.pace = pace;
+            }
             // What it then does about it, it does when it is next looked at.
             Unit::Motor(motor) => (motor.load, motor.held) = motor_set(set),
             Unit::Driver(driver) => driver.hot = set.get(units::DRIVER_SET_HOT).is_some_and(|hot| *hot > 0.5),
@@ -2110,6 +2219,7 @@ impl Unit {
                 None
             }
             Unit::Microphone(microphone) => microphone.watch(sim),
+            Unit::Cell(cell) => cell.watch(sim),
             Unit::Motion(unit) => unit.watch(sim),
             Unit::Motor(motor) => motor.watch(sim),
             Unit::Driver(driver) => driver.watch(sim),
@@ -2153,6 +2263,15 @@ impl Unit {
                 shown[units::LAMP_LIGHT] = lamp.told[0].share();
                 shown[units::LAMP_POWER] = lamp.told[1].share();
                 shown[units::LAMP_OHMS] = lamp.told_ohms as f32;
+            }
+            Unit::Cell(cell) => {
+                let (volts, ohms) = cell.given.unwrap_or((0.0, 0.0));
+                shown[units::CELL_LEFT] = cell.left as f32;
+                shown[units::CELL_FROM] = cell.from as f32;
+                shown[units::CELL_EMF] = volts as f32;
+                shown[units::CELL_OHMS] = ohms as f32;
+                shown[units::CELL_AMPS] = cell.amps as f32;
+                shown[units::CELL_FRESH] = cell.fresh as f32;
             }
             Unit::Microphone(microphone) => {
                 let (decibels, hertz) = microphone.given.unwrap_or((0.0, 0.0));

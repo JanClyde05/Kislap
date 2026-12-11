@@ -929,6 +929,19 @@ impl App {
                         _ => return None,
                     };
                 }
+                // A cell: how full it is put in, in per cent, how many times faster than
+                // a watch it runs down, and another one put in its place, as `left:50`,
+                // `pace:3600` and `fresh:1`.
+                crate::units::Model::Cell { .. } => {
+                    let amount: f64 = amount.parse().ok()?;
+                    let (left, pace, fresh) = crate::units::cell_set(set);
+                    *set = match what {
+                        "left" => vec![(amount / 100.0).clamp(0.0, 1.0), pace, fresh],
+                        "pace" => vec![left, amount.clamp(0.0, 3600.0), fresh],
+                        "fresh" => vec![left, pace, fresh + amount.max(0.0).round()],
+                        _ => return None,
+                    };
+                }
                 // A brushless motor: which propeller is on it, as `propeller:2`.
                 crate::units::Model::Brushless { .. } if what == "propeller" => {
                     let which: usize = amount.parse().ok()?;
@@ -1325,6 +1338,7 @@ impl App {
                     | crate::units::Model::Brushless { .. }
                     | crate::units::Model::Radio { .. }
                     | crate::units::Model::Microphone { .. }
+                    | crate::units::Model::Cell { .. }
             );
             if let (true, Some(place), true) = (same, place, hand) {
                 self.sim.send(Command::UnitSet { unit: place, set: set.clone() });
@@ -4114,6 +4128,19 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::unit("NE555"), "555 timer"),
                 (PartKind::unit("PC817"), "Optocoupler"),
                 (PartKind::unit("ULN2003A"), "ULN2003A"),
+            ],
+        ),
+        (
+            "Cells and batteries",
+            vec![
+                (PartKind::unit("6LR61"), "9 V block"),
+                (PartKind::unit("LR6"), "AA cell"),
+                (PartKind::unit("LR03"), "AAA cell"),
+                (PartKind::unit("4xLR6"), "4 AA in a holder"),
+                (PartKind::unit("CR2032"), "Coin cell"),
+                (PartKind::unit("INR18650-25R"), "18650 cell"),
+                (PartKind::unit("2xINR18650-25R"), "2 x 18650"),
+                (PartKind::unit("BK-3MCC"), "AA, charged again"),
             ],
         ),
         (

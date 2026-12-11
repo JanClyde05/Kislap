@@ -262,7 +262,7 @@ families of their own: **147 part numbers in 24 families** now.
   board that starts again, a radio on a coin cell, a propeller and its throttle. Two
   things to design end in them: a servo arm that does not reset its board, and four
   propellers for a drone of 1.2 kg.
-- Not in yet: the diode after the plug of a board; batteries that run down; the three
+- Not in yet: the diode after the plug of a board; the three
   wires of a brushless motor as the scope would show them; controllers of other sizes,
   with a brake or with settings; motors of other sizes; a flight controller.
 
@@ -341,6 +341,24 @@ families:**
   from the sheet: 0.3 mA at rest. Assumed: a clap beside it as 110 dB at 2.5 kHz for a
   fiftieth of a second. Not in the model: its own noise, and that a real capsule hears
   high and low pitches a little differently (`docs/RESEARCH.md`, 14.10).
+
+**In 0.1.18 (11 December 2026) eight parts were added, which makes 159 part numbers in 27
+families:**
+
+- **Cells and batteries that run down** (family `BT`, in a group of their own among the
+  parts of the club): a 9 V block (6LR61), an AA cell (LR6), an AAA cell (LR03), four AA
+  cells in a holder, a coin cell (CR2032), a lithium-ion cell (INR18650-25R), two of those
+  in a row, and a NiMH cell (BK-3MCC). Each is a voltage with a resistance inside it, and
+  both follow what is left: the voltage falls along the curve of its kind, and what is
+  inside grows. What is drawn is counted, and when nothing is left the voltage falls away.
+  In its panel: how full it starts, how fast it runs down (not at all, as on a bench, an
+  hour in a minute or an hour in a second), and another one put in its place at a press.
+  A script sets the same (`set BT1=left:50|pace:3600|fresh:1`). Cells that are used once
+  say so when a current is pushed into them; a lithium-ion and a NiMH cell are charged.
+  The battery of 0.1.0 stays what it was, a steady voltage for sums: these are beside it.
+  What the sheets give, what is usual and what is taken, and how far the model is from
+  the chart of a 9 V block at a heavy drain (a sixth too generous at 300 mA), are in
+  `docs/RESEARCH.md`, 15.
 
 **What changed in the parts that are there, each tried by a test:**
 

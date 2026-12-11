@@ -17,7 +17,7 @@ against Kislap itself, every time the tests are run (`crates/kislap-app/src/byha
   0.2 V) it is a few hundredths, and where that is so there is usually a second line with the
   sum done to the end, which agrees far closer.
 
-There are 519 sums on this page, in 317 circuits. A test fails when one of them is
+There are 529 sums on this page, in 324 circuits. A test fails when one of them is
 not held, and `tools\check.ps1` counts them in its step `byhand`.
 
 ## What it does not hold
@@ -56,6 +56,7 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 |---|---|
 | The amplifier that was compared with another program | 5 |
 | Steady currents: Ohm, Kirchhoff, dividers, a bridge, meters | 21 |
+| Cells and batteries: what a load gets from one, and how long one lasts | 10 |
 | Diodes, LEDs, zeners and rectifiers | 44 |
 | Transistors: switches, bias, gain, MOSFETs and a JFET | 32 |
 | Capacitors and coils in time | 15 |
@@ -102,6 +103,21 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | a 10 kΩ knob across 5 V, three tenths of the way down from its top | V = 5 V × (1 - 0.3) | 3.50 V | 3.50 V | 0.02 % | 0.1 % |
 | a voltmeter of 10 MΩ across the lower of two 1 MΩ on 10 V | it reads V × Rp / (R + Rp), Rp = 1 MΩ and 10 MΩ side by side: not 5 V | 4.76 V | 4.76 V | 0.00 % | 0.1 % |
 | an ammeter in a row with 100 Ω on 5 V | I = V / (R + 0.1 Ω of the meter) | 50.0 mA | 50.0 mA | 0.00 % | 0.1 % |
+
+## Cells and batteries: what a load gets from one, and how long one lasts
+
+| the circuit | the sum | by hand | on the bench | apart | allowed |
+|---|---|---|---|---|---|
+| A fresh 9 V block, 9.6 V with 1.7 Ω inside it, on 330 Ω | V = E × R / (R + r) | 9.55 V | 9.55 V | 0.00 % | 0.1 % |
+| 〃 | I = E / (R + r) | 28.9 mA | 28.9 mA | 0.00 % | 0.1 % |
+| The same block half empty, 7.5 V with 6.375 Ω inside it, on 330 Ω | V = E × R / (R + r) | 7.36 V | 7.36 V | 0.00 % | 0.1 % |
+| 〃 | I = E / (R + r) | 22.3 mA | 22.3 mA | 0.00 % | 0.1 % |
+| Two fresh AA cells in a row on 10 Ω | V = 2 E × R / (R + 2 r) | 3.11 V | 3.11 V | 0.00 % | 0.1 % |
+| Two fresh AA cells side by side on 1 Ω | V = E × R / (R + r / 2) | 1.49 V | 1.49 V | 0.00 % | 0.1 % |
+| 〃 | each cell gives half of what the load takes | 744 mA | 744 mA | 0.00 % | 0.1 % |
+| A holder of four fresh AA cells on 10 Ω | V = 4 E × R / (R + r) | 5.98 V | 5.98 V | 0.00 % | 0.1 % |
+| A coin cell, 0.235 Ah, on 15 kΩ until nothing is left | t = Q / I, with I = V / R at the 3 V printed on it | 1175 h | 1242 h | 5.70 % | 6 % |
+| A lithium-ion cell, 2.5 Ah, on 1.44 Ω until nothing is left | t = Q / I, with I = V / R at the 3.6 V printed on it | 1.00 h | 0.97 h | 3.20 % | 6 % |
 
 ## Diodes, LEDs, zeners and rectifiers
 
@@ -282,8 +298,8 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | 〃 | and pulls down again where it passes it on its way down | 3.00 V | 3.00 V | 0.03 % | 0.5 % |
 | 〃 | let go, its output is at the supply | 5.00 V | 5.00 V | 0.00 % | 0.5 % |
 | 〃 | pulling down, it is under 0.4 V | at most 400 mV | 40.3 mV |  | below it |
-| an LM741 on ±12 V, a slow triangle at its inverting input, 10 kΩ and 100 kΩ from its output to the other | it goes low where the triangle passes +Vsat × R1 / (R1 + R2), Vsat = 10.5 V | 955 mV | 957 mV | 0.23 % | 1 % |
-| 〃 | and high again where it passes -Vsat × R1 / (R1 + R2) | -955 mV | -957 mV | 0.23 % | 1 % |
+| an LM741 on ±12 V, a slow triangle at its inverting input, 10 kΩ and 100 kΩ from its output to the other | it goes low where the triangle passes +Vsat × R1 / (R1 + R2), Vsat = 10.5 V | 955 mV | 956 mV | 0.18 % | 1 % |
+| 〃 | and high again where it passes -Vsat × R1 / (R1 + R2) | -955 mV | -956 mV | 0.18 % | 1 % |
 
 ## Op-amps: adding, subtracting, integrating, clipping
 
@@ -480,7 +496,7 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | 〃 | and an eighth of a turn late | -45.00° | -45.31° | 0.31° | 2.50° |
 | TL081 as a follower, its input leaping by 10 V | its output moves at its slew rate: 13.0 V a microsecond | 13.0 MV/s | 13.0 MV/s | 0.10 % | 2 % |
 | LM324 on ±12 V, driven all the way | as high as it goes: 1.50 V short of its upper rail | 10.5 V | 10.5 V | 51.6 µV | 5.00 mV |
-| 〃 | as low as it goes: 20.0 mV short of its lower rail | -12.0 V | -12.0 V | 346 µV | 5.00 mV |
+| 〃 | as low as it goes: 20.0 mV short of its lower rail | -12.0 V | -12.0 V | 200 µV | 5.00 mV |
 | LM324 set for ten times, at 100 kHz | at GBW / 10 the gain is down to 10 / √2, GBW = 1.00 MHz | 7.0711 times | 7.0204 times | 0.72 % | 2 % |
 | 〃 | and an eighth of a turn late | -45.00° | -45.40° | 0.40° | 2.50° |
 | LM324 as a follower, its input leaping by 10 V | its output moves at its slew rate: 400 mV a microsecond | 400 kV/s | 400 kV/s | 0.09 % | 2 % |
