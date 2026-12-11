@@ -31,6 +31,8 @@ pub mod sim;
 pub mod units;
 
 #[cfg(test)]
+mod audit;
+#[cfg(test)]
 mod tests;
 
 pub use device::{

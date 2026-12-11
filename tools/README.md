@@ -7,11 +7,17 @@ what it leaves; this page says which one to reach for.
 
 | Tool | What it does |
 |---|---|
-| `tools/check.ps1` | The regular check: every test there is, in steps, about 45 minutes. `-Quick` for what needs no window. Run it before a version is packed |
+| `tools/check.ps1` | The regular check: every test there is, in nineteen steps, about 65 minutes. `-Quick` for what needs no window. Run it before a version is packed |
 | `tools/tests_ledger.py` | Writes `docs/TESTS.md`, the list of every test, and tells the check when one was never run |
 | `tools/browser_check.py` | A real browser opens the page of an ESP32 board and speaks to it over a WebSocket |
 | `tools/club/check.js` | The script of the Arcade Club's sheet, tried without Google |
-| `tools/check_voice.py` | Listens to the voice of the lessons with a recogniser, and says where it heard other words than the step says |
+| `tools/check_voice.py` | A recogniser writes down every recording of the voice from the bytes that are in the application. `--check` holds what it wrote against the words and the figures of each step (the step `voice`), `--again` works the comparison out again without listening, and `--try` tries the reading itself |
+| `tools/kva.py` | The recordings of the voice, packed and unpacked as the application does it |
+| `tools/byhand_ledger.py` | Writes `docs/CALCULATIONS.md`: every sum that is held against the bench, by hand and measured |
+| `tools/laws_ledger.py` | Counts the books of every circuit the tests ran: the most that collected at a node, in a part or inside an amplifier, and whether the power into each part was its heat and what it stores. The step `laws` |
+| `tools/docs_check.py` | What is written about Kislap against Kislap: the version in every place that says it, every link and picture, every tool on this page, the lengths of the listing. `--try` tries the search itself |
+| `tools/deps_check.py` | The crates Kislap is built from against the list of RustSec. `tools/deps-known.txt` has what was looked at and is left, each with its reason |
+| `tools/clippy-baseline.txt` | The most that clippy may remark on: the step `style` holds the code to it |
 
 ## Handing it out
 

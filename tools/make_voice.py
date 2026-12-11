@@ -79,6 +79,16 @@ SPOKEN = [
     (r"\bIR(\d)\b", r"I R \1"),
     (r"\bLED(\d)\b", r"L E D \1"),
     (r"\bSchottky\b", "shot key"),
+    # The words of the lessons of 0.1.17 that the voice would spell or run together.
+    (r"\bJFETs\b", "jay fets"),
+    (r"\bJFET\b", "jay fet"),
+    (r"\bLM393\b", "L M three nine three"),
+    (r"\bLM386\b", "L M three eight six"),
+    (r"\bESP-NOW\b", "E S P now"),
+    (r"\bWebSockets\b", "web sockets"),
+    (r"\bWebSocket\b", "web socket"),
+    (r"\bSCK(\d)\b", r"S C K \1"),
+    (r"\bCE\b", "C E"),
     # Parts and words of the lessons that design a thing. The parts are said as those who
     # buy them say them; what a sketch or a browser writes is said as it is read aloud.
     (r"\b28BYJ-48\b", "twenty eight B Y J forty eight"),
@@ -174,6 +184,8 @@ SPOKEN = [
     (r"(?<![\d.])1 V\b", "1 volt"),
     (r"(\d) V\b", r"\1 volts"),
     (r"(\d) mA\b", r"\1 milliamps"),
+    (r"(?<![\d.])1 mV\b", "1 millivolt"),
+    (r"(\d) mV\b", r"\1 millivolts"),
     (r"(\d) µA\b", r"\1 microamps"),
     (r"(?<![\d.])1 A\b", "1 ampere"),
     (r"(\d) A\b", r"\1 amperes"),

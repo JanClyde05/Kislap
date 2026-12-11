@@ -371,6 +371,12 @@ struct Books {
     power_watts: [f64; 3],
     power_device: usize,
     power_time: f64,
+    /// The device whose inner node was furthest out: by what share, by how many
+    /// amperes, which device, and the moment.
+    inner_share: f64,
+    inner_amps: f64,
+    inner_device: usize,
+    inner_time: f64,
     /// The moment the books began.
     began: f64,
 }
@@ -415,6 +421,15 @@ impl Books {
                 self.device_amps = legs.abs();
                 self.device = device;
             }
+            if let Some((amps, size, allowed)) = inner_balance(kind, rt, x) {
+                let share = (amps.abs() - allowed).max(0.0) / (size + BOOKS_FLOOR);
+                if share > self.inner_share {
+                    self.inner_share = share;
+                    self.inner_amps = amps;
+                    self.inner_device = device;
+                    self.inner_time = time;
+                }
+            }
             if !gives(kind) {
                 let rate = held_rate(kind, rt);
                 let share = ((power - rt.heat - rate).abs() - WATTS_FLOOR).max(0.0) / (power.abs() + rt.heat.abs() + rate.abs() + WATTS_FLOOR);
@@ -451,6 +466,32 @@ impl Books {
             }
         }
     }
+}
+
+/// The currents into the inner node of a device that has one, as the device says them:
+/// their sum, the sum of their sizes, and what the solver is allowed of the first, A.
+/// For an op-amp that is the node its gain is made at: what the input stage gives,
+/// less what leaks through the resistance there, what its capacitor takes, and what
+/// holds the node at the end of its swing. The last bends at a corner, and the solver
+/// is allowed a microvolt of it either way ([`CLAMP_VOLTS`]).
+fn inner_balance(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> Option<(f64, f64, f64)> {
+    let DeviceKind::OpAmp(model) = kind else {
+        return None;
+    };
+    let p = &rt.n;
+    let node = x[rt.extra];
+    let (given, _) = opamp_input(model, x[p[0]] - x[p[1]]);
+    let leaked = node / model.r_gain();
+    let stored = OPAMP_CAP * rt.st[0].dx;
+    let hold = OPAMP_CLAMP.max(model.i_max() / OPAMP_OVER);
+    let (high, low) = (x[p[3]] - model.drop_high, x[p[4]] + model.drop_low);
+    let held = if high < low {
+        OPAMP_CLAMP * (node - 0.5 * (x[p[3]] + x[p[4]]) - 0.5 * (model.drop_low - model.drop_high))
+    } else {
+        hold * opamp_over(model, rt, x)
+    };
+    let allowed = 2.0 * hold * CLAMP_VOLTS + 1e-9;
+    Some((given - leaked - stored - held, given.abs() + leaked.abs() + stored.abs() + held.abs(), allowed))
 }
 
 /// Whether a device gives what nothing was done to it to give: a source.
@@ -511,6 +552,17 @@ pub struct Ledger {
     pub power_watts: [f64; 3],
     pub power_device: usize,
     pub power_time: f64,
+    /// The device whose inner node was furthest out. A device may have a node of its
+    /// own that no other is joined to: an op-amp has the one its gain is made at. The
+    /// laws above are held at the legs of a device, and what goes on at such a node
+    /// shows at no leg: the output of an op-amp follows that node wherever it stands.
+    /// So the currents into it are summed here too, as the device itself says them:
+    /// that sum less what the solver is allowed, as a share of what flowed there; the
+    /// sum in amperes; the device, and the moment.
+    pub inner_share: f64,
+    pub inner_amps: f64,
+    pub inner_device: usize,
+    pub inner_time: f64,
     /// For each device, in joules since the books began: the work done on it through its
     /// legs, the heat it gave off, and how much more it holds than it did. The work is
     /// summed from the two ends of each step: where a step is long against what the
@@ -1091,6 +1143,17 @@ const JUNCTION_VOLTS: f64 = 0.5e-3;
 /// millivolt keeps it right to a tenth of a microampere.
 const CHANNEL_VOLTS: f64 = 0.1e-3;
 
+/// The same for how far the gain node of an op-amp stands past the end of its swing, V.
+/// What holds it there takes all the input stage can give within a millivolt (see
+/// `OPAMP_OVER`), so a microvolt is a thousandth of that current. And the corner where
+/// it begins to hold is a corner: a try that set out on one side of it and came down
+/// on the other was worked with the equations of the side it left. Judged by the node
+/// alone, which may move by a thousandth of its 2.5 V, such a try was taken for the
+/// answer: the node stood where nothing held it, a third of a millivolt past its swing,
+/// the next step put it back, and the step after that let it go again. An amplifier
+/// that clipped was followed at fifteen nanoseconds a step for as long as it clipped.
+const CLAMP_VOLTS: f64 = 1e-6;
+
 /// So many tries one after another that no node could tell apart are taken for the
 /// answer, whatever the junctions still say: it comes no nearer.
 const CLOSE_TRIES: u32 = 30;
@@ -1107,7 +1170,26 @@ fn junction_move(kind: &DeviceKind, rt: &DevRt, old: &[f64], new: &[f64]) -> f64
         DeviceKind::Mosfet(_) => across(1, 2).max(across(1, 0)) / CHANNEL_VOLTS,
         DeviceKind::Opto(_) => across(0, 1).max(across(2, 3)) / JUNCTION_VOLTS,
         DeviceKind::Regulator(_) => across(0, 2).max(across(1, 2)).max(across(3, 2)) / JUNCTION_VOLTS,
+        DeviceKind::OpAmp(model) => (opamp_over(model, rt, new) - opamp_over(model, rt, old)).abs() / CLAMP_VOLTS,
         _ => 0.0,
+    }
+}
+
+/// How far the gain node of an op-amp stands past the end of its swing, V: above it,
+/// below it (then it is negative), or not at all. With too little supply for any swing
+/// the node is held between its rails by a straight line, and there is no corner.
+fn opamp_over(model: &crate::device::OpAmpModel, rt: &DevRt, x: &[f64]) -> f64 {
+    let node = x[rt.extra];
+    let high = x[rt.n[3]] - model.drop_high;
+    let low = x[rt.n[4]] + model.drop_low;
+    if high < low {
+        0.0
+    } else if node > high {
+        node - high
+    } else if node < low {
+        node - low
+    } else {
+        0.0
     }
 }
 
@@ -1573,6 +1655,10 @@ impl Simulator {
             power_watts: [0.0; 3],
             power_device: 0,
             power_time: 0.0,
+            inner_share: 0.0,
+            inner_amps: 0.0,
+            inner_device: 0,
+            inner_time: 0.0,
             began: self.time,
         }));
     }
@@ -1601,6 +1687,10 @@ impl Simulator {
             power_watts: books.power_watts,
             power_device: books.power_device,
             power_time: books.power_time,
+            inner_share: books.inner_share,
+            inner_amps: books.inner_amps,
+            inner_device: books.inner_device,
+            inner_time: books.inner_time,
             energy,
             changed: books.changed.clone(),
             seconds: self.time - books.began,
@@ -2175,3 +2265,6 @@ impl Simulator {
         Ok(steps)
     }
 }
+
+#[cfg(test)]
+mod inside;

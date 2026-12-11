@@ -633,6 +633,51 @@ impl App {
                     }
                 });
             }
+            Model::Microphone { sensitivity, load, amps } => {
+                let pascals = crate::units::pascals;
+                card(ui, "From a sound to millivolts", |ui| {
+                    formula(ui, vec![t("V = S × p,"), t("p = 20 µPa ×"), sup("10", "dB / 20")]);
+                    note(
+                        ui,
+                        format!(
+                            "Its sheet gives {} for a pascal of sound, across {}. Speech at arm's length is about 65 dB, which is {} of pressure: {} of signal. A clap is taken as {:.0} dB here: {}. That is why a microphone is followed by an amplifier.",
+                            v(sensitivity),
+                            format_si(load, "Ω"),
+                            format_si(pascals(65.0), "Pa"),
+                            v(sensitivity * pascals(65.0)),
+                            crate::units::CLAP_DB,
+                            v(sensitivity * pascals(crate::units::CLAP_DB))
+                        ),
+                    );
+                    if let Some(live) = live {
+                        let hears = f64::from(live.unit[crate::units::MIC_HEARS]);
+                        if hears >= 1.0 {
+                            note(
+                                ui,
+                                format!(
+                                    "Now it hears {:.0} dB: {} of pressure, which is {} across {}.",
+                                    hears,
+                                    format_si(pascals(hears), "Pa"),
+                                    v(sensitivity * pascals(hears)),
+                                    format_si(load, "Ω")
+                                ),
+                            );
+                        }
+                    }
+                });
+                card(ui, "The resistor that feeds it", |ui| {
+                    formula(ui, vec![sub("V", "capsule"), t("="), sub("V", "supply"), t("− I × R")]);
+                    note(
+                        ui,
+                        format!(
+                            "It takes {} whatever the resistor is. On 9 V through 10 kΩ that leaves {} on the capsule, and through 2.2 kΩ {}. It needs a volt or two to work, and the signal grows with the resistor.",
+                            a(amps),
+                            v(9.0 - amps * 10_000.0),
+                            v(9.0 - amps * 2200.0)
+                        ),
+                    );
+                });
+            }
             Model::Fuse { amps: rated, slow } => {
                 card(ui, "Choosing one", |ui| {
                     formula(ui, vec![sub("I", "fuse"), t("≈ 1.5 ×"), sub("I", "normal")]);

@@ -1695,6 +1695,369 @@ const W_ESP_LED: &[&str] = &[
     "on an Arduino: I = {5 V − 1.9 V|220 Ω} = 14 mA",
 ];
 
+// The lessons of 0.1.17: the parts of the club that had circuits and no lesson, what
+// moves, boards that talk, a wire by its name, and modules to build. Every figure in them
+// was read off the circuit they begin with.
+const K_CMP: &[Kind] = &[
+    Kind { glyph: Glyph::Comparator, name: "A comparator", says: "two inputs, and one\nanswer: which is higher" },
+    Kind { glyph: Glyph::Text("+ −"), name: "Plus and minus", says: "plus above minus:\nit lets its output go" },
+    Kind { glyph: Glyph::PullUp, name: "Open collector", says: "it can only pull down:\na resistor pulls up" },
+    Kind { glyph: Glyph::Text("2 mV"), name: "How fine", says: "two thousandths of a\nvolt send it over" },
+];
+
+const T_CMP_VS: Table = Table {
+    title: "Two chips that look the same in a drawing",
+    heads: &["", "LM393, a comparator", "LM358, an op-amp"],
+    rows: &[&["it is made to", "decide", "amplify"], &["its output", "a switch to ground", "pushes up and down"], &["to go over", "1.3 µs", "about 20 µs"]],
+};
+
+const W_CMP_LED: &[&str] = &[
+    "LED lit: the output at 0.13 V, the LED keeps 1.96 V",
+    "R_2 has 5 V − 1.96 V − 0.13 V = 2.91 V",
+    "I = {2.91 V|330 Ω} = 8.8 mA",
+];
+
+const W_THR_DIV: &[&str] = &[
+    "bright, 300 lux: the sensor is 925 Ω",
+    "V_+ = 5 V × {10 kΩ|10 kΩ + 925 Ω} = 4.58 V",
+    "the line, V_+ = V_−: 10 kΩ × {5 V − 2.5 V|2.5 V} = 10 kΩ",
+    "this sensor is 10 kΩ at 10 lux",
+];
+
+const W_THR_KNOB: &[&str] = &[
+    "the knob at a tenth: V_− = 5 V × 0.9 = 4.5 V",
+    "sensor = 10 kΩ × {5 V − 4.5 V|4.5 V} = 1.11 kΩ",
+    "this sensor is 1.11 kΩ at about 230 lux",
+];
+
+const K_RECT_BRIDGE: &[Kind] = &[
+    Kind { glyph: Glyph::DiodeBlack, name: "Four diodes", says: "in a ring, in one\ncase with four legs" },
+    Kind { glyph: Glyph::Text("~ ~"), name: "Two legs in", says: "the wave, whichever\nway round it is" },
+    Kind { glyph: Glyph::Text("+ −"), name: "Two legs out", says: "always the same\nway round" },
+    Kind { glyph: Glyph::Text("1.6 V"), name: "What it costs", says: "two diodes are in\nthe way at any time" },
+];
+
+const W_BRIDGE_PEAK: &[&str] = &[
+    "the transformer gives 13.8 V with nothing drawn",
+    "its peak: 13.8 V × 1.414 = 19.5 V",
+    "less two diodes: 19.5 V − 1.6 V = 17.9 V on C1",
+];
+
+const T_BRIDGE_PICK: Table = Table {
+    title: "Four bridges that are sold",
+    heads: &["", "carries", "stands backwards"],
+    rows: &[&["DB107", "1 A", "1000 V"], &["W10M", "1.5 A", "1000 V"], &["KBP307", "3 A", "1000 V"], &["GBU808", "8 A", "800 V"]],
+};
+
+const K_TRAFO: &[Kind] = &[
+    Kind { glyph: Glyph::CoilToroid, name: "Two windings", says: "on one core of iron,\nand no wire between" },
+    Kind { glyph: Glyph::Text("N"), name: "The turns", says: "the voltages are as\nthe numbers of turns" },
+    Kind { glyph: Glyph::Text("VA"), name: "What passes", says: "volts times amperes:\nthe same on both sides" },
+    Kind { glyph: Glyph::Guard, name: "Apart", says: "the far side does not\ntouch the mains" },
+];
+
+const W_TRAFO: &[&str] = &[
+    "with nothing drawn: 220 V in, 13.8 V out",
+    "its turns: {220 V|13.8 V} = 15.9 to one",
+    "the bridge takes 265 mA: {265 mA|15.9} = 16.7 mA from the mains",
+    "and 16.3 mA magnetise the iron, load or no load",
+];
+
+const W_SUPPLY_RIPPLE: &[&str] = &[
+    "C1 is filled 120 times a second, and empties in between",
+    "it sags by {I|2 f C} = {125 mA|120 Hz × 1000 µF} = 1.04 V",
+    "the regulator needs 12 V + 2 V = 14 V",
+    "C1 holds 16.4 V on average: enough",
+];
+
+const W_SUPPLY_HEAT: &[&str] = &[
+    "what goes in: 16.4 V × 125 mA = 2.05 W",
+    "what comes out: 12 V × 120 mA = 1.44 W",
+    "what stays in the regulator: 2.05 W − 1.44 W = 0.61 W",
+];
+
+const K_FUSE: &[Kind] = &[
+    Kind { glyph: Glyph::Text("1 A"), name: "Its current", says: "what it carries for\nas long as you like" },
+    Kind { glyph: Glyph::Text("F"), name: "Fast", says: "gives way at once:\nfor electronics" },
+    Kind { glyph: Glyph::Text("T"), name: "Slow", says: "lets a short rush pass:\nlamps, motors, coils" },
+    Kind { glyph: Glyph::Text("250 V"), name: "Its voltage", says: "what it can break\nwithout a spark" },
+];
+
+const W_FUSE: &[&str] = &[
+    "LA1: {5 W|12 V} = 0.42 A",
+    "LA2: {21 W|12 V} = 1.75 A",
+    "both: 0.42 A + 1.75 A = 2.17 A",
+    "the next fuse above that: 5 A, if the wires carry 5 A",
+];
+
+const K_JFET: &[Kind] = &[
+    Kind { glyph: Glyph::To92, name: "2N5457", says: "three legs: drain,\ngate and source" },
+    Kind { glyph: Glyph::Text("on"), name: "On by itself", says: "with its gate at its\nsource, it conducts" },
+    Kind { glyph: Glyph::Text("−V"), name: "Closed by volts", says: "the gate, taken below\nthe source, shuts it" },
+    Kind { glyph: Glyph::Text("0 A"), name: "Nothing in", says: "no current flows\ninto its gate" },
+];
+
+const W_JFET: &[&str] = &[
+    "gate at the source: I = 3.17 mA",
+    "gate 0.75 V below, half way: 3.17 mA × 0.5^2 = 0.79 mA",
+    "gate 1.2 V below: 3.17 mA × 0.2^2 = 0.13 mA",
+    "gate 1.5 V below: nothing",
+];
+
+const K_SCR: &[Kind] = &[
+    Kind { glyph: Glyph::To220, name: "A thyristor", says: "anode, cathode,\nand a gate" },
+    Kind { glyph: Glyph::Text("G"), name: "A touch starts it", says: "a few milliamperes\ninto the gate" },
+    Kind { glyph: Glyph::Text("I"), name: "It holds itself", says: "for as long as\ncurrent flows" },
+    Kind { glyph: Glyph::Text("0"), name: "What stops it", says: "its current falling\nto nothing" },
+];
+
+const W_SCR: &[&str] = &[
+    "the gate: {12 V − 1.3 V|1 kΩ} = 10.7 mA. It needs 0.2 mA",
+    "the lamp: 0.4 A. A few milliamperes hold it on",
+    "across it while on: 1.1 V × 0.4 A = 0.44 W",
+];
+
+const T_MOTOR_FIGS: Table = Table {
+    title: "The yellow gear motor, as its makers list it",
+    heads: &["", "figure", "what it means"],
+    rows: &[
+        &["voltage", "6 V", "the others are at this"],
+        &["free speed", "200 turns a minute", "nothing on the shaft"],
+        &["free current", "0.16 A", "its own friction"],
+        &["stall current", "1.5 A", "held still, the most"],
+        &["stall torque", "0.8 kg cm", "held still, its push"],
+    ],
+};
+
+const W_MOTOR: &[&str] = &[
+    "its winding: {6 V|1.5 A} = 4 Ω",
+    "a quarter of the stall: 0.16 A + {1.5 A − 0.16 A|4} = 0.5 A",
+    "held still on a stiff supply: 6 V × 1.5 A = 9 W, all of it heat",
+];
+
+const T_MOTOR_DUTY: Table = Table {
+    title: "The same motor, switched 500 times a second",
+    heads: &["on for", "it turns at", "it takes"],
+    rows: &[&["20 %", "29 %", "115 mA"], &["40 %", "64 %", "137 mA"], &["60 %", "80 %", "147 mA"], &["80 %", "88 %", "153 mA"], &["all the time", "94 %", "157 mA"]],
+};
+
+const W_PWM_GATE: &[&str] = &[
+    "R_1: the gate is filled with {5 V|100 Ω} = 50 mA at the most",
+    "R_2: 10 kΩ hold the gate at 0 V while nothing drives it",
+];
+
+const W_KNOB_SERVO: &[&str] = &[
+    "the knob at a quarter: 1.25 V on A0",
+    "the board reads {1.25 V|5 V} × 1023 = 255",
+    "map: {255|1023} × 180 = 44.9",
+    "the board keeps the whole degrees: 44°",
+    "the pulse: 544 µs + 44 × 10.3 µs = 997 µs",
+];
+
+const T_WS_VS: Table = Table {
+    title: "A page that asks, and a line that stays open",
+    heads: &["", "a page (HTTP)", "a WebSocket"],
+    rows: &[
+        &["who speaks", "the browser asks", "either side, any time"],
+        &["the line", "closed after the answer", "stays open"],
+        &["a new reading", "a whole request", "seven letters"],
+        &["made for", "a page, a button", "a dial that moves"],
+    ],
+};
+
+const W_WS_KNOB: &[&str] = &[
+    "the knob: 10 kΩ under R_2 = 3.3 kΩ, on 3.3 V",
+    "its top: 3.3 V × {10 kΩ|10 kΩ + 3.3 kΩ} = 2.48 V",
+    "the pin measures up to 2.5 V: the whole turn fits",
+];
+
+const K_WIFI_BOARDS: &[Kind] = &[
+    Kind { glyph: Glyph::RadioModule, name: "The router", says: "every board talks\nthrough it" },
+    Kind { glyph: Glyph::Text("IP"), name: "An address", says: "the router gives each\nboard a number" },
+    Kind { glyph: Glyph::Text("abc"), name: "A name", says: "light.local finds it,\nwhatever its number" },
+    Kind { glyph: Glyph::Text("GET"), name: "One asks", says: "the other waits, and\nanswers when asked" },
+];
+
+const K_NOW: &[Kind] = &[
+    Kind { glyph: Glyph::Text("MAC"), name: "Its own address", says: "six bytes, given\nat the factory" },
+    Kind { glyph: Glyph::Text("250"), name: "A frame", says: "up to 250 bytes, to\none board or to all" },
+    Kind { glyph: Glyph::Text("ok?"), name: "Delivered or not", says: "the sender is told,\nframe by frame" },
+    Kind { glyph: Glyph::Text("ms"), name: "At once", says: "nothing to join: a few\nthousandths of a second" },
+];
+
+const K_LABEL: &[Kind] = &[
+    Kind { glyph: Glyph::Text("SCK"), name: "A label", says: "a name, set on\nthe end of a wire" },
+    Kind { glyph: Glyph::Text("= ="), name: "The same name", says: "the same wire, however\nfar apart" },
+    Kind { glyph: Glyph::Text("1 2"), name: "Another name", says: "another wire: SCK1\nis not SCK2" },
+    Kind { glyph: Glyph::Text("3V3"), name: "Supplies too", says: "3V3 and GND are names\nlike any other" },
+];
+
+const T_SPI: Table = Table {
+    title: "The four wires",
+    heads: &["wire", "who drives it", "what it carries"],
+    rows: &[
+        &["SCK", "the board", "the tick: one a bit"],
+        &["MOSI", "the board", "bits to the chip"],
+        &["MISO", "the chip", "bits back to the board"],
+        &["CSN", "the board", "low: this chip is meant"],
+    ],
+};
+
+const W_SPI: &[&str] = &[
+    "one byte: 8 ticks",
+    "to read a register: its number, and a byte back: 16 ticks",
+    "at 4 MHz: {16|4 MHz} = 4 µs",
+];
+
+const T_LORA_REG: Table = Table {
+    title: "Five registers of the chip in a Ra-02",
+    heads: &["number", "holds", "here"],
+    rows: &[
+        &["6, 7 and 8", "the frequency", "433 MHz"],
+        &["29", "bandwidth and coding", "125 kHz, 4 in 5"],
+        &["30", "the spreading factor", "7 to 12"],
+        &["0", "the bytes of a packet", "reading 0"],
+        &["18", "what has happened", "sent, or received"],
+    ],
+};
+
+const W_LORA_FRF: &[&str] = &[
+    "one step of the frequency: {32 MHz|524288} = 61 Hz",
+    "433 MHz: {433 MHz × 524288|32 MHz} = 7094272 steps",
+    "as three bytes: 108, 64 and 0",
+];
+
+const W_LORA_AIR: &[&str] = &[
+    "one symbol at 7: {128|125 kHz} = 1.024 ms",
+    "one symbol at 12: {4096|125 kHz} = 32.8 ms",
+];
+
+const K_TOUCH: &[Kind] = &[
+    Kind { glyph: Glyph::Sense, name: "Sense", says: "a finger across\ntwo bare pads" },
+    Kind { glyph: Glyph::To92, name: "Decide", says: "two transistors, one\nbehind the other" },
+    Kind { glyph: Glyph::Led, name: "Act", says: "a light, with\nits resistor" },
+];
+
+const W_TOUCH: &[&str] = &[
+    "skin: about 1 MΩ. Through it: {9 V − 1.3 V|1 MΩ} = 7.7 µA",
+    "the LED wants {9 V − 1.85 V − 0.8 V|470 Ω} = 13.5 mA",
+    "the gain that is needed: {13.5 mA|7.7 µA} = 1753",
+    "one transistor: 100 to 300. Two: 100 × 100 = 10000",
+];
+
+const K_WATER: &[Kind] = &[
+    Kind { glyph: Glyph::Sense, name: "Sense", says: "two bare wires\nin the tank" },
+    Kind { glyph: Glyph::To92, name: "Decide", says: "a transistor, held off\nby a resistor" },
+    Kind { glyph: Glyph::BuzzerTht, name: "Act", says: "a buzzer that makes\nits own tone" },
+];
+
+const W_WATER: &[&str] = &[
+    "the buzzer: {5.8 V|200 Ω} = 29 mA",
+    "into the base, at a gain of 100: {29 mA|100} = 0.29 mA",
+    "so the water may be up to {6 V − 0.75 V|0.29 mA} = 18 kΩ",
+    "tap water, 10 kΩ: {5.25 V|10 kΩ} = 0.53 mA",
+];
+
+const K_BATT: &[Kind] = &[
+    Kind { glyph: Glyph::CellAa, name: "A load", says: "a cell shows what it\nhas only under load" },
+    Kind { glyph: Glyph::Divide, name: "A line", says: "1.2 V: under that,\nit is finished" },
+    Kind { glyph: Glyph::Comparator, name: "A judge", says: "above the line,\nthe light is lit" },
+];
+
+const W_BATT: &[&str] = &[
+    "the load: {1.5 V|22 Ω} = 68 mA, about what a toy takes",
+    "the line: 9 V × {2 kΩ|13 kΩ + 2 kΩ} = 1.2 V",
+    "the light: {9 V − 2 V|1 kΩ} = 7 mA",
+];
+
+const K_CONT: &[Kind] = &[
+    Kind { glyph: Glyph::Text("Ω"), name: "A question", says: "is this joined:\nunder 50 ohms?" },
+    Kind { glyph: Glyph::Divide, name: "Two dividers", says: "one with what is tested,\none that is the line" },
+    Kind { glyph: Glyph::BuzzerTht, name: "An answer", says: "a sound: the eyes\nstay on the probes" },
+];
+
+const W_CONT: &[&str] = &[
+    "what is tested, R_5: {R_5|1 kΩ + R_5} of the supply",
+    "50 Ω there: {50 Ω|1 kΩ + 50 Ω} = {1|21} of the supply",
+    "the line: {1 kΩ|20 kΩ + 1 kΩ} = {1|21} of the supply",
+    "the most through what is tested: {6 V|1 kΩ} = 6 mA",
+];
+
+const K_FAN: &[Kind] = &[
+    Kind { glyph: Glyph::Sense, name: "Sense", says: "a thermistor: warmer,\nand it conducts better" },
+    Kind { glyph: Glyph::Comparator, name: "Decide", says: "warmer than the knob\nsays: yes or no" },
+    Kind { glyph: Glyph::To220, name: "Act", says: "a MOSFET switches\nthe motor of the fan" },
+];
+
+const W_FAN: &[&str] = &[
+    "at 25 °C: 10 kΩ. V_+ = {3 V × 3.3 kΩ|3.3 kΩ + 10 kΩ} = 0.74 V",
+    "at 36 °C: 6.24 kΩ. V_+ = {3 V × 3.3 kΩ|3.3 kΩ + 6.24 kΩ} = 1.04 V",
+    "the knob: V_− = 1.02 V, between the two",
+    "the fan: 0.15 A running, 2.1 A for an instant as it starts",
+];
+
+const K_LINE: &[Kind] = &[
+    Kind { glyph: Glyph::IrLed, name: "A light down", says: "an infrared LED\nshines at the floor" },
+    Kind { glyph: Glyph::IrEye, name: "An eye beside it", says: "white sends much back,\nblack hardly any" },
+    Kind { glyph: Glyph::Comparator, name: "A line between", says: "a knob says where\nwhite ends" },
+    Kind { glyph: Glyph::Text("L R"), name: "Two of them", says: "one each side of the\nline steer a robot" },
+];
+
+const T_LINE_RULE: Table = Table {
+    title: "Two sensors, and what the robot does",
+    heads: &["left sees", "right sees", "the robot"],
+    rows: &[&["floor", "floor", "goes straight on"], &["the line", "floor", "turns left"], &["floor", "the line", "turns right"], &["the line", "the line", "a crossing: it decides"]],
+};
+
+const K_STEST: &[Kind] = &[
+    Kind { glyph: Glyph::Dip8, name: "A 555", says: "makes pulses, with no\nboard and no sketch" },
+    Kind { glyph: Glyph::DiodeGlass, name: "A diode", says: "it fills one way and\nempties another" },
+    Kind { glyph: Glyph::PotPanel, name: "A knob", says: "how long the pulse\nis: the angle" },
+];
+
+const W_STEST: &[&str] = &[
+    "the pause, R_2: 0.693 × 270 kΩ × 100 nF = 18.7 ms",
+    "the pulse, at half: 0.693 × 17.8 kΩ × 100 nF = 1.23 ms",
+    "measured: 1.5 ms. The diode keeps 0.6 V and slows it",
+    "from end to end of the knob: 0.58 ms to 2.4 ms",
+];
+
+const K_CLAP: &[Kind] = &[
+    Kind { glyph: Glyph::Sense, name: "Hear", says: "a microphone, and the\nresistor that feeds it" },
+    Kind { glyph: Glyph::To92, name: "Decide", says: "a transistor that lets go\nwhen it is loud enough" },
+    Kind { glyph: Glyph::Led, name: "Remember", says: "a thyristor: once on,\nit stays on" },
+];
+const W_CLAP: &[&str] = &[
+    "talking, 70 dB: 0.063 Pa. A clap, 110 dB: 6.3 Pa",
+    "the microphone, 2.9 µA a pascal: 0.18 µA and 18 µA",
+    "R2: {9 V − 0.65 V|1 MΩ} = 8.4 µA. Needed: {0.4 mA|200} = 2 µA",
+    "more than 6 µA must be taken away: only the clap can",
+    "the gate: {9 V − 0.7 V|22 kΩ + 10 kΩ} = 0.26 mA. It fires at 0.1 mA",
+];
+const K_INTERCOM: &[Kind] = &[
+    Kind { glyph: Glyph::Sense, name: "Hear", says: "a microphone:\nhalf a millivolt" },
+    Kind { glyph: Glyph::NonInverting, name: "Amplify", says: "an op-amp and two\nresistors: 821 times" },
+    Kind { glyph: Glyph::Speaker, name: "Speak", says: "a small speaker\nin another room" },
+];
+const W_INTERCOM: &[&str] = &[
+    "talking, 65 dB: 0.036 Pa of pressure",
+    "6.3 mV a pascal across 2.2 kΩ. Across 4.7 kΩ: 0.45 mV",
+    "the speaker wants a third of a volt: {0.36 V|0.45 mV} = 800",
+    "gain = 1 + {R3|R2} = 1 + {820 kΩ|1 kΩ} = 821",
+];
+const K_TONE: &[Kind] = &[
+    Kind { glyph: Glyph::CoilAxial, name: "Pick", says: "a coil and a capacitor\nring at one frequency" },
+    Kind { glyph: Glyph::DiodeGlass, name: "Measure", says: "a diode and a capacitor:\nhow tall is the wave?" },
+    Kind { glyph: Glyph::Comparator, name: "Decide", says: "tall enough: that\nis my tone" },
+];
+
+const W_TONE_PICK: &[&str] = &[
+    "f = {1|2π √(L C)}: 100 mH and 220 nF ring at 1073 Hz",
+    "at 1070 Hz: 2 V on the coil, 1.48 V behind the diode",
+    "at 800 Hz: 0.15 V behind the diode",
+    "the line: 9 V × {10 kΩ|110 kΩ + 10 kΩ} = 0.75 V",
+];
+
 pub const TOURS: &[Tour] = &[
     Tour {
         id: "screen",
@@ -1815,7 +2178,7 @@ pub const TOURS: &[Tour] = &[
             step("The same circuit as real parts on a board, in 3D. Turn it, and look at it from any side.", "camera off 0.9; kisla look at it in 3D right; view 3d; beat 1.0; drag 560 300 760 336; beat 0.4; drag 720 330 540 290", "canvas"),
             step("And this is what a thermal camera would see: where the heat is. Parts get hot in Kislap, and they fail the way real ones do.", "kisla take the temperature right; view thermal", "canvas"),
             step("Watch. I make this resistor far too small. The LED takes all the current it can get, and burns out.", "kisla worry right; beat 1.6; set R1=22; beat 1.4; kisla singed right; hold 2.2", "part:LED1"),
-            step("There are twenty-five circuits ready to run, from a first LED to an AM radio that you can tune.", "view schematic; kisla show Ohm's law right; title Twenty-five circuits, forty-five parts; beat 1.5; click @examples; beat 1.5; scroll 300 420 -600", ""),
+            step("There are twenty-seven circuits ready to run, from a first LED to an AM radio that you can tune.", "view schematic; kisla show Ohm's law right; title Twenty-seven circuits, forty-five parts; beat 1.5; click @examples; beat 1.5; scroll 300 420 -600", ""),
             step("Here two transistors take turns, and the oscilloscope draws what each of them does. Put a probe on any wire to see it.", "key Escape; wipe; example blinker; kisla watch the oscilloscope left; beat 2.2; camera 1.25 @scope 1.6", "scope"),
             step("To build your own, there are more than forty parts on the left: sources, resistors, capacitors, diodes, transistors, sensors, boards, chips and buzzers.", "camera off 0.9; kisla point right; beat 0.9; scroll 100 420 -420; beat 0.6; scroll 100 420 -520; beat 0.6; scroll 100 420 -520", "palette"),
             step("A part that does nothing tells you why. This buzzer is silent, and the panel says what it waits for.", "wipe; example bell; select BZ1; kisla think left; beat 1.0; camera 1.35 @inspector 1.5", "now"),
@@ -2364,7 +2727,7 @@ pub const TOURS: &[Tour] = &[
         start: Start::Example("led"),
         steps: &[
             draw(Figure::Kinds(K_R_KINDS), 2, "Most parts you have met stand on wire legs that go through holes. In a phone, a laptop or an ESP32 board, almost nothing does. The parts are tiny bricks, soldered flat on the surface."),
-            draw(Figure::Table(&T_SMD), 0, "They are named by their size, in hundredths of an inch. An 0402 is 0.04 by 0.02 inches: one millimetre by a half. Almost too small to see."),
+            draw(Figure::Table(&T_SMD), 0, "They are named by their size in inches, with the point left out. An 0402 is 0.04 by 0.02 inches: one millimetre by a half. Almost too small to see."),
             draw(Figure::Table(&T_SMD), 2, "An 0805 is 2 mm by 1.25: the size to learn soldering with."),
             draw(Figure::Table(&T_SMD), 3, "Smaller is weaker in one way: heat. An 0402 resistor may turn only a sixteenth of a watt into heat. A 1206 takes a quarter of a watt, like the resistor with legs."),
             draw(Figure::Table(&T_SMD), 4, "So choose the size by the heat first, and by how well you can solder second."),
@@ -2645,6 +3008,211 @@ pub const TOURS: &[Tour] = &[
         ],
     },
     Tour {
+        id: "comparator",
+        title: "The comparator: which of two is higher",
+        gist: "Two inputs, one answer, an output that can only pull down, and why it is not an op-amp.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_CMP), 3),
+        start: Start::Example("threshold"),
+        steps: &[
+            draw(Figure::Kinds(K_CMP), 0, "A night light with one transistor fades in as dusk falls: half dark, half lit. Often a circuit must make up its mind. A comparator does that. It looks at two voltages and says one thing: which of them is higher."),
+            draw(Figure::Kinds(K_CMP), 1, "Its two inputs are marked plus and minus. While plus is above minus, its output is let go. The moment plus falls below minus, the output is pulled to ground. There is nothing in between."),
+            draw(Figure::Kinds(K_CMP), 2, "The output of this kind is a transistor to ground and nothing else: an open collector. It can pull down, and it cannot push up. A resistor to the supply does that, or the load itself, as the LED will here."),
+            draw(Figure::Kinds(K_CMP), 3, "And it is fine. Two thousandths of a volt between its inputs send it fully one way. Inside it is an amplifier with a gain of two hundred thousand, and nothing to hold it back."),
+            draw(Figure::Table(&T_CMP_VS), 2, "An op-amp looks the same in a drawing, and is made for the opposite: to stay in between. Driven to one end, it is slow to come back. For a yes or a no, take a comparator. The LM393 holds two of them in eight legs."),
+            step("Here is one. Its plus input hangs on the light sensor: 4.6 V in a bright room. Its minus input hangs on the knob: 2.5 V. Plus is above minus, the output is let go, and the LED is dark.", "select U1", "now"),
+            step("The room goes dark. The plus input falls to 1.9 V, below the 2.5 V of the knob, and the output is pulled down to an eighth of a volt. The LED lights with 8.8 mA, all at once.", "set LDR1=5", "part:LED1"),
+            work(W_CMP_LED, 3, "Those 8.8 mA are a sum like that of any LED. Of the 5 V, the LED keeps 1.96 V and the output 0.13 V. The rest lies across R2, 330 ohms.", "", "part:R2"),
+            step("Now the light comes back, a little: 12 lux. The inputs were level at 10. A hair above that, and the LED is dark again. The next lesson follows this circuit part by part.", "set LDR1=12", "part:LED1"),
+        ],
+    },
+    Tour {
+        id: "ex-threshold",
+        title: "A comparator that decides, part by part",
+        gist: "A light sensor, a knob, a comparator and an LED: where the line lies, and how the knob moves it.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_CMP), 1),
+        start: Start::Example("threshold"),
+        steps: &[
+            step("This circuit switches a light on when it gets dark, and it does it all at once. Let us go through it part by part, from the left.", "", "canvas"),
+            step("The battery gives 5 V. Everything else hangs between its two rails.", "", "part:BT1"),
+            work(W_THR_DIV, 2, "The light sensor and R1 divide those 5 V. In a bright room the sensor is under a thousand ohms, most of the voltage lies across R1, and the plus input is at 4.58 V.", "", "part:LDR1"),
+            step("The knob is a divider too. Halfway, it puts 2.5 V on the minus input. That is the line the light has to cross.", "", "part:RV1"),
+            work(W_THR_DIV, 4, "Where is that line, in light? The inputs are level when the sensor is as large as R1: 10 kΩ. This sensor is that at 10 lux: late dusk.", "", "part:U1"),
+            step("The comparator holds the two against each other. Plus above minus: it lets its output go, and no current can flow through R2 and the LED. They hang from the supply and end in the air.", "select U1", "now"),
+            step("Dusk. At 5 lux the plus input is under the minus input, the output is pulled to ground, and R2 and the LED have their circuit: 8.8 mA.", "set LDR1=5", "part:LED1"),
+            work(W_THR_KNOB, 3, "Should it come on earlier, while there is still light? Turn the knob. At a tenth of its way it puts 4.5 V on the minus input, and the line is at 1.11 kΩ: about 230 lux.", "set LDR1=300; set RV1=0.1", "part:RV1"),
+            step("The room is at 200 lux, a lit room in the evening, and the light is on already. One knob says how dark is dark: that is what a comparator adds to a sensor.", "set LDR1=200", "part:LED1"),
+        ],
+    },
+    Tour {
+        id: "bridge-rectifier",
+        title: "The bridge rectifier: four diodes in one case",
+        gist: "Both halves of the wave, turned the same way round: what it costs, and the two numbers it is bought by.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_RECT_BRIDGE), 3),
+        start: Start::Example("supply"),
+        steps: &[
+            draw(Figure::Kinds(K_RECT_BRIDGE), 0, "The mains goes back and forth sixty times a second. A circuit wants current that goes one way. One diode lets the forward half through and throws the other half away. Four diodes in a ring use both."),
+            draw(Figure::Kinds(K_RECT_BRIDGE), 2, "They are sold as one part with four legs. Two are marked with a wave: there the alternating voltage goes in, either way round. Two are marked plus and minus: there it comes out, always the same way round."),
+            draw(Figure::Kinds(K_RECT_BRIDGE), 3, "In each half wave the current passes two of the four diodes, one on its way out and one on its way back. Each keeps about 0.8 V. So a bridge costs 1.6 V, whatever it carries."),
+            draw(Figure::Working(W_BRIDGE_PEAK), 3, "What comes out rises to the peak of the wave, less those two diodes. The peak of a sine is 1.41 times what a meter calls its voltage. From this transformer, that makes 17.9 V."),
+            draw(Figure::Table(&T_BRIDGE_PICK), 3, "A bridge is bought by two numbers. The current it carries: take twice what the circuit draws, for it flows in short, tall pulses. And the voltage it stands backwards: well above the peak."),
+            step("Here is one, behind a transformer. The first trace is what it puts on the capacitor C1: 16 V with a ripple, a hundred and twenty times a second. Both halves of the wave are used.", "", "scope"),
+            step("Select the bridge. 265 mA flow through it, though the circuit behind takes only 125. The capacitor is filled in short pulses near each peak, and they are tall.", "select BR1", "now"),
+            step("It turns a fifth of a watt into heat doing so, and is at 33 degrees. A bridge for 1.5 A, as this one is, has room to spare here. That is how it should be.", "", "part:BR1"),
+        ],
+    },
+    Tour {
+        id: "transformer",
+        title: "The transformer: volts for amperes",
+        gist: "Two windings and no wire between them: what the turns do, what passes, and why it gives more than its label says.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_TRAFO), 3),
+        start: Start::Example("supply"),
+        steps: &[
+            draw(Figure::Kinds(K_TRAFO), 0, "A transformer is two coils of wire on one core of iron. Current in the first makes a magnetic field in the iron, and the field makes a voltage in the second. No wire joins the two."),
+            draw(Figure::Kinds(K_TRAFO), 1, "Only a field that changes makes a voltage. So a transformer passes alternating current and nothing else: on a battery it is a short circuit that gets hot. What it does to the voltage is set by its turns."),
+            draw(Figure::Kinds(K_TRAFO), 2, "Sixteen times fewer turns on the second coil: a sixteenth of the voltage. Nothing is given away. What the far side gains in current it has lost in voltage: volts times amperes stay the same, less a little heat."),
+            draw(Figure::Kinds(K_TRAFO), 3, "And the far side does not touch the mains. A hand on its 12 V is a hand on 12 V. That is why almost everything that is plugged into a wall begins with a transformer."),
+            step("Here is one, for 220 V on one side and 12 V on the other, with its fuse before it. Select the bridge behind it: 13.5 V arrive there, not 12. A transformer is named by what it gives at its full current.", "select BR1", "now"),
+            draw(Figure::Working(W_TRAFO), 2, "With nothing drawn at all, it gives 13.8 V. That tells its turns: 220 to 13.8 is 15.9 to one."),
+            draw(Figure::Working(W_TRAFO), 4, "The bridge takes 265 mA. Through the turns, that is 16.7 mA from the mains. And 16.3 mA more flow whether anything is connected or not: they magnetise the iron. That is why a wall adapter is warm with nothing plugged in."),
+            step("Select the transformer: 22.7 mA from the mains. That is less than the two together, for they are not in step. And a fifth of a watt stays in it as heat.", "select T1", "now"),
+        ],
+    },
+    Tour {
+        id: "ex-supply",
+        title: "A supply from the wall, part by part",
+        gist: "Fuse, transformer, bridge, capacitor, regulator: five jobs in a row, and what the size of the capacitor decides.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_RECT_BRIDGE), 2),
+        start: Start::Example("supply"),
+        steps: &[
+            step("From 220 V that go back and forth to a steady 12 V: five parts in a row, each with one job. Let us follow the current from the wall.", "", "canvas"),
+            step("The generator on the left is the wall socket: 220 V, sixty times a second. The first thing after it is a fuse. Should anything behind it fail, the fuse gives way and nothing else burns.", "", "part:F1"),
+            step("The transformer brings the 220 V down to about 13, and parts the circuit from the mains. From here on, nothing is dangerous to touch.", "", "part:T1"),
+            step("The bridge turns both halves of the wave the same way round. What leaves it rises to 18 V and falls to nothing, a hundred and twenty times a second: one way, and far from steady.", "", "part:BR1"),
+            work(W_SUPPLY_RIPPLE, 2, "The large capacitor is the tank. It is filled at each peak and feeds the circuit in between. While it does, it sags: by the current, over twice the mains frequency times its size. One volt here.", "", "part:C1"),
+            work(W_SUPPLY_RIPPLE, 4, "That sag is why the regulator comes next, and why it can work. It needs 2 V more than the 12 it gives. The tank holds 16.4 V on average, and never falls to 14.", "", "part:U1"),
+            step("So the output is 12 V with no ripple at all: the second trace is flat. The small capacitor C2 behind the regulator keeps it steady when the load changes quickly.", "", "scope"),
+            work(W_SUPPLY_HEAT, 3, "What does it cost? Two watts go into the regulator, and 1.44 W come out to the load. Six tenths of a watt stay in it as heat: it is at 57 degrees with no heat sink, which it stands.", "select U1", "part:U1"),
+            step("Now the tank is made ten times smaller: 100 µF. It sags ten times as deep, below what the regulator needs, and the output dips with every hump of the mains. The size of that capacitor is not a detail.", "set C1=100u", "scope"),
+            step("Back to 1000 µF, and the output is flat again. The rule of thumb for such a supply: a thousand microfarads for each half ampere.", "set C1=1000u", "scope"),
+        ],
+    },
+    Tour {
+        id: "fuse",
+        title: "The fuse: the part that is meant to fail",
+        gist: "Fast and slow, a current and a voltage, and what a burnt fuse is telling you.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_FUSE), 3),
+        start: Start::Example("fuse"),
+        steps: &[
+            draw(Figure::Kinds(K_FUSE), 0, "Every circuit has a weakest piece. When too much current flows, that piece burns. A fuse makes sure which piece it is: a thin wire in a glass tube, made to melt at a current that is printed on its cap."),
+            draw(Figure::Kinds(K_FUSE), 2, "They come fast and slow. A fast one, marked F, melts within a few milliseconds. A slow one, marked T, lets a short rush pass: a cold lamp, a motor that starts and a transformer all take several times their current for a moment."),
+            draw(Figure::Kinds(K_FUSE), 3, "It has a voltage too: the most it can break. When its wire melts, the gap must not be bridged by a spark. A fuse for a car is not a fuse for the mains."),
+            work(W_FUSE, 1, "Here two lamps hang behind a fuse of 1 A. The small one is lit, and takes 0.42 A. The fuse carries that all day.", "", "part:F1"),
+            work(W_FUSE, 3, "The large lamp behind the switch would take 1.75 A more. Together that is 2.17 A: over twice what the fuse is made for.", "", "part:LA2"),
+            step("The switch is closed. The fuse melts at once, and both lamps are dark. It says why: 3 A went through it, for a cold lamp takes more than its share in the first moment.", "set SW1=1", "part:F1"),
+            work(W_FUSE, 4, "A burnt fuse is a message. Before another goes in, find what took so much. Here it was a lamp too many, so the fuse must be larger: 5 A, the next size above 2.17, and the wires must carry that.", "set F1=F5A", "part:F1"),
+            step("Both lamps burn, and 2.2 A flow through a fuse that would let 5 pass. A fuse protects the wire, not the lamp. Choose it above what flows when all is well, and below what the thinnest wire stands.", "", "part:LA2"),
+        ],
+    },
+    Tour {
+        id: "jfet",
+        title: "The JFET: a channel that a voltage closes",
+        gist: "On by itself, shut by a voltage on its gate, and no current into that gate at all.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_JFET), 3),
+        start: Start::Example("jfet"),
+        steps: &[
+            draw(Figure::Kinds(K_JFET), 1, "A transistor of the usual kind is off until it is told to conduct. A JFET is the other way round. Between its drain and its source lies a channel that conducts by itself, with nothing on its gate at all."),
+            draw(Figure::Kinds(K_JFET), 2, "The gate closes it. Take the gate below the source, and the channel narrows. At a voltage called the pinch-off, 1.5 V for this one, it is shut."),
+            draw(Figure::Kinds(K_JFET), 3, "And the gate takes no current to do so: it is a diode that is kept the wrong way round. That is why the first stage of a guitar amplifier, of a microphone and of a voltmeter is so often a JFET. It loads nothing."),
+            work(W_JFET, 1, "Here is one, with a meter in its drain. Its gate is at the voltage of its source, and 3.2 mA flow: all that this JFET lets through, whatever the battery.", "", "part:AM1"),
+            work(W_JFET, 2, "The knob takes the gate down to 0.75 V below the source: half way to pinch-off. The current does not halve. It falls to a quarter: the channel closes by the square.", "set RV1=0.75", "part:AM1"),
+            work(W_JFET, 3, "At 1.2 V below, four fifths of the way, there is a twenty-fifth left: an eighth of a milliampere.", "set RV1=0.6", "part:AM1"),
+            work(W_JFET, 4, "And at 1.5 V it is shut: the meter reads nothing. Through all of this, no current went into the gate. A voltage alone did the steering.", "set RV1=0.5", "part:Q1"),
+            step("Back to the gate at the source, and the battery is taken down from 9 V to 6. The meter hardly moves: 3.1 mA. A JFET with its gate tied to its source is the simplest current source there is.", "set RV1=1; set BT1=6", "part:AM1"),
+        ],
+    },
+    Tour {
+        id: "thyristor",
+        title: "The thyristor: a switch that holds itself on",
+        gist: "One touch on its gate starts it, nothing on its gate stops it, and what does.",
+        course: Course::Parts,
+        cover: (Figure::Kinds(K_SCR), 3),
+        start: Start::Example("latch"),
+        steps: &[
+            draw(Figure::Kinds(K_SCR), 1, "A transistor conducts for as long as its base is fed. A thyristor needs to be told once. A few milliamperes into its gate, for an instant, and it switches on between anode and cathode."),
+            draw(Figure::Kinds(K_SCR), 2, "Then it holds itself on. The gate may be let go, or even pulled down: it has no more say. Inside are two transistors, each feeding the base of the other."),
+            draw(Figure::Kinds(K_SCR), 3, "Only one thing stops it: its current falling to nothing. On a battery, something has to break the circuit. On the mains the current passes through nothing a hundred and twenty times a second, by itself. That is how a dimmer uses it."),
+            step("Here is one, with a lamp on its anode. The switch SW1 is closed, and the lamp is dark: the thyristor blocks all 12 V.", "select Q1", "now"),
+            work(W_SCR, 1, "The button SW2 is pressed. Through R1, 10.7 mA flow into the gate: fifty times what this thyristor needs. It switches on, and the lamp lights.", "set SW2=1", "part:LA1"),
+            step("The button is let go. Nothing changes: the lamp stays lit. The thyristor carries the 0.4 A of the lamp, and that current is what keeps it on.", "set SW2=0", "part:LA1"),
+            work(W_SCR, 3, "While on, it keeps 1.1 V for itself: more than a transistor that is switched hard on. At 0.4 A that is under half a watt. At 10 A it would be eleven, and it would sit on a heat sink.", "select Q1", "now"),
+            step("Now SW1 is opened. The current falls to nothing, and the lamp goes dark.", "set SW1=0", "part:SW1"),
+            step("SW1 is closed again, and the lamp stays dark. The thyristor has let go, and waits for the next press of the button. That is how an alarm remembers that it was set off.", "set SW1=1", "part:LA1"),
+        ],
+    },
+    Tour {
+        id: "motor-figures",
+        title: "A motor and the figures it is sold with",
+        gist: "Five figures on a page, the straight line between free and held, and which of them to read first.",
+        course: Course::Parts,
+        cover: (Figure::Table(&T_MOTOR_FIGS), 4),
+        start: Start::Example("motor"),
+        steps: &[
+            draw(Figure::Table(&T_MOTOR_FIGS), 1, "A motor is sold with five figures. The first is its voltage: 6 V for this yellow gear motor. The second is how fast it turns on that voltage with nothing on its shaft: 200 turns a minute."),
+            draw(Figure::Table(&T_MOTOR_FIGS), 2, "With nothing on its shaft it still takes 0.16 A. That is what its brushes, its bearings and its gears rub away."),
+            draw(Figure::Table(&T_MOTOR_FIGS), 4, "The last two are for a shaft that is held still. Then it takes all it can, 1.5 A, and pushes as hard as it can: 0.8 kilogram at one centimetre from the shaft. A motor that is held burns in the end."),
+            draw(Figure::Working(W_MOTOR), 1, "The stall current tells its winding: 6 V at 1.5 A are 4 ohms. Everything between free and held lies on a straight line. The more it has to push, the slower it turns and the more it takes."),
+            step("Here it is, switched fully on, with nothing on its shaft. Select it: it turns at 94 per cent of its free speed and takes 0.16 A. The battery is a little under its 6 V, and that is the missing six.", "set VG1=duty:99; select M1", "now"),
+            work(W_MOTOR, 2, "A load is put on its shaft: a quarter of what would stall it. The sum says half an ampere, and so does the meter. It turns at 61 per cent. The battery, with 1.5 ohms of its own, is down to 5.2 V.", "set M1=load:25", "now"),
+            step("Half of what stalls it: 0.8 A, and it crawls at 27 per cent. More current, less speed. Its heat is greatest about here: 2.7 W go into a motor the size of a thumb.", "set M1=load:50", "now"),
+            work(W_MOTOR, 3, "And held still: over an ampere, all of it heat, and the battery sags to 4.5 V. Whatever switches a motor must stand its stall current, not its free one. That is the figure to read first.", "set M1=held:1", "now"),
+            step("Let go, it runs free again. A motor is chosen so that its work lies near a quarter of what stalls it. There it is fast, takes little, and stays cool.", "set M1=held:0; set M1=load:0", "part:M1"),
+        ],
+    },
+    Tour {
+        id: "motor-pulses",
+        title: "A motor on pulses, and the diode beside it",
+        gist: "On and off five hundred times a second: what the motor makes of it, two resistors at a gate, and what the diode saves.",
+        course: Course::Parts,
+        cover: (Figure::Table(&T_MOTOR_DUTY), 4),
+        start: Start::Example("motor"),
+        steps: &[
+            step("A pin of a board cannot be half on. To run a motor slowly, it is switched fully on and fully off, hundreds of times a second, and what counts is how much of the time it is on. Here a generator does what the pin would do.", "", "part:VG1"),
+            step("The MOSFET Q1 is the switch. A pin gives 20 mA. The motor takes eight times that, and ten times more as it starts. So the pin only tells the MOSFET, and the MOSFET carries the current.", "", "part:Q1"),
+            work(W_PWM_GATE, 2, "Two resistors belong to it. R1 keeps the pin from being asked for too much in the instant the gate fills. R2 holds the gate down while the board starts up and its pin drives nothing: without it, the motor might run by itself.", "", "part:R2"),
+            step("The pulses are on for a fifth of the time. The motor turns at 29 per cent of its free speed.", "set VG1=duty:20; select M1", "now"),
+            step("On for two fifths: 64 per cent. That is more than twice as fast. Between pulses the wheel runs on by itself, and a motor with nothing to push hardly slows down.", "set VG1=duty:40", "now"),
+            draw(Figure::Table(&T_MOTOR_DUTY), 4, "Here is the whole of it, measured. The first steps do the most. With a load on the shaft the line straightens, and that is why a robot is tuned on its wheels, not on the bench."),
+            step("Now the diode. Each time Q1 opens, the current of the winding cannot stop at once. It circles through D1 until it has died away. The trace of the drain rises to the 6 V of the battery, and no further.", "set VG1=duty:60; select D1", "scope"),
+            step("D1 is taken out. At the very next pulse the winding drives the drain to over 200 V. Q1 stands 55, and it is gone. A diode across every motor, relay and coil, its bar towards the plus: no cheaper part saves so much.", "select D1; key Delete", "part:Q1"),
+        ],
+    },
+    Tour {
+        id: "ex-servo",
+        title: "A knob and a servo, part by part",
+        gist: "From a voltage to a number, from the number to an angle, from the angle to a pulse: and why the servo has cells of its own.",
+        course: Course::Parts,
+        cover: (Figure::Working(W_KNOB_SERVO), 5),
+        start: Start::Example("servo"),
+        steps: &[
+            step("A knob in the hand, and a servo that follows it. Between them, a board that reads the one and tells the other. Let us go through it part by part.", "", "canvas"),
+            step("The knob is a divider across the 5 V of the board. Its middle leg goes to the pin A0, and carries a voltage between nothing and 5 V: where the knob is.", "", "part:RV1"),
+            work(W_KNOB_SERVO, 2, "The board turns that voltage into a number between 0 and 1023. At a quarter of its way the knob gives 1.25 V, and the board reads 255.", "set RV1=0.25", "part:A1"),
+            work(W_KNOB_SERVO, 5, "The sketch stretches that number onto the 180 degrees of the servo with one word, map. It makes 44 degrees, and the Servo library makes the pulse for it: 997 millionths of a second, fifty times a second.", "select A1", "its-program"),
+            step("The servo has three wires. The orange one is its signal, on pin 9. Select it: its panel says how long the last pulse was, and where the horn stands: at 44 degrees.", "select SV1", "now"),
+            step("Its red wire does not go to the board. The servo has cells of its own, 6 V, and only the grounds are joined: the signal needs a ground to be measured against. A servo that is fed by the board pulls it down at every move.", "", "part:BT1"),
+            step("The knob is turned to three quarters, and the horn follows to 134 degrees. The board reads its knob and writes the angle fifty times a second. The two can never be apart for long.", "set RV1=0.75", "part:SV1"),
+            step("Now a hand holds the horn, and the knob asks for more. The servo pushes with all it has: three quarters of an ampere from its cells, and four watts of heat in a case the size of a matchbox. Let go soon.", "set SV1=held:1; set RV1=0.9", "now"),
+            step("It is let go, and goes where it was told. That is all a servo does, and all a sketch has to say to it is an angle.", "set SV1=held:0", "part:SV1"),
+        ],
+    },
+    Tour {
         id: "night-light",
         title: "Build a night light: a light sensor module",
         gist: "Sense, decide, act: six parts, three sums, and an LED that comes on at dusk.",
@@ -2763,6 +3331,191 @@ pub const TOURS: &[Tour] = &[
             work(W_TONE_NEW, 4, "The size that is sold is 33 nF. In it goes, on both sides.", "set C1=33n; set C2=33n", "canvas"),
             step("The note has risen to about 2.2 kHz. And it is louder, because the buzzer now rings at the frequency it is made for.", "", "scope"),
             step("The LED on the other side looks steady. It is really flashing two thousand times a second: far too fast for an eye.", "", "part:LED1"),
+        ],
+    },
+    Tour {
+        id: "touch-switch",
+        title: "Build a touch switch",
+        gist: "A finger gives eight millionths of an ampere: two transistors make a light of it.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_TOUCH), 2),
+        start: Start::Example("touch"),
+        steps: &[
+            draw(Figure::Kinds(K_TOUCH), 0, "A switch with nothing that moves: two bare pads, and a finger laid across them. Skin conducts, a little. Through a finger, a battery of 9 V drives a few microamperes."),
+            draw(Figure::Kinds(K_TOUCH), 2, "That is the sensing. A light is to act on it, and a light wants thousands of times more. So the deciding in the middle has one job here: to multiply."),
+            work(W_TOUCH, 1, "The sums, from the finger. A million ohms of skin, and 9 V less the two bases: 7.7 millionths of an ampere.", "", "part:R1"),
+            work(W_TOUCH, 3, "The LED, with its 470 ohms, wants 13.5 mA. That is 1750 times what the finger gives.", "", "part:LED1"),
+            work(W_TOUCH, 4, "One transistor multiplies by a hundred or two. Not enough. So the first hands its current to the base of a second, and their gains multiply: ten thousand, at the least. That is a Darlington pair.", "", "part:Q2"),
+            step("The finger is laid on. SW1 stands for it, and R1 for its skin. 7.7 µA go in, and the LED lights with its full 13.5 mA.", "set SW1=1", "part:LED1"),
+            step("A dry finger is ten times worse: 10 megohms. Under one millionth of an ampere now, and the light is as bright as before. There was gain to spare.", "set R1=10M", "part:LED1"),
+            step("The finger is lifted, and the light goes out. R3 sees to that. With gain like this, the little that creeps across a damp board would light it. Ten megohms from the first base to ground take that away.", "set SW1=0", "part:R3"),
+        ],
+    },
+    Tour {
+        id: "water-alarm",
+        title: "Build a water-level alarm",
+        gist: "Two bare wires, a transistor and a buzzer: how much water conducts, and when one transistor is not enough.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_WATER), 2),
+        start: Start::Example("water"),
+        steps: &[
+            draw(Figure::Kinds(K_WATER), 0, "A tank is filling, and somebody should be told before it runs over. Two bare wires hang in it at the height that matters. Dry, nothing flows between them. Wet, water joins them: not well, but enough."),
+            draw(Figure::Kinds(K_WATER), 2, "A transistor makes the little that flows through water into the current of a buzzer. The buzzer is an active one: it needs only its voltage."),
+            work(W_WATER, 2, "The sums start at the end. The buzzer takes 29 mA. A small transistor multiplies by a hundred at the least, so its base wants 0.29 mA.", "", "part:BZ1"),
+            work(W_WATER, 4, "Six volts, less the base: the water may be as much as 18 kΩ. Tap water between two wires a finger apart is about 10. Half a milliampere flows: enough, with room to spare.", "", "part:R1"),
+            step("Dry. SW1 stands for the water, and it is open. R2 holds the base at ground, so that a damp wall, or a long wire that picks up hum, sets nothing off.", "", "part:R2"),
+            step("The water reaches the wires. Half a milliampere into the base, the transistor switches fully on, and the buzzer sounds with 29 mA.", "set SW1=1", "part:BZ1"),
+            step("Rain water is purer and conducts worse: 100 kΩ. A twentieth of a milliampere is too little. The transistor is only half on, and the buzzer is faint.", "set R1=100k", "part:BZ1"),
+            step("The cure is the pair of the touch switch: a second transistor behind the first. And one thing more for a real tank: wires that carry current in water are eaten away. Stainless steel lasts longer.", "set R1=10k", "part:Q1"),
+        ],
+    },
+    Tour {
+        id: "battery-tester",
+        title: "Build a battery tester",
+        gist: "A cell tells the truth only under load: a load, a line at 1.2 V, and a light that says which side it is on.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_BATT), 2),
+        start: Start::Example("battery-test"),
+        steps: &[
+            draw(Figure::Kinds(K_BATT), 0, "A cell that is nearly empty still shows 1.4 V on a meter, for a meter takes nothing from it. Ask it for current, and its voltage falls away. So a tester does two things at once: it loads the cell, and it looks."),
+            draw(Figure::Kinds(K_BATT), 2, "A fresh cell holds over 1.4 V under load. Under 1.2 V a toy stops and a clock runs slow. That is the line. A comparator holds the cell against it, and a light says which side it is on."),
+            work(W_BATT, 1, "The load is R1: 22 ohms take 68 mA from a fresh cell. That is what a small motor or a lamp would ask of it.", "", "part:R1"),
+            work(W_BATT, 2, "The line comes from the 9 V of the tester itself. Two resistors divide it: 2 kΩ under 13 kΩ leave 1.2 V.", "", "part:R3"),
+            work(W_BATT, 3, "The comparator lets its output go while the cell is above the line, and then R4 lights the LED with 7 mA. Below the line it pulls its output down, and takes that current itself.", "select U1", "now"),
+            step("A fresh cell, 1.5 V. Under its load it holds 1.48 V. The light is on.", "select BT2", "now"),
+            step("A cell half used: 1.3 V, and 1.28 under load. Still on.", "set BT2=1.3", "part:LED1"),
+            step("And 1.2 V: under load it is just below the line, and the light goes out, all at once. No guessing at a needle. Change the two resistors, and the same tester judges a 9 V block or a lithium cell.", "set BT2=1.2", "part:LED1"),
+        ],
+    },
+    Tour {
+        id: "continuity-tester",
+        title: "Build a continuity tester",
+        gist: "It sounds under 50 ohms and for nothing else: two dividers, a comparator, and a current that harms no part.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_CONT), 2),
+        start: Start::Example("continuity"),
+        steps: &[
+            draw(Figure::Kinds(K_CONT), 0, "Is this wire whole? Is this joint soldered? Are these two tracks one? A continuity tester answers with a sound, so that the eyes can stay on the probes. The question it really asks is: are there less than 50 ohms between them?"),
+            draw(Figure::Kinds(K_CONT), 2, "It asks with two dividers and a comparator. One divider has what is tested as its lower half. The other is fixed, and is the line. The buzzer sounds when the first is below the second."),
+            work(W_CONT, 3, "What is tested sits under 1 kΩ. With 50 ohms there, it has one twenty-first of the supply. The line is made the same: 1 kΩ under 20. Both hang on one battery, so a tired battery moves both alike.", "", "part:R5"),
+            work(W_CONT, 4, "And R1 does a second job. Whatever the probes touch, no more than 6 mA can flow. That harms no part, and lights no LED on the board that is tested.", "", "part:R1"),
+            step("R5 is what is between the probes: 2 ohms now, a good joint. The comparator lets go, R4 feeds the base of Q1, and the buzzer sounds.", "", "part:BZ1"),
+            step("47 ohms: a long thin wire. Still under the line, and it still sounds.", "set R5=47", "part:BZ1"),
+            step("100 ohms: silent. A resistor, a coil of fine wire or a lamp is not a joint, and this tester does not call it one. A bare buzzer and a battery would sound for all three.", "set R5=100", "part:BZ1"),
+            step("And air: a million ohms, the probes apart. Silent, and the whole tester takes under 2 mA while it waits. Four small cells last for months.", "set R5=1M", "part:BT1"),
+        ],
+    },
+    Tour {
+        id: "heat-fan",
+        title: "Build a fan that follows the heat",
+        gist: "A thermistor, a comparator and a MOSFET: a fan that starts when it is needed, and what a starting motor asks for.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_FAN), 2),
+        start: Start::Example("fan"),
+        steps: &[
+            draw(Figure::Kinds(K_FAN), 0, "A box of electronics gets warm, and a fan would help. But a fan that always runs is loud and wears out. It should start when it is needed. The sensing is done by a thermistor: a resistor that conducts better the warmer it gets."),
+            draw(Figure::Kinds(K_FAN), 2, "A comparator decides, against a knob that says how warm is too warm. And a MOSFET acts: it switches the motor, which takes far more than the comparator could give."),
+            work(W_FAN, 2, "The sums. The thermistor is the upper half of a divider. At 25 degrees it is 10 kΩ, and the plus input has 0.74 V. At 36 degrees it is 6.24 kΩ, and the input has risen to 1.04 V.", "", "part:TH1"),
+            work(W_FAN, 3, "The knob puts 1.02 V on the minus input: between the two. Cool, the comparator holds the gate of the MOSFET down. Warm, it lets go, and R2 pulls the gate up to the supply.", "", "part:RV1"),
+            step("It is 25 degrees. The plus input is under the minus input, the gate is at nothing, and the fan stands still.", "select U1", "now"),
+            step("The box warms up, to 36 degrees. The plus input crosses the line, the gate rises to 3 V, and the motor runs: 0.15 A, at nearly its full speed.", "set TH1=36", "part:M1"),
+            work(W_FAN, 4, "A motor that starts takes fourteen times what it takes running. The MOSFET must stand that, and so must the battery. D1 is the way round for the current of the winding when the MOSFET opens.", "", "part:Q1"),
+            step("Now the knob is turned halfway. The line is at 1.5 V, which the sensor reaches only at 52 degrees, and the fan stops. In a real box a fan cools its own sensor: a megohm from the output back to the plus input keeps it from stuttering.", "set RV1=0.5", "part:M1"),
+        ],
+    },
+    Tour {
+        id: "line-sensor",
+        title: "Build a line-following sensor",
+        gist: "The obstacle sensor, turned to look at the floor: white, black, the knob between them, and two of them that steer.",
+        course: Course::Build,
+        cover: (Figure::Table(&T_LINE_RULE), 3),
+        start: Start::Example("ir"),
+        steps: &[
+            draw(Figure::Kinds(K_LINE), 1, "A robot that follows a black line on a white floor needs to know one thing: is the line under me? The obstacle sensor of an earlier lesson answers that, turned to look down. White sends its infrared light back. Black swallows it."),
+            draw(Figure::Kinds(K_LINE), 2, "What comes back is a voltage, and a knob sets the line between much and little. Above it, the light of the module is lit: floor. Below it: the black line."),
+            step("Here is the module. The floor under it is white. Nearly all of the light comes back, 4.9 V on the resistor of the sensor, and the LED is lit.", "set IR1=0.6", "part:LED1"),
+            step("The black line slides under it. Very little comes back: under one volt. The LED goes out.", "set IR1=0.05", "part:LED1"),
+            step("Now a floor that is grey and worn. It gives 2.1 V, under the 2.5 of the knob, and the module takes it for the line. A robot on this floor would turn in circles.", "set IR1=0.12", "part:LED1"),
+            step("The knob is turned down to 1.5 V. Grey is floor again, and black is still the line. That is why every such module has a small blue knob: it is set on the floor it has to run on.", "set RV1=0.3", "part:RV1"),
+            draw(Figure::Table(&T_LINE_RULE), 3, "One sensor can only say on the line or off it. Two, one each side of it, can steer. Both on the floor: straight on. The left one on the line: the robot has drifted right, and turns left. The same the other way."),
+            draw(Figure::Kinds(K_LINE), 3, "Mount them a centimetre above the floor, a little wider apart than the line is wide, and in front of the wheels. And shade them: sunlight is full of infrared, and blinds them."),
+        ],
+    },
+    Tour {
+        id: "servo-tester",
+        title: "Build a servo tester",
+        gist: "A 555, a diode and a knob make the pulses a servo listens for: no board, no sketch.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_STEST), 2),
+        start: Start::Example("servo-tester"),
+        steps: &[
+            draw(Figure::Kinds(K_STEST), 0, "A servo that does not move: is it the servo, the board or the sketch? A servo tester answers that without any of the three. It makes the pulses a servo listens for, and a knob sets how long they are."),
+            draw(Figure::Kinds(K_STEST), 2, "The pulses come from a 555. As it is usually wired, its pulse is longer than its pause. A servo wants a short pulse and a long pause. A diode does that: the capacitor fills through one path and empties through another."),
+            work(W_STEST, 1, "The pause first. The capacitor empties through R2 alone: 270 kΩ and 100 nF give 18.7 thousandths of a second.", "", "part:R2"),
+            work(W_STEST, 3, "The pulse is the filling, through R1, half of the knob and the diode. The usual sum says 1.23 thousandths. The scope says 1.5. The diode keeps 0.6 V for itself, and that slows the filling by a fifth.", "", "part:D1"),
+            step("Here it is, with the knob at its middle. The first trace is the output of the 555: short pulses, fifty a second. Select the servo: the pulse it last heard was 1498 millionths of a second long, and its horn stands at 93 degrees.", "select SV1", "now"),
+            step("The knob at one end: 584 millionths, and the horn goes to 4 degrees.", "set RV1=0", "part:SV1"),
+            work(W_STEST, 4, "At the other end: 2400 millionths, and 180 degrees. R1 was chosen for that. The whole turn of the knob is the whole sweep of the horn, with nothing wasted and no hard stop.", "set RV1=1", "part:SV1"),
+            step("The servo has cells of its own, and shares only the ground with the 555. A servo that hums at one end of the knob is asked for more than it can reach: back the knob off. That, too, is what a tester is for.", "set RV1=0.5", "part:BT2"),
+        ],
+    },
+    Tour {
+        id: "tone-decoder",
+        title: "Build a tone decoder",
+        gist: "Pick, measure, decide: a coil and a capacitor that ring at one tone, and a light that says when it is there.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_TONE), 2),
+        start: Start::Example("tone-decoder"),
+        steps: &[
+            draw(Figure::Kinds(K_TONE), 0, "One wire, many tones on it, and a receiver that must act on one of them: that is how the first remote controls worked, and how a telephone knew which key was pressed. A coil and a capacitor pick the tone."),
+            draw(Figure::Kinds(K_TONE), 2, "Together they ring at one frequency, and a tone at it builds up a voltage across them. Any other is passed to ground: low ones by the coil, high ones by the capacitor. A diode measures the voltage, and a comparator decides."),
+            work(W_TONE_PICK, 1, "Which tone? One over two pi times the root of coil times capacitor. A tenth of a henry and 220 nF ring at 1073 Hz.", "", "part:L1"),
+            work(W_TONE_PICK, 4, "On its tone, 1.48 V stand behind the diode. Three hundred hertz lower, a tenth of that. The line is set between them: 0.75 V, from 9 V and two resistors.", "", "part:R3"),
+            step("The generator sends 1070 Hz. The first trace is the coil and the capacitor, ringing with 2 V. The second is behind the diode: a steady voltage above the line. The light is on.", "", "scope"),
+            step("The tone is taken down to 800 Hz. The ringing collapses, the second trace sinks to the bottom, and the light goes out.", "set VG1=800", "part:LED1"),
+            step("At 1000 Hz it is on again, and at 1200 it would be off: it answers to a band about 230 Hz wide. R1 sets how wide. A larger one loads the ringing less, and the band gets narrower, and slower to answer.", "set VG1=1000", "part:LED1"),
+            step("Two such circuits side by side, tuned apart, tell two tones. Seven of them read the keys of a telephone. Today a chip does it, and inside it does the same: pick, measure, decide.", "set VG1=1070", "canvas"),
+        ],
+    },
+    Tour {
+        id: "clap-switch",
+        title: "Build a clap switch",
+        gist: "Hear, decide, remember: a microphone, a transistor that lets go, and a thyristor that keeps the light on.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_CLAP), 2),
+        start: Start::Example("clap"),
+        steps: &[
+            draw(Figure::Kinds(K_CLAP), 0, "A light that a clap of the hands puts on. A microphone hears the room all the time: talk, music, a door. The circuit has to tell a clap from all of that, and a clap is over in a fiftieth of a second."),
+            draw(Figure::Kinds(K_CLAP), 2, "So it needs three things. An ear. Something that decides what is loud enough. And something that remembers, because the clap is gone before an eye could see a light come on."),
+            work(W_CLAP, 2, "How loud is a clap? Sound is pressure, and every 20 decibels are ten times as much. Talking is 70 decibels. A clap beside the microphone is taken as 110 here: a hundred times the pressure, and a hundred times the current.", "", "part:MK1"),
+            work(W_CLAP, 4, "R2 holds the transistor on with 8.4 millionths of an ampere, four times what it needs. Only a sound that takes 6 of them away lets it go. Talking takes a fifth of one.", "", "part:R2"),
+            work(W_CLAP, 5, "When it lets go, its collector rises, and R3 and R4 pass a quarter of a milliampere to the gate of the thyristor. A tenth is enough to fire it.", "", "part:R4"),
+            step("At rest. The microphone stands at 5.8 V and takes a third of a milliampere. Q1 is fully on, its collector a tenth of a volt above ground, and the thyristor sleeps.", "", "part:Q1"),
+            step("Somebody talks: 70 decibels at the microphone. A few tenths of a millivolt ride on its voltage, and nothing else changes. The light stays dark.", "set MK1=sound:70", "part:MK1"),
+            step("A clap. For a moment Q1 lets go, and its collector jumps up. The thyristor fires, and the light is on, with 18.7 mA.", "set MK1=clap:1", "part:LED1"),
+            step("The room is silent again, and the light still burns. A thyristor needs no more than one push: its own current holds it on.", "set MK1=sound:0", "part:Q2"),
+            step("SW1 is opened. The current stops, the thyristor lets go, and the light is out.", "set SW1=open", "part:SW1"),
+            step("Closed again, it waits for the next clap. A light that a second clap puts out takes a part that counts to two: a flip-flop.", "set SW1=closed", "canvas"),
+        ],
+    },
+    Tour {
+        id: "intercom",
+        title: "Build an intercom",
+        gist: "From half a millivolt to a speaker: a microphone, an amplifier of 821 times, and why what feeds the microphone has to be quiet.",
+        course: Course::Build,
+        cover: (Figure::Kinds(K_INTERCOM), 2),
+        start: Start::Example("intercom"),
+        steps: &[
+            draw(Figure::Kinds(K_INTERCOM), 0, "A voice in one room, heard in another, over two wires. A microphone turns the voice into a voltage. But a small one: half a thousandth of a volt for somebody talking."),
+            draw(Figure::Kinds(K_INTERCOM), 2, "A speaker wants a thousand times that. So between the two stands an amplifier: an op-amp, and two resistors that tell it how much."),
+            work(W_INTERCOM, 2, "The sums, from the microphone. Talking is 65 decibels, which is 0.036 pascal. Its sheet promises 6.3 mV for a pascal across 2.2 kΩ. Across R1, which is twice as large, twice as much: 0.45 mV.", "", "part:MK1"),
+            work(W_INTERCOM, 4, "The speaker should get a third of a volt. That is 800 times as much. The gain is one plus R3 over R2: 820 kΩ and 1 kΩ make 821.", "", "part:R3"),
+            step("It is silent in the room, and the speaker is silent. The microphone stands at 2.7 V and takes a third of a milliampere through R5 and R1.", "", "part:MK1"),
+            step("Somebody talks. 0.46 mV at the input of the amplifier, 0.36 V at the speaker, and it sounds. The first trace is what goes in, the second what comes out.", "set MK1=sound:65", "scope"),
+            step("A raised voice, 80 decibels. The amplifier would have to give two volts, and 50 mA into the speaker. It has 38. The tops of the wave are cut off: it gets no louder, only rougher.", "set MK1=sound:80", "part:U1"),
+            step("Back to talking, and C2 is taken out. Now every push at the speaker pulls the battery down a little. The microphone is fed from that battery, and hears it. The voice is seven times weaker: the amplifier works against itself.", "set MK1=sound:65; set C2=1p", "part:C2"),
+            step("C2 is back, and so is the voice. R5 and C2 are a filter: what feeds the microphone is the battery with its ripples taken out. Every amplifier with a microphone has one.", "set C2=100u", "part:R5"),
+            step("Two of these, one each way, and a switch to talk or to listen, are an intercom for a door. For more than a small speaker there are chips made to drive one, such as the LM386.", "set MK1=sound:0", "canvas"),
         ],
     },
     Tour {
@@ -3148,6 +3901,93 @@ pub const TOURS: &[Tour] = &[
         ],
     },
     Tour {
+        id: "esp-socket",
+        title: "A live page: a line that stays open",
+        gist: "Why a page that only asks cannot follow a knob, what a WebSocket is, and a board that speaks when it has something to say.",
+        course: Course::Chips,
+        cover: (Figure::Table(&T_WS_VS), 3),
+        start: Start::Example("esp-socket"),
+        steps: &[
+            draw(Figure::Table(&T_WS_VS), 1, "A web page is asked for, answered, and the line is closed. That suits a page with two buttons. It does not suit a dial that should follow a knob: the page would have to ask again and again, and mostly for nothing new."),
+            draw(Figure::Table(&T_WS_VS), 3, "A WebSocket begins as such a request, and then stays open. From then on either side may speak at any moment, in messages of a few letters. The board says knob 55 when the knob moves. The page says led 128 when its slider does."),
+            step("Here is a board with a knob on GPIO 3 and an LED on GPIO 7. Select it and read its serial port: it has joined the Wi-Fi, its page is at port 80, and its WebSocket waits at port 81.", "select U1", "it-says"),
+            work(W_WS_KNOB, 3, "The knob does not hang on the 3.3 V directly. R2 above it takes a quarter, so that the knob ends at 2.48 V. This pin measures up to 2.5 V, and what is above that it cannot tell apart.", "", "part:R2"),
+            step("The sketch looks at the knob twenty times a second, and speaks only when it has moved by two parts in a hundred. A line that is open costs nothing while nothing is said.", "", "its-sketch"),
+            step("Now it is yours. Press Open its page in the panel, and the page opens in the browser of this computer. Turn the knob here: the bar on the page moves with it, and the page counts the messages it was sent.", "set RV1=0.3", "panel"),
+            step("Move the slider of the page: the LED on GPIO 7 dims with it, and the serial port prints each word the page says. Hold the BOOT button of the board, and a dot on the page lights. Both ways, at once: that is the line.", "", "part:LED1"),
+        ],
+    },
+    Tour {
+        id: "esp-boards",
+        title: "Boards on one Wi-Fi: one serves, one asks",
+        gist: "An address from the router, a name that stays, and two boards of which one waits and the other asks.",
+        course: Course::Chips,
+        cover: (Figure::Kinds(K_WIFI_BOARDS), 3),
+        start: Start::Example("esp-mirror"),
+        steps: &[
+            draw(Figure::Kinds(K_WIFI_BOARDS), 1, "Two boards in one house are to act together: a switch here, a light there. Both join the same Wi-Fi. They do not hear each other directly. Everything goes through the router, which gives each of them an address."),
+            draw(Figure::Kinds(K_WIFI_BOARDS), 2, "The address is a number, and the router may give another one tomorrow. So the first board also takes a name, light dot local, and the second asks for it by that name."),
+            draw(Figure::Kinds(K_WIFI_BOARDS), 3, "One of the two is a server. It waits, and answers. The other is a client. Twice a second it asks one short question, what is your light, and gets one short answer."),
+            step("Here they are. The first board serves the page with two buttons of an earlier lesson. Select the second and read its serial port: it joined, asked the other, and was told that its light is off.", "select U2", "it-says"),
+            step("Its sketch is short. It gets the address light dot local, slash state, looks for the word led in the answer, and switches its own pin to match. Then it waits half a second and asks again.", "", "its-sketch"),
+            step("Now it is yours. Select the first board and press Open its page. Switch its light on from the page: within half a second the second board has asked, and its LED follows.", "select U1", "panel"),
+            step("And when the first board is gone? Its cable is pulled. The second goes on asking, gets no answer, and says so. A design has to decide what a follower does then. This one keeps its light as it was.", "set U1=cable:out; select U2", "it-says"),
+            step("The cable goes back in, the first board starts and joins again, and the questions are answered once more. With no router at all, boards can still talk: that is the next lesson.", "set U1=cable:in", "it-says"),
+        ],
+    },
+    Tour {
+        id: "esp-now",
+        title: "Board to board with no router: ESP-NOW",
+        gist: "An address from the factory, a frame of 250 bytes, and two boards that find each other with nothing to join.",
+        course: Course::Chips,
+        cover: (Figure::Kinds(K_NOW), 3),
+        start: Start::Example("esp-now"),
+        steps: &[
+            draw(Figure::Kinds(K_NOW), 0, "A Wi-Fi needs a router, a password, and some seconds to join. Two boards in a field have none of that. Their radios can still talk directly. Every chip has an address of its own from the factory: six bytes."),
+            draw(Figure::Kinds(K_NOW), 1, "With ESP-NOW a board sends a frame of up to 250 bytes straight to such an address. Or to all ones, which means everybody in reach. There is nothing to join."),
+            draw(Figure::Kinds(K_NOW), 3, "The sender is told whether the frame arrived. And it is quick: a board can wake, send and sleep again within a few thousandths of a second. That is what a sensor on a battery wants."),
+            step("Here are two boards with the same sketch. Select the first and read its serial port. It says its own address. Once a second it calls to everybody, and the other board answers it alone.", "select U1", "it-says"),
+            step("The sketch has two halves. One sends a call each second. The other is run by the radio whenever a frame comes in: for a call it sends an answer back to the caller, and for an answer it blinks the LED.", "", "its-sketch"),
+            step("The second board is unplugged. The first goes on calling, and after five calls with no answer it says so: nobody answers. Its LED stays dark.", "set U2=cable:out", "it-says"),
+            step("It is plugged in again, starts, and hears the next call. Within a second the answers are back. Neither board ever knew the name of a network: that is the whole of ESP-NOW.", "set U2=cable:in", "it-says"),
+        ],
+    },
+    Tour {
+        id: "spi-wires",
+        title: "Four wires to a chip: SPI",
+        gist: "A clock, two lines of data and a wire that says who is meant: how a board talks to a radio, a card or a display.",
+        course: Course::Chips,
+        cover: (Figure::Table(&T_SPI), 3),
+        start: Start::Example("nrf-link"),
+        steps: &[
+            draw(Figure::Table(&T_SPI), 0, "A board talks to a radio chip, a memory card or a display over four wires. The first is a clock, and the board drives it. Each tick of the clock is one bit."),
+            draw(Figure::Table(&T_SPI), 2, "Two wires carry the bits. On one the board speaks and the chip listens. On the other the chip speaks. They go at the same time: with every tick a bit goes out and a bit comes back."),
+            draw(Figure::Table(&T_SPI), 3, "The fourth wire says who is meant. While it is low, this chip listens. So several chips can share the first three wires, each with a select wire of its own. There are no addresses, as there are on a bus of two wires."),
+            draw(Figure::Working(W_SPI), 3, "It is fast. To read one register of the radio, the board sends its number and clocks one byte back: sixteen ticks. At four million ticks a second, that takes four millionths of a second."),
+            step("Here it is on a real radio. Pins 13, 12 and 11 of the board are the clock and the two data wires: on this board they are fixed. The select wire may be any pin, and here it is pin 10.", "select A1", "part:A1"),
+            step("The radio has a fifth wire of its own, CE, on pin 9: it tells the chip when to send or to listen. And it wants 3.3 V, which the regulator U1 makes from the 5 V of the board. Its pins stand 5 V. Its supply does not.", "select RF1", "part:RF1"),
+            step("Select the board and read what it prints. Each packet was handed over these four wires, sent, and answered. When a wire is wrong, the first thing a sketch notices is that the chip does not answer.", "select A1", "it-says"),
+        ],
+    },
+    Tour {
+        id: "lora-registers",
+        title: "LoRa on a bus: from its registers to a line of text",
+        gist: "A chip with a hundred numbered boxes: where the frequency lives, how a packet is sent, and the one box that sets how far it goes.",
+        course: Course::Chips,
+        cover: (Figure::Table(&T_LORA_REG), 4),
+        start: Start::Example("lora-link"),
+        steps: &[
+            draw(Figure::Table(&T_LORA_REG), 2, "A LoRa module is a chip with about a hundred registers: numbered boxes that each hold a byte. Nothing is set by wires. The frequency is three bytes, in boxes 6, 7 and 8. The spreading factor is half a byte in box 30."),
+            draw(Figure::Table(&T_LORA_REG), 4, "A packet is sent by writing its bytes into box 0, one after another, and then one byte more into the box that sets what the chip is doing. The chip does the rest, and raises a flag in box 18 when it is done."),
+            draw(Figure::Working(W_LORA_FRF), 3, "The frequency is not written in hertz. The chip counts in steps of its crystal, 61 Hz each. For 433 MHz that is seven million steps, which fit in three bytes."),
+            step("Nobody writes those bytes by hand. A library does. The sketch says begin at 433 million, and the library works out the three bytes and sends them over the bus of four wires. Select the first board and read its sketch.", "select U1", "its-sketch"),
+            step("Print works on the radio as it does on the serial port. Begin packet, print, end packet: the words go into box 0 byte by byte, and are in the air for 41 thousandths of a second.", "", "it-says"),
+            step("The second board lists what its radio takes: the words, how strong they came in, and how far above the noise. Its radio raised a wire of its own to say that a packet had arrived.", "select U2", "it-says"),
+            draw(Figure::Working(W_LORA_AIR), 2, "One box sets how far it reaches. Each step of the spreading factor doubles the time a symbol takes: from one thousandth of a second at 7 to 33 at 12. What is sent more slowly is heard fainter."),
+            step("Both knobs are turned to the top: spreading factor 12. The same nine letters are now in the air for a whole second. Both ends must agree on that box, or the receiver hears nothing at all.", "set RV1=0.9; set RV2=0.9; select U1", "it-says"),
+        ],
+    },
+    Tour {
         id: "scope",
         title: "The oscilloscope, control by control",
         gist: "Volts per square, time per square, the trigger, and Kislap's own scope.",
@@ -3198,6 +4038,24 @@ pub const TOURS: &[Tour] = &[
             step("This circuit has a voltmeter on the output of a divider. It reads the voltage directly.", "", "part:VM1"),
             step("A real voltmeter takes a tiny current itself: it is like a resistor of 10 megohms. Across a divider made of large resistors, that pulls the reading down. Kislap's meters do the same, so that you can see it happen.", "", "part:VM1"),
             step("You find both meters among the parts, on the left.", "", "palette"),
+        ],
+    },
+    Tour {
+        id: "net-label",
+        title: "A wire by its name",
+        gist: "Two labels with the same name are one wire: what that does for a drawing, and what one wrong letter does.",
+        course: Course::Tools,
+        cover: (Figure::Kinds(K_LABEL), 3),
+        start: Start::Example("nrf-link"),
+        steps: &[
+            draw(Figure::Kinds(K_LABEL), 0, "A radio module has eight legs, and seven of them go to a board. Drawn as lines, seven wires cross whatever lies between, and nobody can follow them. A label does the same work without the line: a name, set on the end of a wire."),
+            draw(Figure::Kinds(K_LABEL), 1, "Two wire ends with the same name are one wire. It makes no difference how far apart they are. The drawing is left with short stubs with words on them, and the words say what each wire is for."),
+            draw(Figure::Kinds(K_LABEL), 3, "The names must be exact. SCK1 and SCK2 are two wires. That is used here on purpose: there are two boards, each with a clock line of its own, and their names keep them apart. A supply can go by a name as well."),
+            step("Here are two boards, each with a radio. Not one long line joins a board to its radio. Look at pin 13 of the first board: a stub, and the name SCK1.", "select NET1", "part:NET1"),
+            step("And here is the same name again, at the clock leg of its radio. The two stubs are one wire: when the board ticks its clock, this leg ticks.", "select NET2", "part:NET2"),
+            step("A label is a part like any other. It is among the parts, under Label, and its name is typed in its panel. Give two labels the same name, and they are joined. Change one letter, and they are apart again.", "select NET1", "panel"),
+            step("One letter is changed: SCK9. The clock of the board now ends in the air. The radio hears no ticks, and the sketch says that its radio does not answer. Kislap says it too: this label is the only one of its name.", "set NET1=name:SCK9; select A1", "it-says"),
+            step("The name is put back, and the link works again. Use labels for buses and for supplies, and lines for what is short. A drawing is read far more often than it is drawn.", "set NET1=name:SCK1", "canvas"),
         ],
     },
     Tour {
@@ -4012,7 +4870,7 @@ pub const TOURS: &[Tour] = &[
             draw(Figure::Pwm, 2, "Switched faster than the eye follows, a lamp looks as bright as the share of the time it is on. A quarter, a half, three quarters. Nothing is lost in a resistor."),
             draw(Figure::Pwm, 3, "On a board that is one line. analogWrite gives a pin a share between 0 and 255, and the pin goes high for that share, 490 times a second. But a pin gives 20 mA, and this lamp takes twenty times that."),
             draw(Figure::Kinds(K_FET_SWITCH), 0, "So the pin only tells, and a MOSFET does the switching. Its gate takes no current to stay on. It is the voltage on the gate that opens it."),
-            draw(Figure::Kinds(K_FET_SWITCH), 2, "How far it opens depends on how high its gate is above a threshold. Fully open, it is a resistor of thousandths of an ohm. Half open it is a real resistor, and the current through it makes heat."),
+            draw(Figure::Kinds(K_FET_SWITCH), 2, "How far it opens depends on how high its gate is above a threshold. Fully open, it is a resistor of a small part of an ohm. Half open it is a real resistor, and the current through it makes heat."),
             draw(Figure::Table(&T_FET_SHEET), 1, "This is where a datasheet has to be read at the voltage you have. The red board with the IRF520 is sold for this, and its sheet promises a quarter of an ohm: with 10 V on the gate. A pin gives 5 V, and then it is twice that."),
             draw(Figure::Working(W_FET_HEAT), 2, "For the small lamp of this circuit that is good enough. It takes 0.42 A, the IRF520 keeps a fifth of a volt, and turns a tenth of a watt into heat."),
             step("Here it is. The knob RV1 is read on A0, pin 9 is high for that share of the time, and the lamp follows. The second trace is the lower end of the lamp: low while the MOSFET is on.", "set RV1=0.3", "scope"),
@@ -4264,7 +5122,7 @@ pub const TOURS: &[Tour] = &[
         steps: &[
             draw(Figure::Working(W_SINE_SHARE), 2, "A board is to give a smooth sine wave, and its pins know two levels only: 0 V and 3.3 V. But a pin that is on for half the time is at half of 3.3 V, on average."),
             draw(Figure::Working(W_SINE_SHARE), 3, "This sketch pulses a pin twenty thousand times a second, and sets the share of each pulse in 1024 steps: three thousandths of a volt for each. A share that follows a sine makes an average that is a sine."),
-            draw(Figure::Working(W_SINE_RC), 2, "What keeps the average and lets the pulses go? A resistor and a capacitor: a tank with a narrow pipe. Their product is how slow they are, 2.2 thousandths of a second, and that puts their corner at 72 Hz."),
+            draw(Figure::Working(W_SINE_RC), 2, "What keeps the average and lets the pulses go? A resistor and a capacitor: a tank with a narrow pipe. Their product is how slow they are, 2.2 milliseconds, and that puts their corner at 72 Hz."),
             draw(Figure::Working(W_SINE_RC), 3, "The pulses are far above that corner. What is left of them is a ripple of 19 thousandths of a volt, on a wave of three volts."),
             draw(Figure::Working(W_SINE_LIMIT), 3, "The wave itself must stay well below the corner, or it is cut down too. A wave of five hertz passes whole. One of fifty loses a fifth, and one of a hundred nearly half."),
             step("Here it is. Channel 1 of the scope is the pin: pulses that grow wider and narrower. Channel 2 is after the resistor: the sine, two waves a second.", "", "scope"),

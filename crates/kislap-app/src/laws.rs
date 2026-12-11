@@ -25,6 +25,10 @@ const LEGS: f64 = 1e-12;
 /// The power into a device that is neither its heat nor what it holds more of, as a share
 /// of the three, at the most.
 const POWER: f64 = 1e-6;
+/// What the currents into the node inside a device add up to, beyond what the solver is
+/// allowed there, as a share of what flowed there, at the most. An op-amp has such a
+/// node, and its legs say nothing of it.
+const INNER: f64 = 1e-3;
 
 /// The kind of a device, in a word.
 fn kind(netlist: &Netlist, device: usize) -> String {
@@ -58,6 +62,16 @@ pub(crate) fn complaint(netlist: &Netlist, ledger: &Ledger) -> Option<String> {
             ledger.power_time
         ));
     }
+    if ledger.inner_share > INNER {
+        return Some(format!(
+            "the node inside device {} ({}) was out by {:.3e} A, {:.2e} of what flowed there, at {:.4e} s",
+            ledger.inner_device,
+            kind(netlist, ledger.inner_device),
+            ledger.inner_amps,
+            ledger.inner_share,
+            ledger.inner_time
+        ));
+    }
     None
 }
 
@@ -72,7 +86,7 @@ pub(crate) fn judge(netlist: &Netlist, ledger: &Ledger) {
         use std::io::Write;
         let [into, heat, rate] = ledger.power_watts;
         let line = format!(
-            "{test}\t{}\t{}\t{:.4e}\t{:.3e}\t{:.3e}\t{:.3e}\t{:.3e}\t{}\t{into:.5e}\t{heat:.5e}\t{rate:.5e}\t{}\n",
+            "{test}\t{}\t{}\t{:.4e}\t{:.3e}\t{:.3e}\t{:.3e}\t{:.3e}\t{}\t{into:.5e}\t{heat:.5e}\t{rate:.5e}\t{}\t{:.3e}\n",
             ledger.steps,
             ledger.unsettled,
             ledger.seconds,
@@ -82,6 +96,7 @@ pub(crate) fn judge(netlist: &Netlist, ledger: &Ledger) {
             ledger.power_share,
             kind(netlist, ledger.power_device),
             netlist.circuit.devices.len(),
+            ledger.inner_share,
         );
         if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
             let _ = file.write_all(line.as_bytes());
@@ -115,6 +130,8 @@ mod tests {
         assert!(complaint(&bench.netlist, &in_a_part).is_some_and(|said| said.contains("legs")));
         let of_power = Ledger { power_share: 2.0 * POWER, ..ledger.clone() };
         assert!(complaint(&bench.netlist, &of_power).is_some_and(|said| said.contains("through its legs")));
+        let inside = Ledger { inner_share: 2.0 * INNER, ..ledger.clone() };
+        assert!(complaint(&bench.netlist, &inside).is_some_and(|said| said.contains("node inside")));
     }
 
     /// A circuit with every kind of thing in it that holds energy or bends (a transformer,

@@ -797,8 +797,15 @@ impl RegModel {
         let g = 1.0 / self.ohms.max(1e-4);
         let asked = g * (target - vo);
         let root = (asked * asked + REG_LEAK * REG_LEAK).sqrt();
-        let pushed = 0.5 * (asked + root);
-        let d_pushed = 0.5 * (1.0 + asked / root);
+        // Half of what is asked and its root. Where it is shut the two all but cancel,
+        // and their sum is lost in the rounding of twenty-five amperes: there it is
+        // written as the leak squared over their difference, which is the same thing.
+        let pushed = if asked >= 0.0 {
+            0.5 * (asked + root)
+        } else {
+            0.5 * REG_LEAK * REG_LEAK / (root - asked)
+        };
+        let d_pushed = pushed / root;
         let limit = self.limit.max(1e-6);
         let tanh = (pushed / limit).tanh();
         let pass = limit * tanh;

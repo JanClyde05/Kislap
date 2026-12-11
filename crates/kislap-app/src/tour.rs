@@ -205,27 +205,31 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
     // lessons there are about what it is made of and what it is used for.
     let ids: &[&str] = if lower.contains("lora") {
         // The radios on a bus: what there is about what they send and how far it goes.
-        &["design-tank", "lora-chirp", "linkbudget", "propagation", "noise", "db", "monopole"]
+        &["design-tank", "lora-registers", "lora-chirp", "linkbudget", "propagation", "noise", "db", "monopole"]
     } else if lower.contains("ghz radio") {
-        &["design-link", "digital", "linkbudget", "propagation", "db", "pcb-antenna", "spectrum"]
+        &["design-link", "spi-wires", "digital", "linkbudget", "propagation", "db", "pcb-antenna", "spectrum"]
     } else if lower.contains("label") {
-        &["screen", "reading"]
+        &["net-label", "screen", "reading"]
     } else if lower.contains("regulator") {
         &["regulator", "design-arm", "zener", "supply-kinds", "heat"]
     } else if lower.contains("555") {
         &["timer-555", "capacitor", "signal", "scope-measure"]
     } else if lower.contains("comparator") {
-        &["opamp", "opamp-kinds", "divider"]
+        &["comparator", "ex-threshold", "opamp", "opamp-kinds", "divider"]
     } else if lower.contains("bridge") {
-        &["diode", "d-uses", "d-kinds"]
+        &["bridge-rectifier", "ex-supply", "diode", "d-uses", "d-kinds"]
     } else if lower.contains("transformer") {
-        &["inductor", "l-kinds", "impedance"]
+        &["transformer", "ex-supply", "inductor", "l-kinds", "impedance"]
     } else if lower.contains("fuse") {
-        &["ohm", "heat", "r-uses"]
+        &["fuse", "ohm", "heat", "r-uses"]
+    } else if lower.contains("microphone") {
+        // What it hears is a signal: the two modules built round it, then what is
+        // open to everybody about a signal and a stage that makes it larger.
+        &["clap-switch", "intercom", "q-amp", "signal", "sensor-kinds"]
     } else if lower.contains("jfet") {
-        &["transistor", "fet-kinds"]
+        &["jfet", "transistor", "fet-kinds"]
     } else if lower.contains("thyristor") || lower.contains("triac") || lower.contains("diac") {
-        &["design-mains", "diode", "q-switch", "d-kinds"]
+        &["thyristor", "design-mains", "diode", "q-switch", "d-kinds"]
     } else if lower.contains("optocoupler") {
         &["ir-how", "led", "q-switch"]
     } else if lower.contains("relay") {
@@ -237,7 +241,7 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
     } else if lower.contains("speed controller") {
         &["design-drone", "servo", "pwm-adc", "supply-kinds", "first-sketch"]
     } else if lower.contains("servo") {
-        &["servo", "design-arm", "pwm-adc", "first-sketch"]
+        &["servo", "ex-servo", "servo-tester", "design-arm", "pwm-adc", "first-sketch"]
     } else if lower.contains("darlington array") || lower.contains("stepper driver") {
         &["design-blind", "q-switch", "inductor", "pins"]
     } else if lower.contains("stepper") {
@@ -245,7 +249,7 @@ pub fn lessons_for_part(title: &str) -> Vec<usize> {
     } else if lower.contains("driver") {
         &["design-robot", "h-bridge", "q-switch", "pwm-adc"]
     } else if lower.contains("motor") {
-        &["q-switch", "h-bridge", "design-robot", "inductor", "pwm-adc"]
+        &["motor-figures", "motor-pulses", "q-switch", "h-bridge", "design-robot", "inductor", "pwm-adc"]
     } else if lower.contains("esp32") {
         &["esp32", "design-page", "design-broker", "design-clock", "mcu", "first-sketch", "pins", "pwm-adc"]
     } else if lower.contains("motion") {
@@ -337,7 +341,7 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "dusk" => &["night-code", "pwm-adc", "night-light"],
         "display" => &["i2c-oled", "display-kinds", "sketch-ide"],
         "voltmeter" => &["voltmeter", "pwm-adc", "i2c-oled"],
-        "ir" => &["ir-module", "ir-how", "sensor-kinds"],
+        "ir" => &["ir-module", "line-sensor", "ir-how", "sensor-kinds"],
         "counter" => &["ir-counter", "design-counter", "ir-how", "i2c-oled"],
         "tiny" => &["tiny-program", "tiny-what", "mcu-pick"],
         "pic" => &["pic-program", "pic-what", "pic-code", "crystal-kinds"],
@@ -348,15 +352,15 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         // The circuits of 0.1.1: the lesson that is spoken about each first, where there
         // is one, and then the lessons about what it is made of.
         "regulator" => &["regulator", "zener", "heat", "supply-kinds"],
-        "supply" => &["diode", "d-uses", "c-uses"],
+        "supply" => &["ex-supply", "transformer", "bridge-rectifier", "fuse", "diode", "c-uses"],
         "timer" => &["timer-555", "capacitor", "signal", "scope-measure"],
         "relay" => &["relay-diode", "q-switch", "inductor", "switch-kinds"],
-        "threshold" => &["opamp", "divider", "sensors"],
+        "threshold" => &["comparator", "ex-threshold", "opamp", "divider", "sensors"],
         "dimmer" => &["design-mains", "signal", "scope", "d-kinds"],
-        "motor" => &["q-switch", "pwm-adc", "inductor", "h-bridge", "design-robot"],
+        "motor" => &["motor-pulses", "motor-figures", "q-switch", "pwm-adc", "inductor", "h-bridge", "design-robot"],
         "bridge" => &["h-bridge", "design-robot", "q-switch", "inductor"],
         "robot" => &["design-robot", "h-bridge", "pwm-adc", "first-sketch"],
-        "servo" => &["servo", "design-arm", "pwm-adc", "first-sketch"],
+        "servo" => &["ex-servo", "servo", "design-arm", "pwm-adc", "first-sketch"],
         "relay-board" => &["design-relay", "relay-diode", "q-switch", "pins", "switch-kinds"],
         "fet-board" => &["design-dimmer", "pwm-adc", "fet-kinds", "transistor"],
         "stepper" => &["design-blind", "inductor", "q-switch", "first-sketch", "sketch-ide"],
@@ -366,9 +370,10 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         "esp-motion" => &["design-tilt", "i2c-oled", "sensors", "sensor-kinds"],
         "esp-sine" => &["design-sine", "pwm-adc", "signal", "scope-measure"],
         // The circuits with Wi-Fi.
-        "esp-web" | "esp-mirror" => &["design-page", "esp32", "first-sketch", "pins"],
-        "esp-socket" => &["design-page", "esp32", "pwm-adc", "divider"],
-        "esp-now" => &["esp32", "first-sketch", "digital", "pins"],
+        "esp-web" => &["design-page", "esp32", "first-sketch", "pins"],
+        "esp-mirror" => &["esp-boards", "design-page", "esp32", "first-sketch"],
+        "esp-socket" => &["esp-socket", "design-page", "esp32", "pwm-adc", "divider"],
+        "esp-now" => &["esp-now", "esp32", "first-sketch", "digital", "pins"],
         "esp-time" => &["design-clock", "esp32", "first-sketch", "mcu"],
         "esp-mqtt" => &["design-broker", "esp32", "first-sketch", "pins"],
         "esp-oled" => &["design-clock", "i2c-oled", "display-kinds", "first-sketch"],
@@ -378,8 +383,21 @@ pub fn lessons_for_example(example: &str) -> Vec<usize> {
         // A brushless motor is told what a servo is told, and lives on a battery.
         "brushless" => &["design-drone", "servo", "pwm-adc", "supply-kinds", "first-sketch"],
         // Two boards and the air between them.
-        "nrf-link" => &["design-link", "digital", "linkbudget", "propagation", "first-sketch"],
-        "lora-link" => &["design-tank", "lora-chirp", "linkbudget", "noise", "propagation"],
+        "nrf-link" => &["design-link", "spi-wires", "net-label", "digital", "linkbudget", "propagation", "first-sketch"],
+        "lora-link" => &["design-tank", "lora-registers", "lora-chirp", "linkbudget", "noise", "propagation"],
+        // The circuits of 0.1.17: three parts that had none, and the modules to build.
+        "fuse" => &["fuse", "ex-supply", "ohm", "heat"],
+        "jfet" => &["jfet", "transistor", "fet-kinds"],
+        "latch" => &["thyristor", "design-mains", "q-switch"],
+        "touch" => &["touch-switch", "transistor", "q-switch"],
+        "water" => &["water-alarm", "touch-switch", "q-switch", "buzzer-kinds"],
+        "battery-test" => &["battery-tester", "comparator", "divider"],
+        "continuity" => &["continuity-tester", "comparator", "divider", "buzzer-kinds"],
+        "fan" => &["heat-fan", "comparator", "thermometer", "motor-figures"],
+        "servo-tester" => &["servo-tester", "timer-555", "servo"],
+        "tone-decoder" => &["tone-decoder", "inductor", "comparator", "ex-radio"],
+        "clap" => &["clap-switch", "thyristor", "transistor", "q-amp"],
+        "intercom" => &["intercom", "opamp", "opamp-circuits", "clap-switch"],
         _ => &[],
     };
     ids.iter().filter_map(|id| lesson(id)).collect()
@@ -2948,6 +2966,84 @@ mod tests {
         // The shelves are in order: no lesson of an earlier shelf comes after a later one.
         let shelf = |course: Course| Course::ALL.iter().position(|other| *other == course).unwrap();
         assert!(TOURS.windows(2).all(|pair| shelf(pair[0].course) <= shelf(pair[1].course)));
+    }
+
+    /// A line of a sheet is written as large as there is room for, and no smaller than
+    /// the smallest. One that is too wide even then is cut off at the edge of the sheet,
+    /// and what is cut off is the end of the sum: its answer. No check read a sheet as
+    /// far as its edge, and two lessons of 0.1.17 had lines without their last figure.
+    #[test]
+    fn every_line_of_every_sheet_fits_its_sheet() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        let room = crate::figures::sheet_room(SHEET_WIDE);
+        let mut cut = Vec::new();
+        let mut lines_read = 0;
+        let mut sheets_read = 0;
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            let mut seen: Vec<&'static [&'static str]> = Vec::new();
+            for tour in TOURS {
+                for step in tour.steps {
+                    let Some((Figure::Sheet(lines), _)) = step.show else {
+                        continue;
+                    };
+                    // A sheet is one table that several steps show: it is read once.
+                    if seen.iter().any(|other| std::ptr::eq(*other, lines)) {
+                        continue;
+                    }
+                    seen.push(lines);
+                    sheets_read += 1;
+                    for line in lines {
+                        lines_read += 1;
+                        let wide = crate::figures::sheet_line_wide(&painter, line);
+                        if wide > room {
+                            cut.push(format!("{}: {:.0} of {room:.0}: {line}", tour.id, wide));
+                        }
+                    }
+                }
+            }
+        });
+        println!("{lines_read} lines on {sheets_read} sheets were measured");
+        assert!(lines_read > 250, "only {lines_read} lines of sheets were read");
+        assert!(cut.is_empty(), "{} lines are cut off at the edge of their sheet:\n{}", cut.len(), cut.join("\n"));
+    }
+
+    /// A sheet is written line by line as its steps are said, and the number a step
+    /// carries is how many lines stand on it once the step has been said. A sheet whose
+    /// last line no step writes shows a sum that is never finished. Four lessons of
+    /// 0.1.17 had one: two never came to their last line, and two counted their lines
+    /// from nought, so that what was said was always one line ahead of what was written.
+    #[test]
+    fn every_line_of_every_sheet_is_written_by_a_step() {
+        let mut wrong = Vec::new();
+        for tour in TOURS {
+            let mut sheets: Vec<(&'static [&'static str], u8)> = Vec::new();
+            for step in tour.steps {
+                let Some((Figure::Sheet(lines), written)) = step.show else {
+                    continue;
+                };
+                let at = sheets.iter().position(|(other, _)| std::ptr::eq(*other, lines));
+                let before = at.map_or(0, |at| sheets[at].1);
+                // A sheet may come in empty, before anything is worked out.
+                if usize::from(written) > lines.len() {
+                    wrong.push(format!("{}: a step asks for {written} lines of a sheet that has {}", tour.id, lines.len()));
+                }
+                if written < before {
+                    wrong.push(format!("{}: a sheet goes back from {before} lines to {written}", tour.id));
+                }
+                match at {
+                    Some(at) => sheets[at].1 = written.max(before),
+                    None => sheets.push((lines, written)),
+                }
+            }
+            for (lines, written) in sheets {
+                if usize::from(written) != lines.len() {
+                    wrong.push(format!("{}: no step writes \"{}\"", tour.id, lines[lines.len() - 1]));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} sheets are not written to their end:\n{}", wrong.len(), wrong.join("\n"));
     }
 
     #[test]

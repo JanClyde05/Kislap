@@ -35,6 +35,8 @@ pub enum Family {
     Opto,
     Lamp,
     Fuse,
+    /// A microphone: sound in, a small voltage out.
+    Microphone,
     /// A small board with a sensor on it and what the sensor needs around it.
     Module,
     /// A small motor with brushes, with or without a gearbox.
@@ -119,6 +121,10 @@ pub enum Model {
     /// A filament for `volts` that takes `watts` there.
     Lamp { volts: f64, watts: f64 },
     Fuse { amps: f64, slow: bool },
+    /// An electret microphone: a capsule with a transistor in it. `sensitivity` is what
+    /// it gives for a pascal of sound, V, across `load` ohms at its plus leg, and `amps`
+    /// what it takes there.
+    Microphone { sensitivity: f64, load: f64, amps: f64 },
     /// An MPU-6050 on its board: it measures how it is held and how it is moved, and a
     /// sketch reads it over two wires. `small` is the board with six pads, without the
     /// two for a second sensor behind it.
@@ -970,6 +976,9 @@ pub enum Pack {
     Core,
     Bulb,
     /// A glass tube between two caps.
+    /// A round can of aluminium with felt over its opening and two legs under it: the
+    /// capsule of an electret microphone.
+    Capsule,
     Glass,
     /// A small board that stands on a row of pins.
     Breakout,
@@ -1292,6 +1301,19 @@ pub static UNITS: &[UnitDef] = &[
     unit("220V 25W", Model::Lamp { volts: 220.0, watts: 25.0 }, Pack::Bulb, "A small lamp for the mains."),
     unit("220V 40W", Model::Lamp { volts: 220.0, watts: 40.0 }, Pack::Bulb, "A lamp for the mains: 0.18 A when it is hot."),
     unit("220V 100W", Model::Lamp { volts: 220.0, watts: 100.0 }, Pack::Bulb, "A bright lamp for the mains: 0.45 A hot, 5 A for the first moment."),
+    // ---- Microphones. The figures of the CMA-4544PF-W are those of its sheet: -44 dB
+    // (0 dB is a volt for a pascal, at 1 kHz), on 3 V through 2.2 kΩ, half a milliampere
+    // at most. What it takes is set in the middle of what such capsules take.
+    unit(
+        "CMA-4544PF-W",
+        Model::Microphone {
+            sensitivity: 6.3e-3,
+            load: 2200.0,
+            amps: 0.3e-3,
+        },
+        Pack::Capsule,
+        "An electret capsule of 9.7 mm: 6.3 mV for a pascal of sound, on 3 V through 2.2 kΩ.",
+    ),
     // ---- Fuses.
     unit("F100mA", Model::Fuse { amps: 0.1, slow: false }, Pack::Glass, "Fast, 100 mA."),
     unit("F250mA", Model::Fuse { amps: 0.25, slow: false }, Pack::Glass, "Fast, 250 mA."),
@@ -1827,6 +1849,49 @@ pub const MOTOR_HOLD: usize = 4;
 /// every pulse, which no motor does: its iron stops that within a round. Four hundred
 /// times is what stops it without a swing either way, for a winding of four ohms.
 const IRON: f64 = 400.0;
+/// The legs of a microphone, and which of its devices is what its diaphragm gives.
+pub const MIC_PLUS: usize = 0;
+pub const MIC_MINUS: usize = 1;
+pub const MIC_SOURCE: usize = 0;
+/// The gate voltage that shuts the transistor of a microphone, V, and how much its
+/// current grows with each volt across it, as a share.
+pub const MIC_PINCH: f64 = 0.6;
+pub const MIC_LAMBDA: f64 = 0.01;
+/// What is set on a microphone: how loud the sound at it is, dB; its pitch, Hz; and
+/// how many times hands were clapped beside it.
+pub const MIC_SET_SOUND: usize = 0;
+pub const MIC_SET_TONE: usize = 1;
+pub const MIC_SET_CLAPS: usize = 2;
+/// Of a microphone: how loud what it hears in this moment is, dB, and its pitch, Hz.
+pub const MIC_HEARS: usize = 0;
+pub const MIC_PITCH: usize = 1;
+/// The loudest sound that can be set on a microphone, dB, and the pitch of a sound
+/// until another is set, Hz.
+pub const MIC_LOUDEST: f64 = 130.0;
+pub const MIC_USUAL_TONE: f64 = 1000.0;
+/// A clap of the hands beside a microphone, as it is taken here: how loud, dB, at what
+/// pitch, Hz, and for how long, s. No sheet gives these: a clap at arm's length is
+/// some hundred times the pressure of speech, short, and high.
+pub const CLAP_DB: f64 = 110.0;
+pub const CLAP_HERTZ: f64 = 2500.0;
+pub const CLAP_SECONDS: f64 = 0.02;
+
+/// What is set on a microphone, each within what it can be: decibels, hertz, claps.
+pub fn mic_set(set: &[f64]) -> (f64, f64, f64) {
+    let at = |index: usize| set.get(index).copied().filter(|value| value.is_finite());
+    (
+        at(MIC_SET_SOUND).unwrap_or(0.0).clamp(0.0, MIC_LOUDEST),
+        at(MIC_SET_TONE).filter(|hertz| *hertz > 0.0).unwrap_or(MIC_USUAL_TONE).clamp(20.0, 20_000.0),
+        at(MIC_SET_CLAPS).unwrap_or(0.0).max(0.0),
+    )
+}
+
+/// The pressure of a sound of so many decibels as a meter reads it, Pa: twenty
+/// millionths of a pascal are nought decibels, and every twenty decibels are ten times.
+pub fn pascals(decibels: f64) -> f64 {
+    20e-6 * 10f64.powf(decibels / 20.0)
+}
+
 /// What is set on a motor: the load on its shaft as a share of what stalls it, and
 /// whether a hand holds it (1) or not (0).
 pub const MOTOR_SET_LOAD: usize = 0;
@@ -2126,6 +2191,7 @@ impl UnitDef {
             Model::Opto { .. } => Family::Opto,
             Model::Lamp { .. } => Family::Lamp,
             Model::Fuse { .. } => Family::Fuse,
+            Model::Microphone { .. } => Family::Microphone,
             Model::Motion { .. } => Family::Module,
             Model::Motor { .. } => Family::Motor,
             Model::Driver { .. } => Family::Driver,
@@ -2158,6 +2224,7 @@ impl UnitDef {
             Model::Scr { .. } => &PINS_SCR,
             Model::Triac { .. } => &PINS_TRIAC,
             Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } => &PINS_TWO,
+            Model::Microphone { .. } => &PINS_MOTOR,
             Model::Opto { .. } => &PINS_OPTO,
             Model::Motion { small: true } => &PINS_MOTION_SMALL,
             Model::Motion { .. } => &PINS_MOTION,
@@ -2204,6 +2271,7 @@ impl UnitDef {
             Model::Opto { .. } => "Optocoupler",
             Model::Lamp { .. } => "Lamp",
             Model::Fuse { .. } => "Fuse",
+            Model::Microphone { .. } => "Electret microphone",
             Model::Motion { .. } => "Motion sensor",
             Model::Motor { ratio, .. } if ratio > 1.0 => "Gear motor",
             Model::Motor { .. } => "DC motor",
@@ -2242,6 +2310,7 @@ impl UnitDef {
             Model::Opto { .. } => "A light and something that sees it in one case: a signal crosses from one circuit to another with no wire between them.",
             Model::Lamp { .. } => "A filament that glows. Cold, it has a tenth of the resistance it has hot.",
             Model::Fuse { .. } => "A thin wire that melts when too much current passes, before something dearer does.",
+            Model::Microphone { .. } => "Turns sound into a small voltage. A transistor inside it does that, and needs a resistor to the supply: the sound rides on the voltage at its plus leg.",
             Model::Motion { .. } => "Feels which way is down and how it is shaken and turned: an accelerometer and a gyroscope in one chip, the MPU-6050. A board reads it over two wires.",
             Model::Motor { ratio, .. } if ratio > 1.0 => "A motor with gears on its nose: they trade speed for push. More voltage turns it faster, the voltage the other way round turns it backwards, and held still it takes many times what it takes running.",
             Model::Motor { .. } => "Turns when current passes through it: faster with more voltage, and backwards with the voltage the other way round. Held still it takes many times what it takes running.",
@@ -2271,6 +2340,7 @@ impl UnitDef {
             Family::Jfet | Family::Darlington | Family::Scr | Family::Triac => "Q",
             Family::Diac => "D",
             Family::Lamp => "LA",
+            Family::Microphone => "MK",
             Family::Fuse => "F",
             Family::Motor => "M",
             Family::Driver => "U",
@@ -2317,6 +2387,7 @@ impl UnitDef {
             Family::Diac => [-1.0, -0.9, 1.0, 0.9],
             Family::Opto => [-2.0, -1.8, 2.0, 1.8],
             Family::Lamp => [-1.0, -1.0, 1.0, 1.0],
+            Family::Microphone => [-1.0, -1.0, 1.0, 1.0],
             Family::Fuse => [-1.2, -0.5, 1.2, 0.5],
             Family::Module => [-3.0, -3.0, 3.0, 3.0],
             Family::Motor => [-1.1, -1.1, 1.1, 1.1],
@@ -2345,7 +2416,7 @@ impl UnitDef {
             Pack::Round | Pack::Flat => 40.0,
             Pack::Square => 12.0,
             Pack::Block => 60.0,
-            Pack::Core | Pack::Bulb | Pack::Glass | Pack::Breakout | Pack::RadioBoard | Pack::RadioCan => 100.0,
+            Pack::Core | Pack::Bulb | Pack::Capsule | Pack::Glass | Pack::Breakout | Pack::RadioBoard | Pack::RadioCan => 100.0,
             // Its amplifier has the board and a can to give its heat to.
             Pack::RadioAerial => 60.0,
             // A can of steel the size of a thumb gives off about a watt for every thirty
@@ -2389,6 +2460,8 @@ impl UnitDef {
             Model::Diac { .. } => spec(300.0, 110.0, 175.0),
             // A lamp is meant to be hot, and a fuse to melt: each ends in its own way.
             Model::Lamp { .. } | Model::Fuse { .. } => None,
+            // Its sheet lets it work up to 70 degrees.
+            Model::Microphone { .. } => spec(pack, 70.0, 125.0),
             Model::Motion { .. } => spec(120.0, 85.0, 150.0),
             // The lacquer of its winding gives way: a motor that is held still for long.
             Model::Motor { .. } => spec(pack, 80.0, 150.0),
@@ -2636,6 +2709,25 @@ impl UnitDef {
         (hot, hot / 12.0)
     }
 
+    /// What the diaphragm of a microphone gives the gate of its transistor for a sound
+    /// of so many decibels, as the peak of a sine, V. Below one decibel it is silent.
+    ///
+    /// The sensitivity of its sheet is what stands across its load. The transistor makes
+    /// current of what its gate is given, and the load, beside what the transistor itself
+    /// lets through, makes voltage of that current: so the sheet's figure is divided by
+    /// the two.
+    pub fn mic_gate_volts(&self, decibels: f64) -> f64 {
+        let Model::Microphone { sensitivity, load, amps } = self.model else {
+            return 0.0;
+        };
+        if decibels.is_nan() || decibels < 1.0 {
+            return 0.0;
+        }
+        let per_volt = 2.0 * amps / MIC_PINCH;
+        let across = 1.0 / (1.0 / load + MIC_LAMBDA * amps);
+        std::f64::consts::SQRT_2 * pascals(decibels.min(MIC_LOUDEST)) * sensitivity / (per_volt * across)
+    }
+
     /// The resistance of a fuse's wire, Ω.
     pub fn fuse_ohms(&self) -> f64 {
         let Model::Fuse { amps, .. } = self.model else {
@@ -2656,7 +2748,7 @@ impl UnitDef {
             Model::Comparator { .. } => &[&[0, 1, 2, 3, 4]],
             Model::Bridge { .. } => &[&[0, 1, 2, 3]],
             Model::Regulator { .. } | Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => &[&[0, 1, 2]],
-            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } | Model::Motor { .. } => &[&[0, 1]],
+            Model::Diac { .. } | Model::Lamp { .. } | Model::Fuse { .. } | Model::Motor { .. } | Model::Microphone { .. } => &[&[0, 1]],
             Model::Motion { small: true } => &[&[0, 1, 2, 3, 4, 5]],
             Model::Motion { .. } => &[&[0, 1, 2, 3, 4, 5, 6, 7]],
             Model::Driver { chip: Bridges::L298N | Bridges::L293D } => &[&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
@@ -2826,6 +2918,17 @@ impl UnitDef {
                     ("Cold", format!("{}, {}", format_si(cold, "Ω"), a(volts / cold)), "For the first moment after it is switched on: the rush that welds contacts and trips supplies."),
                 ]
             }
+            Model::Microphone { sensitivity, load, amps } => vec![
+                (
+                    "Sensitivity",
+                    format!("{:.0} dB, {} for a pascal", 20.0 * sensitivity.log10(), v(sensitivity)),
+                    "What stands on its plus leg for a pascal of sound at 1 kHz, as a meter reads it. A pascal is 94 dB, which is loud: speech at arm's length is a twentieth of it.",
+                ),
+                ("Supply", "3 V, at most 10 V".to_owned(), "Through a resistor to its plus leg, never without one: what the sound moves is the voltage across that resistor."),
+                ("Takes", a(amps), "The current of the transistor inside it. Its sheet says 0.5 mA at most."),
+                ("Load", format_si(load, "Ω"), "The resistor its sensitivity is given with. A larger one gives more signal and leaves less voltage on the capsule."),
+                ("Hears", "20 Hz to 20 kHz".to_owned(), "From every side alike."),
+            ],
             Model::Fuse { amps, slow } => vec![
                 ("Rated", a(amps), "It carries this for ever."),
                 (
@@ -3735,6 +3838,30 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
         Model::Fuse { .. } => {
             r.resistor(def.fuse_ohms(), Pin(0), Pin(1));
         }
+        Model::Microphone { amps, .. } => {
+            // The transistor inside it is on by itself, as a JFET is, and what the
+            // diaphragm gives stands between its gate and its source: nothing, until
+            // something is heard (`unitlive.rs`).
+            let gate = r.inner();
+            r.add(
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(0.0),
+                    series_ohms: 0.0,
+                },
+                &[gate, Pin(MIC_MINUS)],
+            );
+            r.add(
+                DeviceKind::Mosfet(MosModel {
+                    n_channel: true,
+                    vth: -MIC_PINCH,
+                    kp: 2.0 * amps / (MIC_PINCH * MIC_PINCH),
+                    lambda: MIC_LAMBDA,
+                    cgs: 0.0,
+                    cgd: 0.0,
+                }),
+                &[Pin(MIC_PLUS), gate, Pin(MIC_MINUS)],
+            );
+        }
         Model::Motion { small } => {
             let (vcc, gnd) = (Pin(MOTION_VCC), Pin(MOTION_GND));
             let (address, interrupt) = motion_pins(small);
@@ -4520,6 +4647,19 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 rests(format!("Warm, but too little to glow: it is made for {}.", made_v(rated)))
             } else {
                 rests("Dark: no voltage across it. Is the loop closed?")
+            }
+        }
+        Model::Microphone { .. } => {
+            let across = volts(MIC_PLUS) - volts(MIC_MINUS);
+            let (hears, pitch) = (f64::from(live.unit[MIC_HEARS]), f64::from(live.unit[MIC_PITCH]));
+            if across < -0.3 {
+                wrong("It is the wrong way round: its plus leg goes to the resistor that feeds it, its minus leg to ground.")
+            } else if across < 0.5 {
+                rests("It has no voltage to work with: it needs a resistor from its plus leg to the supply, 2.2 kΩ to 10 kΩ.")
+            } else if hears >= 1.0 {
+                works(format!("Hearing {:.0} dB at {}. Its plus leg stands at {}, and the sound rides on that.", hears, format_si(pitch, "Hz"), v(across)))
+            } else {
+                rests(format!("Fed, with {} on its plus leg, and it is silent around it. Set a sound on it, or clap.", v(across)))
             }
         }
         Model::Fuse { amps: rated, .. } => {
@@ -5731,6 +5871,61 @@ mod tests {
             let (drain, ..) = run(def.number, ohms);
             assert!((drain / (0.25 * idss) - 1.0).abs() < 0.08, "{}: {drain} A with {ohms} Ω in its source", def.number);
         }
+    }
+
+    #[test]
+    fn a_microphone_gives_what_its_sheet_says_and_a_clap_ends_by_itself() {
+        // As its sheet tests it: 3 V through 2.2 kΩ.
+        let number = "CMA-4544PF-W";
+        let mut rig = Rig::new(1e-3);
+        let (plus, ground) = rig.supply(3.0);
+        let (part, mic) = rig.unit(number);
+        let load = rig.resistor(2200.0);
+        rig.tie(&[plus, load[0]]);
+        rig.tie(&[load[1], mic[0]]);
+        rig.tie(&[mic[1], ground]);
+        let mut bench = rig.bench();
+        bench.run(5e-3);
+        // It takes its 0.3 mA, and a little more for the voltage across it: 0.66 V
+        // and a little more are lost in the resistor.
+        let rest = bench.volts(mic[0]);
+        assert!((rest - (3.0 - 0.3e-3 * 2200.0)).abs() < 0.03, "at rest its plus leg stands at {rest} V");
+        assert_eq!(mood(def(number), &live_of(&bench, part, &mic)), Mood::Rests);
+
+        // What rides on its plus leg, as a meter set to AC reads it.
+        let heard = |bench: &mut Bench, seconds: f64| {
+            let mut samples = Vec::new();
+            bench.watch(seconds, 400, |bench| samples.push(bench.volts(mic[0])));
+            let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+            (samples.iter().map(|volts| (volts - mean).powi(2)).sum::<f64>() / samples.len() as f64).sqrt()
+        };
+        // A pascal of sound at 1 kHz is 94 dB: its sheet says 6.3 mV for that.
+        bench.set_unit(part, &[94.0, 1000.0, 0.0]);
+        bench.run(2e-3);
+        let signal = heard(&mut bench, 10e-3);
+        assert!((signal / 6.3e-3 - 1.0).abs() < 0.05, "for a pascal it gives {signal} V");
+        assert_eq!(mood(def(number), &live_of(&bench, part, &mic)), Mood::Works);
+        assert_eq!(bench.shown(part)[MIC_HEARS], 94.0);
+        // Twenty decibels less are a tenth of that.
+        bench.set_unit(part, &[74.0, 1000.0, 0.0]);
+        bench.run(2e-3);
+        let quieter = heard(&mut bench, 10e-3);
+        assert!((quieter / 0.63e-3 - 1.0).abs() < 0.05, "for a tenth of a pascal it gives {quieter} V");
+
+        // Silence, then a clap: a burst that ends by itself, and silence again.
+        bench.set_unit(part, &[0.0, 1000.0, 0.0]);
+        bench.run(5e-3);
+        let silent = heard(&mut bench, 5e-3);
+        assert!(silent < 1e-6, "in silence it gives {silent} V");
+        bench.set_unit(part, &[0.0, 1000.0, 1.0]);
+        let clap = heard(&mut bench, 0.75 * CLAP_SECONDS);
+        let loud = 6.3e-3 * pascals(CLAP_DB);
+        assert!((clap / loud - 1.0).abs() < 0.1, "a clap gives {clap} V, and {loud} V were expected");
+        bench.run(CLAP_SECONDS);
+        let after = heard(&mut bench, 5e-3);
+        assert!(after < 1e-6, "after the clap it still gives {after} V");
+        assert_eq!(bench.shown(part)[MIC_HEARS], 0.0);
+        assert_eq!(bench.unsettled(), 0);
     }
 
     #[test]

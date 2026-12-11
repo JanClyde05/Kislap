@@ -114,16 +114,32 @@ def listing(version: str, wrong: list[str]) -> int:
     return len(news[0])
 
 
+def tools(wrong: list[str]) -> int:
+    """Every tool is named on the page that says which one to reach for.
+
+    Seven had been written and never put there: a tool nobody knows of is run by nobody.
+    """
+    page = text("tools/README.md")
+    count = 0
+    for path in sorted((ROOT / "tools").iterdir()):
+        if path.is_file() and path.suffix in (".py", ".ps1", ".txt"):
+            count += 1
+            if f"tools/{path.name}" not in page:
+                wrong.append(f"tools/README.md does not name tools/{path.name}")
+    return count
+
+
 def main() -> int:
     if "--try" in sys.argv[1:]:
         return tried()
     wrong: list[str] = []
     version = versions(wrong)
     looked = links(wrong)
+    on_the_page = tools(wrong)
     length = listing(version, wrong)
     for line in wrong:
         print(line)
-    print(f"version {version} in every place that says it; {looked} links and pictures point at what is there; what is new is {length} of {WHATS_NEW_MOST} characters" if not wrong else f"{len(wrong)} thing(s) written about Kislap do not hold")
+    print(f"version {version} in every place that says it; {looked} links and pictures point at what is there; {on_the_page} tools are on their page; what is new is {length} of {WHATS_NEW_MOST} characters" if not wrong else f"{len(wrong)} thing(s) written about Kislap do not hold")
     return 1 if wrong else 0
 
 

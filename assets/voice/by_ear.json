@@ -1,0 +1,22 @@
+{
+ "linkbudget/01": {
+  "clip": "f447fc610a9a7ba6",
+  "why": "read, not listened to: the step says \"2 dBi\" and the recogniser wrote \"to DBI\". Two and to sound the same, and no other word of the line differs."
+ },
+ "pic-what/10": {
+  "clip": "d25b952d83c581d3",
+  "why": "read, not listened to: the step says \"HS\", two letters said one after the other, and the recogniser wrote \"8 chess\", which sounds the same. No other word of the line differs."
+ },
+ "solve-bjt-feedback/02": {
+  "clip": "1b0a06330b243e26",
+  "why": "read, not listened to: the step says \"201 times\" and the recogniser wrote \"200 one times\", which is two hundred one as it is said. The other figure of the step, 4.74, was heard."
+ },
+ "solve-cap-divider/03": {
+  "clip": "eb5ad75c85acd44d",
+  "why": "read, not listened to: the step ends \"its voltage too\" and the recogniser wrote \"its voltage 2\". Too and two sound the same, and the figures of the step, 9 and 4.5, were heard."
+ },
+ "tiny-what/07": {
+  "clip": "41e7cb3b33627de4",
+  "why": "read, not listened to: the step says \"eight times too slowly\" and the recogniser wrote \"8 times 2 slowly\". Too and two sound the same, and every figure of the step was heard."
+ }
+}

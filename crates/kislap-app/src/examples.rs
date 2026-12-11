@@ -16,17 +16,22 @@ pub struct Example {
 
 /// The examples as a menu lists them: under headings, in the order they are best met. Every
 /// example is on one shelf and one only (a test sees to it).
-pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
+pub const SHELVES: [(&str, Icon, &[&str]); 11] = [
     ("Start here", Icon::Spark, &["led", "divider", "bell", "heat"]),
-    ("Signals: filters, AC and amplifiers", Icon::Pulse, &["rc", "rectifier", "rlc", "opamp"]),
+    ("Signals: filters, AC and amplifiers", Icon::Pulse, &["rc", "rectifier", "rlc", "opamp", "jfet"]),
     ("Transistors that take turns", Icon::Schematic, &["blinker", "tone"]),
     (
         "Power, timing and switching",
         Icon::Clock,
-        &["regulator", "supply", "timer", "relay", "relay-board", "fet-board", "threshold", "dimmer", "brownout"],
+        &["regulator", "supply", "fuse", "timer", "relay", "relay-board", "fet-board", "threshold", "latch", "dimmer", "brownout"],
     ),
     ("Things that move", Icon::Motor, &["motor", "bridge", "robot", "servo", "stepper", "brushless"]),
     ("Sensors", Icon::Target, &["night", "thermo", "ir"]),
+    (
+        "Modules to build",
+        Icon::Bench,
+        &["touch", "water", "battery-test", "continuity", "fan", "servo-tester", "tone-decoder", "clap", "intercom"],
+    ),
     (
         "A board and its program",
         Icon::Bench,
@@ -41,7 +46,7 @@ pub const SHELVES: [(&str, Icon, &[&str]); 10] = [
     ("Radio", Icon::Antenna, &["radio", "nrf-link", "lora-link"]),
 ];
 
-pub const EXAMPLES: [Example; 55] = [
+pub const EXAMPLES: [Example; 67] = [
     Example {
         id: "esp-blink",
         name: "ESP32: a first sketch",
@@ -452,6 +457,94 @@ pub const EXAMPLES: [Example; 55] = [
         gist: "A line of text goes kilometres by LoRa: slower reaches further.",
         hero: || PartKind::unit("Ra-02"),
         build: lora_link,
+    },
+    Example {
+        id: "fuse",
+        name: "A fuse that gives way",
+        gist: "One lamp too many, and the fuse melts before a wire does.",
+        hero: || PartKind::unit("F1A"),
+        build: fuse,
+    },
+    Example {
+        id: "jfet",
+        name: "A JFET and its gate",
+        gist: "A channel that conducts by itself, and a voltage on its gate that closes it.",
+        hero: || PartKind::unit("2N5457"),
+        build: jfet,
+    },
+    Example {
+        id: "latch",
+        name: "A thyristor that stays on",
+        gist: "One press on its gate, and it conducts until its current is cut.",
+        hero: || PartKind::unit("C106D"),
+        build: latch,
+    },
+    Example {
+        id: "touch",
+        name: "A touch switch",
+        gist: "A finger across two pads, two transistors, and a light.",
+        hero: || PartKind::npn("2N3904"),
+        build: touch,
+    },
+    Example {
+        id: "water",
+        name: "A water-level alarm",
+        gist: "Water between two bare wires, a transistor, and a buzzer that says so.",
+        hero: || PartKind::Buzzer { active: true, smd: false },
+        build: water,
+    },
+    Example {
+        id: "battery-test",
+        name: "A battery tester",
+        gist: "A cell under a load, held against the voltage that says what is still good.",
+        hero: || PartKind::Battery { volts: 1.5, ohms: 0.3 },
+        build: battery_tester,
+    },
+    Example {
+        id: "continuity",
+        name: "A continuity tester",
+        gist: "It sounds for a joint under 50 ohms, and is silent for anything more.",
+        hero: || PartKind::unit("LM393"),
+        build: continuity,
+    },
+    Example {
+        id: "fan",
+        name: "A fan that follows the heat",
+        gist: "Warmer than a knob says, and a MOSFET starts the fan.",
+        hero: || PartKind::unit("130"),
+        build: fan,
+    },
+    Example {
+        id: "servo-tester",
+        name: "A servo tester",
+        gist: "A 555 makes the pulses a servo listens for: a knob sets the angle.",
+        hero: || PartKind::unit("SG90"),
+        build: servo_tester,
+    },
+    Example {
+        id: "tone-decoder",
+        name: "A tone decoder",
+        gist: "A coil and a capacitor pick one tone, and a light says it is there.",
+        hero: || PartKind::Inductor {
+            henries: 0.1,
+            ohms: 60.0,
+            make: crate::doc::CoilKind::Drum,
+        },
+        build: tone_decoder,
+    },
+    Example {
+        id: "clap",
+        name: "A clap switch",
+        gist: "A microphone, a transistor, and a light that a clap of the hands puts on.",
+        hero: || PartKind::unit("CMA-4544PF-W"),
+        build: clap,
+    },
+    Example {
+        id: "intercom",
+        name: "An intercom",
+        gist: "A voice at a microphone, made loud enough for the next room.",
+        hero: || PartKind::Buzzer { active: false, smd: false },
+        build: intercom,
     },
 ];
 
@@ -1455,6 +1548,590 @@ fn threshold() -> Doc {
     b.wire(&[(-12, 7), (-12, 8)]);
     b.ground(-15, 8);
     b.probe(-9, 3, 0);
+    b.probe(4, 0, 1);
+    b.doc
+}
+
+fn fuse() -> Doc {
+    let mut b = Builder::new(
+        "A fuse that gives way",
+        "F1 is the weakest piece of this circuit, on purpose. LA1 takes 0.4 A through it, and \
+         a fuse of 1 A lets that pass for as long as you like. Close SW1: LA2 takes 1.75 A \
+         more, the fuse carries twice what it is made for, and its wire melts before any \
+         other wire gets warm. Both lamps go dark. Select F1 and choose a kind to put a new \
+         one in: one that stands a little above what the circuit takes when all is well, and \
+         below what its wires can carry.",
+        1e-3,
+        1.0,
+    );
+    b.part(PartKind::Battery { volts: 12.0, ohms: 0.1 }, -12, 1, 1);
+    b.part(PartKind::unit("F1A"), -7, -6, 0);
+    b.part(PartKind::unit("12V 5W"), -2, -1, 1);
+    b.part(PartKind::Switch { closed: false }, 4, -6, 0);
+    b.part(PartKind::unit("12V 21W"), 8, -1, 1);
+    // From the battery through the fuse: everything else hangs behind it.
+    b.wire(&[(-12, -1), (-12, -6), (-9, -6)]);
+    b.wire(&[(-5, -6), (2, -6)]);
+    b.wire(&[(-2, -6), (-2, -3)]);
+    b.wire(&[(6, -6), (8, -6), (8, -3)]);
+    // Back along the bottom.
+    b.wire(&[(-12, 3), (-12, 6), (8, 6), (8, 1)]);
+    b.wire(&[(-2, 1), (-2, 6)]);
+    b.ground(-7, 6);
+    b.probe(0, -6, 0);
+    b.doc
+}
+
+fn jfet() -> Doc {
+    let mut b = Builder::new(
+        "A JFET and its gate",
+        "Q1 is a channel that conducts by itself: with its gate at the voltage of its source, \
+         3 mA flow, and AM1 shows them. RV1 takes the gate below the source, down to the 3 V \
+         of BT2, which stands the other way round. Turn RV1: the further down the gate goes, \
+         the narrower the channel, and at 1.5 V below the source nothing flows any more. No \
+         current goes into the gate at any of this: it steers by its voltage alone.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(9.0), -12, 1, 1);
+    b.part(PartKind::Ammeter, -6, -6, 0);
+    b.part(resistor(1000.0), 1, -3, 1);
+    b.part(PartKind::unit("2N5457"), 0, 3, 0);
+    b.part(PartKind::Battery { volts: 3.0, ohms: 1.0 }, -9, 5, 3);
+    b.part(
+        PartKind::Potentiometer {
+            ohms: 10_000.0,
+            wiper: 1.0,
+        },
+        -6,
+        5,
+        1,
+    );
+    // Nine volts through the meter and R1 to the drain.
+    b.wire(&[(-12, -1), (-12, -6), (-8, -6)]);
+    b.wire(&[(-4, -6), (1, -6), (1, -5)]);
+    b.wire(&[(1, -1), (1, 1)]);
+    // The gate hangs on the knob, which lies between ground and 3 V below it.
+    b.wire(&[(-9, 3), (-6, 3)]);
+    b.wire(&[(-4, 5), (-3, 5), (-3, 3), (-2, 3)]);
+    // Ground along the bottom: the source, the foot of the knob, and the plus of BT2.
+    b.wire(&[(-12, 3), (-12, 8), (1, 8), (1, 5)]);
+    b.wire(&[(-9, 7), (-9, 8)]);
+    b.wire(&[(-6, 7), (-6, 8)]);
+    b.ground(-3, 8);
+    b.probe(-3, 4, 0);
+    b.probe(1, 0, 1);
+    b.doc
+}
+
+fn latch() -> Doc {
+    let mut b = Builder::new(
+        "A thyristor that stays on",
+        "Press SW2 for a moment. Eleven milliamperes into the gate of Q1 are enough: it \
+         switches on, LA1 lights, and it stays lit after the button is let go. A thyristor \
+         holds itself on for as long as current flows through it. The gate can start it and \
+         cannot stop it. Open SW1 to cut the current, close it again, and the lamp stays \
+         dark until the next press. That is how an alarm remembers that it was set off.",
+        1e-3,
+        1.0,
+    );
+    b.part(PartKind::Battery { volts: 12.0, ohms: 0.1 }, -12, 1, 1);
+    b.part(PartKind::Switch { closed: true }, -7, -6, 0);
+    b.part(PartKind::PushButton { pressed: false }, -4, 2, 1);
+    b.part(resistor(1000.0), 0, 4, 0);
+    b.part(PartKind::unit("12V 5W"), 4, -3, 1);
+    b.part(PartKind::unit("C106D"), 4, 3, 1);
+    // Twelve volts through SW1 to the lamp, and to the button.
+    b.wire(&[(-12, -1), (-12, -6), (-9, -6)]);
+    b.wire(&[(-5, -6), (4, -6), (4, -5)]);
+    b.wire(&[(-4, -6), (-4, 0)]);
+    // The button, through R1, to the gate.
+    b.wire(&[(-4, 4), (-2, 4)]);
+    // The lamp on the anode, the cathode to ground.
+    b.wire(&[(4, -1), (4, 1)]);
+    b.wire(&[(-12, 3), (-12, 8), (4, 8), (4, 5)]);
+    b.ground(-8, 8);
+    b.probe(4, 0, 0);
+    b.doc
+}
+
+fn touch() -> Doc {
+    let mut b = Builder::new(
+        "A touch switch",
+        "SW1 and R1 stand for a finger laid across two bare pads: skin is about a million \
+         ohms. Hold SW1. Eight millionths of an ampere flow through the finger into the base \
+         of Q1. Q1 makes them a hundred times more and hands them to the base of Q2, which \
+         does the same again: enough to light LED1 fully. Two transistors one behind the \
+         other are called a Darlington pair. R3 holds the first base down, so that the little \
+         that creeps across a damp board lights nothing. Make R1 ten megohms, a dry finger: \
+         it still lights.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(9.0), -14, 1, 1);
+    b.part(PartKind::PushButton { pressed: false }, -10, -3, 1);
+    b.part(resistor(1_000_000.0), -10, 2, 1);
+    b.part(PartKind::npn("2N3904"), -4, 4, 0);
+    b.part(PartKind::npn("2N3904"), 2, 6, 0);
+    b.part(resistor(470.0), 3, -4, 1);
+    b.part(PartKind::Led { color: LedColor::Red }, 3, 0, 1);
+    b.part(resistor(10_000_000.0), -7, 6, 1);
+    // Nine volts along the top: the finger, and the resistor of the light.
+    b.wire(&[(-14, -1), (-14, -6), (3, -6)]);
+    b.wire(&[(-10, -6), (-10, -5)]);
+    b.wire(&[(-10, -1), (-10, 0)]);
+    // Through the finger to the first base; the first emitter to the second base.
+    b.wire(&[(-10, 4), (-6, 4)]);
+    b.wire(&[(-3, 6), (0, 6)]);
+    // Both collectors on the cathode of the light.
+    b.wire(&[(-3, 2), (3, 2)]);
+    b.wire(&[(3, 2), (3, 4)]);
+    b.wire(&[(-14, 3), (-14, 8), (3, 8)]);
+    b.ground(-8, 8);
+    b.probe(-8, 4, 0);
+    b.probe(3, 3, 1);
+    b.doc
+}
+
+fn water() -> Doc {
+    let mut b = Builder::new(
+        "A water-level alarm",
+        "SW1 and R1 stand for water that has risen to two bare wires: tap water between them \
+         is some ten thousand ohms. Close SW1. Half a milliampere flows through the water \
+         into the base of Q1, and Q1 switches the 30 mA of the buzzer. R2 holds the base \
+         down while the wires are dry, so that nothing but water sets it off. Make R1 100 kΩ, \
+         rain water: the buzzer is too faint. A second transistor behind the first, as in the \
+         touch switch, puts that right.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(6.0), -14, 1, 1);
+    b.part(PartKind::Switch { closed: false }, -10, -3, 1);
+    b.part(resistor(10_000.0), -10, 2, 1);
+    b.part(resistor(100_000.0), -7, 6, 1);
+    b.part(PartKind::npn("2N3904"), -4, 4, 0);
+    b.part(PartKind::Buzzer { active: true, smd: false }, -3, -2, 1);
+    // Six volts along the top: the first wire in the tank, and the buzzer.
+    b.wire(&[(-14, -1), (-14, -6), (-3, -6), (-3, -4)]);
+    b.wire(&[(-10, -6), (-10, -5)]);
+    b.wire(&[(-10, -1), (-10, 0)]);
+    // Through the water to the base, which R2 holds down.
+    b.wire(&[(-10, 4), (-6, 4)]);
+    // The buzzer on the collector.
+    b.wire(&[(-3, 0), (-3, 2)]);
+    b.wire(&[(-3, 6), (-3, 8)]);
+    b.wire(&[(-14, 3), (-14, 8), (-3, 8)]);
+    b.ground(-11, 8);
+    b.probe(-8, 4, 0);
+    b.probe(-3, 1, 1);
+    b.doc
+}
+
+fn battery_tester() -> Doc {
+    let mut b = Builder::new(
+        "A battery tester",
+        "BT2 is the cell that is tested. A cell near its end still shows 1.4 V on a meter \
+         that takes nothing from it, so R1 takes 70 mA while it is looked at. R2 and R3 make \
+         1.2 V out of the 9 V of the tester: a cell that holds more than that under load is \
+         good. The comparator holds the two against each other, and LED1 is lit for a good \
+         cell. Select BT2 and take its voltage down, a tenth at a time: at 1.2 V the light \
+         goes out, all at once.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(9.0), -22, 1, 1);
+    b.part(PartKind::Battery { volts: 1.5, ohms: 0.3 }, -18, 4, 1);
+    b.part(resistor(22.0), -15, 4, 1);
+    b.part(resistor(13_000.0), -8, -4, 1);
+    b.part(resistor(2000.0), -11, -1, 0);
+    b.part(PartKind::unit("LM393"), 0, 0, 0);
+    b.part(resistor(1000.0), 6, -4, 1);
+    b.part(PartKind::Led { color: LedColor::Green }, 6, 2, 1);
+    // Nine volts along the top: the divider, the comparator, and the resistor of the light.
+    b.wire(&[(-22, -1), (-22, -6), (6, -6)]);
+    b.wire(&[(0, -6), (0, -2)]);
+    // 1.2 V from between R2 and R3, to IN-.
+    b.wire(&[(-9, -1), (-8, -1)]);
+    b.wire(&[(-8, -2), (-8, -1), (-3, -1)]);
+    b.ground(-13, -1);
+    // The cell under its load, to IN+.
+    b.wire(&[(-18, 2), (-15, 2)]);
+    b.wire(&[(-15, 2), (-5, 2), (-5, 1), (-3, 1)]);
+    b.wire(&[(-18, 6), (-18, 8)]);
+    b.wire(&[(-15, 6), (-15, 8)]);
+    // The output lets go for a good cell, and R4 lights the LED.
+    b.wire(&[(3, 0), (6, 0)]);
+    b.wire(&[(6, -2), (6, 0)]);
+    b.wire(&[(6, 4), (6, 8)]);
+    b.wire(&[(0, 2), (0, 8)]);
+    b.wire(&[(-22, 3), (-22, 8), (6, 8)]);
+    b.ground(-10, 8);
+    b.probe(-10, 2, 0);
+    b.probe(4, 0, 1);
+    b.doc
+}
+
+fn continuity() -> Doc {
+    let mut b = Builder::new(
+        "A continuity tester",
+        "R5 stands for what is between the two probes: a wire, a solder joint, a track. R1 \
+         sends at most 6 mA through it, too little to harm any part. The voltage across it \
+         is held against a twenty-first of the supply, from R2 and R3: that is what 50 Ω \
+         between the probes would give. Under 50 Ω the comparator lets its output go, Q1 \
+         switches on and the buzzer sounds. Make R5 47 Ω, then 100 Ω, then 1 MΩ, which is \
+         air: it sounds for the first alone.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(6.0), -20, 1, 1);
+    b.part(resistor(1000.0), -6, -4, 1);
+    b.part(resistor(20_000.0), -14, -3, 1);
+    b.part(resistor(1000.0), -14, 3, 1);
+    b.part(PartKind::unit("LM393"), 0, 0, 0);
+    b.part(resistor(4700.0), 5, -4, 1);
+    b.part(PartKind::npn("2N3904"), 9, 0, 0);
+    b.part(PartKind::Buzzer { active: true, smd: false }, 10, -4, 1);
+    b.part(resistor(2.0), -9, -1, 0);
+    // Six volts along the top.
+    b.wire(&[(-20, -1), (-20, -6), (10, -6)]);
+    b.wire(&[(-14, -6), (-14, -5)]);
+    b.wire(&[(0, -6), (0, -2)]);
+    // Between R1 and what is tested: the voltage that is judged, to IN-.
+    b.wire(&[(-6, -2), (-6, -1), (-3, -1)]);
+    b.wire(&[(-7, -1), (-6, -1)]);
+    b.ground(-11, -1);
+    // A twenty-first of the supply, to IN+.
+    b.wire(&[(-14, -1), (-14, 1)]);
+    b.wire(&[(-14, 1), (-3, 1)]);
+    b.wire(&[(-14, 5), (-14, 8)]);
+    // The output, pulled up by R4, is the base of Q1; the buzzer is on its collector.
+    b.wire(&[(3, 0), (7, 0)]);
+    b.wire(&[(5, -2), (5, 0)]);
+    b.wire(&[(10, 2), (10, 8)]);
+    b.wire(&[(0, 2), (0, 8)]);
+    b.wire(&[(-20, 3), (-20, 8), (10, 8)]);
+    b.ground(-17, 8);
+    b.probe(-5, -1, 0);
+    b.probe(4, 0, 1);
+    b.doc
+}
+
+fn fan() -> Doc {
+    let mut b = Builder::new(
+        "A fan that follows the heat",
+        "TH1 and R1 divide the supply by how warm it is: the warmer, the higher the voltage \
+         on IN+. RV1 sets the voltage on IN- to hold it against. Cooler than the knob says, \
+         the comparator pulls the gate of Q1 down and the fan stands still. Warmer, it lets \
+         go, R2 lifts the gate, and Q1 switches the motor on. Select TH1 and warm it past \
+         35 °C. Then turn RV1: it is the knob for how warm is too warm. D1 is the way round \
+         for the current of the winding when Q1 opens.",
+        1e-3,
+        1.0,
+    );
+    b.part(PartKind::Battery { volts: 3.0, ohms: 0.2 }, -20, 1, 1);
+    b.part(
+        PartKind::Sensor {
+            sense: Sense::Heat,
+            level: 25.0,
+        },
+        -15,
+        -3,
+        1,
+    );
+    b.part(resistor(3300.0), -15, 4, 1);
+    b.part(
+        PartKind::Potentiometer {
+            ohms: 10_000.0,
+            wiper: 0.66,
+        },
+        -8,
+        -3,
+        1,
+    );
+    b.part(PartKind::unit("LM393"), 0, 0, 0);
+    b.part(resistor(10_000.0), 5, -4, 1);
+    b.part(PartKind::nmos("IRLZ44N"), 9, 0, 0);
+    b.part(PartKind::unit("130"), 10, -4, 1);
+    b.part(PartKind::diode("1N5819"), 13, -4, 3);
+    // Three volts along the top: the sensor, the knob, the comparator, R2, the motor.
+    b.wire(&[(-20, -1), (-20, -6), (13, -6)]);
+    b.wire(&[(-15, -6), (-15, -5)]);
+    b.wire(&[(-8, -6), (-8, -5)]);
+    b.wire(&[(0, -6), (0, -2)]);
+    // What the sensor says, to IN+. What the knob says, to IN-.
+    b.wire(&[(-15, -1), (-15, 2)]);
+    b.wire(&[(-15, 1), (-3, 1)]);
+    b.wire(&[(-15, 6), (-15, 8)]);
+    b.ground(-8, -1);
+    b.wire(&[(-6, -3), (-4, -3), (-4, -1), (-3, -1)]);
+    // The output, pulled up by R2, is the gate. The motor and its diode on the drain.
+    b.wire(&[(3, 0), (7, 0)]);
+    b.wire(&[(5, -2), (5, 0)]);
+    b.wire(&[(10, -2), (13, -2)]);
+    b.wire(&[(10, 2), (10, 8)]);
+    b.wire(&[(0, 2), (0, 8)]);
+    b.wire(&[(-20, 3), (-20, 8), (10, 8)]);
+    b.ground(-18, 8);
+    b.probe(-10, 1, 0);
+    b.probe(6, 0, 1);
+    b.doc
+}
+
+fn servo_tester() -> Doc {
+    let mut b = Builder::new(
+        "A servo tester",
+        "A servo is told its angle by pulses: about fifty a second, each between half a \
+         millisecond and two and a half. This 555 makes them with no board and no program. C1 \
+         fills through RV1, R1 and D1, and that is the pulse; it empties through R2 alone, \
+         and that is the pause, 19 ms. Turn RV1: the pulse grows from 0.6 to 2.4 ms, and the \
+         horn of SV1 follows from one end to the other. The servo has cells of its own, BT2, \
+         and shares only the ground.",
+        5e-3,
+        1.0,
+    );
+    b.part(battery(6.0), -18, 1, 1);
+    b.part(
+        PartKind::Potentiometer {
+            ohms: 22_000.0,
+            wiper: 0.5,
+        },
+        -12,
+        -5,
+        1,
+    );
+    b.part(resistor(6800.0), -8, -5, 0);
+    b.part(resistor(270_000.0), -6, 0, 1);
+    b.part(PartKind::diode("1N4148"), -8, 0, 1);
+    b.part(ceramic(100e-9), -8, 5, 1);
+    b.part(PartKind::unit("NE555"), 0, 0, 0);
+    b.part(ceramic(10e-9), 1, 7, 1);
+    b.part(PartKind::unit("SG90"), 14, 0, 0);
+    b.part(PartKind::Battery { volts: 6.0, ohms: 0.3 }, 8, 6, 1);
+    // The supply along the top: the 555, its reset, and the head of the knob.
+    b.wire(&[(-18, -1), (-18, -8), (1, -8), (1, -5)]);
+    b.wire(&[(-1, -8), (-1, -5)]);
+    b.wire(&[(-12, -8), (-12, -7)]);
+    // The knob as a resistor that changes: its foot is joined to its wiper.
+    b.wire(&[(-12, -3), (-10, -3), (-10, -5)]);
+    // Through R1 to the discharge leg, where D1 and R2 begin.
+    b.wire(&[(-6, -5), (-6, -2)]);
+    b.wire(&[(-8, -2), (-4, -2)]);
+    // Below D1 and R2: trigger and threshold, and C1.
+    b.wire(&[(-8, 2), (-4, 2)]);
+    b.wire(&[(-4, 0), (-5, 0), (-5, 2)]);
+    b.wire(&[(-8, 2), (-8, 3)]);
+    // The pulses, to the signal wire of the servo. Its own cells feed it.
+    b.wire(&[(4, 0), (6, 0), (6, -1), (11, -1)]);
+    b.wire(&[(11, 0), (8, 0), (8, 4)]);
+    // Ground along the bottom, shared by both.
+    b.wire(&[(-18, 3), (-18, 10), (11, 10)]);
+    b.wire(&[(-8, 7), (-8, 10)]);
+    b.wire(&[(-1, 5), (-1, 10)]);
+    b.wire(&[(1, 9), (1, 10)]);
+    b.wire(&[(8, 8), (8, 10)]);
+    b.wire(&[(11, 1), (11, 10)]);
+    b.ground(-14, 10);
+    b.probe(5, 0, 0);
+    b.probe(-7, 2, 1);
+    b.doc
+}
+
+fn tone_decoder() -> Doc {
+    let mut b = Builder::new(
+        "A tone decoder",
+        "VG1 is a tone that arrives on a wire. L1 and C1 ring at one frequency, 1073 Hz, and \
+         only a tone near it builds up a voltage across them: any other is passed to ground \
+         by the coil or by the capacitor. D1 and C2 turn the height of that voltage into a \
+         steady one, and the comparator lights LED1 when it is above 0.75 V. Select VG1 and \
+         take its frequency away from 1070 Hz, up or down: a few hundred hertz off, and the \
+         light goes out. This is how a receiver knows its own tone among many.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(9.0), -26, 1, 1);
+    b.part(
+        PartKind::FunctionGen {
+            shape: WaveShape::Sine,
+            amplitude: 5.0,
+            offset: 0.0,
+            freq: 1070.0,
+            duty: 0.5,
+            ohms: 50.0,
+            tone: 1000.0,
+            depth: 0.6,
+        },
+        -22,
+        3,
+        1,
+    );
+    b.part(resistor(10_000.0), -18, 1, 0);
+    b.part(
+        PartKind::Inductor {
+            henries: 0.1,
+            ohms: 60.0,
+            make: crate::doc::CoilKind::Drum,
+        },
+        -14,
+        4,
+        1,
+    );
+    b.part(ceramic(220e-9), -11, 4, 1);
+    b.part(PartKind::diode("1N4148"), -8, 1, 0);
+    b.part(ceramic(100e-9), -6, 4, 1);
+    b.part(resistor(100_000.0), -4, 4, 1);
+    b.part(resistor(110_000.0), -8, -4, 1);
+    b.part(resistor(10_000.0), -12, -2, 0);
+    b.part(PartKind::unit("LM393"), 0, 0, 0);
+    b.part(resistor(1000.0), 6, -4, 1);
+    b.part(PartKind::Led { color: LedColor::Green }, 6, 2, 1);
+    // Nine volts along the top: the divider, the comparator, and the resistor of the light.
+    b.wire(&[(-26, -1), (-26, -6), (6, -6)]);
+    b.wire(&[(0, -6), (0, -2)]);
+    // The tone, through R1, to the coil and the capacitor that ring.
+    b.wire(&[(-22, 1), (-20, 1)]);
+    b.wire(&[(-16, 1), (-10, 1)]);
+    b.wire(&[(-14, 1), (-14, 2)]);
+    b.wire(&[(-11, 1), (-11, 2)]);
+    // Through D1 to C2 and R2, and to IN+.
+    b.wire(&[(-6, 1), (-3, 1)]);
+    b.wire(&[(-6, 1), (-6, 2)]);
+    b.wire(&[(-4, 1), (-4, 2)]);
+    // 0.75 V from between R3 and R4, to IN-.
+    b.wire(&[(-10, -2), (-8, -2)]);
+    b.wire(&[(-8, -2), (-8, -1), (-3, -1)]);
+    b.ground(-14, -2);
+    // The output lets go when the tone is there, and R5 lights the LED.
+    b.wire(&[(3, 0), (6, 0)]);
+    b.wire(&[(6, -2), (6, 0)]);
+    b.wire(&[(6, 4), (6, 8)]);
+    b.wire(&[(0, 2), (0, 8)]);
+    // Ground along the bottom.
+    b.wire(&[(-26, 3), (-26, 8), (6, 8)]);
+    b.wire(&[(-22, 5), (-22, 8)]);
+    b.wire(&[(-14, 6), (-14, 8)]);
+    b.wire(&[(-11, 6), (-11, 8)]);
+    b.wire(&[(-6, 6), (-6, 8)]);
+    b.wire(&[(-4, 6), (-4, 8)]);
+    b.ground(-18, 8);
+    b.probe(-13, 1, 0);
+    b.probe(-5, 1, 1);
+    b.doc
+}
+
+fn clap() -> Doc {
+    let mut b = Builder::new(
+        "A clap switch",
+        "MK1 is a microphone. R2 holds Q1 fully on, so its collector is near nothing and \
+         the thyristor Q2 sleeps. Select MK1 and press Clap. For a moment the sound takes \
+         more out of the base of Q1 than R2 puts in: Q1 lets go, its collector jumps up, \
+         and a quarter of a milliampere through R4 fires Q2. LED1 lights and stays lit, \
+         long after the clap is over: a thyristor remembers. Open SW1 to put it out, and \
+         close it again. Now set the sound at MK1 to 70 dB, somebody talking: nothing \
+         happens. Talking is a hundred times weaker than a clap.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(9.0), -22, 1, 1);
+    b.part(resistor(10_000.0), -18, -6, 1);
+    b.part(PartKind::unit("CMA-4544PF-W"), -18, 1, 1);
+    b.part(ceramic(100e-9), -14, -1, 0);
+    b.part(resistor(1_000_000.0), -12, -5, 1);
+    b.part(PartKind::npn("2N3904"), -8, -1, 0);
+    b.part(resistor(22_000.0), -7, -6, 1);
+    b.part(resistor(10_000.0), -3, -3, 0);
+    b.part(resistor(47_000.0), -1, 7, 1);
+    b.part(PartKind::Switch { closed: true }, 2, -8, 0);
+    b.part(resistor(330.0), 4, -5, 1);
+    b.part(PartKind::Led { color: LedColor::Red }, 4, -1, 1);
+    b.part(PartKind::unit("C106D"), 4, 3, 1);
+    // Nine volts along the top: to R1, R2, R3 and the switch.
+    b.wire(&[(-22, -1), (-22, -8), (-18, -8)]);
+    b.wire(&[(-18, -8), (-12, -8)]);
+    b.wire(&[(-12, -8), (-12, -7)]);
+    b.wire(&[(-12, -8), (-7, -8)]);
+    b.wire(&[(-7, -8), (0, -8)]);
+    // R1 feeds the microphone; C1 takes what it hears to the base.
+    b.wire(&[(-18, -4), (-18, -1)]);
+    b.wire(&[(-18, -1), (-16, -1)]);
+    b.wire(&[(-12, -1), (-10, -1)]);
+    b.wire(&[(-12, -3), (-12, -1)]);
+    // The collector under R3, and through R4 to the gate, which R5 holds down.
+    b.wire(&[(-7, -4), (-7, -3)]);
+    b.wire(&[(-7, -3), (-5, -3)]);
+    b.wire(&[(-1, -3), (-1, 4), (2, 4)]);
+    b.wire(&[(-1, 4), (-1, 5)]);
+    // Through SW1, R6 and the LED to the thyristor.
+    b.wire(&[(4, -8), (4, -7)]);
+    // Ground along the bottom.
+    b.wire(&[(-22, 3), (-22, 10), (-18, 10)]);
+    b.wire(&[(-18, 3), (-18, 10)]);
+    b.wire(&[(-18, 10), (-7, 10)]);
+    b.wire(&[(-7, 1), (-7, 10)]);
+    b.wire(&[(-7, 10), (-1, 10)]);
+    b.wire(&[(-1, 9), (-1, 10)]);
+    b.wire(&[(-1, 10), (4, 10)]);
+    b.wire(&[(4, 5), (4, 10)]);
+    b.ground(-12, 10);
+    b.probe(-17, -1, 0);
+    b.probe(-6, -3, 1);
+    b.doc
+}
+
+fn intercom() -> Doc {
+    let mut b = Builder::new(
+        "An intercom",
+        "MK1 is a microphone and BZ1 a small speaker in another room. Select MK1 and set \
+         the sound at it to 65 dB, somebody talking: BZ1 sounds. What the microphone gives \
+         is half a millivolt, and U1 makes it 821 times as much, which is 1 + R3 / R2: a \
+         third of a volt at the speaker. Make the sound 80 dB, a raised voice: U1 gives \
+         all the current it has, and the speaker gets no louder. R5 and C2 keep what feeds \
+         the microphone quiet. Make C2 1 pF: now each push at the speaker pulls at the \
+         battery, the microphone hears that, and the voice is seven times weaker.",
+        1e-3,
+        1.0,
+    );
+    b.part(battery(4.5), -28, -3, 1);
+    b.part(battery(4.5), -28, 5, 1);
+    b.part(resistor(4700.0), -20, -4, 0);
+    b.part(resistor(1000.0), -9, -1, 0);
+    b.part(resistor(820_000.0), 0, -5, 0);
+    b.part(resistor(100_000.0), -10, 3, 1);
+    b.part(resistor(1000.0), -24, -6, 1);
+    b.part(PartKind::unit("CMA-4544PF-W"), -18, 1, 1);
+    b.part(ceramic(100e-9), -15, -1, 0);
+    b.part(electrolytic(100e-6), -24, -2, 1);
+    b.part(PartKind::OpAmp { model: OpAmpType::Ne5532 }, -3, 0, 0);
+    b.part(PartKind::Buzzer { active: false, smd: false }, 6, 2, 1);
+    // Two batteries with ground between them: 4.5 V above it and 4.5 V below.
+    b.wire(&[(-28, -1), (-28, 1)]);
+    b.wire(&[(-28, 1), (-28, 3)]);
+    b.ground(-28, 1);
+    b.wire(&[(-28, -5), (-28, -8), (-24, -8)]);
+    b.wire(&[(-24, -8), (-3, -8)]);
+    b.wire(&[(-28, 7), (-28, 10), (-3, 10)]);
+    // What feeds the microphone is made quiet first: R5 and C2, then R1.
+    b.ground(-24, 0);
+    b.wire(&[(-24, -4), (-22, -4)]);
+    b.wire(&[(-18, -4), (-18, -1)]);
+    b.ground(-18, 3);
+    // C1 takes what it hears to IN+, which R4 holds at ground.
+    b.wire(&[(-18, -1), (-17, -1)]);
+    b.wire(&[(-13, -1), (-13, 1), (-10, 1)]);
+    b.wire(&[(-10, 1), (-6, 1)]);
+    b.ground(-10, 5);
+    // R2 from IN- to ground, and R3 from the output back to IN-: they set the gain.
+    b.ground(-11, -1);
+    b.wire(&[(-7, -1), (-6, -1)]);
+    b.wire(&[(-7, -1), (-7, -5), (-2, -5)]);
+    b.wire(&[(2, -5), (2, 0)]);
+    b.wire(&[(0, 0), (2, 0)]);
+    // The amplifier on its two supplies.
+    b.wire(&[(-3, -2), (-3, -8)]);
+    b.wire(&[(-3, 2), (-3, 10)]);
+    // The speaker, between the output and ground.
+    b.wire(&[(2, 0), (6, 0)]);
+    b.ground(6, 4);
+    b.probe(-8, 1, 0);
     b.probe(4, 0, 1);
     b.doc
 }

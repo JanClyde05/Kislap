@@ -92,12 +92,18 @@ whether any slipped out (`python tools\\tests_ledger.py --check target-next\\che
 |---|---|---|
 | units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
-| byhand | the sums of the textbook against the bench: 483 sums in 299 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
+| byhand | the sums of the textbook against the bench: 519 sums in 317 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
+| laws | the books of every circuit a test ran, counted (`tools/laws_ledger.py`): nothing collected at a node, in a part or inside an amplifier beyond what the solver is allowed, and the power into every part was its heat and what it stores | seconds |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
 | windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
 | browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in, and a circuit built in it works; no long dash | a few minutes |
+| debug | the unit tests of the solver and of the chips once more, built as a debug build: a sum that overflows, and whatever the code asserts of itself, stops there | some minutes |
+| style | what clippy remarks on, held to the count in `tools/clippy-baseline.txt` | a minute |
+| docs | what is written against what is there: the version in every place that says it, every link and picture, every tool on its page, the lengths of the listing (`tools/docs_check.py`), and the search itself tried on a link that points at nothing | seconds |
+| voice | every recording against the words and the figures of its step, from what a recogniser wrote down (`tools/check_voice.py --check`), and the reading itself tried (`--try`) | seconds |
+| deps | the crates Kislap is built from against the list of known holes (`tools/deps_check.py`) | seconds |
 | every | this ledger: each test that cargo lists was seen to pass in one of the steps above | seconds |
 
 ## What a test of the look holds against a screen
@@ -153,9 +159,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **Whether a lesson teaches well.** The tests know that every step is played, lit, spoken
   and drawn without a fault, and that its sums are right. Whether the words are the best
   ones is for a person to say.
-- **What the voice sounds like.** Each recording says the words of its step: that is
-  checked by what it was made from, not by listening. `tools/check_voice.py` listens to
-  the name Kislap only.
+- **What the voice sounds like.** A recogniser wrote every recording down from the bytes
+  that are in the application, and what it wrote has the words and the figures of its
+  step (step `voice`). Whether a word is said well, and whether the pace is right, is for
+  a listener: nothing here can hear. Five lines in which the recogniser wrote a word that
+  sounds the same were passed by reading them (`assets/voice/by_ear.json`).
 - **The figures that are drawn by hand** (the water in the pipe, the radar, the Smith
   chart): that they are drawn without words cut off is checked, at every stage. That the
   picture is a good picture is not.
@@ -168,9 +176,17 @@ Said plainly, so that nobody takes a green check for more than it is.
   board say that they did not look.
 - **A real part on a real bench.** The sums of the textbook are held against the
   simulator (`docs/CALCULATIONS.md`), with every part at the value that is printed on
-  it. That a part as it is bought, with its spread and at its temperature, gives the
-  same on a bench was measured by nobody. Another simulator was held against Kislap once, by a
+  it, and for three circuits with parts as they are bought, between the worst cases
+  their tolerances give. That a real part, at its temperature, gives the same on a bench
+  was measured by nobody. Another simulator was held against Kislap once, by a
   student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
+- **Whether a test would notice a change to the solver, for most of it.** A tool
+  changed one sixteenth of the solver in 200 places, one at a time (`docs/NEXT.md`,
+  0.1.17). 195 of the 199 changes that could be built are noticed by a test now. Four are
+  not, and each was read: a comparison that takes its equal case to the other side, three
+  times (twice in `stamp_nonlinear`, once in `Simulator::foresee`), and a minus made a
+  division in `analyze` of `signal.rs`. The other fifteen sixteenths were not tried, and
+  the tests for what was found were written knowing the sample.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.

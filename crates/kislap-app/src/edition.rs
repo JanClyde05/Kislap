@@ -53,11 +53,11 @@ pub fn name() -> &'static str {
 }
 
 /// What a member has that others do not, in a sentence.
-pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors, radios on a bus (nRF24L01+ and LoRa), labels that join wires by name and forty-nine more tiles of parts, thirty more circuits to open, and eighteen lessons that begin with them.";
+pub const FOR_MEMBERS: &str = "The ESP32 family with its Wi-Fi, web pages, WebSockets and MQTT, regulators, timers, relays, transformers, motors, servos, steppers, brushless motors, radios on a bus (nRF24L01+ and LoRa), labels that join wires by name and fifty more tiles of parts, forty more circuits to open, and forty-two lessons that begin with them.";
 
 /// How many of the lessons to watch begin with a circuit of the club, as FOR_MEMBERS says.
 #[cfg(test)]
-const CLUB_LESSONS: usize = 18;
+const CLUB_LESSONS: usize = 42;
 
 /// The tiles of the palette that are open to everybody: those of 0.1.0, by the names on them.
 pub const PUBLIC_TILES: [&str; 45] = [
@@ -108,10 +108,15 @@ pub const PUBLIC_TILES: [&str; 45] = [
     "Ammeter",
 ];
 
-/// The circuits that are open to everybody: those of 0.1.0, by their names.
-pub const PUBLIC_EXAMPLES: [&str; 25] = [
+/// The circuits that are open to everybody, by their names: those of 0.1.0, and what
+/// has been drawn since out of nothing but the parts of 0.1.0. The lock follows the
+/// parts: a circuit that holds nothing of the club has nothing to be locked for, and a
+/// member's file of it opens for everybody anyway. A test below holds both ways.
+pub const PUBLIC_EXAMPLES: [&str; 27] = [
     "led", "divider", "blink", "blinker", "rc", "rectifier", "opamp", "rlc", "radio", "heat", "night", "thermo", "button", "knob", "dusk", "display", "voltmeter", "ir", "counter", "tiny", "pic", "pic84", "icsp", "tone",
     "bell",
+    // Two of 0.1.17 that are made of nothing but the parts of 0.1.0.
+    "touch", "water",
 ];
 
 /// Whether a kind of part is one that is open to everybody. A board of the ESP32 family is
@@ -219,7 +224,7 @@ mod tests {
         assert_eq!(club_lessons, CLUB_LESSONS, "FOR_MEMBERS says how many lessons are the club's");
         // What is said to be for members is what there is.
         let club_tiles = tiles.iter().filter(|(kind, name)| !(PUBLIC_TILES.contains(name) && public_part(kind))).count();
-        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (49, 30), "FOR_MEMBERS says forty-nine tiles and thirty circuits");
+        assert_eq!((club_tiles, crate::examples::EXAMPLES.len() - PUBLIC_EXAMPLES.len()), (50, 40), "FOR_MEMBERS says fifty tiles and forty circuits");
     }
 
     #[test]

@@ -180,7 +180,8 @@ pub fn parse_si(text: &str) -> Option<f64> {
     if prefix_len > 0 && !fraction_digits.is_empty() && !seen_dot {
         let fraction: f64 = fraction_digits.parse().ok()?;
         let fraction = fraction / 10f64.powi(fraction_digits.len() as i32);
-        let sign = if mantissa < 0.0 { -1.0 } else { 1.0 };
+        // By its sign and not by its size: "-0k5" is minus nothing and a half.
+        let sign = if mantissa.is_sign_negative() { -1.0 } else { 1.0 };
         return Some((mantissa + sign * fraction) * scale);
     }
     Some(mantissa * scale)

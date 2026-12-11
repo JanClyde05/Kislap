@@ -1055,3 +1055,141 @@ rev. 7*, and *AN1200.13, LoRa Modem Designer's Guide*:
 | NRFLite, by Dave Parson | 3.1.2 | MIT | the two sketches for the nRF24L01+; in `assets/esp/libraries` |
 | LoRa, by Sandeep Mistry | 0.8.0 | MIT | the four sketches for the Ra-02; in `assets/esp/libraries` |
 | RF24, by TMRh20 and others | 1.6.2 | GPL 2 | not in Kislap, which carries nothing under a GPL; tried on its radio by hand |
+
+## 14. Looked up on 11 December 2026, for the checks that check the simulator (0.1.17)
+
+He asked for the checking itself to be improved, "so take a research on that one". This
+is what was read, what was taken from it, and where nothing was found and the check is
+Kislap's own. A source whose content was not read to the end says so.
+
+### 14.1 The laws as a check
+
+- B. D. H. Tellegen, "A general network theorem, with applications", *Philips Research
+  Reports* 7 (1952), 259 to 269; P. Penfield, R. Spence and S. Duinker, *Tellegen's
+  Theorem and Electrical Networks* (MIT Press, 1970). In any network that keeps
+  Kirchhoff's two laws, the powers of all branches add up to nothing, whatever the
+  branches are made of.
+- **Taken:** the books of `kislap-sim` (`Ledger`). Nothing collects at a node; nothing
+  collects in a device; the power into a device is its heat and the rate at which what
+  it holds grows. They are held on what the solver says after each step, not on what it
+  solved, because the two are worked out in two places.
+- **Not found:** a simulator that says in its manual that it audits its own readings
+  this way while it runs. The page of ngspice on its quality
+  (<https://ngspice.sourceforge.io/quality.html>) describes tests against kept results.
+  So no such thing is claimed of any other program here.
+
+### 14.2 When a solving is taken for the answer
+
+- L. W. Nagel, *SPICE2: A Computer Program to Simulate Semiconductor Circuits*,
+  ERL-M520, University of California, Berkeley, 1975
+  (<https://www2.eecs.berkeley.edu/Pubs/TechRpts/1975/ERL-520.pdf>), and the manual of
+  ngspice, 1.4 "Convergence"
+  (<https://nmg.gitlab.io/ngspice-manual/introduction/convergence.html>): a solving has
+  converged when two things hold, the voltages of the nodes to a thousandth or a
+  microvolt, and the currents of the branches that bend to a thousandth or a picoampere.
+- **Taken:** the second of the two, which Kislap did not have (`docs/LEARNED.md`, 118
+  and 119). Kislap asks it in volts across what bends (`JUNCTION_VOLTS`, `CHANNEL_VOLTS`,
+  `CLAMP_VOLTS`) and not in amperes: half a millivolt across a junction is two parts in
+  a hundred of its current, whatever the current is.
+
+### 14.3 Small circuits with answers that are known
+
+- R. L. Schells, C. W. Bogdan and S. D. Wix, a first suite of verification circuits for
+  a circuit simulator of Sandia National Laboratories, December 2001
+  (<https://doi.org/10.2172/792869>), and the plan it belongs to, by S. D. Wix and
+  others, February 2002 (<https://doi.org/10.2172/793323>): circuits small enough that
+  the answer is known in closed form, kept and run again, tier by tier. Read in their
+  summaries, not to the end.
+- **Taken:** nothing new; it is what `byhand.rs` does, and it was good to find it done
+  the same way where much more hangs on it. 519 sums in 317 circuits now.
+
+### 14.4 Circuits that nobody drew
+
+- W. M. McKeeman, "Differential Testing for Software", *Digital Technical Journal* 10
+  (1998), 100 to 107: two programs that should agree are given the same random input.
+  K. Claessen and J. Hughes, "QuickCheck: A Lightweight Tool for Random Testing of
+  Haskell Programs", ICFP 2000: a property is stated and inputs are thrown at it.
+- **Taken:** four hundred circuits of resistors and sources and a hundred and twenty of
+  coils and capacitors, thrown by dice with a fixed seed, solved by the solver and by
+  node equations written a second time in the test, with phasors for what swings.
+- **Not found:** this done for a circuit simulator. It is Kislap's own, as far as was
+  looked.
+
+### 14.5 What the tests do not notice
+
+- R. A. DeMillo, R. J. Lipton and F. G. Sayward, "Hints on Test Data Selection: Help for
+  the Practicing Programmer", *Computer* 11 (4), 1978, 34 to 41: change the program a
+  little, and see whether a test fails. The tool: `cargo-mutants`
+  (<https://mutants.rs/>).
+- **Taken:** one sixteenth of the solver, 200 changes: 155 noticed at first, 195 of 199
+  after thirty tests. A change that alters nothing that can be measured (a "greater
+  than" for a "greater or equal" where the two never meet) cannot be noticed, and four
+  such are left.
+
+### 14.6 A slope against the difference it is the slope of
+
+- PETSc, `-snes_test_jacobian`
+  (<https://petsc.org/release/manualpages/SNES/SNESTestJacobian/>), and MATLAB,
+  `checkGradients` (<https://www.mathworks.com/help/optim/ug/checkgradients.html>):
+  a slope that somebody wrote by hand is held against the difference of the function
+  at two near points.
+- C. C. McAndrew and others, "Best Practices for Compact Modeling in Verilog-A", *IEEE
+  Journal of the Electron Devices Society* 3 (2015), DOI 10.1109/JEDS.2015.2454652, on
+  how models of parts are written so that a solver gets on with them. Whether it
+  describes this check was not read.
+- **Taken:** `every_slope_a_part_writes_is_the_slope_of_what_it_writes`, 33 cases over
+  the diode, the two transistors, the optocoupler, the regulator and the op-amp. A wrong
+  slope still ends at the right answer, later or never, so no test from outside sees it.
+
+### 14.7 What Kislap is built from
+
+- The advisory database of RustSec (<https://rustsec.org/>) and `cargo audit`, which
+  holds `Cargo.lock` against it.
+
+### 14.8 The voice
+
+- A. Radford and others, "Robust Speech Recognition via Large-Scale Weak Supervision",
+  arXiv:2212.04356, appendix C: before the words of two texts are compared, both are
+  brought to one way of writing, figures and spellings among the rest.
+- **Taken:** `words` of `tools/check_voice.py` does that for what a lesson of
+  electronics says (units, part numbers, number words).
+- The same appendix makes one figure of a figure that is said in several words ("a
+  hundred and twenty" is 120) before it counts. `words` did that for two words and not
+  for more, and seven of the fourteen lines the check first rang for were that
+  (`docs/LEARNED.md`, 134).
+- **Kislap's own:** that the figures of a step have to be the figures that were heard.
+  A measure of how alike two texts are forgives one word in ten, and in a lesson that
+  word can be the figure.
+
+### 14.9 A test that fails now and then
+
+- Q. Luo, F. Hariri, L. Eloussi and D. Marinov, "An Empirical Analysis of Flaky Tests",
+  FSE 2014, names waiting for something that has not yet happened among the frequent
+  causes. Two figures were found for how frequent, so none is given here.
+- **Taken:** `docs/LEARNED.md`, 132.
+
+### 14.10 The electret microphone
+
+From Same Sky (formerly CUI Devices), *CMA-4544PF-W*
+(<https://www.sameskydevices.com/product/resource/cma-4544pf-w.pdf>):
+
+| | |
+|---|---|
+| Sensitivity | −44 dB ± 2 dB at 1 kHz, where 0 dB is 1 V for a pascal: 6.3 mV for a pascal |
+| Tested with | 3 V through 2.2 kΩ |
+| Supply | 3 V standard, 10 V at the most |
+| Takes | 0.5 mA at the most |
+| Output impedance | 2.2 kΩ |
+| Signal to noise | 60 dBA |
+| Hears | 20 Hz to 20 kHz, from every side alike |
+| Size | 9.7 mm across, 4.5 mm high, pins 2.54 mm apart |
+
+- **The model:** a pascal is 94 dB. What it hears moves the gate of a small transistor
+  inside the capsule, as in the real one, so that it answers with a current: across a
+  larger resistor it gives more, as the sheet's own test circuit implies.
+- **Typical, not from the sheet:** 0.3 mA at rest (the sheet gives only the most);
+  talking as 65 to 70 dB at the microphone.
+- **Assumed, and said so in the code:** a clap beside it as 110 dB at 2.5 kHz for a
+  fiftieth of a second.
+- **Not in the model:** its own noise, and that a real capsule hears high and low
+  pitches a little differently.

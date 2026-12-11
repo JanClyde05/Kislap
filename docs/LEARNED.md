@@ -1393,6 +1393,234 @@ is gone.
 *Rule:* while the regular check runs, nothing heavy is started and no file it reads is
 changed. What can be done meanwhile is reading, and writing what it does not read.
 
+### 0.1.17, 11 December 2026
+
+"Resolve the still open part", and "improve your verification checking": laws that every
+circuit keeps, circuits that nobody drew, a count of what the tests do not notice, the
+last 27 lessons, and a part that hears.
+
+**117. A step a millionth of a billionth of a second long.** The application stops the
+solver at the moment a chip wants something done, and the solver has a moment of its own
+that it had meant to stop at. The two clocks could mean the same moment and differ in
+the last figure. The solver then took a step from the one to the other: 10⁻¹⁵ s. Across
+such a step the current of every capacitor is a difference of two equal numbers divided
+by nearly nothing, and the next step set out from that slope.
+*Found by* the books, the first time they were read: a capacitor took in power that no
+source had given. Every voltage on the screen was right.
+*Mended:* two moments nearer than a millionth of a millionth of the time they are at are
+one moment (`NO_STEP`), and no step is taken between them.
+*Rule:* where two clocks meet, say how near is the same. And hold what a simulator says
+to the laws, as well as to the answer: the answer can be right while what is said beside
+it is not.
+
+**118. Settled by the nodes, and not by the junction.** A solving was taken for the
+answer when no node moved by more than a thousandth of its voltage. At twelve volts that
+is twelve millivolts, and the current of a junction on that node grows by more than a
+half for them. The equations were solved to what was asked, and the transistor said a
+current they had not been solved with.
+*Found by* the books: at the node where a transistor meets a resistor the two did not
+agree, by a few parts in a hundred where the circuit moved fast.
+*Mended:* every part that bends says how far the voltages its current hangs on moved
+between two tries, and half a millivolt across a junction is the most
+(`JUNCTION_VOLTS`).
+*Rule:* a tolerance is set where the steepest thing is, not where the unknowns are.
+
+**119. A corner inside an amplifier.** The same fault a second time, on the day
+the first was mended, in the one part that had been left out because it has no junction.
+What holds the output of an op-amp at the end of its swing begins at a corner, at a node
+inside the part. A try that went round the corner was taken for the answer. Nothing on
+the screen was wrong and no law of the books was broken, for the books looked at legs
+and this node is at no leg. The solver took 2 085 600 steps where 4919 do.
+*Found by* a lesson: the new one on the intercom makes its amplifier clip, and ran at
+three hundredths of the speed of a watch while it did. Nobody had counted steps. And it
+needed a battery: on a supply without resistance the fault does not show, and every test
+with an amplifier had such a supply.
+*Mended:* the op-amp says how far its node went past its swing between two tries; the
+books sum what flows into the node inside it; and a test counts the steps of an
+amplifier that clips, on batteries.
+*Rule:* when a fault is mended, look for its brothers at once: every part of the same
+family, and the ones that were left out for a reason. Count the work as well as the
+answer. And try a part on the supply a student will give it.
+
+**120. One count for two causes.** A chip that stands too much heat is given half a
+second, and so is one that is fed the wrong way round. Both counted in one place, and
+the code for the heat took the count off again in every frame in which the chip was
+cool. A 555 or a comparator that was fed the wrong way round never burnt, and no test
+had asked one to.
+*Found by* writing that test, for the regulator, the timer and the comparator.
+*Mended:* each cause has its own count.
+*Rule:* what is counted for one reason is not shared with another. And a thing that
+"cannot happen any more" is asked to happen in a test.
+
+**121. A warning under the fold.** What was wrong with a part stood in the overview
+below its description, and on a small window below the edge.
+*Mended:* what is wrong is the first line.
+*Rule:* what somebody has to act on comes before what they may want to read.
+
+**122. Work summed from the two ends of a step.** The books first held energy: the work
+done on a part through its legs against its heat and what it holds. The work was summed
+from the power at the two ends of each step. A small capacitor that charges within one
+step has no power at either end, and all its work in between: the sum was wrong where
+the circuit was right.
+*Mended:* the law is held as power, at every moment, which needs no sum. The energy is
+still kept, and said to be what it is.
+*Rule:* a check that sums over time inherits the step. Hold the law where it holds at a
+moment.
+
+**123. The voice was kept by a folder that is nobody's.** Whether a step had to be
+spoken again was known by the plain recordings in `target/voice`, a folder of the build
+that any clearing out removes: six hours of speaking would have begun again. And the
+recogniser listened to those plain recordings, not to the packed ones that are in the
+application, which is what people hear.
+*Found by* asking, for each open line, where the proof of it is kept.
+*Mended:* what each recording was made from, and what was heard in it, are kept beside
+the recordings and are part of the project (`recipes.json`, `heard.json`). The
+recogniser unpacks the bytes of the application.
+*Rule:* a check looks at the thing that is handed out. And what a check needs to know
+is kept where the project is kept.
+
+**124. Nine words in ten.** The voice was held to its words by how alike the two texts
+are, and four fifths was enough. A step of fourteen words with its one figure wrong is
+thirteen fourteenths alike. It would have passed.
+*Found by* asking what the check would say to "4.7" read as "47". And then by its own
+result: with the figures held as well, three old steps came back in which a share had
+been heard without its end, "thousandths" as "thousands" and "hundredths" as "hundreds".
+*Mended:* the figures of a step have to be the figures that were heard, all and in
+order. How a thing is written is brought to one way first (1,000 and 1000, µF and
+microfarads, twenty-five and 25), so that what is left to differ is words: 471 of the
+1555 old lines came nearer to their words by that, 20 went a little further, and none
+fell below the line. The three steps say it another way now, and so do two of the new
+ones.
+*Rule:* a score that averages forgives the one thing that matters. Ask of a check what
+it would let through, with an example.
+
+**125. The line ends of one crate.** The files of the solver end their lines otherwise
+than the rest. A tool that wrote one back with its own line ends showed the whole file
+as changed, for one line.
+*Mended:* what edits a file keeps the line ends it found.
+*Rule:* a tool leaves alone what it was not asked to change.
+
+**126. A tool that copied the tree into itself.** The audit by changes copies the whole
+tree to a place for scratch work. Told to keep that place inside the tree, where nothing
+of the owner's is touched, it copied the copy.
+*Mended:* it works from an export of the crate, beside the build.
+*Rule:* what copies a folder is given a place that is not in it.
+
+**127. A leak, forty thousand times.** The first touch switch lit without a finger. An
+open switch is not nothing: it lets nanoamperes by, and two transistors one behind the
+other make them forty thousand times more.
+*Found by* reading the light before writing the words.
+*Mended:* R3 holds the first base down, as it does on a real board, where the leak is
+damp and flux. The lesson says so.
+*Rule:* a circuit with a great gain is tried with nothing at its input.
+
+**128. Three holes in the crate that reads what comes from outside.** `cargo audit` had
+never been run. Its first run named three holes in the crate that reads JSON, which
+reads the files of circuits and the answer of the club's list.
+*Mended:* the crate was updated, and the check has a step for it. What is left are five
+crates that nobody looks after, each written down with why it does not reach Kislap for
+Windows.
+*Rule:* what a program is built from is part of it, and is checked with it.
+
+**129. A quarter of the changes went unnoticed.** A tool changed the solver in 200
+places, one at a time, and ran its tests: 44 changes passed. Most of them were in how
+the solver gets to its answer (a slope, a guess, a limit) or in whether its own alarm
+rings. A test from outside sees the answer, and the answer was the same, a little
+later.
+*Mended:* thirty tests, some of which stand inside the solver: every slope against the
+difference of what it is the slope of; the books fed a cooked figure; a solver starved
+of tries. Two small faults came out with them: "-0k5" was read as plus 500, because the
+sign was taken from the number and minus nought has none; and a regulator that is shut
+lost its leak in a difference of two numbers near 25 A.
+*Rule:* a test that passes says nothing of what it does not look at. Change the code
+and see whether a test minds. An alarm is rung once, on purpose.
+
+**130. An amplifier that worked against itself, three times.** The intercom was drawn
+three times before it was right. Fed back through 4.7 MΩ with a capacitor at its output,
+it sang at 116 Hz by itself. With an LM358 it had no gain left to spare at a thousand
+hertz and gave a third of what it should. And without a filter in what feeds the
+microphone, every push at the speaker pulled the battery down, the microphone heard
+that, and the voice came out seven times weaker.
+*Found by* measuring each before a word was written.
+*Mended:* an NE5532, fed back for the steady state as well as for the signal, and R5
+with C2 before the microphone. The lesson takes C2 out and shows the third fault, for
+it is the one every beginner meets.
+*Rule:* a great gain and a common supply are one loop. The fault that a design had is
+worth a step of its lesson.
+
+**131. A gate held down too hard, and a clap that was swallowed.** Two more from the
+clap switch. A kilohm from the gate of the thyristor to ground took what was meant to
+fire it. And a change to the microphone built the whole circuit again, and the clap was
+gone with the old one.
+*Mended:* 47 kΩ at the gate. What is set on a part by hand while the circuit runs is
+set in the running circuit.
+*Rule:* the second is the rule: what a student turns by hand does not start the
+experiment again.
+
+**132. A test that asked before the circuit had answered.** One test read a figure of
+the motor half a second after starting it. On a computer that runs many tests at a time
+the circuit had sometimes not answered once, and the test failed for the clock's sake:
+once in three runs of the whole.
+*Mended:* it waits for the first answer.
+*Rule:* a test that fails now and then teaches people to run it again. It is mended the
+first time.
+
+**133. A line that ran off its sheet.** A sheet of working writes a line as large as
+there is room for, and no smaller than ten points. A line that is too wide even then is
+cut off at the edge of the sheet, and what is cut off is its end: the answer of the sum.
+Twenty-one lines in twelve lessons were, every one of them written for 0.1.16 or 0.1.17.
+*Found by* looking at a picture of the intercom lesson that was made for the README. No
+check read a sheet as far as its edge: its sums were worked again, its words were
+spoken, and it was looked at as a page for anything that moves.
+*Mended:* `every_line_of_every_sheet_fits_its_sheet` measures all 263 lines of the 77
+sheets with the letters the application draws them in. The 21 say the same in fewer
+words, and their sums are still held.
+*Rule:* what is drawn into a room is measured against the room, by a test, with the
+real letters. Whether a text is right and whether it is seen are two questions.
+
+**134. Half of what the check rang for was the check.** The check of the voice came
+back with fourteen lines. Seven of them were its own reading of figures: "a hundred and
+twenty" was read as 100 and 20 where the recogniser wrote 120, "a twenty-fifth" as 20
+and 5, "2003" said in full as 2000 and 3, "three zeros" as no figure at all.
+*Found by* reading every line it rang for before doing anything about one of them.
+*Mended:* a figure said in several words is one figure (`number_at`). And the reading
+is tried whenever the voice is checked (`tools/check_voice.py --try`): thirty texts it
+has to bring to the same words, and nine pairs, of which it has to ring for four and be
+quiet about five. Of the seven lines that were left, two were said another way and
+heard again, and five were read and written down with the reason
+(`assets/voice/by_ear.json`).
+*Rule:* a check that rings for nothing is switched off in the head of whoever runs it
+long before anybody switches it off in a file. Its false alarms are faults of the same
+rank as what it misses, and it gets tests of its own for both.
+
+**135. A sum that was never finished.** A sheet is written line by line as its steps
+are said, and each step carries how many lines stand on it then. In four lessons of
+0.1.17 the last line was written by no step. Two never came to it. Two counted their
+lines from nought: what was said was one line ahead of what was written all the way, and
+the sheet of the intercom ended on "800 times" while the voice was at the two resistors
+that make it.
+*Found by* the mend of 133: counting the lines of the sheets, the count did not agree
+with what the steps asked for.
+*Mended:* the steps carry the right counts, and
+`every_line_of_every_sheet_is_written_by_a_step` holds every lesson to it: a sheet is
+written to its last line, and never goes back.
+*Rule:* where a number says how far a thing has come, a test follows it to the end. And
+a fault that is found is a reason to look for its neighbours with the same lamp.
+
+**136. A decision that two checks held, moved in sight of one.** Two circuits of 0.1.17
+are made of nothing but the parts of 0.1.0, and a test says that such a circuit is open
+to everybody: the lock follows the parts. So they were opened, and that test passed. Two
+other checks hold somebody who is not signed in to the 25 circuits of the first Kislap:
+a test in a real window, and the step that looks at the program that is handed out.
+Both run only in the full check, and nobody looked for them.
+*Found by* the full check, an hour of it: three steps failed for this one cause. It did
+what it is for.
+*Mended:* the two say 27 and name the two circuits, and what was decided is said to the
+one whose decision it is (`docs/NEXT.md`).
+*Rule:* a number that is somebody's decision is held in more than one place on purpose.
+Before it is moved, every place that holds it is looked for, and the one who decides is
+told, not only the tests.
+
 ### 0.1.5, 6 to 8 December 2026
 
 Shorter, from the notes of those days.
@@ -1561,6 +1789,23 @@ can read the page before reading the code.
 wrong part where people do, and let it fail in the circuit: the board that burns, the
 board that starts again and again. Two faults of the program were found that way (110,
 111), because a lesson does with the application what a student does with it.
+
+**An alarm that was rung on purpose.** Every new check of 0.1.17 was tried on something
+that is wrong before it was trusted on what is right: the books on a cooked figure, the
+check of the slopes on a slope a hundredth out, the check of the documents on a link
+that points at nothing, the check of the voice on a recording that was changed. And the
+mend of 119 was taken out again to see the new law fail: 0.98 of what flowed at the node
+was out. Twice a check that was quiet turned out to be looking somewhere else.
+
+**The laws of a circuit, in place of one more sum.** A sum by hand holds one figure of
+one circuit. The laws (nothing collects at a node, power is heat and what is held) hold
+every figure of every circuit, need no hand, and are read wherever a test runs a
+circuit. They found three faults in the solver that 483 sums had not (117, 118, 119).
+
+**A lesson as the test nobody wrote.** The intercom found a fault of the solver (119)
+because a lesson does what a student does: it turned the sound up until the amplifier
+clipped, on batteries. The touch switch found a leak (127). Writing the lesson is part
+of the checking, and the circuit is run before the words are written.
 
 ## What is still done by eye
 

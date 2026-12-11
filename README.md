@@ -6,7 +6,7 @@ parts that are asked for too much get hot and fail the way real ones do. One cli
 schematic into the same circuit as real parts on a board, and another into what a thermal
 camera would see. A second bench is for radio: antennas, matching and the Smith chart, by
 button or by hand, and the same set-up in 3D with the antenna's pattern and its waves. And
-for those who would rather be shown than read, there are 172 lessons to watch:
+for those who would rather be shown than read, there are 199 lessons to watch:
 Kislap draws the idea on a board, then operates itself, while a voice says what it is doing.
 
 *Kislap* is Tagalog for a spark or a glint, said kis-LAP. It is a working title: say so if you
@@ -14,7 +14,48 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-11: version 0.1.16.** Lessons that design a thing, and the sums of the
+**State on 2026-12-11: version 0.1.17.** The open part of 0.1.16, and checks that check the
+checks. Nothing of it was sent anywhere: no update goes out until what is open is resolved,
+and `docs/NEXT.md` says what still is. There are 27 lessons more, 199 lessons in all, and
+twelve circuits were drawn for them: a fuse, a JFET, a thyristor that latches, a touch
+switch, a water alarm, a battery tester, a continuity tester, a fan that starts when it
+gets warm, a servo tester, a tone decoder, a clap switch and an intercom. One part was
+made for the last two, because Kislap had nothing that hears: an electret microphone,
+and the sound it stands in is set in its panel. 42 of the 199 lessons carry a lock for
+whoever is not signed in to the Arcade Club. A regulator, a timer and a comparator that
+are fed the wrong way round say so now and burn out, as the op-amp did. And with "parts
+as they are bought" switched on, sums are held too: between the worst cases that the
+tolerances give, and to the thousandth with the pieces as they came. That makes 519 sums
+in 317 circuits (`docs/CALCULATIONS.md`).
+
+What was added to the checking, after reading how others check a simulator
+(`docs/RESEARCH.md`, 14). The solver keeps books: at every step of every circuit that a
+test runs, nothing may collect at a node or inside a part, and the power into a part has
+to be its heat and what it stores. Circuits that nobody drew, four hundred of resistors
+and sources and a hundred and twenty of coils and capacitors, are held against equations
+that were written a second time. A tool changed the solver in 200 places, one at a time,
+to see whether any test notices: 155 changes were noticed at first, and 195 of 199 after
+thirty tests more. Every slope a part hands the solver is held against the difference it
+is the slope of. The crates Kislap is built from are held against the list of known holes:
+three were found in one of them, and closed. Every recording of the voice, 1780 of them,
+was written down by a recogniser from the bytes that are in the application, and its
+figures have to be the figures of its step. Every line of every sheet of working is
+measured against the sheet it is written on, and followed to the step that writes it. Between them these found three faults in the
+solver that 483 sums by hand had not: a step a millionth of a billionth of a second long,
+after which the current of every capacitor was noise; a solving that was taken for the
+answer too early; and
+an amplifier that clips on batteries, which ran hundreds of times slower than it should.
+`docs/LEARNED.md`, 117 to 136, has each of them, and what else went wrong on the way.
+
+![The clap switch after a clap: the thyristor has fired, and the LED stays lit until the switch is opened](docs/pictures/0.1.17/clap-switch-lit.png)
+
+![The intercom while somebody talks: a third of a volt at the speaker](docs/pictures/0.1.17/intercom-talking.png)
+
+![The same with a raised voice: the amplifier clips, and the circuit still runs at the pace of a watch](docs/pictures/0.1.17/intercom-raised-voice.png)
+
+![The lesson on the intercom at its sums: what the microphone gives, and the gain that is needed](docs/pictures/0.1.17/intercom-lesson-sums.png)
+
+**Version 0.1.16, also of 11 December 2026.** Lessons that design a thing, and the sums of the
 textbook held against the bench. There are nineteen lessons more, 172 in all. Fifteen of
 them begin with a need and end in a circuit that runs: a switch for a lamp that a board
 works, a dimmer for a 12 V lamp, a blind that opens half way, a supply for a servo arm,
@@ -508,8 +549,8 @@ Every word the bench uses has a lesson one click away: *Lessons for this* on eac
 exercise, *About this antenna*, and small buttons beside the readings (What comes back,
 SWR, Return loss, Decibels, Link budget, How waves travel).
 
-**Lessons to watch:** 172 lessons on 12 shelves of the Watch page, each one to three minutes
-long. 154 of them are for everybody; 18 begin with a circuit of the Arcade Club, and are
+**Lessons to watch:** 199 lessons on 12 shelves of the Watch page, each one to three minutes
+long. 157 of them are for everybody; 42 begin with a circuit of the Arcade Club, and are
 for its members.
 
 - *Start here* (6): a tour of the screen, your first circuit, reading a live circuit,
@@ -518,20 +559,22 @@ for its members.
 - *The basics, with pictures* (8): voltage, current and resistance; why an LED needs a
   resistor; the voltage divider; the capacitor; the diode; the transistor and the MOSFET; the
   op-amp; the inductor.
-- *Parts: which one, and how to use it* (33): for resistors, capacitors, inductors, diodes,
+- *Parts: which one, and how to use it* (44): for resistors, capacitors, inductors, diodes,
   zeners, LEDs, transistors, MOSFETs and op-amps: their kinds, how to read them, how to
   choose one, and the circuits they are used in, with the sums done. The H-bridge that
   turns a motor both ways, and the servo. The regulator with three legs, the 555, and the
   relay with the diode across its coil. Then heat, surface-mount parts, sensors, buzzers,
   supplies, switches, potentiometers, crystals, displays and sensor modules.
-- *Build a module, step by step* (5): a night light, a thermometer, infrared and an
-  obstacle sensor, and a tone generator, each from "what is it for" through every sum to
-  the circuit running.
-- *Boards and chips: programs that run* (18): what a microcontroller is, a first sketch,
+- *Build a module, step by step* (15): a night light, a thermometer, infrared and an
+  obstacle sensor, a tone generator, a touch switch, a water alarm, a battery tester, a
+  continuity tester, a fan that starts with heat, a servo tester, a tone decoder, a clap
+  switch and an intercom, each from "what is it for" through every sum to the circuit
+  running.
+- *Boards and chips: programs that run* (23): what a microcontroller is, a first sketch,
   pins, a knob and a dimmer, a display on two wires, a voltmeter and a counter built with
   one, writing a sketch of your own, how a program gets into an ATtiny85 and into a PIC,
   as on a bench, and the ESP32: a board with a radio.
-- *The oscilloscope and the meters* (3): the scope control by control, measuring with it
+- *The oscilloscope and the meters* (4): the scope control by control, measuring with it
   (peak, RMS, frequency, phase), and the voltmeter and ammeter.
 - *Radio, from nothing* (7): what a radio wave is; why an antenna must match; the Smith
   chart from nothing; moving the dot with coils and capacitors; what is on the radio bench;
@@ -723,10 +766,10 @@ with the words it should say.
 ## Tests
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 55 minutes
+powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 65 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  500 tests, twelve minutes
+cargo test --release --workspace                                  548 tests, nine minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
                                                                   30 tests, each opens a window
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
@@ -742,8 +785,14 @@ files with nonsense in them of every circuit that comes with Kislap, works the a
 with the mouse, opens the page of a board in a real browser, tries the script of the
 club's sheet, compiles the Kislap that is handed out and allows no warning, sees that
 this one is nobody's until somebody signs in and builds a circuit in it that works, holds
-the sums of the textbook against the bench (483 of them, in 299 circuits, each worked by
-hand in the test and measured), reads everything that is written for a long dash, and at the end asks cargo which tests there are
+the sums of the textbook against the bench (519 of them, in 317 circuits, each worked by
+hand in the test and measured), holds what every circuit says of itself against the laws
+that no circuit can break (the books of the solver), runs the unit tests of the solver and
+of the chips once more as a debug build, counts what clippy remarks on, holds what is
+written about Kislap against Kislap (the version in every place that says it, every link
+and picture), holds every recording of the voice against the words and the figures of its
+step, holds the crates Kislap is built from against the list of known holes, reads
+everything that is written for a long dash, and at the end asks cargo which tests there are
 and looks for each of them in what was printed: a test that was not run fails the check.
 Run it before a change is kept, and always before a version is packed.
 `.github/workflows/check.yml` runs the build, the unit tests and the lessons on GitHub at
@@ -806,7 +855,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.16 is 1.1.16.0.
+the package of Kislap 0.1.17 is 1.1.17.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,
@@ -827,19 +876,25 @@ npx --yes netlify-cli deploy --prod --dir site --site a145632d-6b7e-4eef-a238-73
 
 ## Limits to know about
 
-- Transient simulation only: no AC sweep, noise or Monte Carlo analysis yet.
+- Nothing here was measured on a real bench. Kislap is held against sums by hand, against
+  the laws of a circuit and against itself; `docs/CALCULATIONS.md` lists what a meter
+  should read in 317 small circuits, for whoever has the parts and a meter.
+- No noise analysis and no Monte Carlo run. With "parts as they are bought" each part
+  takes one value within its tolerance: one draw, not a statistic.
 - Models are simple where simple is enough for teaching. The antennas and cables of the radio
   bench are typical values, not measurements: a real board is measured and then matched.
-- Reach is an estimate from the textbook formulas for flat, open ground.
+- No value drifts with heat: a part gets hot and burns, and its value does not move on the
+  way there. No battery runs down.
+- The air between two radios is one line over flat, open ground, and reach is an estimate
+  from the textbook formulas. A bus is the one the chip has in hardware: a sketch that makes
+  a bus pin by pin is not understood by the parts on it.
 - The 3D board follows the schematic's positions. It is not a PCB layout and not a breadboard.
-- Wires stretch when a part is moved; they are not rerouted. No copy and paste, no net labels.
+- Wires stretch when a part is moved; they are not rerouted.
 - The radio bench is remembered from one run to the next, but is not part of a circuit file.
 - The radio bench in 3D is a picture to learn from, not a field simulation: the patterns are
   the textbook ones for each kind of antenna, and nothing is to scale.
 - Surface-mount is offered for two-legged parts only (resistor, capacitor, coil, diode,
   zener, LED). Transistors and chips keep the case their part number has.
-- The sensors are the two that are resistors. There is no infrared pair, no display and no
-  microcontroller yet, so the "build a module" shelf has two modules.
 - Not exercised by the tests: the Open, Save and folder dialogs (a script cannot click a
   system dialog), holding a push button, mirroring, panning. Animations were looked at as
   still pictures taken a fraction of a second apart, not as motion. The voice was written

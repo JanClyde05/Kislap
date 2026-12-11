@@ -352,6 +352,17 @@ pub(super) fn body(b: &mut MeshBuilder, def: &UnitDef) -> (f32, f32, Option<(Vec
             b.sphere(Vec3::new(0.0, 2.6, 0.0), 1.0, 20, &Material::linear([0.9, 0.9, 0.86], 0.08).alpha(0.3).emissive(1.4));
             (3.6, 1.6, Some((Vec3::new(0.0, 2.6, 0.0), warm)))
         }
+        Model::Microphone { .. } => {
+            for side in [-1.0f32, 1.0] {
+                stub(b, (2.0 * side, 0.0), (0.5 * side, 0.0));
+                lead(b, &[Vec3::new(0.5 * side, -0.35, 0.0), Vec3::new(0.5 * side, 0.3, 0.0)]);
+            }
+            // A can of aluminium, 9.7 mm across and 4.5 mm high, with black felt over
+            // the opening the sound comes in by.
+            b.cylinder(Vec3::new(0.0, 0.25, 0.0), Vec3::new(0.0, 2.0, 0.0), 1.9, 28, &Material::metal([196, 199, 204], 0.3), true, true);
+            b.cylinder(Vec3::new(0.0, 2.0, 0.0), Vec3::new(0.0, 2.05, 0.0), 1.55, 24, &black_plastic(), true, true);
+            none((2.1, 2.0))
+        }
         Model::Fuse { .. } => {
             let metal = Material::metal([206, 209, 215], 0.3);
             for side in [-1.0f32, 1.0] {
@@ -879,6 +890,7 @@ pub(super) fn footprint(def: &UnitDef) -> (f32, f32) {
         Model::Opto { .. } => (3.2, 1.9),
         Model::Regulator { .. } => (3.1, 2.1),
         Model::Lamp { .. } | Model::Fuse { .. } | Model::Diac { .. } => (2.2, 1.2),
+        Model::Microphone { .. } => (3.9, 3.9),
         Model::Jfet { .. } | Model::Darlington { .. } | Model::Scr { .. } | Model::Triac { .. } => (2.1, 2.1),
         Model::Motion { small: true } => (4.3, 4.3),
         Model::Motion { .. } => (4.4, 4.3),

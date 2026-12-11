@@ -917,6 +917,18 @@ impl App {
                         _ => return None,
                     }
                 }
+                // A microphone: how loud the sound at it is, in decibels, its pitch, and
+                // a clap of the hands beside it, as `sound:70`, `tone:440` and `clap:1`.
+                crate::units::Model::Microphone { .. } => {
+                    let amount: f64 = amount.parse().ok()?;
+                    let (sound, tone, claps) = crate::units::mic_set(set);
+                    *set = match what {
+                        "sound" => vec![amount.clamp(0.0, crate::units::MIC_LOUDEST), tone, claps],
+                        "tone" => vec![sound, amount.clamp(20.0, 20_000.0), claps],
+                        "clap" => vec![sound, tone, claps + amount.round().max(1.0)],
+                        _ => return None,
+                    };
+                }
                 // A brushless motor: which propeller is on it, as `propeller:2`.
                 crate::units::Model::Brushless { .. } if what == "propeller" => {
                     let which: usize = amount.parse().ok()?;
@@ -972,6 +984,12 @@ impl App {
                 *level = number.clamp(low, high);
             }
             (PartKind::IrPair { near }, Some(number)) => *near = number.clamp(0.0, 1.0),
+            // A generator: how wide its pulses are, in per cent of the time, as `duty:25`.
+            (PartKind::FunctionGen { duty, .. }, _) if value.starts_with("duty:") => {
+                if let Ok(per_cent) = value["duty:".len()..].trim().parse::<f64>() {
+                    *duty = (per_cent / 100.0).clamp(0.01, 0.99);
+                }
+            }
             (PartKind::FunctionGen { freq, .. }, Some(number)) => *freq = number,
             // A board is given another of the sketches that come with Kislap.
             (PartKind::Board { firmware, .. }, _) if crate::firmware::sketch(value).is_some() => {
@@ -1296,7 +1314,8 @@ impl App {
             let place = self.netlist.units.iter().position(|link| link.part == id);
             let same = place.is_some_and(|place| self.netlist.units[place].def.number == crate::units::def(number).number);
             // And so does a motor whose shaft is loaded or held: it goes on turning. A
-            // radio that is carried somewhere else goes on with what it was doing.
+            // radio that is carried somewhere else goes on with what it was doing, and
+            // a microphone hears another sound, or a clap, in the circuit as it runs.
             let hand = matches!(
                 crate::units::def(number).model,
                 crate::units::Model::Motion { .. }
@@ -1305,6 +1324,7 @@ impl App {
                     | crate::units::Model::Stepper { .. }
                     | crate::units::Model::Brushless { .. }
                     | crate::units::Model::Radio { .. }
+                    | crate::units::Model::Microphone { .. }
             );
             if let (true, Some(place), true) = (same, place, hand) {
                 self.sim.send(Command::UnitSet { unit: place, set: set.clone() });
@@ -4177,6 +4197,7 @@ pub(crate) fn catalog() -> Vec<(&'static str, Vec<(PartKind, &'static str)>)> {
                 (PartKind::Buzzer { active: false, smd: false }, "Passive buzzer"),
                 (PartKind::Buzzer { active: true, smd: true }, "SMD active"),
                 (PartKind::Buzzer { active: false, smd: true }, "SMD passive"),
+                (PartKind::unit("CMA-4544PF-W"), "Microphone"),
             ],
         ),
         (

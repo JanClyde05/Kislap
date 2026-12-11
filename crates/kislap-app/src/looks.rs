@@ -2739,7 +2739,12 @@ mod tests {
             let mut before = f32::NAN;
             for _ in 0..80 {
                 stage.watch(0.5);
-                let read = stage.app.states[&motor].live.read;
+                // Nothing is known of it before the circuit has answered once, and on a
+                // computer that runs many tests at a time that can be later than this.
+                let Some(state) = stage.app.states.get(&motor) else {
+                    continue;
+                };
+                let read = state.live.read;
                 if read.averaged && (read.volts - before).abs() < 0.005 * read.volts.abs() && read.volts > 4.0 {
                     return;
                 }

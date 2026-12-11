@@ -69,7 +69,7 @@ DESCRIPTION = """Kislap is a free, live circuit lab for students of electronics.
 What is in it:
 - Circuits that run as you build them: wires take the colour of their voltage, dots move with the current
 - The same circuit as real parts in 3D, and as a thermal camera would see it. Parts get hot and burn out the way real ones do
-- 25 circuits ready to run and 45 parts, with an oscilloscope that explains what it shows
+- 27 circuits ready to run and 45 parts, with an oscilloscope that explains what it shows
 - Buzzers that sound through your speakers
 - An Arduino Nano that runs real sketches, an ATtiny85, and PIC chips programmed with a PICkit 3 as on a real bench
 - Practice problems that are worked out by hand first, then checked by the circuit

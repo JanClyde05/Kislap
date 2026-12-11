@@ -243,6 +243,7 @@ pub enum Unit {
     Relay(Relay),
     Latch(Latch),
     Lamp(Lamp),
+    Microphone(Microphone),
     Motion(Box<MotionUnit>),
     Motor(Motor),
     Driver(Box<Driver>),
@@ -1480,6 +1481,69 @@ pub struct Latch {
     rounds: Rounds,
 }
 
+/// A microphone. What its diaphragm gives is a source inside it, which is set to the
+/// sound around the part whenever that changes. A clap is a burst that ends by itself:
+/// the solver is made to stop where it ends.
+pub struct Microphone {
+    source: usize,
+    def: &'static UnitDef,
+    /// What is set on the part: how loud the sound around it is, dB, its pitch, Hz, and
+    /// how many claps were asked for.
+    sound: f64,
+    tone: f64,
+    claps: f64,
+    /// How many of those have been made, and when the one that sounds now ends.
+    clapped: f64,
+    until: Option<f64>,
+    /// What the source was last set to: decibels and hertz.
+    given: Option<(f64, f64)>,
+}
+
+impl Microphone {
+    /// What it hears in this moment: the clap while one sounds, else what is set.
+    fn hears(&self) -> (f64, f64) {
+        if self.until.is_some() {
+            (units::CLAP_DB, units::CLAP_HERTZ)
+        } else {
+            (self.sound, self.tone)
+        }
+    }
+
+    /// Sets the source inside it to that, where it is not already.
+    fn give(&mut self, sim: &mut Simulator) {
+        let hears = self.hears();
+        if self.given == Some(hears) {
+            return;
+        }
+        let volts = self.def.mic_gate_volts(hears.0);
+        let wave = if volts > 0.0 {
+            Waveform::Sine {
+                offset: 0.0,
+                amplitude: volts,
+                freq: hears.1,
+                phase_deg: 0.0,
+            }
+        } else {
+            Waveform::Dc(0.0)
+        };
+        let _ = sim.update_device(self.source, DeviceKind::VoltageSource { wave, series_ohms: 0.0 });
+        self.given = Some(hears);
+    }
+
+    fn watch(&mut self, sim: &mut Simulator) -> Option<f64> {
+        let now = sim.time();
+        if self.claps > self.clapped {
+            // Hands that clap again before the first clap has ended are heard once.
+            self.until = Some(now + units::CLAP_SECONDS);
+        } else if self.until.is_some_and(|until| now >= until - 1e-9) {
+            self.until = None;
+        }
+        self.clapped = self.claps;
+        self.give(sim);
+        self.until
+    }
+}
+
 pub struct Lamp {
     device: usize,
     nodes: [usize; 2],
@@ -1638,6 +1702,25 @@ impl Unit {
                 };
                 lamp.warm(sim, true);
                 Unit::Lamp(lamp)
+            }
+            Model::Microphone { .. } => {
+                let Some(source) = device(units::MIC_SOURCE) else {
+                    return Unit::Still;
+                };
+                let (sound, tone, claps) = units::mic_set(&setup.set);
+                // Claps that were made in a circuit before this one are not made again.
+                let mut microphone = Microphone {
+                    source,
+                    def: setup.def,
+                    sound,
+                    tone,
+                    claps,
+                    clapped: claps,
+                    until: None,
+                    given: None,
+                };
+                microphone.give(sim);
+                Unit::Microphone(microphone)
             }
             Model::Motion { small } => {
                 let (Some(driver), Some(&rail)) = (device(units::MOTION_DRIVER), setup.inner.get(units::MOTION_RAIL)) else {
@@ -1987,6 +2070,8 @@ impl Unit {
     pub fn set(&mut self, set: &[f64]) {
         match self {
             Unit::Motion(unit) => unit.sensor.set_motion(motion_of(set)),
+            // Another sound, or a clap: the source inside it is set when it is next looked at.
+            Unit::Microphone(microphone) => (microphone.sound, microphone.tone, microphone.claps) = units::mic_set(set),
             // What it then does about it, it does when it is next looked at.
             Unit::Motor(motor) => (motor.load, motor.held) = motor_set(set),
             Unit::Driver(driver) => driver.hot = set.get(units::DRIVER_SET_HOT).is_some_and(|hot| *hot > 0.5),
@@ -2024,6 +2109,7 @@ impl Unit {
                 lamp.warm(sim, false);
                 None
             }
+            Unit::Microphone(microphone) => microphone.watch(sim),
             Unit::Motion(unit) => unit.watch(sim),
             Unit::Motor(motor) => motor.watch(sim),
             Unit::Driver(driver) => driver.watch(sim),
@@ -2067,6 +2153,11 @@ impl Unit {
                 shown[units::LAMP_LIGHT] = lamp.told[0].share();
                 shown[units::LAMP_POWER] = lamp.told[1].share();
                 shown[units::LAMP_OHMS] = lamp.told_ohms as f32;
+            }
+            Unit::Microphone(microphone) => {
+                let (decibels, hertz) = microphone.given.unwrap_or((0.0, 0.0));
+                shown[units::MIC_HEARS] = decibels as f32;
+                shown[units::MIC_PITCH] = hertz as f32;
             }
             Unit::Motion(unit) => {
                 let measured = unit.sensor.last();

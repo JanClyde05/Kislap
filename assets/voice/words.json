@@ -115,6 +115,46 @@
   "say": "Back to the applications. Tick a stage when you have done it, and go on to the next. When every stage is ticked, the thing is designed."
  },
  {
+  "lesson": "battery-tester",
+  "step": 0,
+  "say": "A cell that is nearly empty still shows 1.4 V on a meter, for a meter takes nothing from it. Ask it for current, and its voltage falls away. So a tester does two things at once: it loads the cell, and it looks."
+ },
+ {
+  "lesson": "battery-tester",
+  "step": 1,
+  "say": "A fresh cell holds over 1.4 V under load. Under 1.2 V a toy stops and a clock runs slow. That is the line. A comparator holds the cell against it, and a light says which side it is on."
+ },
+ {
+  "lesson": "battery-tester",
+  "step": 2,
+  "say": "The load is R1: 22 ohms take 68 mA from a fresh cell. That is what a small motor or a lamp would ask of it."
+ },
+ {
+  "lesson": "battery-tester",
+  "step": 3,
+  "say": "The line comes from the 9 V of the tester itself. Two resistors divide it: 2 kΩ under 13 kΩ leave 1.2 V."
+ },
+ {
+  "lesson": "battery-tester",
+  "step": 4,
+  "say": "The comparator lets its output go while the cell is above the line, and then R4 lights the LED with 7 mA. Below the line it pulls its output down, and takes that current itself."
+ },
+ {
+  "lesson": "battery-tester",
+  "step": 5,
+  "say": "A fresh cell, 1.5 V. Under its load it holds 1.48 V. The light is on."
+ },
+ {
+  "lesson": "battery-tester",
+  "step": 6,
+  "say": "A cell half used: 1.3 V, and 1.28 under load. Still on."
+ },
+ {
+  "lesson": "battery-tester",
+  "step": 7,
+  "say": "And 1.2 V: under load it is just below the line, and the light goes out, all at once. No guessing at a needle. Change the two resistors, and the same tester judges a 9 V block or a lithium cell."
+ },
+ {
   "lesson": "bench",
   "step": 0,
   "say": "This is the radio bench. It looks busy, so let us take it one part at a time."
@@ -273,6 +313,46 @@
   "lesson": "board-antenna",
   "step": 19,
   "say": "After that it still has to be matched. That is what the three pads between the chip and the antenna are for, and this exercise shows how."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 0,
+  "say": "The mains goes back and forth sixty times a second. A circuit wants current that goes one way. One diode lets the forward half through and throws the other half away. Four diodes in a ring use both."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 1,
+  "say": "They are sold as one part with four legs. Two are marked with a wave: there the alternating voltage goes in, either way round. Two are marked plus and minus: there it comes out, always the same way round."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 2,
+  "say": "In each half wave the current passes two of the four diodes, one on its way out and one on its way back. Each keeps about 0.8 V. So a bridge costs 1.6 V, whatever it carries."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 3,
+  "say": "What comes out rises to the peak of the wave, less those two diodes. The peak of a sine is 1.41 times what a meter calls its voltage. From this transformer, that makes 17.9 V."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 4,
+  "say": "A bridge is bought by two numbers. The current it carries: take twice what the circuit draws, for it flows in short, tall pulses. And the voltage it stands backwards: well above the peak."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 5,
+  "say": "Here is one, behind a transformer. The first trace is what it puts on the capacitor C1: 16 V with a ripple, a hundred and twenty times a second. Both halves of the wave are used."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 6,
+  "say": "Select the bridge. 265 mA flow through it, though the circuit behind takes only 125. The capacitor is filled in short pulses near each peak, and they are tall."
+ },
+ {
+  "lesson": "bridge-rectifier",
+  "step": 7,
+  "say": "It turns a fifth of a watt into heat doing so, and is at 33 degrees. A bridge for 1.5 A, as this one is, has room to spare here. That is how it should be."
  },
  {
   "lesson": "buzzer-kinds",
@@ -568,6 +648,146 @@
   "lesson": "chart",
   "step": 7,
   "say": "And here is the same dot on the real chart. Matching means walking it to the middle. How, is the next lesson."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 0,
+  "say": "A light that a clap of the hands puts on. A microphone hears the room all the time: talk, music, a door. The circuit has to tell a clap from all of that, and a clap is over in a fiftieth of a second."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 1,
+  "say": "So it needs three things. An ear. Something that decides what is loud enough. And something that remembers, because the clap is gone before an eye could see a light come on."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 2,
+  "say": "How loud is a clap? Sound is pressure, and every 20 decibels are ten times as much. Talking is 70 decibels. A clap beside the microphone is taken as 110 here: a hundred times the pressure, and a hundred times the current."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 3,
+  "say": "R2 holds the transistor on with 8.4 millionths of an ampere, four times what it needs. Only a sound that takes 6 of them away lets it go. Talking takes a fifth of one."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 4,
+  "say": "When it lets go, its collector rises, and R3 and R4 pass a quarter of a milliampere to the gate of the thyristor. A tenth is enough to fire it."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 5,
+  "say": "At rest. The microphone stands at 5.8 V and takes a third of a milliampere. Q1 is fully on, its collector a tenth of a volt above ground, and the thyristor sleeps."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 6,
+  "say": "Somebody talks: 70 decibels at the microphone. A few tenths of a millivolt ride on its voltage, and nothing else changes. The light stays dark."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 7,
+  "say": "A clap. For a moment Q1 lets go, and its collector jumps up. The thyristor fires, and the light is on, with 18.7 mA."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 8,
+  "say": "The room is silent again, and the light still burns. A thyristor needs no more than one push: its own current holds it on."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 9,
+  "say": "SW1 is opened. The current stops, the thyristor lets go, and the light is out."
+ },
+ {
+  "lesson": "clap-switch",
+  "step": 10,
+  "say": "Closed again, it waits for the next clap. A light that a second clap puts out takes a part that counts to two: a flip-flop."
+ },
+ {
+  "lesson": "comparator",
+  "step": 0,
+  "say": "A night light with one transistor fades in as dusk falls: half dark, half lit. Often a circuit must make up its mind. A comparator does that. It looks at two voltages and says one thing: which of them is higher."
+ },
+ {
+  "lesson": "comparator",
+  "step": 1,
+  "say": "Its two inputs are marked plus and minus. While plus is above minus, its output is let go. The moment plus falls below minus, the output is pulled to ground. There is nothing in between."
+ },
+ {
+  "lesson": "comparator",
+  "step": 2,
+  "say": "The output of this kind is a transistor to ground and nothing else: an open collector. It can pull down, and it cannot push up. A resistor to the supply does that, or the load itself, as the LED will here."
+ },
+ {
+  "lesson": "comparator",
+  "step": 3,
+  "say": "And it is fine. Two thousandths of a volt between its inputs send it fully one way. Inside it is an amplifier with a gain of two hundred thousand, and nothing to hold it back."
+ },
+ {
+  "lesson": "comparator",
+  "step": 4,
+  "say": "An op-amp looks the same in a drawing, and is made for the opposite: to stay in between. Driven to one end, it is slow to come back. For a yes or a no, take a comparator. The LM393 holds two of them in eight legs."
+ },
+ {
+  "lesson": "comparator",
+  "step": 5,
+  "say": "Here is one. Its plus input hangs on the light sensor: 4.6 V in a bright room. Its minus input hangs on the knob: 2.5 V. Plus is above minus, the output is let go, and the LED is dark."
+ },
+ {
+  "lesson": "comparator",
+  "step": 6,
+  "say": "The room goes dark. The plus input falls to 1.9 V, below the 2.5 V of the knob, and the output is pulled down to an eighth of a volt. The LED lights with 8.8 mA, all at once."
+ },
+ {
+  "lesson": "comparator",
+  "step": 7,
+  "say": "Those 8.8 mA are a sum like that of any LED. Of the 5 V, the LED keeps 1.96 V and the output 0.13 V. The rest lies across R2, 330 ohms."
+ },
+ {
+  "lesson": "comparator",
+  "step": 8,
+  "say": "Now the light comes back, a little: 12 lux. The inputs were level at 10. A hair above that, and the LED is dark again. The next lesson follows this circuit part by part."
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 0,
+  "say": "Is this wire whole? Is this joint soldered? Are these two tracks one? A continuity tester answers with a sound, so that the eyes can stay on the probes. The question it really asks is: are there less than 50 ohms between them?"
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 1,
+  "say": "It asks with two dividers and a comparator. One divider has what is tested as its lower half. The other is fixed, and is the line. The buzzer sounds when the first is below the second."
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 2,
+  "say": "What is tested sits under 1 kΩ. With 50 ohms there, it has one twenty-first of the supply. The line is made the same: 1 kΩ under 20. Both hang on one battery, so a tired battery moves both alike."
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 3,
+  "say": "And R1 does a second job. Whatever the probes touch, no more than 6 mA can flow. That harms no part, and lights no LED on the board that is tested."
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 4,
+  "say": "R5 is what is between the probes: 2 ohms now, a good joint. The comparator lets go, R4 feeds the base of Q1, and the buzzer sounds."
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 5,
+  "say": "47 ohms: a long thin wire. Still under the line, and it still sounds."
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 6,
+  "say": "100 ohms: silent. A resistor, a coil of fine wire or a lamp is not a joint, and this tester does not call it one. A bare buzzer and a battery would sound for all three."
+ },
+ {
+  "lesson": "continuity-tester",
+  "step": 7,
+  "say": "And air: a million ohms, the probes apart. Silent, and the whole tester takes under 2 mA while it waits. Four small cells last for months."
  },
  {
   "lesson": "crystal-kinds",
@@ -1102,7 +1322,7 @@
  {
   "lesson": "design-dimmer",
   "step": 4,
-  "say": "How far it opens depends on how high its gate is above a threshold. Fully open, it is a resistor of thousandths of an ohm. Half open it is a real resistor, and the current through it makes heat."
+  "say": "How far it opens depends on how high its gate is above a threshold. Fully open, it is a resistor of a small part of an ohm. Half open it is a real resistor, and the current through it makes heat."
  },
  {
   "lesson": "design-dimmer",
@@ -1692,7 +1912,7 @@
  {
   "lesson": "design-sine",
   "step": 2,
-  "say": "What keeps the average and lets the pulses go? A resistor and a capacitor: a tank with a narrow pipe. Their product is how slow they are, 2.2 thousandths of a second, and that puts their corner at 72 Hz."
+  "say": "What keeps the average and lets the pulses go? A resistor and a capacitor: a tank with a narrow pipe. Their product is how slow they are, 2.2 milliseconds, and that puts their corner at 72 Hz."
  },
  {
   "lesson": "design-sine",
@@ -2080,6 +2300,116 @@
   "say": "This is how a volume knob works, and how a sensor's reading becomes a voltage that a microcontroller can measure."
  },
  {
+  "lesson": "esp-boards",
+  "step": 0,
+  "say": "Two boards in one house are to act together: a switch here, a light there. Both join the same Wi-Fi. They do not hear each other directly. Everything goes through the router, which gives each of them an address."
+ },
+ {
+  "lesson": "esp-boards",
+  "step": 1,
+  "say": "The address is a number, and the router may give another one tomorrow. So the first board also takes a name, light dot local, and the second asks for it by that name."
+ },
+ {
+  "lesson": "esp-boards",
+  "step": 2,
+  "say": "One of the two is a server. It waits, and answers. The other is a client. Twice a second it asks one short question, what is your light, and gets one short answer."
+ },
+ {
+  "lesson": "esp-boards",
+  "step": 3,
+  "say": "Here they are. The first board serves the page with two buttons of an earlier lesson. Select the second and read its serial port: it joined, asked the other, and was told that its light is off."
+ },
+ {
+  "lesson": "esp-boards",
+  "step": 4,
+  "say": "Its sketch is short. It gets the address light dot local, slash state, looks for the word led in the answer, and switches its own pin to match. Then it waits half a second and asks again."
+ },
+ {
+  "lesson": "esp-boards",
+  "step": 5,
+  "say": "Now it is yours. Select the first board and press Open its page. Switch its light on from the page: within half a second the second board has asked, and its LED follows."
+ },
+ {
+  "lesson": "esp-boards",
+  "step": 6,
+  "say": "And when the first board is gone? Its cable is pulled. The second goes on asking, gets no answer, and says so. A design has to decide what a follower does then. This one keeps its light as it was."
+ },
+ {
+  "lesson": "esp-boards",
+  "step": 7,
+  "say": "The cable goes back in, the first board starts and joins again, and the questions are answered once more. With no router at all, boards can still talk: that is the next lesson."
+ },
+ {
+  "lesson": "esp-now",
+  "step": 0,
+  "say": "A Wi-Fi needs a router, a password, and some seconds to join. Two boards in a field have none of that. Their radios can still talk directly. Every chip has an address of its own from the factory: six bytes."
+ },
+ {
+  "lesson": "esp-now",
+  "step": 1,
+  "say": "With ESP-NOW a board sends a frame of up to 250 bytes straight to such an address. Or to all ones, which means everybody in reach. There is nothing to join."
+ },
+ {
+  "lesson": "esp-now",
+  "step": 2,
+  "say": "The sender is told whether the frame arrived. And it is quick: a board can wake, send and sleep again within a few thousandths of a second. That is what a sensor on a battery wants."
+ },
+ {
+  "lesson": "esp-now",
+  "step": 3,
+  "say": "Here are two boards with the same sketch. Select the first and read its serial port. It says its own address. Once a second it calls to everybody, and the other board answers it alone."
+ },
+ {
+  "lesson": "esp-now",
+  "step": 4,
+  "say": "The sketch has two halves. One sends a call each second. The other is run by the radio whenever a frame comes in: for a call it sends an answer back to the caller, and for an answer it blinks the LED."
+ },
+ {
+  "lesson": "esp-now",
+  "step": 5,
+  "say": "The second board is unplugged. The first goes on calling, and after five calls with no answer it says so: nobody answers. Its LED stays dark."
+ },
+ {
+  "lesson": "esp-now",
+  "step": 6,
+  "say": "It is plugged in again, starts, and hears the next call. Within a second the answers are back. Neither board ever knew the name of a network: that is the whole of ESP-NOW."
+ },
+ {
+  "lesson": "esp-socket",
+  "step": 0,
+  "say": "A web page is asked for, answered, and the line is closed. That suits a page with two buttons. It does not suit a dial that should follow a knob: the page would have to ask again and again, and mostly for nothing new."
+ },
+ {
+  "lesson": "esp-socket",
+  "step": 1,
+  "say": "A WebSocket begins as such a request, and then stays open. From then on either side may speak at any moment, in messages of a few letters. The board says knob 55 when the knob moves. The page says led 128 when its slider does."
+ },
+ {
+  "lesson": "esp-socket",
+  "step": 2,
+  "say": "Here is a board with a knob on GPIO 3 and an LED on GPIO 7. Select it and read its serial port: it has joined the Wi-Fi, its page is at port 80, and its WebSocket waits at port 81."
+ },
+ {
+  "lesson": "esp-socket",
+  "step": 3,
+  "say": "The knob does not hang on the 3.3 V directly. R2 above it takes a quarter, so that the knob ends at 2.48 V. This pin measures up to 2.5 V, and what is above that it cannot tell apart."
+ },
+ {
+  "lesson": "esp-socket",
+  "step": 4,
+  "say": "The sketch looks at the knob twenty times a second, and speaks only when it has moved by two parts in a hundred. A line that is open costs nothing while nothing is said."
+ },
+ {
+  "lesson": "esp-socket",
+  "step": 5,
+  "say": "Now it is yours. Press Open its page in the panel, and the page opens in the browser of this computer. Turn the knob here: the bar on the page moves with it, and the page counts the messages it was sent."
+ },
+ {
+  "lesson": "esp-socket",
+  "step": 6,
+  "say": "Move the slider of the page: the LED on GPIO 7 dims with it, and the serial port prints each word the page says. Hold the BOOT button of the board, and a dot on the page lights. Both ways, at once: that is the line."
+ },
+ {
   "lesson": "esp32",
   "step": 0,
   "say": "An ESP32 is a whole computer and a radio in one chip, on a board the size of a thumbnail. Beside an Arduino Nano it is ten times as fast, and holds a program more than a hundred times as long."
@@ -2168,6 +2498,146 @@
   "lesson": "ex-radio",
   "step": 8,
   "say": "Now tune it yourself. Scroll over the tuning capacitor, down to about 115 pF, and the other station comes in."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 0,
+  "say": "A knob in the hand, and a servo that follows it. Between them, a board that reads the one and tells the other. Let us go through it part by part."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 1,
+  "say": "The knob is a divider across the 5 V of the board. Its middle leg goes to the pin A0, and carries a voltage between nothing and 5 V: where the knob is."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 2,
+  "say": "The board turns that voltage into a number between 0 and 1023. At a quarter of its way the knob gives 1.25 V, and the board reads 255."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 3,
+  "say": "The sketch stretches that number onto the 180 degrees of the servo with one word, map. It makes 44 degrees, and the Servo library makes the pulse for it: 997 millionths of a second, fifty times a second."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 4,
+  "say": "The servo has three wires. The orange one is its signal, on pin 9. Select it: its panel says how long the last pulse was, and where the horn stands: at 44 degrees."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 5,
+  "say": "Its red wire does not go to the board. The servo has cells of its own, 6 V, and only the grounds are joined: the signal needs a ground to be measured against. A servo that is fed by the board pulls it down at every move."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 6,
+  "say": "The knob is turned to three quarters, and the horn follows to 134 degrees. The board reads its knob and writes the angle fifty times a second. The two can never be apart for long."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 7,
+  "say": "Now a hand holds the horn, and the knob asks for more. The servo pushes with all it has: three quarters of an ampere from its cells, and four watts of heat in a case the size of a matchbox. Let go soon."
+ },
+ {
+  "lesson": "ex-servo",
+  "step": 8,
+  "say": "It is let go, and goes where it was told. That is all a servo does, and all a sketch has to say to it is an angle."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 0,
+  "say": "From 220 V that go back and forth to a steady 12 V: five parts in a row, each with one job. Let us follow the current from the wall."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 1,
+  "say": "The generator on the left is the wall socket: 220 V, sixty times a second. The first thing after it is a fuse. Should anything behind it fail, the fuse gives way and nothing else burns."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 2,
+  "say": "The transformer brings the 220 V down to about 13, and parts the circuit from the mains. From here on, nothing is dangerous to touch."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 3,
+  "say": "The bridge turns both halves of the wave the same way round. What leaves it rises to 18 V and falls to nothing, a hundred and twenty times a second: one way, and far from steady."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 4,
+  "say": "The large capacitor is the tank. It is filled at each peak and feeds the circuit in between. While it does, it sags: by the current, over twice the mains frequency times its size. One volt here."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 5,
+  "say": "That sag is why the regulator comes next, and why it can work. It needs 2 V more than the 12 it gives. The tank holds 16.4 V on average, and never falls to 14."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 6,
+  "say": "So the output is 12 V with no ripple at all: the second trace is flat. The small capacitor C2 behind the regulator keeps it steady when the load changes quickly."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 7,
+  "say": "What does it cost? Two watts go into the regulator, and 1.44 W come out to the load. Six tenths of a watt stay in it as heat: it is at 57 degrees with no heat sink, which it stands."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 8,
+  "say": "Now the tank is made ten times smaller: 100 µF. It sags ten times as deep, below what the regulator needs, and the output dips with every hump of the mains. The size of that capacitor is not a detail."
+ },
+ {
+  "lesson": "ex-supply",
+  "step": 9,
+  "say": "Back to 1000 µF, and the output is flat again. The rule of thumb for such a supply: a thousand microfarads for each half ampere."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 0,
+  "say": "This circuit switches a light on when it gets dark, and it does it all at once. Let us go through it part by part, from the left."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 1,
+  "say": "The battery gives 5 V. Everything else hangs between its two rails."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 2,
+  "say": "The light sensor and R1 divide those 5 V. In a bright room the sensor is under a thousand ohms, most of the voltage lies across R1, and the plus input is at 4.58 V."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 3,
+  "say": "The knob is a divider too. Halfway, it puts 2.5 V on the minus input. That is the line the light has to cross."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 4,
+  "say": "Where is that line, in light? The inputs are level when the sensor is as large as R1: 10 kΩ. This sensor is that at 10 lux: late dusk."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 5,
+  "say": "The comparator holds the two against each other. Plus above minus: it lets its output go, and no current can flow through R2 and the LED. They hang from the supply and end in the air."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 6,
+  "say": "Dusk. At 5 lux the plus input is under the minus input, the output is pulled to ground, and R2 and the LED have their circuit: 8.8 mA."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 7,
+  "say": "Should it come on earlier, while there is still light? Turn the knob. At a tenth of its way it puts 4.5 V on the minus input, and the line is at 1.11 kΩ: about 230 lux."
+ },
+ {
+  "lesson": "ex-threshold",
+  "step": 8,
+  "say": "The room is at 200 lux, a lit room in the evening, and the light is on already. One knob says how dark is dark: that is what a comparator adds to a sensor."
  },
  {
   "lesson": "fet-kinds",
@@ -2390,6 +2860,46 @@
   "say": "That is why FM radio lives up at 100 MHz, where there is room, and AM down at 1 MHz."
  },
  {
+  "lesson": "fuse",
+  "step": 0,
+  "say": "Every circuit has a weakest piece. When too much current flows, that piece burns. A fuse makes sure which piece it is: a thin wire in a glass tube, made to melt at a current that is printed on its cap."
+ },
+ {
+  "lesson": "fuse",
+  "step": 1,
+  "say": "They come fast and slow. A fast one, marked F, melts within a few milliseconds. A slow one, marked T, lets a short rush pass: a cold lamp, a motor that starts and a transformer all take several times their current for a moment."
+ },
+ {
+  "lesson": "fuse",
+  "step": 2,
+  "say": "It has a voltage too: the most it can break. When its wire melts, the gap must not be bridged by a spark. A fuse for a car is not a fuse for the mains."
+ },
+ {
+  "lesson": "fuse",
+  "step": 3,
+  "say": "Here two lamps hang behind a fuse of 1 A. The small one is lit, and takes 0.42 A. The fuse carries that all day."
+ },
+ {
+  "lesson": "fuse",
+  "step": 4,
+  "say": "The large lamp behind the switch would take 1.75 A more. Together that is 2.17 A: over twice what the fuse is made for."
+ },
+ {
+  "lesson": "fuse",
+  "step": 5,
+  "say": "The switch is closed. The fuse melts at once, and both lamps are dark. It says why: 3 A went through it, for a cold lamp takes more than its share in the first moment."
+ },
+ {
+  "lesson": "fuse",
+  "step": 6,
+  "say": "A burnt fuse is a message. Before another goes in, find what took so much. Here it was a lamp too many, so the fuse must be larger: 5 A, the next size above 2.17, and the wires must carry that."
+ },
+ {
+  "lesson": "fuse",
+  "step": 7,
+  "say": "Both lamps burn, and 2.2 A flow through a fuse that would let 5 pass. A fuse protects the wire, not the lamp. Choose it above what flows when all is well, and below what the thinnest wire stands."
+ },
+ {
   "lesson": "gamma",
   "step": 0,
   "say": "When a wave reaches an antenna that does not match, part of it bounces back. How large a part is given by one number."
@@ -2590,6 +3100,46 @@
   "say": "Three cures. A larger resistor value, so that less power is made. A part with a higher power rating. Or a heat sink, for transistors and regulators."
  },
  {
+  "lesson": "heat-fan",
+  "step": 0,
+  "say": "A box of electronics gets warm, and a fan would help. But a fan that always runs is loud and wears out. It should start when it is needed. The sensing is done by a thermistor: a resistor that conducts better the warmer it gets."
+ },
+ {
+  "lesson": "heat-fan",
+  "step": 1,
+  "say": "A comparator decides, against a knob that says how warm is too warm. And a MOSFET acts: it switches the motor, which takes far more than the comparator could give."
+ },
+ {
+  "lesson": "heat-fan",
+  "step": 2,
+  "say": "The sums. The thermistor is the upper half of a divider. At 25 degrees it is 10 kΩ, and the plus input has 0.74 V. At 36 degrees it is 6.24 kΩ, and the input has risen to 1.04 V."
+ },
+ {
+  "lesson": "heat-fan",
+  "step": 3,
+  "say": "The knob puts 1.02 V on the minus input: between the two. Cool, the comparator holds the gate of the MOSFET down. Warm, it lets go, and R2 pulls the gate up to the supply."
+ },
+ {
+  "lesson": "heat-fan",
+  "step": 4,
+  "say": "It is 25 degrees. The plus input is under the minus input, the gate is at nothing, and the fan stands still."
+ },
+ {
+  "lesson": "heat-fan",
+  "step": 5,
+  "say": "The box warms up, to 36 degrees. The plus input crosses the line, the gate rises to 3 V, and the motor runs: 0.15 A, at nearly its full speed."
+ },
+ {
+  "lesson": "heat-fan",
+  "step": 6,
+  "say": "A motor that starts takes fourteen times what it takes running. The MOSFET must stand that, and so must the battery. D1 is the way round for the current of the winding when the MOSFET opens."
+ },
+ {
+  "lesson": "heat-fan",
+  "step": 7,
+  "say": "Now the knob is turned halfway. The line is at 1.5 V, which the sensor reaches only at 52 degrees, and the fan stops. In a real box a fan cools its own sensor: a megohm from the output back to the plus input keeps it from stuttering."
+ },
+ {
   "lesson": "i2c-oled",
   "step": 0,
   "say": "A display has thousands of points. It cannot have a wire for each. Instead it is told what to show over two wires. One carries the data. The other is a clock, which says when to look."
@@ -2728,6 +3278,56 @@
   "lesson": "inductor",
   "step": 7,
   "say": "A coil and a capacitor that ring at one frequency are how a radio picks one station out of all the others."
+ },
+ {
+  "lesson": "intercom",
+  "step": 0,
+  "say": "A voice in one room, heard in another, over two wires. A microphone turns the voice into a voltage. But a small one: half a thousandth of a volt for somebody talking."
+ },
+ {
+  "lesson": "intercom",
+  "step": 1,
+  "say": "A speaker wants a thousand times that. So between the two stands an amplifier: an op-amp, and two resistors that tell it how much."
+ },
+ {
+  "lesson": "intercom",
+  "step": 2,
+  "say": "The sums, from the microphone. Talking is 65 decibels, which is 0.036 pascal. Its sheet promises 6.3 mV for a pascal across 2.2 kΩ. Across R1, which is twice as large, twice as much: 0.45 mV."
+ },
+ {
+  "lesson": "intercom",
+  "step": 3,
+  "say": "The speaker should get a third of a volt. That is 800 times as much. The gain is one plus R3 over R2: 820 kΩ and 1 kΩ make 821."
+ },
+ {
+  "lesson": "intercom",
+  "step": 4,
+  "say": "It is silent in the room, and the speaker is silent. The microphone stands at 2.7 V and takes a third of a milliampere through R5 and R1."
+ },
+ {
+  "lesson": "intercom",
+  "step": 5,
+  "say": "Somebody talks. 0.46 mV at the input of the amplifier, 0.36 V at the speaker, and it sounds. The first trace is what goes in, the second what comes out."
+ },
+ {
+  "lesson": "intercom",
+  "step": 6,
+  "say": "A raised voice, 80 decibels. The amplifier would have to give two volts, and 50 mA into the speaker. It has 38. The tops of the wave are cut off: it gets no louder, only rougher."
+ },
+ {
+  "lesson": "intercom",
+  "step": 7,
+  "say": "Back to talking, and C2 is taken out. Now every push at the speaker pulls the battery down a little. The microphone is fed from that battery, and hears it. The voice is seven times weaker: the amplifier works against itself."
+ },
+ {
+  "lesson": "intercom",
+  "step": 8,
+  "say": "C2 is back, and so is the voice. R5 and C2 are a filter: what feeds the microphone is the battery with its ripples taken out. Every amplifier with a microphone has one."
+ },
+ {
+  "lesson": "intercom",
+  "step": 9,
+  "say": "Two of these, one each way, and a switch to talk or to listen, are an intercom for a door. For more than a small speaker there are chips made to drive one, such as the LM386."
  },
  {
   "lesson": "ir-counter",
@@ -2908,6 +3508,46 @@
   "lesson": "ir-module",
   "step": 15,
   "say": "The output of U1 is what a microcontroller reads: one wire, high for clear and low for seen. The lesson on the obstacle counter uses it so."
+ },
+ {
+  "lesson": "jfet",
+  "step": 0,
+  "say": "A transistor of the usual kind is off until it is told to conduct. A JFET is the other way round. Between its drain and its source lies a channel that conducts by itself, with nothing on its gate at all."
+ },
+ {
+  "lesson": "jfet",
+  "step": 1,
+  "say": "The gate closes it. Take the gate below the source, and the channel narrows. At a voltage called the pinch-off, 1.5 V for this one, it is shut."
+ },
+ {
+  "lesson": "jfet",
+  "step": 2,
+  "say": "And the gate takes no current to do so: it is a diode that is kept the wrong way round. That is why the first stage of a guitar amplifier, of a microphone and of a voltmeter is so often a JFET. It loads nothing."
+ },
+ {
+  "lesson": "jfet",
+  "step": 3,
+  "say": "Here is one, with a meter in its drain. Its gate is at the voltage of its source, and 3.2 mA flow: all that this JFET lets through, whatever the battery."
+ },
+ {
+  "lesson": "jfet",
+  "step": 4,
+  "say": "The knob takes the gate down to 0.75 V below the source: half way to pinch-off. The current does not halve. It falls to a quarter: the channel closes by the square."
+ },
+ {
+  "lesson": "jfet",
+  "step": 5,
+  "say": "At 1.2 V below, four fifths of the way, there is a twenty-fifth left: an eighth of a milliampere."
+ },
+ {
+  "lesson": "jfet",
+  "step": 6,
+  "say": "And at 1.5 V it is shut: the meter reads nothing. Through all of this, no current went into the gate. A voltage alone did the steering."
+ },
+ {
+  "lesson": "jfet",
+  "step": 7,
+  "say": "Back to the gate at the source, and the battery is taken down from 9 V to 6. The meter hardly moves: 3.1 mA. A JFET with its gate tied to its source is the simplest current source there is."
  },
  {
   "lesson": "l-kinds",
@@ -3095,6 +3735,46 @@
   "say": "This exercise has a dipole at the end of a cable. Change the cable, or its length, and watch what reaches the antenna."
  },
  {
+  "lesson": "line-sensor",
+  "step": 0,
+  "say": "A robot that follows a black line on a white floor needs to know one thing: is the line under me? The obstacle sensor of an earlier lesson answers that, turned to look down. White sends its infrared light back. Black swallows it."
+ },
+ {
+  "lesson": "line-sensor",
+  "step": 1,
+  "say": "What comes back is a voltage, and a knob sets the line between much and little. Above it, the light of the module is lit: floor. Below it: the black line."
+ },
+ {
+  "lesson": "line-sensor",
+  "step": 2,
+  "say": "Here is the module. The floor under it is white. Nearly all of the light comes back, 4.9 V on the resistor of the sensor, and the LED is lit."
+ },
+ {
+  "lesson": "line-sensor",
+  "step": 3,
+  "say": "The black line slides under it. Very little comes back: under one volt. The LED goes out."
+ },
+ {
+  "lesson": "line-sensor",
+  "step": 4,
+  "say": "Now a floor that is grey and worn. It gives 2.1 V, under the 2.5 of the knob, and the module takes it for the line. A robot on this floor would turn in circles."
+ },
+ {
+  "lesson": "line-sensor",
+  "step": 5,
+  "say": "The knob is turned down to 1.5 V. Grey is floor again, and black is still the line. That is why every such module has a small blue knob: it is set on the floor it has to run on."
+ },
+ {
+  "lesson": "line-sensor",
+  "step": 6,
+  "say": "One sensor can only say on the line or off it. Two, one each side of it, can steer. Both on the floor: straight on. The left one on the line: the robot has drifted right, and turns left. The same the other way."
+ },
+ {
+  "lesson": "line-sensor",
+  "step": 7,
+  "say": "Mount them a centimetre above the floor, a little wider apart than the line is wide, and in front of the wheels. And shade them: sunlight is full of infrared, and blinds them."
+ },
+ {
   "lesson": "linkbudget",
   "step": 0,
   "say": "Will a link work? Add it up in decibels. Start with what the transmitter sends. A LoRa module: 17 dBm, which is 50 mW."
@@ -3223,6 +3903,46 @@
   "lesson": "lora-chirp",
   "step": 6,
   "say": "The price is time on the air. A slow message uses the battery longer, and keeps the channel from others. Use the fastest setting that still gets through."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 0,
+  "say": "A LoRa module is a chip with about a hundred registers: numbered boxes that each hold a byte. Nothing is set by wires. The frequency is three bytes, in boxes 6, 7 and 8. The spreading factor is half a byte in box 30."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 1,
+  "say": "A packet is sent by writing its bytes into box 0, one after another, and then one byte more into the box that sets what the chip is doing. The chip does the rest, and raises a flag in box 18 when it is done."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 2,
+  "say": "The frequency is not written in hertz. The chip counts in steps of its crystal, 61 Hz each. For 433 MHz that is seven million steps, which fit in three bytes."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 3,
+  "say": "Nobody writes those bytes by hand. A library does. The sketch says begin at 433 million, and the library works out the three bytes and sends them over the bus of four wires. Select the first board and read its sketch."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 4,
+  "say": "Print works on the radio as it does on the serial port. Begin packet, print, end packet: the words go into box 0 byte by byte, and are in the air for 41 thousandths of a second."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 5,
+  "say": "The second board lists what its radio takes: the words, how strong they came in, and how far above the noise. Its radio raised a wire of its own to say that a packet had arrived."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 6,
+  "say": "One box sets how far it reaches. Each step of the spreading factor doubles the time a symbol takes: from one thousandth of a second at 7 to 33 at 12. What is sent more slowly is heard fainter."
+ },
+ {
+  "lesson": "lora-registers",
+  "step": 7,
+  "say": "Both knobs are turned to the top: spreading factor 12. The same nine letters are now in the air for a whole second. Both ends must agree on that box, or the receiver hears nothing at all."
  },
  {
   "lesson": "match",
@@ -3435,6 +4155,91 @@
   "say": "The little spring that comes with LoRa modules is a whip wound up to save room. It is far shorter than a quarter wave, and it pays for that. This exercise shows how far it is from the middle."
  },
  {
+  "lesson": "motor-figures",
+  "step": 0,
+  "say": "A motor is sold with five figures. The first is its voltage: 6 V for this yellow gear motor. The second is how fast it turns on that voltage with nothing on its shaft: 200 turns a minute."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 1,
+  "say": "With nothing on its shaft it still takes 0.16 A. That is what its brushes, its bearings and its gears rub away."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 2,
+  "say": "The last two are for a shaft that is held still. Then it takes all it can, 1.5 A, and pushes as hard as it can: 0.8 kilogram at one centimetre from the shaft. A motor that is held burns in the end."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 3,
+  "say": "The stall current tells its winding: 6 V at 1.5 A are 4 ohms. Everything between free and held lies on a straight line. The more it has to push, the slower it turns and the more it takes."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 4,
+  "say": "Here it is, switched fully on, with nothing on its shaft. Select it: it turns at 94 per cent of its free speed and takes 0.16 A. The battery is a little under its 6 V, and that is the missing six."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 5,
+  "say": "A load is put on its shaft: a quarter of what would stall it. The sum says half an ampere, and so does the meter. It turns at 61 per cent. The battery, with 1.5 ohms of its own, is down to 5.2 V."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 6,
+  "say": "Half of what stalls it: 0.8 A, and it crawls at 27 per cent. More current, less speed. Its heat is greatest about here: 2.7 W go into a motor the size of a thumb."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 7,
+  "say": "And held still: over an ampere, all of it heat, and the battery sags to 4.5 V. Whatever switches a motor must stand its stall current, not its free one. That is the figure to read first."
+ },
+ {
+  "lesson": "motor-figures",
+  "step": 8,
+  "say": "Let go, it runs free again. A motor is chosen so that its work lies near a quarter of what stalls it. There it is fast, takes little, and stays cool."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 0,
+  "say": "A pin of a board cannot be half on. To run a motor slowly, it is switched fully on and fully off, hundreds of times a second, and what counts is how much of the time it is on. Here a generator does what the pin would do."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 1,
+  "say": "The MOSFET Q1 is the switch. A pin gives 20 mA. The motor takes eight times that, and ten times more as it starts. So the pin only tells the MOSFET, and the MOSFET carries the current."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 2,
+  "say": "Two resistors belong to it. R1 keeps the pin from being asked for too much in the instant the gate fills. R2 holds the gate down while the board starts up and its pin drives nothing: without it, the motor might run by itself."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 3,
+  "say": "The pulses are on for a fifth of the time. The motor turns at 29 per cent of its free speed."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 4,
+  "say": "On for two fifths: 64 per cent. That is more than twice as fast. Between pulses the wheel runs on by itself, and a motor with nothing to push hardly slows down."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 5,
+  "say": "Here is the whole of it, measured. The first steps do the most. With a load on the shaft the line straightens, and that is why a robot is tuned on its wheels, not on the bench."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 6,
+  "say": "Now the diode. Each time Q1 opens, the current of the winding cannot stop at once. It circles through D1 until it has died away. The trace of the drain rises to the 6 V of the battery, and no further."
+ },
+ {
+  "lesson": "motor-pulses",
+  "step": 7,
+  "say": "D1 is taken out. At the very next pulse the winding drives the drain to over 200 V. Q1 stands 55, and it is gone. A diode across every motor, relay and coil, its bar towards the plus: no cheaper part saves so much."
+ },
+ {
   "lesson": "moving",
   "step": 0,
   "say": "Our antenna is the white dot. We want it in the middle."
@@ -3478,6 +4283,46 @@
   "lesson": "moving",
   "step": 8,
   "say": "Now try the lessons on this bench. Each one is a different antenna to match."
+ },
+ {
+  "lesson": "net-label",
+  "step": 0,
+  "say": "A radio module has eight legs, and seven of them go to a board. Drawn as lines, seven wires cross whatever lies between, and nobody can follow them. A label does the same work without the line: a name, set on the end of a wire."
+ },
+ {
+  "lesson": "net-label",
+  "step": 1,
+  "say": "Two wire ends with the same name are one wire. It makes no difference how far apart they are. The drawing is left with short stubs with words on them, and the words say what each wire is for."
+ },
+ {
+  "lesson": "net-label",
+  "step": 2,
+  "say": "The names must be exact. SCK1 and SCK2 are two wires. That is used here on purpose: there are two boards, each with a clock line of its own, and their names keep them apart. A supply can go by a name as well."
+ },
+ {
+  "lesson": "net-label",
+  "step": 3,
+  "say": "Here are two boards, each with a radio. Not one long line joins a board to its radio. Look at pin 13 of the first board: a stub, and the name SCK1."
+ },
+ {
+  "lesson": "net-label",
+  "step": 4,
+  "say": "And here is the same name again, at the clock leg of its radio. The two stubs are one wire: when the board ticks its clock, this leg ticks."
+ },
+ {
+  "lesson": "net-label",
+  "step": 5,
+  "say": "A label is a part like any other. It is among the parts, under Label, and its name is typed in its panel. Give two labels the same name, and they are joined. Change one letter, and they are apart again."
+ },
+ {
+  "lesson": "net-label",
+  "step": 6,
+  "say": "One letter is changed: SCK9. The clock of the board now ends in the air. The radio hears no ticks, and the sketch says that its radio does not answer. Kislap says it too: this label is the only one of its name."
+ },
+ {
+  "lesson": "net-label",
+  "step": 7,
+  "say": "The name is put back, and the link works again. Use labels for buses and for supplies, and lines for what is short. A drawing is read far more often than it is drawn."
  },
  {
   "lesson": "night-code",
@@ -5250,6 +6095,46 @@
   "say": "Here a knob sets how bright a light is. The same knob turning a servo is under Examples, with the circuits of the Arcade Club: A knob and a servo."
  },
  {
+  "lesson": "servo-tester",
+  "step": 0,
+  "say": "A servo that does not move: is it the servo, the board or the sketch? A servo tester answers that without any of the three. It makes the pulses a servo listens for, and a knob sets how long they are."
+ },
+ {
+  "lesson": "servo-tester",
+  "step": 1,
+  "say": "The pulses come from a 555. As it is usually wired, its pulse is longer than its pause. A servo wants a short pulse and a long pause. A diode does that: the capacitor fills through one path and empties through another."
+ },
+ {
+  "lesson": "servo-tester",
+  "step": 2,
+  "say": "The pause first. The capacitor empties through R2 alone: 270 kΩ and 100 nF give 18.7 thousandths of a second."
+ },
+ {
+  "lesson": "servo-tester",
+  "step": 3,
+  "say": "The pulse is the filling, through R1, half of the knob and the diode. The usual sum says 1.23 thousandths. The scope says 1.5. The diode keeps 0.6 V for itself, and that slows the filling by a fifth."
+ },
+ {
+  "lesson": "servo-tester",
+  "step": 4,
+  "say": "Here it is, with the knob at its middle. The first trace is the output of the 555: short pulses, fifty a second. Select the servo: the pulse it last heard was 1498 millionths of a second long, and its horn stands at 93 degrees."
+ },
+ {
+  "lesson": "servo-tester",
+  "step": 5,
+  "say": "The knob at one end: 584 millionths, and the horn goes to 4 degrees."
+ },
+ {
+  "lesson": "servo-tester",
+  "step": 6,
+  "say": "At the other end: 2400 millionths, and 180 degrees. R1 was chosen for that. The whole turn of the knob is the whole sweep of the horn, with nothing wasted and no hard stop."
+ },
+ {
+  "lesson": "servo-tester",
+  "step": 7,
+  "say": "The servo has cells of its own, and shares only the ground with the 555. A servo that hums at one end of the knob is asked for more than it can reach: back the knob off. That, too, is what a tester is for."
+ },
+ {
   "lesson": "showcase",
   "step": 0,
   "say": "Hi! I am Kisla, and this is Kislap: a live circuit lab, made in the Philippines for students of electronics. Give me five minutes, and I will show you all of it."
@@ -5282,7 +6167,7 @@
  {
   "lesson": "showcase",
   "step": 6,
-  "say": "There are twenty-five circuits ready to run, from a first LED to an AM radio that you can tune."
+  "say": "There are twenty-seven circuits ready to run, from a first LED to an AM radio that you can tune."
  },
  {
   "lesson": "showcase",
@@ -5477,7 +6362,7 @@
  {
   "lesson": "smd",
   "step": 1,
-  "say": "They are named by their size, in hundredths of an inch. An 0402 is 0.04 by 0.02 inches: one millimetre by a half. Almost too small to see."
+  "say": "They are named by their size in inches, with the point left out. An 0402 is 0.04 by 0.02 inches: one millimetre by a half. Almost too small to see."
  },
  {
   "lesson": "smd",
@@ -7010,6 +7895,41 @@
   "say": "Every radio on the bench says which frequency it uses. The bands at 433 MHz and 2.4 GHz may be used at low power without a licence in most countries. Check the rules of your own."
  },
  {
+  "lesson": "spi-wires",
+  "step": 0,
+  "say": "A board talks to a radio chip, a memory card or a display over four wires. The first is a clock, and the board drives it. Each tick of the clock is one bit."
+ },
+ {
+  "lesson": "spi-wires",
+  "step": 1,
+  "say": "Two wires carry the bits. On one the board speaks and the chip listens. On the other the chip speaks. They go at the same time: with every tick a bit goes out and a bit comes back."
+ },
+ {
+  "lesson": "spi-wires",
+  "step": 2,
+  "say": "The fourth wire says who is meant. While it is low, this chip listens. So several chips can share the first three wires, each with a select wire of its own. There are no addresses, as there are on a bus of two wires."
+ },
+ {
+  "lesson": "spi-wires",
+  "step": 3,
+  "say": "It is fast. To read one register of the radio, the board sends its number and clocks one byte back: sixteen ticks. At four million ticks a second, that takes four millionths of a second."
+ },
+ {
+  "lesson": "spi-wires",
+  "step": 4,
+  "say": "Here it is on a real radio. Pins 13, 12 and 11 of the board are the clock and the two data wires: on this board they are fixed. The select wire may be any pin, and here it is pin 10."
+ },
+ {
+  "lesson": "spi-wires",
+  "step": 5,
+  "say": "The radio has a fifth wire of its own, CE, on pin 9: it tells the chip when to send or to listen. And it wants 3.3 V, which the regulator U1 makes from the 5 V of the board. Its pins stand 5 V. Its supply does not."
+ },
+ {
+  "lesson": "spi-wires",
+  "step": 6,
+  "say": "Select the board and read what it prints. Each packet was handed over these four wires, sent, and answered. When a wire is wrong, the first thing a sketch notices is that the chip does not answer."
+ },
+ {
   "lesson": "superhet",
   "step": 0,
   "say": "This crystal set picks a station with one coil and one capacitor. It works, but it is not sharp: a strong neighbour leaks through."
@@ -7315,6 +8235,51 @@
   "say": "Why 10 kΩ for the fixed resistor? Because the voltage moves most where the two are equal. Choose it equal to the sensor at the temperature you care about."
  },
  {
+  "lesson": "thyristor",
+  "step": 0,
+  "say": "A transistor conducts for as long as its base is fed. A thyristor needs to be told once. A few milliamperes into its gate, for an instant, and it switches on between anode and cathode."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 1,
+  "say": "Then it holds itself on. The gate may be let go, or even pulled down: it has no more say. Inside are two transistors, each feeding the base of the other."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 2,
+  "say": "Only one thing stops it: its current falling to nothing. On a battery, something has to break the circuit. On the mains the current passes through nothing a hundred and twenty times a second, by itself. That is how a dimmer uses it."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 3,
+  "say": "Here is one, with a lamp on its anode. The switch SW1 is closed, and the lamp is dark: the thyristor blocks all 12 V."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 4,
+  "say": "The button SW2 is pressed. Through R1, 10.7 mA flow into the gate: fifty times what this thyristor needs. It switches on, and the lamp lights."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 5,
+  "say": "The button is let go. Nothing changes: the lamp stays lit. The thyristor carries the 0.4 A of the lamp, and that current is what keeps it on."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 6,
+  "say": "While on, it keeps 1.1 V for itself: more than a transistor that is switched hard on. At 0.4 A that is under half a watt. At 10 A it would be eleven, and it would sit on a heat sink."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 7,
+  "say": "Now SW1 is opened. The current falls to nothing, and the lamp goes dark."
+ },
+ {
+  "lesson": "thyristor",
+  "step": 8,
+  "say": "SW1 is closed again, and the lamp stays dark. The thyristor has let go, and waits for the next press of the button. That is how an alarm remembers that it was set off."
+ },
+ {
   "lesson": "timer-555",
   "step": 0,
   "say": "Something is to blink, beep or wait, and there is no board to program. For fifty years the answer has been a chip with eight legs: the 555. It is a timer made of three simple parts."
@@ -7565,6 +8530,126 @@
   "say": "The LED on the other side looks steady. It is really flashing two thousand times a second: far too fast for an eye."
  },
  {
+  "lesson": "tone-decoder",
+  "step": 0,
+  "say": "One wire, many tones on it, and a receiver that must act on one of them: that is how the first remote controls worked, and how a telephone knew which key was pressed. A coil and a capacitor pick the tone."
+ },
+ {
+  "lesson": "tone-decoder",
+  "step": 1,
+  "say": "Together they ring at one frequency, and a tone at it builds up a voltage across them. Any other is passed to ground: low ones by the coil, high ones by the capacitor. A diode measures the voltage, and a comparator decides."
+ },
+ {
+  "lesson": "tone-decoder",
+  "step": 2,
+  "say": "Which tone? One over two pi times the root of coil times capacitor. A tenth of a henry and 220 nF ring at 1073 Hz."
+ },
+ {
+  "lesson": "tone-decoder",
+  "step": 3,
+  "say": "On its tone, 1.48 V stand behind the diode. Three hundred hertz lower, a tenth of that. The line is set between them: 0.75 V, from 9 V and two resistors."
+ },
+ {
+  "lesson": "tone-decoder",
+  "step": 4,
+  "say": "The generator sends 1070 Hz. The first trace is the coil and the capacitor, ringing with 2 V. The second is behind the diode: a steady voltage above the line. The light is on."
+ },
+ {
+  "lesson": "tone-decoder",
+  "step": 5,
+  "say": "The tone is taken down to 800 Hz. The ringing collapses, the second trace sinks to the bottom, and the light goes out."
+ },
+ {
+  "lesson": "tone-decoder",
+  "step": 6,
+  "say": "At 1000 Hz it is on again, and at 1200 it would be off: it answers to a band about 230 Hz wide. R1 sets how wide. A larger one loads the ringing less, and the band gets narrower, and slower to answer."
+ },
+ {
+  "lesson": "tone-decoder",
+  "step": 7,
+  "say": "Two such circuits side by side, tuned apart, tell two tones. Seven of them read the keys of a telephone. Today a chip does it, and inside it does the same: pick, measure, decide."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 0,
+  "say": "A switch with nothing that moves: two bare pads, and a finger laid across them. Skin conducts, a little. Through a finger, a battery of 9 V drives a few microamperes."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 1,
+  "say": "That is the sensing. A light is to act on it, and a light wants thousands of times more. So the deciding in the middle has one job here: to multiply."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 2,
+  "say": "The sums, from the finger. A million ohms of skin, and 9 V less the two bases: 7.7 millionths of an ampere."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 3,
+  "say": "The LED, with its 470 ohms, wants 13.5 mA. That is 1750 times what the finger gives."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 4,
+  "say": "One transistor multiplies by a hundred or two. Not enough. So the first hands its current to the base of a second, and their gains multiply: ten thousand, at the least. That is a Darlington pair."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 5,
+  "say": "The finger is laid on. SW1 stands for it, and R1 for its skin. 7.7 µA go in, and the LED lights with its full 13.5 mA."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 6,
+  "say": "A dry finger is ten times worse: 10 megohms. Under one millionth of an ampere now, and the light is as bright as before. There was gain to spare."
+ },
+ {
+  "lesson": "touch-switch",
+  "step": 7,
+  "say": "The finger is lifted, and the light goes out. R3 sees to that. With gain like this, the little that creeps across a damp board would light it. Ten megohms from the first base to ground take that away."
+ },
+ {
+  "lesson": "transformer",
+  "step": 0,
+  "say": "A transformer is two coils of wire on one core of iron. Current in the first makes a magnetic field in the iron, and the field makes a voltage in the second. No wire joins the two."
+ },
+ {
+  "lesson": "transformer",
+  "step": 1,
+  "say": "Only a field that changes makes a voltage. So a transformer passes alternating current and nothing else: on a battery it is a short circuit that gets hot. What it does to the voltage is set by its turns."
+ },
+ {
+  "lesson": "transformer",
+  "step": 2,
+  "say": "Sixteen times fewer turns on the second coil: a sixteenth of the voltage. Nothing is given away. What the far side gains in current it has lost in voltage: volts times amperes stay the same, less a little heat."
+ },
+ {
+  "lesson": "transformer",
+  "step": 3,
+  "say": "And the far side does not touch the mains. A hand on its 12 V is a hand on 12 V. That is why almost everything that is plugged into a wall begins with a transformer."
+ },
+ {
+  "lesson": "transformer",
+  "step": 4,
+  "say": "Here is one, for 220 V on one side and 12 V on the other, with its fuse before it. Select the bridge behind it: 13.5 V arrive there, not 12. A transformer is named by what it gives at its full current."
+ },
+ {
+  "lesson": "transformer",
+  "step": 5,
+  "say": "With nothing drawn at all, it gives 13.8 V. That tells its turns: 220 to 13.8 is 15.9 to one."
+ },
+ {
+  "lesson": "transformer",
+  "step": 6,
+  "say": "The bridge takes 265 mA. Through the turns, that is 16.7 mA from the mains. And 16.3 mA more flow whether anything is connected or not: they magnetise the iron. That is why a wall adapter is warm with nothing plugged in."
+ },
+ {
+  "lesson": "transformer",
+  "step": 7,
+  "say": "Select the transformer: 22.7 mA from the mains. That is less than the two together, for they are not in step. And a fifth of a watt stays in it as heat."
+ },
+ {
   "lesson": "transistor",
   "step": 0,
   "say": "A transistor is a tap in a pipe. With nothing coming in at the side, it is shut."
@@ -7668,6 +8753,46 @@
   "lesson": "voltmeter",
   "step": 12,
   "say": "That is all a bought multimeter does on its volts range: a divider, a converter, a sum and a display."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 0,
+  "say": "A tank is filling, and somebody should be told before it runs over. Two bare wires hang in it at the height that matters. Dry, nothing flows between them. Wet, water joins them: not well, but enough."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 1,
+  "say": "A transistor makes the little that flows through water into the current of a buzzer. The buzzer is an active one: it needs only its voltage."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 2,
+  "say": "The sums start at the end. The buzzer takes 29 mA. A small transistor multiplies by a hundred at the least, so its base wants 0.29 mA."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 3,
+  "say": "Six volts, less the base: the water may be as much as 18 kΩ. Tap water between two wires a finger apart is about 10. Half a milliampere flows: enough, with room to spare."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 4,
+  "say": "Dry. SW1 stands for the water, and it is open. R2 holds the base at ground, so that a damp wall, or a long wire that picks up hum, sets nothing off."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 5,
+  "say": "The water reaches the wires. Half a milliampere into the base, the transistor switches fully on, and the buzzer sounds with 29 mA."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 6,
+  "say": "Rain water is purer and conducts worse: 100 kΩ. A twentieth of a milliampere is too little. The transistor is only half on, and the buzzer is faint."
+ },
+ {
+  "lesson": "water-alarm",
+  "step": 7,
+  "say": "The cure is the pair of the touch switch: a second transistor behind the first. And one thing more for a real tank: wires that carry current in water are eaten away. Stainless steel lasts longer."
  },
  {
   "lesson": "wave",

@@ -328,6 +328,39 @@ What changed in the parts that are there, each tried by a test:**
 - Lessons with a voice for the parts of the club: the regulator, the 555, the relay, the
   ESP32, and fifteen that design a thing with them (`docs/LESSONS.md` has what is left).
 
+**In 0.1.17 (11 December 2026) one part was added, which makes 151 part numbers in 26
+families:**
+
+- **The electret microphone CMA-4544PF-W** (family `MK`, in the group "Sound" of the
+  parts of the club): a capsule with two legs, fed through a resistor as its sheet draws
+  it. Its sheet gives 6.3 mV for a pascal across 2.2 kΩ, and at the most 0.5 mA and 10 V.
+  What it hears moves the gate of a small transistor inside, as in a real one, so it
+  answers with a current: across a larger resistor it gives more. What it stands in is
+  set in its panel: how loud it is there, in decibels, at what pitch, and a clap at a
+  press. A script sets the same (`set MK1=sound:70|tone:440|clap:1`). Typical and not
+  from the sheet: 0.3 mA at rest. Assumed: a clap beside it as 110 dB at 2.5 kHz for a
+  fiftieth of a second. Not in the model: its own noise, and that a real capsule hears
+  high and low pitches a little differently (`docs/RESEARCH.md`, 14.10).
+
+**What changed in the parts that are there, each tried by a test:**
+
+- **A regulator, a timer and a comparator that are fed the wrong way round say so**, in
+  the panel, in the overview and at their pins, and burn after half a second with the
+  reason, as the op-amp has done since 0.1.16.
+- **A chip that stands too much for too long burns.** The count of how long was taken
+  off again in the frame that added to it: no 555 and no comparator had ever burnt of
+  anything.
+- **An op-amp that clips on batteries is followed at the pace of its signal.** Where its
+  output reached the end of its swing the solver crawled, hundreds of times slower than
+  the circuit asked for (`docs/LEARNED.md`, 119).
+- **What is wrong with a part is said at the top of its overview**, where it stood below
+  the description and out of sight.
+- **With parts as they are bought, sums are held**: six draws of the pieces of three
+  circuits, each between the worst cases its tolerances give and to the thousandth with
+  the pieces as they came. `docs/CALCULATIONS.md` lists 519 sums in 317 circuits now.
+- Lessons with a voice for the parts of the club: the 27 that were left
+  (`docs/LESSONS.md`), among them the fuse, the JFET and the thyristor.
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:
@@ -510,7 +543,7 @@ Digital potentiometers: X9C103, MCP41010.
 | [x] Relay | SRD-05VDC-SL-C (5 V, the blue one), 12 V, 24 V, HK4100F: one contact that changes over | `S2` |
 | [ ] More relays | two contacts (DPDT); reed relay; latching; solid-state SSR-25DA, G3MB-202P | `S2` |
 | [x] DC motors with brushes: 130, TT gear motor (1:48, 1:120), N20 geared (1:30, 1:100, 1:298), `M1`; [x] servos: SG90, MG90S, MG996R and the FS90R that turns without end, `M3`; [x] the stepper 28BYJ-48, `M4`; [x] brushless: the A2212 in three windings with a 30 A speed controller, `M5`; [ ] the rest | 775, vibration coin, stepper NEMA 17, fan, pump, solenoid, solenoid valve, linear actuator | `S3` |
-| [x] Buzzers (active, passive, THT, SMD) | add: speaker 8 Ω (0.5 W, 3 W), piezo disc, electret microphone, MEMS microphone, ultrasonic transducer 40 kHz | `S2` |
+| [x] Buzzers (active, passive, THT, SMD); the electret microphone since 0.1.17 | add: speaker 8 Ω (0.5 W, 3 W), piezo disc, MEMS microphone, ultrasonic transducer 40 kHz | `S2` |
 | [x] Battery 9 V, 5 V and 3.3 V supplies; [x] eighteen kinds with what each has inside (PP3, AA, AAA, NiMH, CR2032, 18650 and two of them in a holder, LiPo as one cell and as packs of two and of three, lead-acid, USB, adapter, bench supply); [x] the mains, 220 V 60 Hz | still to add: capacity that runs down, and: AA / AAA alkaline, NiMH, CR2032, CR123A, 18650 Li-ion, LiPo 1S (3.7 V) with 150 to 5,000 mAh, LiFePO4, 12 V lead-acid 7 Ah, 9 V PP3 alkaline; battery holders; solar cell 5 V / 6 V panels; USB 5 V; bench supply with a current limit; mains 220 V 60 Hz (Philippines) | `S2` |
 | [x] Function generator, [x] radio signal | add: noise, pulse, sweep, an audio file `S5` |
 | [x] Lamps | filament bulbs for 2.5, 6, 12 and 220 V, with the rush of the cold filament | `S2` |

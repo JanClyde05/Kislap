@@ -9,7 +9,9 @@
 #
 #   units     every unit test of the six crates, and how each screen looks at every size
 #   laws      the laws no circuit can break (laws.rs): every bench the unit tests set up
-#             keeps its books, and a circuit whose books are out fails its test. Here
+#             keeps its books (at every node, at the legs of every part, in its power,
+#             and at the node inside an amplifier), and a circuit whose books are out
+#             fails its test. Here
 #             the books are counted, and how near the worst came to each limit is
 #             said (tools\laws_ledger.py)
 #   guest     what somebody sees who is not signed in to the Arcade Club: the home page, the
@@ -41,6 +43,12 @@
 #   docs      what is written about Kislap agrees with Kislap: the version in every
 #             place that says it, every link and picture there, the listing of the
 #             Store within its lengths (tools\docs_check.py)
+#   voice     every recording says the words of its step: a recogniser wrote each one
+#             down once (tools\check_voice.py), what it heard is kept beside the
+#             recordings, and here that is held against the words: the two have to be
+#             alike, and every figure of the step has to be among what was heard. A
+#             recording that was never heard, or was changed since, fails. The reading
+#             is tried too, on figures it has to ring for and on figures said in words
 #   deps      no crate Kislap is built from has a known hole: Cargo.lock against the
 #             list of RustSec (cargo audit; left out where there is no cargo-audit,
 #             or where the list cannot be fetched)
@@ -82,7 +90,7 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 # The Kislap that is handed out, and the one the tests are run on.
 $program = Join-Path $root "$TargetDir\ship\kislap.exe"
 $forTests = Join-Path $root "$TargetDir\release\kislap.exe"
-$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'laws', 'guest', 'byhand', 'club', 'docs', 'build', 'words') } else { @('units', 'laws', 'guest', 'byhand', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'debug', 'style', 'docs', 'deps', 'build', 'ship', 'words', 'every') }
+$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'laws', 'guest', 'byhand', 'club', 'docs', 'voice', 'build', 'words') } else { @('units', 'laws', 'guest', 'byhand', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'debug', 'style', 'docs', 'voice', 'deps', 'build', 'ship', 'words', 'every') }
 # What an earlier run printed is not what this one found: a full run begins with no logs.
 if ($Only.Count -eq 0 -and -not $Quick) { Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue }
 $results = [System.Collections.Generic.List[object]]::new()
@@ -268,6 +276,22 @@ foreach ($step in $steps) {
             $sees = ($LASTEXITCODE -eq 0)
             Note $step (($code -eq 0) -and $sees) "$last$(if (-not $sees) { ': and the search does not see a link that points at nothing' })" ((Get-Date) - $began).TotalSeconds
         }
+        'voice' {
+            # Nothing listens here. Every recording was written down by a recogniser when
+            # it was made, and what was heard is kept with the recordings: that is held
+            # against the words of each step, and a recording that was changed since it
+            # was heard, or never heard at all, is said.
+            $log = Join-Path $logs 'voice.txt'
+            cmd /c "python tools\check_voice.py --check > `"$log`" 2>&1"
+            $code = $LASTEXITCODE
+            $last = (Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            # And the reading itself: a figure that was heard as another has to be seen,
+            # and a figure said in three words must not be taken for three figures.
+            cmd /c "python tools\check_voice.py --try >> `"$log`" 2>&1"
+            $reads = ($LASTEXITCODE -eq 0)
+            Note $step (($code -eq 0) -and $reads) "$last$(if (-not $reads) { ': and the reading of what was heard does not read as it should' })" ((Get-Date) - $began).TotalSeconds
+        }
+
         'deps' {
             $log = Join-Path $logs 'deps.txt'
             $audit = Join-Path $root "$TargetDir\tools\bin\cargo-audit.exe"
@@ -277,17 +301,16 @@ foreach ($step in $steps) {
             }
             if ($audit) {
                 cmd /c "`"$audit`" audit --db `"$(Join-Path $root "$TargetDir\advisory-db")`" > `"$log`" 2>&1"
+                # What it said is held against the list of what was looked at: a hole, a crate
+                # nobody looks after any more, or a version taken back that is not on that
+                # list is wrong, and so is a line of the list that is found no more.
+                $said = Join-Path $logs 'deps-held.txt'
+                cmd /c "python tools\deps_check.py `"$log`" > `"$said`" 2>&1"
                 $code = $LASTEXITCODE
-                $lines = Get-Content $log -ErrorAction SilentlyContinue
-                $holes = @($lines | Where-Object { $_ -match '^ID:\s+RUSTSEC' }).Count
-                $scanned = ($lines | Where-Object { $_ -match 'Scanning .* \((\d+) crate' } | Select-Object -First 1)
-                if (-not $scanned) {
-                    Note $step $true 'the list of RustSec could not be fetched: the crates were not held against it' ((Get-Date) - $began).TotalSeconds
-                } else {
-                    $crates = if ($scanned -match '\((\d+) crate') { $Matches[1] } else { '?' }
-                    $warned = @($lines | Where-Object { $_ -match '^Warning:\s' }).Count
-                    Note $step (($code -eq 0) -and ($holes -eq 0)) "$crates crates held against the list of RustSec: $holes with a known hole, $warned remarked on" ((Get-Date) - $began).TotalSeconds
-                }
+                $last = (Get-Content $said -ErrorAction SilentlyContinue | Select-Object -Last 1)
+                cmd /c "python tools\deps_check.py --try >> `"$said`" 2>&1"
+                $sees = ($LASTEXITCODE -eq 0)
+                Note $step (($code -eq 0) -and $sees) "$last$(if (-not $sees) { ': and the search does not see a hole' })" ((Get-Date) - $began).TotalSeconds
             } else {
                 Note $step $true 'there is no cargo-audit here: the crates were not held against the list of RustSec' ((Get-Date) - $began).TotalSeconds
             }
@@ -311,7 +334,9 @@ foreach ($step in $steps) {
             if (-not $run.WaitForExit(60000)) { $run.Kill() }
             $state = Get-Content (Join-Path $work 'ship.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
             $says = Version
-            $nobodys = ($null -ne $state) -and ($state.club -eq $false) -and ($state.tiles.Count -eq 45) -and ($state.examples.Count -eq 25) -and ($state.version -eq $says)
+            # What nobody has to sign in for: the 45 tiles and the 25 circuits of the first
+            # Kislap, and two circuits of 0.1.17 that are made of nothing but those parts.
+            $nobodys = ($null -ne $state) -and ($state.club -eq $false) -and ($state.tiles.Count -eq 45) -and ($state.examples.Count -eq 27) -and ($state.version -eq $says)
             # And it works: a circuit built in it with mouse and keyboard lights its LED,
             # with the current that nine volts drive through a thousand ohms and an LED.
             $script = Join-Path $root 'tests\e2e\build_led.script'

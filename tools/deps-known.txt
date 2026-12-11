@@ -1,0 +1,12 @@
+# What `cargo audit` remarks on, looked at, and why it is left.
+#
+# One line each: the number of RustSec, the crate, and the reason. `tools/deps_check.py`
+# holds what `cargo audit` says against these lines: what is not here is wrong, and so is
+# a line here that is found no more. A hole that can be closed by an update is closed, and
+# is never written here.
+
+RUSTSEC-2024-0436  paste            no longer looked after, and no hole is known in it. It comes with metal, the part of wgpu for macOS, and is not built into Kislap for Windows at all.
+RUSTSEC-2026-0192  ttf-parser       no longer looked after, and no hole is known in it. egui draws its text with it, and Kislap reads only the fonts it carries itself with it, never one from outside.
+RUSTSEC-2026-0371  zbus_names       no longer looked after, and no hole is known in it. It comes with rfd, the file dialogue, for Linux alone, and is not built into Kislap for Windows.
+RUSTSEC-2026-0370  zvariant         the same: with rfd, for Linux alone.
+RUSTSEC-2026-0372  zvariant_derive  the same: with rfd, for Linux alone.

@@ -7,12 +7,19 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 11 December 2026** Kislap is 0.1.16: one program for everybody, which opens on a home
+**On 11 December 2026** Kislap is 0.1.17: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.16 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). The twelve sections after this
-one say what was asked and what was done: first 0.1.16 (nineteen lessons, fifteen of which
+at noon of 9 December and waits for its certification; 0.1.17 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). Nothing of 0.1.17 was sent
+anywhere: by his word no update goes out until the open part is resolved, and the section
+below says what of it is and what is not. The thirteen sections after this one say what
+was asked and what was done: first 0.1.17 (the open list of 0.1.16 taken line by line:
+sums held with parts as they are bought, three more chips that say they are fed the
+wrong way round, the last 27 lessons with twelve circuits and a microphone, the voice
+written down recording by recording; and checks that check the checks: the books of
+every circuit, circuits that nobody drew, an audit of the tests by changes to the
+solver, which between them found three faults in the solver), then 0.1.16 (nineteen lessons, fifteen of which
 design a thing from the need to the circuit measured; eight things more to design; a lock
 on the lessons of the club; his comparison with another simulator answered; and a check
 that holds 483 sums of the textbook against the bench: the last part of "the still not
@@ -61,6 +68,273 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.17: the open part, and checks that check the checks (the fourteenth message)
+
+On 11 December he wrote: "resolve the still open part. until then, we will not release a
+new update. also please improve your verification checking, add things there too, that
+something we might miss, so take a research on that one." The open part is the list that
+closes the section on 0.1.16 below. This section goes through that list line by line,
+then says what was added to the checking and what the new checks found. **Nothing was
+released**: not to the Store, not as an installer, not on the website. 0.1.17 is on GitHub
+and is packed, and that is all.
+
+### The open list of 0.1.16, line by line
+
+- **"With parts as they are bought no sum is held."** Held now. Six draws of pieces of
+  three circuits (a divider, a filter at its corner, an amplifier) are each held twice:
+  between the worst cases that the tolerances alone give, reckoned by hand, and to the
+  thousandth with the pieces as they came, measured one by one. 36 sums more: 519 in 317
+  circuits (`byhand.rs`, `docs/CALCULATIONS.md`).
+- **"Only the op-amp says that it is fed the wrong way round."** A regulator, a timer and
+  a comparator say so now, in the panel, in the overview and at the pins, and burn after
+  half a second with the reason. On the way a fault of 0.1.16 came out: the count of how
+  long a chip had stood too much was taken off again in the frame that added to it, and
+  no 555 or comparator had ever burnt of anything. The half second is still by the clock
+  of the window, on purpose: it is the time a person needs to read the warning, not a
+  property of the part.
+- **"The rest of L1: 27 lessons."** All 27 are written, spoken and played: 199 lessons in
+  1780 steps. Twelve circuits were drawn for them, and one part was made, because two of
+  the modules listen and Kislap had nothing that hears: an electret microphone.
+- **"Nobody has listened to the 182 new steps."** Every recording there is, 1780 of them,
+  was written down by a recogniser from the bytes that are in the application, and what
+  it heard is kept beside the recordings and held in the regular check. How the voice
+  sounds is still his to judge: nothing here can hear.
+- **"A lesson of the club cannot be watched by somebody who is not signed in."** Kept, by
+  his earlier word that what is the club's is for its members. It is his to change.
+- **Still open, and said so plainly at the end of this section:** a real part on a real
+  bench, drift with heat, the limits of 0.1.15 (the air, the bus, a battery that runs
+  down), and what waits for his word (the voice of G8, the installer, the website).
+
+### Done, each tried by a test
+
+- [x] **The books of every circuit** (`kislap-sim`: `Simulator::keep_books`, `Ledger`;
+      `kislap-app`: `laws.rs`). A simulator solves its equations to a tolerance and then
+      says, device by device, what flows into each leg and what is turned into heat. The
+      two are worked out in two places and can differ. So at the end of every step what
+      is said is held to what no circuit can break: nothing collects at a node, nothing
+      collects in a device, and the power into a device is its heat and the rate at which
+      what it holds grows. Every bench that a test of the application sets up keeps these
+      books, and a circuit whose books are out fails its test (step `laws` of the check).
+      The first time they were read they found two faults that every reading had hidden:
+      a step a millionth of a billionth of a second long, between two clocks that meant
+      the same moment, after which the current of every capacitor was noise (`NO_STEP`,
+      `a_moment_to_stop_at_that_is_a_hair_away_is_reached_without_a_step`); and a solving
+      that was taken for settled when no node moved by a thousandth of its voltage, which
+      is twelve millivolts at twelve volts, and a junction on that node passes half as
+      much again for them (`JUNCTION_VOLTS`, `CHANNEL_VOLTS`, `CLOSE_TRIES`).
+- [x] **The node inside an amplifier, and a third fault.** The laws above are held at the
+      legs of a device. An op-amp has a node of its own inside, where its gain is made,
+      and what goes on there shows at no leg. The new lesson on the intercom ran at three
+      hundredths of the speed of a watch while its amplifier clipped, and the books said
+      nothing. The cause: where the output reaches the end of its swing, something holds
+      that node, and it begins to hold at a corner. A try that set out on one side of the
+      corner and came down on the other was taken for the answer, a third of a millivolt
+      from where anything held it; the next step put it back, and the one after let it go
+      again. The solver followed that at fifteen nanoseconds a step for as long as the
+      amplifier clipped: 2 085 600 steps for a twentieth of a second, where 4919 do. It
+      needed a battery to show: on a supply that does not move, the end of the swing does
+      not move, the guess a solving sets out from is on the right side, and so every test
+      with an amplifier in it had passed. Mended in two places. A solving is now asked of
+      the op-amp too how far its node went past its swing (`CLAMP_VOLTS`,
+      `an_op_amp_says_how_far_its_gain_node_went_past_its_swing`). And the books sum what
+      flows into that node as well (`Ledger::inner_share`,
+      `the_books_ring_when_the_node_inside_an_amplifier_is_out`): with the mend taken out
+      again they say 0.98 of what flowed there was out, and with it they say nothing.
+      `an_amplifier_that_clips_is_followed_at_the_pace_of_its_signal` counts the steps,
+      on two batteries with their resistance inside.
+- [x] **Circuits that nobody drew.** Four hundred circuits of resistors and sources, and
+      a hundred and twenty of coils and capacitors, are thrown by dice with a fixed
+      seed and solved twice: by the solver, and by node equations written out a second
+      time in the test itself, with nothing of the solver in them. The two have to agree
+      (`circuits_that_nobody_drew_stand_where_the_node_equations_put_them`,
+      `circuits_of_coils_and_capacitors_that_nobody_drew_swing_as_their_phasors_say`).
+- [x] **What the tests do not notice, counted** (`cargo mutants`, on a sixteenth of the
+      solver). 200 lines were changed one at a time (a minus for a plus, a result
+      replaced by a fixed number) and the tests run after each: 155 changes were noticed,
+      44 were not, one did not compile. That is 78 in a hundred. Thirty tests were
+      written for the 44 (`audit.rs`, `sim/inside.rs`): 195 of 199 are noticed now, and
+      the four that are left change nothing that can be measured (`docs/TESTS.md` names
+      them). Among the new tests: every slope that a part writes into the equations is
+      held against the difference of the current it writes, in 33 cases; the books are
+      given a cooked figure and have to ring; a solver that is allowed too few tries has
+      to say how often it did not settle. They found two small faults on the way:
+      "-0k5" was read as plus 500, and a regulator that is shut lost its leak in the
+      rounding of 25 A.
+- [x] **Twenty-seven lessons**, one for each line that `docs/LESSONS.md` had left (225
+      steps). For the ESP32: a live page (`esp-socket`), boards on one Wi-Fi
+      (`esp-boards`), board to board (`esp-now`). For the parts of 0.1.5: `comparator`,
+      `bridge-rectifier`, `transformer`, `fuse`, `jfet`, `thyristor`, a supply from the
+      wall (`ex-supply`) and a comparator that decides (`ex-threshold`), part by part.
+      For what moves: `motor-figures`, `motor-pulses`, `ex-servo`. For the radios:
+      `net-label`, `spi-wires`, `lora-registers`. And ten modules to build:
+      `touch-switch`, `water-alarm`, `battery-tester`, `continuity-tester`, `heat-fan`,
+      `line-sensor`, `servo-tester`, `tone-decoder`, `clap-switch`, `intercom`. Every
+      figure a lesson says was measured on its circuit before it was written, and the
+      two that were written last were played once more, command by command, and read off
+      again.
+- [x] **Twelve circuits to open** (`examples.rs`; 67 now, 27 for everybody and 40 for the
+      club): a fuse, a JFET, a latch with a thyristor, a touch switch, a water alarm, a
+      battery tester, a continuity tester, a fan that follows the heat, a servo tester, a
+      tone decoder, a clap switch and an intercom. The touch switch and the water alarm
+      are for everybody.
+- [x] **An electret microphone**, the CMA-4544PF-W, by the figures of its sheet: 6.3 mV
+      for a pascal across 2.2 kΩ, and 0.3 mA at rest (`units.rs`, family `MK`). Its panel
+      sets the sound at it in decibels and its pitch, and a button claps: 110 dB for a
+      fiftieth of a second. That a clap beside a microphone is 110 dB is an assumption,
+      and the code says so. It has a symbol, a shape in 3D and a footprint, a tile in the
+      palette, and three words for a script (`set MK1=sound:70`, `tone:440`, `clap:1`).
+      151 part numbers in 26 families now.
+- [x] **The voice, heard as it is in the application** (`tools/check_voice.py`,
+      `assets/voice/heard.json`, step `voice` of the check). For a year the recogniser
+      had listened to the plain recording each packed one was made from, which is not
+      what anybody hears and lay in a folder that is nobody's to keep. It unpacks the
+      bytes of the application now. What it heard is kept for each recording with the
+      mark of its bytes, and a recording that was never heard, or was made again since,
+      fails the check. Two things are asked of what was heard: that it is like the words
+      of its step, and that its figures are the figures of the step, all of them and in
+      their order. Nine words in ten can be right while the tenth is the 4.7 of 4.7 kΩ.
+      What each recording was made from is kept with it too (`recipes.json`), so that it
+      is known on any computer which steps have to be spoken again.
+- [x] **The crates Kislap is built from, held against the list of RustSec** (step `deps`,
+      `tools/deps_check.py`, `tools/deps-known.txt`). The first run found three holes in
+      the crate that reads JSON, which reads the files of circuits and the answer of the
+      club's list, both from outside. It was updated. Five crates that are no longer
+      looked after are written down with the reason each does not reach Kislap for
+      Windows.
+- [x] **Three steps of the check that look at Kislap another way**: `debug` (the tests of
+      the solver and of the chips built as a debug build, where a sum that overflows
+      stops), `style` (what clippy remarks on, against the count written down: 89), and
+      `docs` (the version in every place that says it, every link and picture, the
+      listing of the Store within its lengths).
+- [x] **Smaller things, each with its test.** What is wrong with a part is said at the
+      top of the overview, where it stood below the description and out of sight. A test
+      that asked for a figure before the circuit had answered once failed one run in
+      three on a busy computer; it waits now. Five steps were written another way, because
+      a recogniser wrote a share down without its end in them ("thousands" for
+      "thousandths" three times, "hundreds" for "hundredths", "millions" for
+      "millionths"), and that is a million million times as much at the worst. The 54
+      other steps that say such a share were heard with it. RF24, the library most sketches for the nRF24L01+
+      use, is under the GPL and cannot come with Kislap, which may not be sold; NRFLite,
+      under the MIT licence, does, and the README says so.
+- [x] **A line of working that ran off its sheet.** A sheet writes a line as large as
+      there is room for and no smaller than ten points; a line that is too wide even then
+      was cut off at the edge, and what was cut off is the end of the sum: its answer.
+      Twenty-one lines in twelve lessons were, all of them in lessons of 0.1.16 and
+      0.1.17, and no check read a sheet as far as its edge. It was seen in a picture of
+      the intercom lesson. `every_line_of_every_sheet_fits_its_sheet` measures every line
+      of the 77 sheets, 263 of them, with the application's own letters; the lines say
+      the same in fewer words, and every sum on them is still worked again (`sums.rs`).
+      Counting them brought out a second fault: in four of the new lessons the last line
+      of the sheet was written by no step, in two of them because the steps counted
+      their lines from nought. `every_line_of_every_sheet_is_written_by_a_step` holds
+      every lesson to its last line now.
+- [x] **The check of the voice, checked.** Of the fourteen lines it first rang for, seven
+      were its own reading: "a hundred and twenty" read as 100 and 20, "a twenty-fifth"
+      as 20 and 5, "2003" said in full, "three zeros". A figure said in several words is
+      one figure now, and the reading is tried each time the voice is checked
+      (`tools/check_voice.py --try`): 30 texts it has to bring to the same words, and 9
+      pairs, of which it has to ring for four. Two steps were said another way and heard
+      again. Five lines in which the recogniser wrote a word that sounds the same were
+      read, and stand with the reason in `assets/voice/by_ear.json`.
+
+### How heavy it is
+
+- The twelve new circuits ask no more of the solver than the others. The heaviest is the
+  intercom: 64 000 steps for a second while somebody talks, the speed of a watch.
+- An amplifier that clips: 4963 steps for a twentieth of a second with a raised voice,
+  where it took 254 785, and at a shout 5427 where it took 1 744 116.
+- The tests of the solver: 106, in three seconds. The whole of the application's: 330 that need no window, in eight minutes, and 30 in a window, in six.
+- The audit by changes took eighty minutes for its first round and is not part of the
+  regular check: it is run by hand, into `target-next`.
+- The voice: 1780 recordings, 4 hours and 36 minutes, 198.8 MB. The recogniser needs
+  about seven seconds for each, once.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check, which has nineteen steps where it had
+  thirteen: 584 tests, of which 580 were seen to pass and four are never run, each with
+  its reason; the 519 sums, each held; the books of 1004 circuits that 96 tests ran, over
+  11.8 million steps, none of them unsettled, where the worst node kept 0.00016 of what
+  flowed through it and nothing collected in a part or inside an amplifier; every lesson
+  by itself and all of them in a row; 192 places with everything in them pressed (eight
+  more than before); 3463 files with nonsense in them opened and run; 30 tests in a real
+  window; a real browser; the script of the club; the solver and the chips once more as
+  a debug build, 203 tests; clippy at its 89 remarks; what is written against what there
+  is (the version in every place, 56 links and pictures, 28 tools on their page); the
+  1780 recordings against their steps; 432 crates against the list of known holes, with
+  none and five remarks that were looked at; the Kislap that is handed out compiled
+  without a warning, and a circuit built in it; and no long dash in 360 files. It took
+  65 minutes.
+- **Three of the nineteen steps were not well the first time, for one cause.** Two
+  circuits of 0.1.17, the touch switch and the water alarm, are made of nothing but the
+  parts of 0.1.0, and a test holds that the lock follows the parts: a circuit with
+  nothing of the club in it is open to everybody. Two checks outside still held somebody
+  who is not signed in to the 25 circuits of the first Kislap: a test in a real window,
+  and the step that looks at the program that is handed out. They were right to ring.
+  What a guest has is a decision, and it had been moved without them (`docs/LEARNED.md`,
+  136). They say 27 now and name the two, the three steps were run again and are well,
+  and it is said below as his to take back.
+- **Before that, the long tests one at a time**: the whole of the application's tests
+  four times while the work went on. One of those runs found a test that failed one time
+  in three (132).
+- **Every new check was tried on something wrong first**: the books on a cooked figure,
+  the check of the slopes on a slope a hundredth out, the check of the documents on a
+  link that points at nothing, the reading of the voice on four figures heard as others.
+  The mend of the amplifier was taken out again to see its law fail.
+- **By eye**: the four pictures of the README, and the sheets of the clap switch and of
+  the intercom after their two mends: every line to its end, and the last line written.
+- **What they do in the application**, read off its state. The clap switch: the
+  microphone stands at 5.82 V and takes 0.32 mA, the transistor is on with 0.11 V at its
+  collector, and after a clap the LED has 18.7 mA and keeps it until the switch is
+  opened. The intercom: 2.73 V and 0.31 mA at rest; somebody talking at 65 dB puts
+  0.36 V on the speaker; a raised voice at 80 dB is clipped at 0.93 V, and the
+  application keeps the pace of a watch there, where it ran at three hundredths of it;
+  with C2 taken out the voice is seven times weaker, 0.05 V, and comes back with it.
+- **The voice, by a recogniser** (`tools/check_voice.py`): all 1780 recordings, from the
+  bytes that are in the application. Fourteen lines came back to be looked at. Seven
+  were the check's own reading of figures (134), two were said another way and heard
+  again, and five were read and passed, each with its reason.
+- **The check on GitHub** was well for 0.1.16 (run 26) and for the first half of this
+  version (run 27).
+- **What nobody has heard** is as it was, and more: the sounds of 0.1.14, the two voices
+  of G8, the 182 steps of 0.1.16 and the 225 of 0.1.17 are his to listen to.
+
+### What these lines still leave open, said plainly
+
+- **No real part on a real bench.** Everything here holds Kislap against sums, against
+  itself and against equations written twice. Nothing was measured with an instrument,
+  and nothing in this folder can do that. `docs/CALCULATIONS.md` lists what a meter
+  should read in 317 small circuits, for whoever has the parts and a meter.
+- **Nothing drifts with heat.** A part gets hot and burns; its value does not move on the
+  way there.
+- **The limits of 0.1.15 stand**: the air is one line over a flat earth, the bus is the
+  hardware one, no battery runs down.
+- **The half second** after which a part that is fed the wrong way round ends is by the
+  clock of the window.
+- **The audit by changes looked at one sixteenth of the solver**, and the tests for what
+  it found were written knowing the sample. A fresh sixteenth would be the fair figure.
+  The four changes that are left unnoticed are in `docs/TESTS.md`.
+- **The voice was read, not heard.** A recogniser wrote every recording down, and what it wrote has
+  the words and the figures of its step. Nothing here can hear: whether a word is said
+  well is his to judge. Five lines in which it wrote a word that sounds the same ("to"
+  for "two", "2" for "too", "8 chess" for "HS", "200 one" for "201") were passed by
+  reading them, each with its reason in `assets/voice/by_ear.json`.
+- **The level of a clap** is an assumption (110 dB at the microphone), and the microphone
+  has no noise of its own and hears the same from every side.
+- **Two circuits more are open to everybody**: the touch switch and the water alarm,
+  because they hold nothing of the club and the lock follows the parts. Somebody who is
+  not signed in has 27 circuits where the first Kislap had 25, and 45 tiles as before.
+  Whether the club keeps every new circuit to itself is his to say.
+- **G8** waits for his answer, and **the installer and the website are still 0.1.0**, by
+  his word. Nothing of 0.1.17 was sent anywhere.
+
+### The next pass
+
+What is left of the open list, in the order it will be taken: a battery that runs down;
+radios that stand anywhere on a plane, and the horizon; a bus that a sketch makes pin by
+pin; drift with heat, as a switch beside "parts as they are bought". A real bench is his
+or the club's to bring.
 
 ## Version 0.1.16: lessons that design a thing, and the sums of the textbook held against the bench (the twelfth message, and a thirteenth)
 

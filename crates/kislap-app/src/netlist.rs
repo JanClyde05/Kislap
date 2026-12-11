@@ -1239,6 +1239,16 @@ mod tests {
         doc
     }
 
+    /// The engine is not built for its own tests when this crate is tested, so its usual
+    /// options look no matrix through: `checked()` is what asks for that, here and in
+    /// every other test of the app that runs a circuit. If it stopped asking, they would
+    /// all go on passing, and one thing fewer would be held.
+    #[test]
+    fn the_options_a_test_asks_for_look_every_matrix_through() {
+        assert!(SimOptions::checked().checked);
+        assert!(!SimOptions::default().checked);
+    }
+
     #[test]
     fn a_loop_becomes_three_nets_and_carries_one_current() {
         let doc = led_loop();

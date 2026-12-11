@@ -24,6 +24,7 @@ from pathlib import Path
 NODE = 1e-3
 LEGS = 1e-12
 POWER = 1e-6
+INNER = 1e-3
 FEWEST = 900
 
 
@@ -45,6 +46,8 @@ def read(path: Path) -> list[dict]:
                 "power": float(cells[7]),
                 "power_kind": cells[8],
                 "devices": int(cells[12]),
+                # The node inside a device: written since 0.1.17, after the devices.
+                "inner": float(cells[13]) if len(cells) > 13 else 0.0,
             }
         )
     return rows
@@ -64,7 +67,7 @@ def main() -> int:
     if len(rows) < asked.fewest:
         wrong.append(f"only {len(rows)} circuits kept their books, and there should be {asked.fewest} or more")
     worst = {}
-    for name, limit in (("node", NODE), ("legs", LEGS), ("power", POWER)):
+    for name, limit in (("node", NODE), ("legs", LEGS), ("power", POWER), ("inner", INNER)):
         row = max(rows, key=lambda row: row[name], default=None)
         worst[name] = row
         if row is not None and row[name] > limit:
@@ -79,7 +82,8 @@ def main() -> int:
             f"{len(rows)} circuits of {tests} tests kept their books over {steps} steps "
             f"({unsettled} of them not settled): the worst node kept {worst['node']['node']:.1e} "
             f"of what flowed through it, the worst legs {worst['legs']['legs']:.1e} A, "
-            f"the worst power {worst['power']['power']:.1e} of what went in"
+            f"the worst power {worst['power']['power']:.1e} of what went in, "
+            f"the worst node inside a device {worst['inner']['inner']:.1e} of what flowed there"
         )
     return 1 if wrong else 0
 

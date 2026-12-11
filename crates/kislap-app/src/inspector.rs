@@ -1828,6 +1828,32 @@ impl App {
                                     ui.end_row();
                                 }
                             }
+                            // A microphone hears what is around it: how loud, at what
+                            // pitch, and a clap of the hands.
+                            if let crate::units::Model::Microphone { .. } = crate::units::def(number).model {
+                                let (sound, tone, claps) = crate::units::mic_set(set);
+                                *set = vec![sound, tone, claps];
+                                ui.spacing_mut().slider_width = 84.0;
+                                let means = "How loud the sound at the microphone is. A quiet room is about 40 dB, speech at arm's length 60 to 70, a shout 90. Nought is silence.";
+                                ui.label(RichText::new("Sound at it").color(theme::TEXT_DIM)).on_hover_text(means);
+                                let slider = egui::Slider::new(&mut set[crate::units::MIC_SET_SOUND], 0.0..=crate::units::MIC_LOUDEST).suffix(" dB").fixed_decimals(0);
+                                let response = ui.add(slider).on_hover_text(means);
+                                if response.drag_started() {
+                                    edit.begin = true;
+                                }
+                                if response.changed() {
+                                    edit.changed = true;
+                                }
+                                ui.end_row();
+                                si_field(ui, &mut edit, "Its pitch", &mut set[crate::units::MIC_SET_TONE], "Hz", 20.0..=20_000.0);
+                                ui.label(RichText::new("Hands").color(theme::TEXT_DIM));
+                                if ui.button("Clap").on_hover_text("One clap of the hands beside it: short, high and loud.").clicked() {
+                                    set[crate::units::MIC_SET_CLAPS] += 1.0;
+                                    edit.begin = true;
+                                    edit.changed = true;
+                                }
+                                ui.end_row();
+                            }
                             // A motor has something on its shaft, or a hand; and so has
                             // the horn of a servo.
                             let turns = match crate::units::def(number).model {

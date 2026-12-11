@@ -139,6 +139,7 @@ fn part_of(kind: &PartKind) -> Part {
                 Family::Transformer => Part::Coil,
                 Family::Jfet | Family::Darlington | Family::Scr | Family::Triac => Part::Transistor,
                 Family::Lamp => Part::Led,
+                Family::Microphone => Part::Sensor,
                 Family::Fuse => Part::Resistor,
                 Family::Module => Part::Sensor,
                 Family::Motor => Part::Coil,

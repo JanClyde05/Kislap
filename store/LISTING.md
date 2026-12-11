@@ -30,7 +30,7 @@ store\update.ps1
 ```
 
 That builds the Kislap that is handed out and writes the package into `store\upload`:
-`Kislap-1.1.16.0.msix` for Kislap 0.1.16 (158 MB: the voice of the lessons is most of it).
+`Kislap-1.1.17.0.msix` for Kislap 0.1.17 (188 MB: the voice of the lessons is most of it).
 By hand it is these two, and `tools\check.ps1` is run before either, for a version that is
 to go out:
 
@@ -41,7 +41,7 @@ python tools\make_msix.py --program target-next\ship\kislap.exe
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.16 is the package 1.1.16.0. Kislap says 0.1.16 of itself, in its window and in
+  Kislap 0.1.17 is the package 1.1.17.0. Kislap says 0.1.17 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -143,14 +143,14 @@ Kislap is a free circuit lab for students of electronics. You draw a circuit, an
 - One press shows the same circuit as real parts on a bench in 3D, and another as a thermal camera would see it.
 - An oscilloscope with cursors, a voltmeter and an ammeter measure what you built, and one press plots the frequency response of a filter or an amplifier.
 - An Arduino Nano, an ATtiny85 and two PIC microcontrollers run real programs, and a PICkit 3 programs a PIC as on the bench.
-- 172 lessons to watch, 154 of them for everybody: Kisla, the guide, draws the idea, then builds it in front of you while a voice says what she is doing.
+- 199 lessons to watch, 157 of them for everybody: Kisla, the guide, draws the idea, then builds it in front of you while a voice says what she is doing.
 - 43 practice problems: solve them by hand, and the circuit checks your answer.
 - A radio bench: antennas, matching and the Smith chart, by button or by hand.
 - "Apply it": real things to design, a stage at a time.
 
 Kislap opens on a home page that holds every way in. If you are new, start with "Watch it being done".
 
-For members of the Arcade Club of JIECEP - CSU there is more: the ESP32 family running real sketches with Wi-Fi, web pages, WebSockets and MQTT, and regulators, timers, relays, transformers, motors with the drivers that turn them both ways, servos, radios that reach as far as their link allows (the nRF24L01+ and LoRa), many more parts and circuits, and the eighteen lessons that are built on them. A member signs in once, with the e-mail address or the ID number that is on the club's list. Everything else is open to everybody, with no account.
+For members of the Arcade Club of JIECEP - CSU there is more: the ESP32 family running real sketches with Wi-Fi, web pages, WebSockets and MQTT, and regulators, timers, relays, transformers, motors with the drivers that turn them both ways, servos, radios that reach as far as their link allows (the nRF24L01+ and LoRa), many more parts and circuits, and the forty-two lessons that are built on them. A member signs in once, with the e-mail address or the ID number that is on the club's list. Everything else is open to everybody, with no account.
 
 Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the students of JIECEP - CSU, Cagayan State University. It is free and may not be sold, and its source is open at github.com/JanClyde05/Kislap.
 ```
@@ -158,7 +158,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.16. Nineteen new lessons. Fifteen design a thing from the need to the circuit running: a lamp that a board switches, two dimmers, a blind that opens half way, a supply for a servo arm, one arm of a drone, the drive of a robot, a counter for a door, two radio links, a lamp that a phone switches, a switch and a lamp joined by a broker, a clock that sets itself, an alarm for a parcel that tilts, and a sine wave out of pulses. Four are on the regulator, the 555, the relay and the ESP32. Eight more things to design, 33 in all. An op-amp that is fed the wrong way round now says so, and fails as a real one does. The sums of the textbook, 483 of them, are held against the simulator at every check. Since version 0.1.15, for members of the Arcade Club: radios (the nRF24L01+ and LoRa) and labels that name a wire. Since version 0.1.14, a board has a supply and can lose it, and there is a brushless motor with its speed controller. Since version 0.1.13: relay modules, MOSFET modules, the ULN2003A and the 28BYJ-48 stepper motor. Since version 0.1.12, a circuit that is not saved is no longer lost when Kislap or the computer goes down without warning. Since version 0.1.11, Kislap takes a quarter of the memory it took, and opens on a computer whose graphics card will not start. Since version 0.1.10, circuits that switch fast run several times as fast as they did.
+Version 0.1.17. Twenty-seven new lessons, 199 in all: a fuse, a JFET, a thyristor that latches, a touch switch, a water alarm, a battery tester, a continuity tester, a fan that starts when it gets warm, a servo tester, a tone decoder, a clap switch, an intercom and more. Three of them are for everybody; the others, and ten of the twelve circuits that were drawn for them, are for members of the Arcade Club. A new part for members, the electret microphone: the sound it stands in is set in its panel. A regulator, a timer and a comparator that are fed the wrong way round now say so and burn out, as the op-amp did. What is wrong with a part is said at the top of its overview. Mended: three faults of the solver that new checks found, the worst of which slowed a circuit to a crawl while its amplifier clipped on batteries; and lines of working that ran off their sheet in twelve lessons. The solver now holds its own readings against the laws of a circuit at every step of every test.
 ```
 
 **Product features** (one a line)
@@ -171,7 +171,7 @@ The same circuit in 3D, and as a thermal picture
 An oscilloscope with four channels and cursors
 The frequency response of a circuit at one press
 Arduino Nano, ATtiny85 and PIC microcontrollers running real programs
-172 lessons, spoken and drawn
+199 lessons, spoken and drawn
 Practice problems the circuit checks
 A radio bench with the Smith chart
 Free, with nothing to buy

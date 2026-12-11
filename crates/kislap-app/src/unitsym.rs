@@ -254,6 +254,13 @@ pub(crate) fn draw(sym: &Sym, def: &UnitDef, style: PartStyle, live: Option<&Par
             sym.line(&[(-reach, -reach), (reach, reach)]);
             sym.line(&[(-reach, reach), (reach, -reach)]);
         }
+        Model::Microphone { .. } => {
+            sym.line(&[(-2.0, 0.0), (-0.75, 0.0)]);
+            sym.line(&[(0.75, 0.0), (2.0, 0.0)]);
+            sym.circle(0.0, 0.0, 0.75, fill);
+            // The plate the sound falls on: a bar that touches the circle.
+            sym.line_with(&[(-0.75, -0.75), (0.75, -0.75)], thick);
+        }
         Model::Fuse { .. } => {
             sym.line(&[(-2.0, 0.0), (-1.1, 0.0)]);
             sym.line(&[(1.1, 0.0), (2.0, 0.0)]);

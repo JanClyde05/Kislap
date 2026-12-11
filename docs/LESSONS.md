@@ -1,21 +1,21 @@
 # Lessons: what there is, how one is made, and the way to five hundred
 
 Written on 8 December 2026, with Kislap 0.1.6, and counted again on 9 December 2026, with
-Kislap 0.1.9, and on 11 December 2026, with Kislap 0.1.16. The numbers in this file are counted from the source by the tests: when a
+Kislap 0.1.9, and on 11 December 2026, with Kislap 0.1.16 and again with 0.1.17. The numbers in this file are counted from the source by the tests: when a
 lesson is added, change them here in the same commit.
 
 ## What there is
 
 | | how many | where |
 |---|---|---|
-| Lessons to watch | **172**, in 1555 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
-| Practice problems | **43**, each with a worked lesson of its own (they are among the 172) | `crates/kislap-app/src/practice.rs` |
+| Lessons to watch | **199**, in 1780 spoken steps, on 12 shelves | `crates/kislap-app/src/lessons.rs` |
+| Practice problems | **43**, each with a worked lesson of its own (they are among the 199) | `crates/kislap-app/src/practice.rs` |
 | Applications | **33** real things to design, in 194 stages | `crates/kislap-app/src/apply.rs` |
 | Exercises of the radio bench | 7 | `crates/kislap-app/src/radio.rs` |
-| Circuits that run | 55 (25 for everybody, 30 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
+| Circuits that run | 67 (27 for everybody, 40 for the Arcade Club) | `crates/kislap-app/src/examples.rs` |
 
-The owner asked for five hundred lessons. There are 172. This file says honestly how far
-that is, and gives the list of the 363 that would make it 535, chapter by chapter of
+The owner asked for five hundred lessons. There are 199. This file says honestly how far
+that is, and gives the list of the 336 that would make it 535, chapter by chapter of
 the three books, so that whoever writes the next one knows which.
 
 The shelves of the Watch page:
@@ -24,10 +24,10 @@ The shelves of the Watch page:
 |---|---|
 | Start here | 6 |
 | The basics, with pictures | 8 |
-| Parts: which one, and how to use it | 33 |
-| Build a module, step by step | 5 |
-| Boards and chips: programs that run | 18 |
-| The oscilloscope and the meters | 3 |
+| Parts: which one, and how to use it | 44 |
+| Build a module, step by step | 15 |
+| Boards and chips: programs that run | 23 |
+| The oscilloscope and the meters | 4 |
 | Radio, from nothing | 7 |
 | Radio by hand: SWR, impedance, matching | 9 |
 | Antennas, one by one | 7 |
@@ -67,10 +67,10 @@ What the tests hold every lesson to:
   (`looks.rs`);
 - every step has a recording of exactly its words (`voice.rs`);
 - a lesson that begins with a circuit of the Arcade Club is for its members, as the
-  circuit is, and how many there are is counted (`edition.rs`): 18 of the 172 since
-  0.1.16, each shown with a lock to whoever is not signed in. The other 154 begin with a
-  circuit that is open to everybody. Until 0.1.15 every lesson was open, because no
-  lesson began with a circuit of the club.
+  circuit is, and how many there are is counted (`edition.rs`): 42 of the 199 since
+  0.1.17 (18 of 172 in 0.1.16), each shown with a lock to whoever is not signed in. The
+  other 157 begin with a circuit that is open to everybody. Until 0.1.15 every lesson
+  was open, because no lesson began with a circuit of the club.
 
 And a worked problem, besides:
 
@@ -164,20 +164,28 @@ they count twice towards what there is to learn from and once towards the lesson
 
 | chapter | there is now | lessons to write | problems to write | needs first |
 |---|---|---|---|---|
-| The ESP32 family (11 circuits of the club) | esp32 (what it is, its first sketch, its two buttons), design-page, design-clock (the hour from the network, and a display on two pins), design-broker, design-tilt, design-sine | 3: a live page: WebSockets; boards on one Wi-Fi; board to board: ESP-NOW |  |  |
-| The parts of 0.1.5 (regulators, timers, relays, comparators, bridges, transformers, fuses, JFETs, thyristors) | regulator, timer-555, relay-diode, design-mains (the TRIAC and the DIAC, in a lamp dimmer part by part) | 8: the comparator; the bridge rectifier; the transformer; the fuse; the JFET; the thyristor; a supply from the wall, part by part; a comparator that decides, part by part |  |  |
-| More modules to build | night-light, thermometer, ir-module, tone | 10: a touch switch; a water-level alarm; a battery tester; a continuity tester; a clap switch; a simple intercom; a fan that follows the heat; a line-following sensor; a servo tester; a tone decoder |  |  |
-| What moves (motors, drivers, servos, steppers and brushless motors) | h-bridge, servo, design-robot, design-blind (the stepper), design-drone (the brushless motor and its controller), design-arm (a supply for motors, and why a board resets), design-relay and design-dimmer (relay and MOSFET modules) | 3: a motor and the figures it is sold with; a motor on pulses, and the diode beside it; a knob and a servo, part by part |  |  |
-| A wire by its name, and radios on a bus (0.1.15) | design-link (a packet and its answer; a knob here and a light there), design-tank (a reading from far away); and spectrum, linkbudget, propagation, noise, digital, lora-chirp, monopole (what they are made of) | 3: a wire by its name; four wires to a chip; LoRa on a bus: from its registers to a line of text |  |  |
+| The ESP32 family (11 circuits of the club) | esp32 (what it is, its first sketch, its two buttons), design-page, design-clock (the hour from the network, and a display on two pins), design-broker, design-tilt, design-sine, and since 0.1.17 esp-socket (a live page: a line that stays open), esp-boards (boards on one Wi-Fi), esp-now (board to board with no router) | none |  |  |
+| The parts of 0.1.5 (regulators, timers, relays, comparators, bridges, transformers, fuses, JFETs, thyristors) | regulator, timer-555, relay-diode, design-mains (the TRIAC and the DIAC, in a lamp dimmer part by part), and since 0.1.17 comparator, bridge-rectifier, transformer, fuse, jfet, thyristor, ex-supply (a supply from the wall, part by part), ex-threshold (a comparator that decides, part by part) | none |  |  |
+| More modules to build | night-light, thermometer, ir-module, tone, and since 0.1.17 touch-switch, water-alarm, battery-tester, continuity-tester, heat-fan, line-sensor, servo-tester, tone-decoder, clap-switch (a microphone, a stage, and a thyristor that remembers), intercom (a microphone, an op-amp and a speaker) | none |  |  |
+| What moves (motors, drivers, servos, steppers and brushless motors) | h-bridge, servo, design-robot, design-blind (the stepper), design-drone (the brushless motor and its controller), design-arm (a supply for motors, and why a board resets), design-relay and design-dimmer (relay and MOSFET modules), and since 0.1.17 motor-figures, motor-pulses, ex-servo (a knob and a servo, part by part) | none |  |  |
+| A wire by its name, and radios on a bus (0.1.15) | design-link (a packet and its answer; a knob here and a light there), design-tank (a reading from far away); spectrum, linkbudget, propagation, noise, digital, lora-chirp, monopole (what they are made of); and since 0.1.17 net-label (a wire by its name), spi-wires (four wires to a chip), lora-registers (from its registers to a line of text) | none |  |  |
 
-27 lessons to write. Twenty-one of the 48 that stood here were written in 0.1.16, in 18 lessons: one lesson can take two or three of these lines (the ESP32, the clock that sets itself, the link for thirty metres). The nineteenth of that version, a counter for a door, was on no line.
+Nothing is left to write here. The 27 that stood here after 0.1.16 were all written in
+0.1.17, one lesson for each line. Twelve circuits were drawn for them (a fuse, a JFET, a
+thyristor, and nine modules), since a lesson begins with a circuit that runs: there are
+67 now. The last two, the clap switch and the intercom, begin with a sound, and there
+was no microphone among the parts. A generator could have stood for one, as two
+generators stand for two stations in the radio of the first version, but a clap is not
+a tone, and a lesson that claps by a number typed into a generator teaches the wrong
+thing. So the part was made first: an electret capsule (the CMA-4544PF-W, by the figures
+of its sheet), with the sound at it set in decibels, its pitch, and a button that claps.
 
 ### The sum
 
 | | lessons |
 |---|---|
-| There are now | 172 |
-| To write, at the board and in the application | 227 |
+| There are now | 199 |
+| To write, at the board and in the application | 200 |
 | To write, as worked problems | 136 |
 | **Then** | **535** |
 
@@ -193,10 +201,9 @@ program, after which many lessons become a matter of writing.
 2. **A problem that asks for a gain, a peak or a frequency.** Today a problem asks for a
    steady voltage, current or power. Amplifiers, clippers and filters need what the scope
    measures: the generator in, the size of the wave out.
-3. **Spoken lessons for the parts and circuits of the Arcade Club.** A lesson must begin
-   with a circuit that is open to everybody, so the regulator, the 555, the relay and the
-   ESP32 have circuits and no lessons. Either such a lesson is shown with a lock, as the
-   circuits are, or it begins on an empty canvas and builds its circuit.
+3. **Spoken lessons for the parts and circuits of the Arcade Club.** Done, in 0.1.16
+   and 0.1.17: such a lesson is shown with a lock, as its circuit is. What it needs now
+   is a microphone among the parts, for the two modules that listen.
 4. **More on the radio bench.** A dish, a horn and a slotted waveguide, so that the radar
    and the microwave lessons end on the bench and not at a Yagi.
 

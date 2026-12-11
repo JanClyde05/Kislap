@@ -1721,6 +1721,22 @@ pub fn sheet_height(lines: usize) -> f32 {
 
 const SHEET_ROW: f32 = 54.0;
 
+/// The largest a line of a sheet is written, and the smallest: a line that is still too
+/// wide at the smallest is cut off at the edge of the sheet.
+const SHEET_LARGEST: f32 = 15.5;
+const SHEET_SMALLEST: f32 = 10.0;
+
+/// How wide a line may be on a sheet that is so wide: what a row has beside its number.
+pub fn sheet_room(wide: f32) -> f32 {
+    wide - 20.0 - 36.0 - 10.0
+}
+
+/// How wide a line of a sheet is at the smallest it is written.
+#[cfg(test)]
+pub fn sheet_line_wide(painter: &Painter, line: &str) -> f32 {
+    mathfmt::room(painter, &mathfmt::parse(line), SHEET_SMALLEST)[0]
+}
+
 /// The sheet beside the circuit while a problem is worked out: what has been written so
 /// far, the newest line coming in from the left as it is said, and room for what is to come.
 /// `shown` is how far the sheet itself has come in.
@@ -1814,11 +1830,11 @@ pub fn sheet(painter: &Painter, rect: Rect, lines: &[&str], written: u8, since: 
         );
         // The line itself, as large as there is room for, written in from the left.
         let formula = mathfmt::parse(line);
-        let room = row.width() - 36.0 - 10.0;
-        let mut size = 15.5;
+        let room = sheet_room(rect.width());
+        let mut size = SHEET_LARGEST;
         let [wide, ..] = mathfmt::room(&painter, &formula, size);
         if wide > room {
-            size = (size * room / wide).max(10.0);
+            size = (size * room / wide).max(SHEET_SMALLEST);
         }
         let [wide, ..] = mathfmt::room(&painter, &formula, size);
         let left = row.left() + 36.0;
