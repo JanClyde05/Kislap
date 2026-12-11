@@ -1720,7 +1720,7 @@ pub const APPLICATIONS: &[Application] = &[
             )
             .watch("design-tank")
             .open("lora-link")
-            .lacking("The radios of Kislap stand on one line, and the way between two of them is a sum. A hill, a wet wood and the curve of the earth between two low antennas are not in it, and neither is the rule of a country for how long a radio may send in an hour."),
+            .lacking("The radios of Kislap stand on smooth ground, and the way between two of them is a sum: what the place takes, and behind the horizon what the curve of the earth takes. A hill and a wet wood are not in it, and neither is the rule of a country for how long a radio may send in an hour."),
         ],
     },
     Application {

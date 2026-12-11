@@ -91,6 +91,18 @@ def main():
             if done.returncode != 0:
                 raise SystemExit(f"{sketch.name} does not compile:\n{done.stderr}")
             shutil.copyfile(Path(out) / f"{sketch.name}.ino.hex", sketch / f"{sketch.name}.hex")
+        # A sketch that can be compiled for other pins is compiled for those as well: a test
+        # runs that one on a circuit that is wired to them. It is not handed out.
+        if "#ifdef OTHER_PINS" in source.read_text(encoding="utf-8"):
+            with tempfile.TemporaryDirectory() as out:
+                other = subprocess.run(
+                    [str(cli), "compile", "--fqbn", board, "--libraries", str(fetched), "--build-property", "build.extra_flags=-DOTHER_PINS", "--output-dir", out, str(sketch)],
+                    capture_output=True,
+                    text=True,
+                )
+                if other.returncode != 0:
+                    raise SystemExit(f"{sketch.name} does not compile for its other pins:\n{other.stderr}")
+                shutil.copyfile(Path(out) / f"{sketch.name}.ino.hex", sketch / f"{sketch.name}.other.hex")
         size = next((line for line in done.stdout.splitlines() if line.startswith("Sketch uses")), "")
         print(f"{sketch.name}: {size}")
 

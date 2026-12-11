@@ -94,6 +94,8 @@ pub struct Netlist {
     pub units: Vec<UnitLink>,
     /// Every board of the ESP32 family.
     pub esps: Vec<EspLink>,
+    /// How warm the room is, °C, where parts drift as they warm. A cell is as warm.
+    pub room: Option<f64>,
     /// How many pins of parts are on each net. A label is none: it is the wire itself.
     pub net_pins: Vec<u16>,
 
@@ -211,7 +213,9 @@ pub struct UnitLink {
 /// The Arduino that has a radio on its four-wire bus: which of the boards it is, and the
 /// pins of it, as an Arduino numbers them, that the select wire of the radio and the wire
 /// beside it are on. A radio is on the bus of a board when its clock, its data-in and its
-/// data-out are joined to pins 13, 11 and 12 of that board by wires alone.
+/// data-out are each joined to a pin of that board by wires alone. On pins 13, 11 and 12
+/// that is the bus of the chip itself, which a library speaks through; on those or on any
+/// others a sketch can make the bus pin by pin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Host {
     pub board: usize,
@@ -220,6 +224,8 @@ pub struct Host {
     /// Whether nothing but that pin of the board and the pin of the radio is on the select
     /// wire, and on the wire beside it: such a wire moves nothing else in the circuit.
     pub alone: [bool; 2],
+    /// The pins its clock, its data-in and its data-out are on.
+    pub bus: [u8; 3],
 }
 
 /// What a speed controller and the brushless motor on its outputs are to one another.
@@ -905,7 +911,8 @@ impl Netlist {
                 }
                 _ => {}
             }
-            let Some(kind) = part.kind.device(part.id, part.burnt, doc.as_bought) else {
+            // Where parts drift as they warm, each is as warm as the room until it runs.
+            let Some(kind) = part.kind.device_at(part.id, part.burnt, doc.as_bought, doc.heat.then(|| doc.room())) else {
                 continue;
             };
             // A capacitor of a real kind has some resistance in series with itself, and lets
@@ -1055,10 +1062,12 @@ impl Netlist {
             }
         }
 
-        // A radio is on the four-wire bus of the Arduino whose pins 13, 11 and 12 its clock,
-        // its data-in and its data-out reach. Its select wire, and the wire beside it, are
-        // then on whichever pins of that board they reach, if they reach any. And the wire
-        // beside the bus is told of by a board of the ESP32 family that has it on a pin.
+        // A radio is on the four-wire bus of the Arduino that its clock, its data-in and
+        // its data-out reach, each on a pin: 13, 11 and 12 are the bus of the chip itself,
+        // and on any three a sketch can make the bus pin by pin. Its select wire, and the
+        // wire beside it, are then on whichever pins of that board they reach, if they
+        // reach any. And the wire beside the bus is told of by a board of the ESP32 family
+        // that has it on a pin.
         for unit in &mut units {
             use crate::doc::BOARD_PINS;
             use crate::units::{Model, RADIO_MISO, RADIO_MOSI, RADIO_SCK, RADIO_SELECT, RADIO_WIRE};
@@ -1066,16 +1075,19 @@ impl Netlist {
                 continue;
             }
             unit.host = boards.iter().enumerate().find_map(|(index, board)| {
-                let on = |arduino: u8, pin: usize| BOARD_PINS.iter().position(|each| *each == Some(arduino)).is_some_and(|place| board.nets[place] == unit.nets[pin]);
-                if !(on(13, RADIO_SCK) && on(11, RADIO_MOSI) && on(12, RADIO_MISO)) {
-                    return None;
-                }
-                let pin_on = |net: usize| BOARD_PINS.iter().enumerate().find_map(|(place, pin)| pin.filter(|_| board.nets[place] == net));
+                // The pin of the board that a wire of the radio is on: where the bus of
+                // the chip itself is on it too, that one.
+                let pin_on = |net: usize| {
+                    let on = |wanted: fn(u8) -> bool| BOARD_PINS.iter().enumerate().find_map(|(place, pin)| pin.filter(|pin| board.nets[place] == net && wanted(*pin)));
+                    on(|pin| (11..=13).contains(&pin)).or_else(|| on(|_| true))
+                };
+                let bus = [pin_on(unit.nets[RADIO_SCK])?, pin_on(unit.nets[RADIO_MOSI])?, pin_on(unit.nets[RADIO_MISO])?];
                 Some(Host {
                     board: index,
                     select: pin_on(unit.nets[RADIO_SELECT]),
                     wire: pin_on(unit.nets[RADIO_WIRE]),
                     alone: [RADIO_SELECT, RADIO_WIRE].map(|pin| net_pins[unit.nets[pin]] == 2),
+                    bus,
                 })
             });
             unit.wire_told = unit.host.is_some_and(|host| host.wire.is_some())
@@ -1136,6 +1148,7 @@ impl Netlist {
             chips,
             units,
             esps,
+            room: doc.heat.then(|| doc.room()),
             net_pins,
             point_pins,
             tree,
@@ -1464,6 +1477,37 @@ mod tests {
         let spent = |make| PartKind::Capacitor { farads: 10e-6, polarized: true, volts: 16.0, make }.device(1, true, false);
         assert!(matches!(spent(CapKind::Tantalum), Some(DeviceKind::Resistor { ohms }) if ohms < 1.0));
         assert!(matches!(spent(CapKind::Electrolytic), Some(DeviceKind::Resistor { ohms }) if ohms > 1e9));
+    }
+
+    #[test]
+    fn where_parts_drift_as_they_warm_the_netlist_has_them_as_warm_as_the_room() {
+        use crate::doc::ResKind;
+        let battery = PartKind::Battery { volts: 9.0, ohms: 1.5 };
+        let mut doc = loop_with(battery, 470.0, PartKind::Resistor { ohms: 1000.0, watts: 0.25, make: ResKind::MetalFilm });
+        let ohms_of = |doc: &Doc| -> Vec<f64> {
+            Netlist::build(doc)
+                .circuit
+                .devices
+                .iter()
+                .filter_map(|device| match device.kind {
+                    DeviceKind::Resistor { ohms } => Some(ohms),
+                    _ => None,
+                })
+                .collect()
+        };
+        // A room that is set warm means nothing until parts are said to drift.
+        doc.room = 85.0;
+        assert_eq!(ohms_of(&doc), vec![470.0, 1000.0]);
+        doc.heat = true;
+        let warm = ohms_of(&doc);
+        // Carbon film: 400 millionths less for every kelvin. Metal film: 50 more.
+        assert!((warm[0] - 470.0 * (1.0 - 400e-6 * 60.0)).abs() < 1e-9 && (warm[1] - 1000.0 * (1.0 + 50e-6 * 60.0)).abs() < 1e-9, "{warm:?}");
+        // At 25 °C it is what its sheet states, to the last bit; and no room is warmer
+        // than the warmest there is.
+        doc.room = 25.0;
+        assert_eq!(ohms_of(&doc), vec![470.0, 1000.0]);
+        doc.room = 1000.0;
+        assert_eq!(ohms_of(&doc), warm);
     }
 
     #[test]

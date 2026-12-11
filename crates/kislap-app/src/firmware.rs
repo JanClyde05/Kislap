@@ -65,6 +65,16 @@ pub const SKETCHES: &[Sketch] = &[
         "LoRa: read a line",
         "It prints every packet a Ra-02 takes, with how strong it was and how far it stood above or below the noise, and lights pin 3 for a moment. The knob on A0 has to choose the spreading factor the other end sends with."
     ),
+    sketch!(
+        "spi-by-hand",
+        "Radio: the bus by hand",
+        "Asks an nRF24L01+ for three of its registers and sets its channel with digitalWrite and digitalRead alone: no library, and not the chip's own bus. CE on pin 9, CSN on 10, SCK on 13, MOSI on 11, MISO on 12, as the other radio sketches have them. What it finds, it prints."
+    ),
+    sketch!(
+        "i2c-by-hand",
+        "Display: the bus by hand",
+        "Finds what answers on the two wires A4 and A5 and lights every point of a display there, making each start, bit, answer and stop pin by pin: no Wire library, and not the chip's own bus."
+    ),
 ];
 
 /// Sketches for an ATtiny85, compiled for its own clock at 8 MHz.

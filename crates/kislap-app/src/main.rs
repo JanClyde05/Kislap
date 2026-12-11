@@ -19,6 +19,8 @@
 //!        [--script FILE]      commands that operate it as a user would; see `script.rs`
 //!        [--intro] [--sound] [--fullscreen]   the opening, the sounds and the whole screen
 //!                             in such a run too
+//!        [--aside]            its window off the edge of the screen, and not the one in
+//!                             front: for a run nobody watches while somebody works here
 //!        [--slow]             lessons at the pace a person watches them at in such a run
 //!        [--safe-graphics]    draw without the graphics card, for a computer whose card will
 //!                             not start: Kislap takes this by itself when its window fails
@@ -51,6 +53,7 @@ mod feedpanel;
 mod figures;
 mod film;
 mod firmware;
+mod heat;
 mod home;
 mod icons;
 mod inspector;
@@ -72,6 +75,7 @@ mod outside;
 mod outro;
 mod pcbant;
 mod pickit;
+mod pinbus;
 mod practice;
 mod radio;
 mod radiolive;
@@ -264,6 +268,7 @@ fn parse_args() -> Args {
                 }
             }
             "--windowed" => args.windowed = true,
+            "--aside" => args.aside = true,
             "--intro" => args.intro = true,
             "--ask" => args.ask = true,
             "--fullscreen" => args.full_screen = true,
@@ -344,6 +349,13 @@ fn main() -> eframe::Result {
             .with_position([-1280.0 * scale - 30.0, 24.0])
             .with_active(false)
             .with_taskbar(false);
+    }
+    // A run that nobody watches is made off the edge of the screen and is not the window
+    // in front, as a film is. It is in nobody's way, and whoever works at the computer
+    // meanwhile cannot press, type or drag in it: one who did made a window larger in
+    // the middle of a wire a script was drawing (LEARNED 159).
+    if args.aside && args.film.is_none() {
+        viewport = viewport.with_position([-1280.0 - 120.0, 24.0]).with_active(false);
     }
     let full_screen = if unattended {
         args.full_screen

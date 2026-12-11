@@ -511,8 +511,10 @@ fn cell(number: &str, left: f64, pace: f64) -> PartKind {
 /// How long one lasts is what it holds over what is drawn, and there the book rounds: it
 /// takes the voltage printed on the cell all the way, where the cell begins above it and
 /// ends below. The figures here are those of `docs/RESEARCH.md`, 15: an alkaline cell has
-/// 1.60 V fresh and 1.25 V half empty, an AA cell 0.15 Ω inside it, a 9 V block six cells
-/// and 1.7 Ω, which are 1.7 Ω × (1 + 11 × 0.5²) when half of what it holds is taken.
+/// 1.62 V fresh and 1.275 V half empty, an AA cell 0.15 Ω inside it, a 9 V block six cells
+/// and 1.7 Ω, which are 1.7 Ω × (1 + 13 × 0.5²) when half of what it holds is taken. The
+/// cells here are told not to run down, so nothing in them is on its way: what a cell
+/// gives while it is drawn on, and how it comes back, is held to its handbook in `units.rs`.
 #[test]
 fn cells_give_what_is_reckoned_and_last_about_as_long() {
     use crate::units::CELL_LEFT;
@@ -520,8 +522,8 @@ fn cells_give_what_is_reckoned_and_last_about_as_long() {
 
     // One block on a load, fresh and half empty.
     for (left, own, inside, name) in [
-        (1.0, 9.6, 1.7, "A fresh 9 V block, 9.6 V with 1.7 Ω inside it, on 330 Ω"),
-        (0.5, 7.5, 6.375, "The same block half empty, 7.5 V with 6.375 Ω inside it, on 330 Ω"),
+        (1.0, 9.72, 1.7, "A fresh 9 V block, 9.72 V with 1.7 Ω inside it, on 330 Ω"),
+        (0.5, 7.65, 7.225, "The same block half empty, 7.65 V with 7.225 Ω inside it, on 330 Ω"),
     ] {
         let mut rig = Rig::new(1e-3);
         let (_, plus, ground) = rig.source(cell("6LR61", left, 0.0));
@@ -542,7 +544,7 @@ fn cells_give_what_is_reckoned_and_last_about_as_long() {
     rig.ground(lower[1]);
     rig.between(resistor(10.0), plus, lower[1]);
     let bench = rig.settled(5e-3);
-    ledger.hold("Two fresh AA cells in a row on 10 Ω", "V = 2 E × R / (R + 2 r)", 3.2 * 10.0 / 10.3, bench.volts(plus) - bench.volts(lower[1]), "V", 0.001);
+    ledger.hold("Two fresh AA cells in a row on 10 Ω", "V = 2 E × R / (R + 2 r)", 3.24 * 10.0 / 10.3, bench.volts(plus) - bench.volts(lower[1]), "V", 0.001);
 
     // Two side by side: the voltage of one, half of what is inside one, and each gives half.
     let mut rig = Rig::new(1e-3);
@@ -553,7 +555,7 @@ fn cells_give_what_is_reckoned_and_last_about_as_long() {
     let load = rig.between(resistor(1.0), plus, ground);
     let bench = rig.settled(5e-3);
     let side = "Two fresh AA cells side by side on 1 Ω";
-    ledger.hold(side, "V = E × R / (R + r / 2)", 1.6 / 1.075, bench.volts(plus) - bench.volts(ground), "V", 0.001);
+    ledger.hold(side, "V = E × R / (R + r / 2)", 1.62 / 1.075, bench.volts(plus) - bench.volts(ground), "V", 0.001);
     ledger.hold(side, "each cell gives half of what the load takes", 0.5 * bench.amps(load, 0), -bench.amps(first, 0), "A", 0.001);
 
     // A holder of four: the springs and the wires are in what is inside it, 0.7 Ω in all.
@@ -561,7 +563,7 @@ fn cells_give_what_is_reckoned_and_last_about_as_long() {
     let (_, plus, ground) = rig.source(cell("4xLR6", 1.0, 0.0));
     rig.between(resistor(10.0), plus, ground);
     let bench = rig.settled(5e-3);
-    ledger.hold("A holder of four fresh AA cells on 10 Ω", "V = 4 E × R / (R + r)", 6.4 * 10.0 / 10.7, bench.volts(plus) - bench.volts(ground), "V", 0.001);
+    ledger.hold("A holder of four fresh AA cells on 10 Ω", "V = 4 E × R / (R + r)", 6.48 * 10.0 / 10.7, bench.volts(plus) - bench.volts(ground), "V", 0.001);
 
     // How long one lasts, run down an hour in a second: the hours until nothing is left.
     let lasts = |number: &str, ohms: f64, step: f64| {
@@ -1696,8 +1698,12 @@ fn a_comparator_and_a_trigger_switch_where_reckoned() {
 ///
 /// Built here from the parts as they come off the list (a generator with 50 Ω of its own,
 /// batteries with 1.5 Ω), wired right it gives what the sum gives and what the other
-/// program gives; wired as in the picture it gives the 28 mV again. What Kislap owed was
-/// to say why: `doing.rs` says it now, and the amplifier ends as a real one does.
+/// program gives; wired as in the picture it does not amplify here either. It gave the
+/// 28 mV again until 0.1.19. Since then an op-amp without room to work is held where it
+/// rests as firmly as at the ends of its swing, and what is left is the 3 mV that come
+/// through its two resistors into its output (`tools/sums-moved.txt` has the move and its
+/// reason). What Kislap owed was to say why: `doing.rs` says it now, and the amplifier
+/// ends as a real one does.
 #[test]
 fn the_amplifier_of_the_comparison_gives_what_the_other_program_gives() {
     let mut ledger = Ledger::new("the amplifier of the comparison");
@@ -1725,8 +1731,8 @@ fn the_amplifier_of_the_comparison_gives_what_the_other_program_gives() {
     ledger.hold("the same on ±12 V with a generator that has no resistance, as the other program's has", "what the other program shows: 3.99 V", 3.99, swing(12.0, 0.0, false), "V", 0.005);
     ledger.hold_below(
         "the same with its two supplies changed over, as it was copied from the picture",
-        "it does not amplify: a few hundredths of a volt",
-        0.05,
+        "it does not amplify: a few thousandths of a volt come through its two resistors",
+        0.01,
         swing(15.0, 50.0, true),
         "V",
     );
@@ -1842,4 +1848,198 @@ fn parts_as_they_are_bought_stay_between_their_worst_cases() {
     assert!(leans.iter().all(|lean| lean.abs() > 1e-6), "a piece is exactly what is marked on it: {leans:?}");
     let (above, below) = (leans.iter().filter(|lean| **lean > 0.25).count(), leans.iter().filter(|lean| **lean < -0.25).count());
     assert!(above >= 6 && below >= 6, "{above} of the 36 pieces are well above their mark and {below} well below: {leans:?}");
+}
+
+/// A rig in a room this warm, °C, where parts drift as they warm.
+fn warm_rig(shortest: f64, room: f64) -> Rig {
+    let mut rig = Rig::new(shortest);
+    rig.doc.heat = true;
+    rig.doc.room = room;
+    rig
+}
+
+#[test]
+fn parts_drift_as_they_warm_by_what_their_sheets_say() {
+    let mut ledger = Ledger::new("parts as they warm");
+
+    // A divider of two kinds of resistor.
+    let divider = |room: Option<f64>| {
+        let mut rig = room.map_or_else(|| Rig::new(1e-3), |room| warm_rig(1e-3, room));
+        let (_, plus, ground) = rig.source(battery(9.0, 0.0));
+        let (_, middle) = rig.from(resistor_of(10_000.0, ResKind::CarbonFilm), plus);
+        rig.between(resistor_of(4700.0, ResKind::MetalFilm), middle, ground);
+        rig.settled(5e-3).volts(middle)
+    };
+    let share = |upper: f64, lower: f64| 9.0 * lower / (upper + lower);
+    let circuit = "9 V over 10 kΩ of carbon film (400 millionths less a kelvin) and 4.7 kΩ of metal film (50 more)";
+    ledger.hold(&format!("{circuit}, where parts do not drift"), "Vout = V × R2 / (R1 + R2)", share(10_000.0, 4700.0), divider(None), "V", 0.001);
+    ledger.hold(&format!("{circuit}, in a room at 25 °C"), "the same: a sheet states a part at 25 °C", share(10_000.0, 4700.0), divider(Some(25.0)), "V", 0.001);
+    ledger.hold(
+        &format!("{circuit}, in a room at 85 °C"),
+        "the same with each 60 K warmer: 9.76 kΩ and 4.714 kΩ",
+        share(10_000.0 * (1.0 - 400e-6 * 60.0), 4700.0 * (1.0 + 50e-6 * 60.0)),
+        divider(Some(85.0)),
+        "V",
+        0.001,
+    );
+    ledger.hold(
+        &format!("{circuit}, in a room at -40 °C"),
+        "the same with each 65 K colder: 10.26 kΩ and 4.685 kΩ",
+        share(10_000.0 * (1.0 + 400e-6 * 65.0), 4700.0 * (1.0 - 50e-6 * 65.0)),
+        divider(Some(-40.0)),
+        "V",
+        0.001,
+    );
+
+    // A junction, forward, with about a milliampere through it.
+    let drop = |part: &PartKind, room: f64| {
+        let mut rig = warm_rig(1e-3, room);
+        let (_, plus, ground) = rig.source(battery(9.0, 0.0));
+        let (_, anode) = rig.from(resistor_of(8200.0, ResKind::MetalFilm), plus);
+        rig.between(part.clone(), anode, ground);
+        rig.settled(5e-3).volts(anode)
+    };
+    for (name, part) in [("a 1N4148", diode("1N4148")), ("a red LED", PartKind::Led { color: LedColor::Red })] {
+        let stated = drop(&part, 25.0);
+        ledger.hold(
+            &format!("{name} behind 8.2 kΩ on 9 V, in a room at 85 °C"),
+            "it drops 2 mV less for every kelvin: 120 mV less than at 25 °C",
+            stated - 0.120,
+            drop(&part, 85.0),
+            "V",
+            0.005,
+        );
+        ledger.hold(
+            &format!("{name} behind 8.2 kΩ on 9 V, in a room at -40 °C"),
+            "and 2 mV more for every kelvin it is colder: 130 mV more than at 25 °C",
+            stated + 0.130,
+            drop(&part, -40.0),
+            "V",
+            0.005,
+        );
+    }
+
+    // A zener behind a resistor that lets 5 mA through it: by what its sheet allows a
+    // diode of its voltage, the middle of it.
+    for (volts, room, by_hand, sum) in [
+        (3.3, 85.0, 3.3 * (1.0 - 0.00065 * 60.0), "Vz × (1 - 0.065 % × 60 K): under 5 V a zener holds less as it warms"),
+        (5.1, 85.0, 5.1, "Vz: at 5.1 V it stays where it is"),
+        (12.0, 85.0, 12.0 * (1.0 + 0.0007 * 60.0), "Vz × (1 + 0.07 % × 60 K): over 6 V it holds more as it warms"),
+        (12.0, -40.0, 12.0 * (1.0 - 0.0007 * 65.0), "Vz × (1 - 0.07 % × 65 K): and less in the cold"),
+    ] {
+        let mut rig = warm_rig(1e-3, room);
+        let (_, plus, ground) = rig.source(battery(volts + 7.0, 0.0));
+        let (_, top) = rig.from(resistor_of(1400.0, ResKind::MetalFilm), plus);
+        let (_, zener) = rig.put(PartKind::Zener { volts });
+        rig.tie(&[top, zener[1]]);
+        rig.tie(&[ground, zener[0]]);
+        let across = rig.settled(5e-3).volts(top);
+        ledger.hold(&format!("a {volts} V zener behind 1.4 kΩ on {} V, in a room at {room} °C", volts + 7.0), sum, by_hand, across, "V", 0.005);
+    }
+
+    // A transistor with a base current that is all but fixed: what it gains, and what
+    // lies between its base and its emitter.
+    let stage = |room: f64| {
+        let mut rig = warm_rig(1e-3, room);
+        let (_, plus, ground) = rig.source(battery(12.0, 0.0));
+        let (feeds, base) = rig.from(resistor_of(1_000_000.0, ResKind::MetalFilm), plus);
+        let (load, collector) = rig.from(resistor_of(1000.0, ResKind::MetalFilm), plus);
+        let (_, pins) = rig.put(PartKind::Npn { part: "2N3904".to_owned() });
+        rig.tie(&[collector, pins[0]]);
+        rig.tie(&[base, pins[1]]);
+        rig.tie(&[ground, pins[2]]);
+        let bench = rig.settled(5e-3);
+        assert!(bench.volts(collector) > 1.0, "the transistor is not in its active region: {} V at its collector", bench.volts(collector));
+        (bench.amps(feeds, 0), bench.amps(load, 0), bench.volts(base))
+    };
+    let (base_stated, collector_stated, between_stated) = stage(25.0);
+    for (room, kelvin) in [(85.0, 60.0), (-40.0, -65.0)] {
+        let (base, collector, between) = stage(room);
+        let circuit = format!("a 2N3904 on 12 V with 1 MΩ to its base and 1 kΩ above it, in a room at {room} °C");
+        ledger.hold(
+            &circuit,
+            "its gain IC / IB is half a hundredth more for every kelvin than at 25 °C",
+            collector_stated / base_stated * (1.0 + 0.005 * kelvin),
+            collector / base,
+            "×",
+            0.005,
+        );
+        ledger.hold(
+            &circuit,
+            "VBE = what it is at 25 °C, less 2 mV for every kelvin, and VT ln(IC / IC at 25 °C) for the current that is another",
+            between_stated - 0.002 * kelvin + kislap_sim::VT * f64::ln(collector / collector_stated),
+            between,
+            "V",
+            0.002,
+        );
+    }
+
+    // A MOSFET switched on hard: what is left between its drain and its source.
+    let sheet = library::mosfet("2N7000", true);
+    let on = |room: f64| {
+        let mut rig = warm_rig(1e-3, room);
+        let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+        let (_, drive, _) = rig.source(battery(10.0, 0.0));
+        let (load, drain) = rig.from(resistor_of(470.0, ResKind::MetalFilm), plus);
+        let (_, pins) = rig.put(PartKind::Nmos { part: "2N7000".to_owned() });
+        rig.tie(&[drain, pins[0]]);
+        rig.tie(&[drive, pins[1]]);
+        rig.tie(&[ground, pins[2]]);
+        let bench = rig.settled(5e-3);
+        bench.volts(drain) / bench.amps(load, 0)
+    };
+    let stated = on(25.0);
+    for (room, kelvin) in [(85.0, 60.0), (-40.0, -65.0)] {
+        let over = 10.0 - sheet.threshold;
+        ledger.hold(
+            &format!("a 2N7000 with 10 V at its gate and 470 Ω to 5 V, in a room at {room} °C"),
+            "RDS(on) = what it is at 25 °C × (T / 298.15 K)² × (VGS - Vth) / (VGS - Vth + 3 mV for every kelvin)",
+            stated * ((room + 273.15) / 298.15_f64).powi(2) * over / (over + 0.003 * kelvin),
+            on(room),
+            "Ω",
+            0.005,
+        );
+    }
+
+    // A filter with a ceramic capacitor of each class, fed a tone at the corner its marks give.
+    let (ohms, farads) = (10_000.0, 10e-9);
+    let corner = 1.0 / (TAU * ohms * farads);
+    let comes_through = |make: CapKind, room: f64| {
+        let mut rig = warm_rig(1.0 / corner, room);
+        let (_, fed, ground) = rig.source(generator(WaveShape::Sine, 1.0, 0.0, corner, 0.0));
+        let (_, out) = rig.from(resistor_of(ohms, ResKind::MetalFilm), fed);
+        rig.between(capacitor_of(farads, make), out, ground);
+        let mut bench = rig.start();
+        bench.run(10.0 * ohms * farads + 2.0 / corner);
+        let [(size, _)] = sines(&mut bench, corner, 8, |bench| [bench.volts(out)]);
+        assert_eq!(bench.unsettled(), 0);
+        size
+    };
+    // How much comes through when R × C is so many times what is marked.
+    let through = |times: f64| 1.0 / (1.0 + times * times).sqrt();
+    for (make, holds, sum) in [
+        (CapKind::CeramicC0g, 1.0, "a C0G holds what it holds: Vout / Vin = 1 / √(1 + (2 π f R C)²), with R 0.3 % more"),
+        (CapKind::CeramicX7r, 1.0 - 0.15 * 0.36, "an X7R at the edge of its class holds 1 - 0.15 × (60 K / 100 K)² of its 10 nF: 9.46 nF"),
+        (CapKind::CeramicY5v, f64::exp(-(60.0_f64 / 46.0).powi(2)), "a Y5V holds e^-(60 K / 46 K)² of its 10 nF: 1.82 nF, and the tone comes through nearly whole"),
+    ] {
+        ledger.hold(
+            &format!("10 kΩ of metal film and 10 nF of {}, at the 1.59 kHz their marks give, in a room at 85 °C", make.name()),
+            sum,
+            through(1.003 * holds),
+            comes_through(make, 85.0),
+            "×",
+            0.005,
+        );
+    }
+
+    // A winding of copper: 100 mH with 100 Ω of wire at 25 °C.
+    for (room, sum) in [(85.0, "I = V / R, R = 100 Ω × (1 + 0.00393 × 65 K) / (1 + 0.00393 × 5 K): copper is counted from 20 °C"), (-40.0, "the same 60 K under 20 °C: 74.95 Ω")] {
+        let mut rig = warm_rig(1e-3, room);
+        let (_, plus, ground) = rig.source(battery(12.0, 0.0));
+        let wound = rig.between(coil(0.1, 100.0), plus, ground);
+        let through = rig.settled(20e-3).amps(wound, 0);
+        let ohms = 100.0 * (1.0 + 0.00393 * (room - 20.0)) / (1.0 + 0.00393 * 5.0);
+        ledger.hold(&format!("a coil of 100 mH with 100 Ω of copper on 12 V, in a room at {room} °C"), sum, 12.0 / ohms, through, "A", 0.002);
+    }
+    ledger.close();
 }

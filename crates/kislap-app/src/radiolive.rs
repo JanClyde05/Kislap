@@ -55,6 +55,16 @@ impl kislap_avr::SpiPeer for RadioChip {
     fn told(&mut self, wire: u8, level: Option<bool>, seconds: f64) {
         self.radio().wire(wire, level, seconds);
     }
+
+    /// What it gives back for the next byte is what a copy of it gives back for any byte:
+    /// no radio's answer depends on the byte it is being given in the same eight beats.
+    /// The copy is thrown away, and the radio itself has been asked nothing.
+    fn offers(&mut self, seconds: f64) -> u8 {
+        match self {
+            RadioChip::Nrf(chip) => chip.clone().exchange(0xFF, seconds),
+            RadioChip::Lora(chip) => chip.clone().exchange(0xFF, seconds),
+        }
+    }
 }
 
 /// The Arduino a radio is on the bus of: which of the boards, and the pins of its chip
@@ -66,6 +76,8 @@ pub struct Host {
     pub wire: Option<(usize, u8)>,
     /// Whether nothing else is on the select wire, and on the wire beside it.
     pub alone: [bool; 2],
+    /// The pins of the chip that its clock, its data-in and its data-out are on.
+    pub bus: [(usize, u8); 3],
 }
 
 /// A radio on its board.
@@ -85,6 +97,11 @@ pub struct RadioUnit {
     wire_read: Option<bool>,
     /// Whether a board of the ESP32 family has selected it.
     selected: bool,
+    /// The bus as such a board makes it pin by pin, and how it last had the clock wire
+    /// and the wire out.
+    by_pins: kislap_avr::SpiByPins,
+    clock: bool,
+    out: bool,
     /// What its pin was last set to, and what it was last made to take, A.
     asked: Option<(bool, f64)>,
     taken: f64,
@@ -133,6 +150,9 @@ impl RadioUnit {
             wire_told: setup.wire_told,
             wire_read: None,
             selected: false,
+            by_pins: kislap_avr::SpiByPins::default(),
+            clock: false,
+            out: false,
             asked: None,
             taken: 0.0,
             does: units::RADIO_OFF,
@@ -144,11 +164,13 @@ impl RadioUnit {
 
     /// Where it stands, from what is set on the part.
     pub fn set(&mut self, set: &[f64]) {
-        let (metres, place) = units::radio_set(set);
+        let stands = units::radio_set(set);
         self.place = Place {
-            metres,
+            metres: stands.metres,
+            across: stands.across,
+            high: stands.high,
             gain: self.spec.gain,
-            exponent: units::RADIO_PLACES[place].1,
+            exponent: units::RADIO_PLACES[stands.place].1,
         };
     }
 
@@ -173,15 +195,35 @@ impl RadioUnit {
                 self.selected = selected;
                 if selected {
                     chip.radio().select(seconds);
+                    self.by_pins.begin(&mut *chip, self.clock, seconds);
                 } else {
                     chip.radio().release(seconds);
+                    self.by_pins.end();
                 }
+            }
+        }
+        // Its clock and its data-in, where a sketch makes the bus pin by pin.
+        if node == self.nodes[units::RADIO_SCK] || node == self.nodes[units::RADIO_MOSI] {
+            if node == self.nodes[units::RADIO_SCK] {
+                self.clock = level == Some(true);
+            } else {
+                self.out = level == Some(true);
+            }
+            if self.selected {
+                self.by_pins.clocked(&mut *chip, self.clock, self.out, seconds);
             }
         }
         if node == self.nodes[units::RADIO_WIRE] {
             self.wire_told = true;
             chip.radio().wire(0, level, seconds);
         }
+    }
+
+    /// What a pin of a board reads, where the solver's node of that pin is its data-out
+    /// and a sketch makes the bus pin by pin: the bit that stands there. Nothing when it
+    /// is not selected.
+    pub fn pin_reads(&self, node: usize) -> Option<bool> {
+        self.by_pins.back().filter(|_| node == self.nodes[units::RADIO_MISO])
     }
 
     /// What it takes from its supply in what it is doing, A.
@@ -224,6 +266,7 @@ impl RadioUnit {
             chip.radio().power(powered, now);
             self.wire_read = None;
             self.selected = false;
+            self.by_pins.end();
             self.asked = None;
         }
         if powered && !self.wire_told {
@@ -414,7 +457,18 @@ pub enum Detail {
 impl RadioView {
     /// How far it is heard by one like itself that stands as it does, m.
     pub fn reach(&self) -> f64 {
-        radios::reach(self.dbm, self.least, self.hertz, &self.place, &self.place)
+        self.reaches().0
+    }
+
+    /// That, and whether it is the curve of the earth that stops it there and not the
+    /// place it stands in.
+    pub fn reaches(&self) -> (f64, bool) {
+        radios::reaches(self.dbm, self.least, self.hertz, &self.place, &self.place)
+    }
+
+    /// How far it would be heard if the place alone took from it, m.
+    pub fn reach_of_the_place(&self) -> f64 {
+        radios::reach_of_the_place(self.dbm, self.least, self.hertz, &self.place, &self.place)
     }
 }
 

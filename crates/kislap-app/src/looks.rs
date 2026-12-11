@@ -2497,9 +2497,21 @@ mod tests {
 
     /// What the oscilloscope says of a signal is what the signal is, also in the moment
     /// after something else in the circuit was changed. The generator of the rectifier
-    /// gives a sine before the switch is closed and after it; closing the switch may not
-    /// make the scope call it a triangle for a moment, as it did: what it measures then
-    /// holds a little of the circuit as it was and a little of it as it is.
+    /// gives a sine before the switch is closed and after it, and two things are held.
+    ///
+    /// A changed value makes the circuit anew, and the scope begins again with it: it may
+    /// not call the sine a triangle for a moment, as it did when what it measured held a
+    /// little of the circuit as it was and a little of it as it is.
+    ///
+    /// Closing the switch does not make the circuit anew. The capacitor fills in the
+    /// first rise that reaches it, through the two ohms inside the generator, and that
+    /// one period of the generator is not a sine: while it is among the periods the
+    /// scope measures, "a repeating signal" is what it is, and when it has gone by the
+    /// scope says a sine again. Whether that period is among them depends on the moment
+    /// the switch closes in. This test once asked for nothing but a sine and waited by
+    /// the clock on the wall: it passed on a computer with nothing else to do, and
+    /// failed on a busy one (LEARNED 158). It waits by the clock of the circuit now, and
+    /// says what may be heard in each stretch.
     #[test]
     fn the_scope_keeps_calling_a_sine_a_sine() {
         let mut stage = Stage::new(
@@ -2510,44 +2522,174 @@ mod tests {
             WINDOW,
         );
         // What it says a signal is: one of the sentences that name a kind of signal.
+        let kinds = [
+            "A sine wave",
+            "A square wave",
+            "A pulse train",
+            "A triangle wave",
+            "A sawtooth",
+            "A repeating signal",
+            "Steady DC",
+            "DC with ripple",
+            "A signal too fast",
+            "A radio signal",
+        ];
+        // The kinds it named in a row of frames, each once for as long as it was said.
         // While it waits for enough of the signal it names none, and that is no fault.
-        let kinds = ["A sine wave", "A square wave", "A pulse train", "A triangle wave", "A sawtooth", "A repeating signal", "Steady DC", "DC with ripple", "A signal too fast", "A radio signal"];
-        let said = |seen: &Seen| {
-            seen.words
-                .iter()
-                .filter(|words| words.place == Place::Scope)
-                .map(|words| words.text.clone())
-                .find(|text| kinds.iter().any(|kind| text.starts_with(kind)))
-        };
-        // It has found the sine before anything is done: on a slow computer that takes a
-        // while, and is waited for.
-        let waiting = Instant::now();
-        let mut first = String::new();
-        while waiting.elapsed() < Duration::from_secs(12) {
-            first = stage.watch(0.25).last().and_then(said).unwrap_or_default();
-            if first.starts_with("A sine wave") && waiting.elapsed() > Duration::from_secs(2) {
-                break;
-            }
-        }
-        assert!(first.starts_with("A sine wave"), "before the switch is closed the scope says: {first:?}");
-        // Three changes one after another, as the lesson that designs a supply makes them:
-        // two values, and the switch.
-        let set = |name: &str, value: &str| crate::script::Command::Set(name.to_owned(), value.to_owned());
-        stage.app.script.push([set("R1", "470"), set("C1", "470u"), set("SW1", "1")]);
-        let began = Instant::now();
-        let mut heard: Vec<(f64, String)> = Vec::new();
-        while began.elapsed() < Duration::from_secs(4) {
-            let seen = stage.draw();
-            if let Some(text) = said(&seen) {
-                let kind = kinds.iter().find(|kind| text.starts_with(*kind)).map(|kind| (*kind).to_owned()).unwrap_or_default();
-                if heard.last().is_none_or(|(_, last)| *last != kind) {
-                    heard.push((began.elapsed().as_secs_f64(), kind));
+        let named = |frames: &[Seen]| {
+            let mut heard: Vec<&str> = Vec::new();
+            for seen in frames {
+                let said = seen
+                    .words
+                    .iter()
+                    .filter(|words| words.place == Place::Scope)
+                    .find_map(|words| kinds.iter().copied().find(|kind| words.text.starts_with(kind)));
+                if let Some(kind) = said {
+                    if heard.last() != Some(&kind) {
+                        heard.push(kind);
+                    }
                 }
             }
-            std::thread::sleep(Duration::from_millis(8));
+            heard
+        };
+        let set = |name: &str, value: &str| crate::script::Command::Set(name.to_owned(), value.to_owned());
+        // Before anything is done it has found the sine.
+        let before = named(&stage.settle(3.0));
+        // Two values are changed, as the lesson that designs a supply changes them: the
+        // circuit is made anew, and its switch is still open.
+        stage.app.script.push([set("R1", "470"), set("C1", "470u")]);
+        let changed = named(&stage.settle(2.0));
+        // And the switch is closed while the circuit runs.
+        stage.app.script.push([set("SW1", "1")]);
+        let closed = named(&stage.settle(3.0));
+        println!("the scope said: before {before:?}, with two values changed {changed:?}, with the switch closed {closed:?}");
+        assert_eq!(before.last(), Some(&"A sine wave"), "before anything is changed the scope says: {before:?}");
+        assert_eq!(changed, ["A sine wave"], "after two values were changed the scope said, of the same sine: {changed:?}");
+        let strange: Vec<&str> = closed.iter().copied().filter(|kind| !["A sine wave", "A repeating signal"].contains(kind)).collect();
+        assert!(strange.is_empty(), "after the switch was closed the scope said {strange:?}; all it said: {closed:?}");
+        // And it says so once: the name does not go to and fro. With its tops pressed down
+        // by the capacitor as it fills again in every period, the generator sits on the
+        // border between a sine and a repeating signal, and the scope called it the one
+        // and the other by turns, three times a second, until a signal on a border was
+        // made to keep the name it came with (`analyze_after`).
+        assert!(closed.len() <= 3, "after the switch was closed the scope changed its mind {} times: {closed:?}", closed.len() - 1);
+    }
+
+    /// No signal is called now one thing and now another while its circuit only runs.
+    /// The generator of a rectifier was, once its capacitor was switched in: a sine and
+    /// a repeating signal by turns (LEARNED 158). Every circuit that comes with a probe
+    /// on it is run and watched, and what its signal is called may change, as a circuit
+    /// settles, but not to and fro between two names of a signal that repeats.
+    #[test]
+    fn no_signal_is_called_one_thing_and_another_by_turns() {
+        let repeating = ["A sine wave", "A square wave", "A pulse train", "A triangle wave", "A sawtooth", "A repeating signal", "DC with ripple"];
+        // Four hands watch a quarter of the circuits each: a circuit is watched for three
+        // and a half seconds of its own time, and there are more than sixty.
+        const HANDS: usize = 4;
+        let seen: Vec<(usize, Vec<String>)> = std::thread::scope(|scope| {
+            let hands: Vec<_> = (0..HANDS)
+                .map(|hand| {
+                    scope.spawn(move || {
+                        let mut watched = 0;
+                        let mut by_turns = Vec::new();
+                        for example in crate::examples::EXAMPLES.iter().skip(hand).step_by(HANDS) {
+                            let mut stage = Stage::new(
+                                Args {
+                                    example: Some(example.id.to_owned()),
+                                    ..Args::default()
+                                },
+                                WINDOW,
+                            );
+                            stage.settle(1.0);
+                            if stage.app.scope.channels.is_empty() {
+                                continue;
+                            }
+                            watched += 1;
+                            let mut heard: Vec<&str> = Vec::new();
+                            for seen in stage.settle(2.5) {
+                                let said = seen
+                                    .words
+                                    .iter()
+                                    .filter(|words| words.place == Place::Scope)
+                                    .find_map(|words| repeating.iter().copied().find(|kind| words.text.starts_with(kind)));
+                                if let Some(kind) = said {
+                                    if heard.last() != Some(&kind) {
+                                        heard.push(kind);
+                                    }
+                                }
+                            }
+                            if heard.len() > 1 {
+                                println!("{}: {heard:?}", example.id);
+                            }
+                            if heard.len() > 3 {
+                                by_turns.push(format!("{}: {heard:?}", example.id));
+                            }
+                        }
+                        (watched, by_turns)
+                    })
+                })
+                .collect();
+            hands.into_iter().map(|hand| hand.join().expect("a hand that watched")).collect()
+        });
+        let watched: usize = seen.iter().map(|(watched, _)| watched).sum();
+        let by_turns: Vec<&String> = seen.iter().flat_map(|(_, by_turns)| by_turns).collect();
+        assert!(watched >= 10, "only {watched} circuits come with a probe on them");
+        assert!(by_turns.is_empty(), "called one thing and another by turns: {by_turns:#?}");
+    }
+
+    /// A circuit is built where the script clicks, whatever the window does meanwhile.
+    /// A click is aimed at a place and lands some frames later: the pointer goes there,
+    /// stands there for a frame, and only then does the button go down and come up.
+    /// Once a window was made larger between the aim and the press: the view was fitted
+    /// to its new size, the press came down one step of the grid beside where it was
+    /// aimed, and the circuit had a ninth wire (LEARNED 159). Here the window changes
+    /// size at each of those frames in turn, at every click on the sheet, and what is
+    /// built is every time the four parts and the eight wires that were asked for.
+    #[test]
+    fn a_circuit_is_built_where_it_is_clicked_while_the_window_changes_size() {
+        use crate::script::Command;
+        // The script that builds an LED circuit in the real window, up to where it first
+        // writes down what it has built. Its waits are for a window, and are left out.
+        let commands: Vec<Command> = crate::script::parse(include_str!("../../../tests/e2e/build_led.script"))
+            .expect("the script that builds an LED circuit")
+            .into_iter()
+            .take_while(|command| !matches!(command, Command::Dump(_)))
+            .filter(|command| !matches!(command, Command::Wait(_)))
+            .collect();
+        let asked = [
+            [-6, -2, -6, -4],
+            [-6, -4, -2, -4],
+            [2, -4, 6, -4],
+            [6, -4, 6, -2],
+            [6, 2, 6, 4],
+            [6, 4, 0, 4],
+            [-6, 2, -6, 4],
+            [-6, 4, 0, 4],
+        ];
+        let other = Vec2::new(1366.0, 705.0);
+        // How many frames after a click was begun the window changes: the two frames the
+        // pointer is sent there, the frame the button goes down, the frame it comes up,
+        // and the two after.
+        for late in 0..6 {
+            let mut stage = Stage::new(Args::default(), WINDOW);
+            stage.draw();
+            for command in &commands {
+                let aimed = matches!(command, Command::Click(crate::script::Place::Grid(..), ..));
+                stage.app.script.push([command.clone()]);
+                let mut frames = 0;
+                while stage.app.script.is_active() {
+                    if aimed && frames == late {
+                        stage.size = if stage.size == WINDOW { other } else { WINDOW };
+                    }
+                    stage.draw();
+                    frames += 1;
+                    assert!(frames < 4000, "the script does not come to the end of {command:?}");
+                }
+            }
+            let wires: Vec<[i32; 4]> = stage.app.doc.wires.iter().map(|wire| [wire.a.x, wire.a.y, wire.b.x, wire.b.y]).collect();
+            assert_eq!(stage.app.doc.parts.len(), 4, "the window changed size {late} frame(s) into every click");
+            assert_eq!(wires, asked, "the window changed size {late} frame(s) into every click");
         }
-        let wrong: Vec<String> = heard.iter().filter(|(_, kind)| !kind.starts_with("A sine wave")).map(|(at, kind)| format!("{at:.2} s: {kind}")).collect();
-        assert!(wrong.is_empty(), "after the switch was closed the scope said, of the same sine: {wrong:?}; all it said: {heard:?}");
     }
 
     /// What scrolls is told from what only changes: lines that all went up were scrolled,
@@ -3277,6 +3419,68 @@ mod tests {
         stage.draw();
     }
 
+    /// Where a circuit reckons with heat, a part that warms is another part to the solver
+    /// while it runs. In the first circuit of all the resistor lets more through as it
+    /// warms and the LED drops less, each by what its kind does at the temperature it
+    /// shows; in a warmer room they move further; and with the switch off again they are
+    /// what their sheets state.
+    #[test]
+    fn parts_that_warm_drift_while_the_circuit_runs() {
+        use crate::doc::PartKind;
+        crate::outside::keep_hands_off();
+        let mut stage = Stage::new(Args { example: Some("led".to_owned()), ..Args::default() }, WINDOW);
+        stage.draw();
+        let (resistor, ohms, for_a_kelvin) = stage
+            .app
+            .doc
+            .parts
+            .iter()
+            .find_map(|part| match part.kind {
+                PartKind::Resistor { ohms, make, .. } => Some((part.id, ohms, make.ppm_per_kelvin() * 1e-6)),
+                _ => None,
+            })
+            .expect("the resistor");
+        let led = stage.app.doc.parts.iter().find(|part| matches!(part.kind, PartKind::Led { .. })).expect("the LED").id;
+        // What is read of the two: how warm each is, the current through both, what is
+        // across the resistor, and what the LED drops.
+        let read = |stage: &Stage| {
+            let (first, second) = (&stage.app.states[&resistor].live, &stage.app.states[&led].live);
+            let across = |live: &crate::symbols::PartLive| f64::from((live.volts[0] - live.volts[1]).abs());
+            (f64::from(first.temp), f64::from(second.temp), f64::from(first.amps[0].abs()), across(first), across(second))
+        };
+        stage.settle(3.0);
+        let (_, _, stated, over, drop) = read(&stage);
+        assert!((stated - 0.015).abs() < 0.001 && (over / stated / ohms - 1.0).abs() < 0.002, "{stated} A through {} ohms", over / stated);
+
+        // Each holds its own law at the temperature it shows: R = R25 (1 + a (T - 25)), and
+        // 2 mV less across the LED for every kelvin, with what the greater current adds.
+        let holds = |stage: &Stage, room: f64| {
+            let (warm, glows, amps, over, drops) = read(stage);
+            assert!(warm > room + 20.0 && glows > room + 8.0, "the resistor is at {warm} °C and the LED at {glows} °C in a room at {room} °C");
+            let by_hand = ohms * (1.0 + for_a_kelvin * (warm - 25.0));
+            assert!((over / amps / by_hand - 1.0).abs() < 0.002, "the resistor is {} ohms at {warm} °C, and {by_hand} by hand", over / amps);
+            let by_hand = drop - 0.002 * (glows - 25.0) + 1.5 * kislap_sim::VT * f64::ln(amps / stated) + 5.5 * (amps - stated);
+            assert!((drops - by_hand).abs() < 0.004, "the LED drops {drops} V at {glows} °C, and {by_hand} by hand");
+            amps
+        };
+        stage.app.doc.heat = true;
+        stage.app.rebuild(true);
+        stage.settle(4.0);
+        let warmed = holds(&stage, 25.0);
+        assert!(warmed > 1.012 * stated, "{warmed} A warm, {stated} A as the sheets state");
+        // The room is made warm while it runs: nothing is built again for that.
+        stage.app.doc.room = 60.0;
+        stage.settle(4.0);
+        let warmer = holds(&stage, 60.0);
+        assert!(warmer > 1.012 * warmed, "{warmer} A in a room at 60 °C, {warmed} A at 25 °C");
+        // And with the switch off again every part is what its sheet states.
+        stage.app.doc.heat = false;
+        stage.app.rebuild(true);
+        stage.settle(1.0);
+        let (_, _, again, ..) = read(&stage);
+        assert!((again / stated - 1.0).abs() < 0.0005, "{again} A, and {stated} A before");
+    }
+
     /// An op-amp fed the wrong way round says so, and then ends as a real one does. The
     /// amplifier of the examples with its two supplies turned is the circuit a student
     /// copied from a program in which the symbol had been turned over: it gave 28 mV where
@@ -3300,6 +3504,40 @@ mod tests {
         // And before it ended, the overview said what was wrong, with no part selected.
         let warned = frames.iter().any(|frame| frame.words.iter().any(|words| words.text.contains("Its supply is the wrong way round")));
         assert!(warned, "nothing was said before it burnt");
+    }
+
+    /// What a part stands is counted on the clock of the circuit. An op-amp fed the wrong
+    /// way round stays whole for as long as the circuit is paused, however long the window
+    /// is watched, and ends once the circuit has lived its half second. Until 0.1.19 the
+    /// frames of the window were counted: an amplifier ended half a second after its
+    /// circuit was paused, in a circuit that had not run a tenth of a second.
+    #[test]
+    fn a_part_stands_nothing_while_its_circuit_stands_still() {
+        crate::outside::keep_hands_off();
+        let mut stage = Stage::new(Args { example: Some("opamp".to_owned()), ..Args::default() }, WINDOW);
+        stage.draw();
+        for part in &mut stage.app.doc.parts {
+            if let crate::doc::PartKind::Battery { volts, .. } = &mut part.kind {
+                *volts = -*volts;
+            }
+        }
+        stage.app.rebuild(false);
+        let whole = |stage: &Stage| !stage.app.doc.parts.iter().find(|part| matches!(part.kind, crate::doc::PartKind::OpAmp { .. })).expect("the amplifier").burnt;
+        // A tenth of a second of its own time: it is seen to be fed wrongly, and stands it.
+        let frames = stage.settle(0.1);
+        assert!(frames.iter().any(|frame| frame.words.iter().any(|words| words.text.contains("Its supply is the wrong way round"))), "nothing was said of how it is fed");
+        assert!(whole(&stage), "it ended in a tenth of a second");
+        // Paused, and watched for three times as long as it takes to end.
+        stage.app.set_running(false);
+        stage.draw();
+        let stood = stage.app.snap.time;
+        stage.watch(1.5);
+        assert!(stage.app.snap.time - stood < 0.02, "the circuit went on while it was paused: {} s", stage.app.snap.time - stood);
+        assert!(whole(&stage), "it ended while its circuit stood still");
+        // It runs again, and now it ends.
+        stage.app.set_running(true);
+        stage.settle(1.5);
+        assert!(!whole(&stage), "it was fed the wrong way round for a second and a half of its own time, and is whole");
     }
 
     /// A regulator, a 555 and a comparator fed the wrong way round say so, each in its own

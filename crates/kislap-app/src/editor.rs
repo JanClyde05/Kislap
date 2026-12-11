@@ -384,7 +384,15 @@ impl App {
         // A button of a board that is held with the mouse, in whichever view or in the
         // panel, is let go when the mouse button is.
         self.board_button_let_go(ui.ctx().input(|input| input.pointer.primary_down()));
-        if !self.editor.fitted && rect.width() > 50.0 {
+        // Nothing is moved under a button that is held on the sheet, nor in the frame it
+        // goes down or comes up there: what is pressed is what the pointer was on when
+        // the press was aimed (LEARNED 159). The view is fitted in the first frame after.
+        let pressing = response.is_pointer_button_down_on()
+            || (response.contains_pointer()
+                && ui.ctx().input(|input| input.pointer.any_pressed() || input.pointer.any_released()));
+        if !self.editor.fitted && rect.width() > 50.0 && pressing {
+            ui.ctx().request_repaint();
+        } else if !self.editor.fitted && rect.width() > 50.0 {
             // The sheet of a problem being worked out stands over the left of the canvas:
             // the circuit keeps clear of it.
             let mut clear = rect;

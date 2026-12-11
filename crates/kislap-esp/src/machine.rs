@@ -391,6 +391,13 @@ pub trait World {
     /// moves, not a step of the circuit later. `micros` is the time of the chip.
     fn pin_wrote(&mut self, _gpio: u8, _level: Option<bool>, _micros: u64) {}
 
+    /// What a pin reads where something on a bus that the sketch makes pin by pin has its
+    /// answer on that pin: the bit a radio has on its wire back, a data wire that a sensor
+    /// holds low. `None` where nothing has, and the pin reads its voltage.
+    fn pin_reads(&mut self, _gpio: u8, _micros: u64) -> Option<bool> {
+        None
+    }
+
     /// The radio: something the sketch asks of it, and what comes back. One that has to
     /// wait for the world outside says so, and is asked again.
     fn radio(&mut self, _request: &RadioRequest) -> RadioAnswer {
@@ -1435,12 +1442,15 @@ impl Machine {
             }
             call::PIN_READ => {
                 let ticks = self.ticks;
+                // What answers a bus that is made pin by pin is asked at the moment the
+                // sketch looks, not a step of the circuit later.
+                let answered = world.pin_reads(a[0] as u8, (self.ticks - self.boot) / TICKS_PER_MICRO);
                 back.0 = self.pins.get(a[0] as usize).map_or(0, |pin| {
                     // A pin that drives reads what it drives, as the chip's does.
                     if pin.output && !pin.open_drain {
                         u32::from(pin.pwm.as_ref().map_or(pin.out, |pwm| pwm.level(ticks)))
                     } else {
-                        u32::from(pin.level)
+                        u32::from(answered.unwrap_or(pin.level))
                     }
                 });
             }

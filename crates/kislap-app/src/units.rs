@@ -88,13 +88,90 @@ const CELL_SHARES: [f64; 8] = [1.0, 0.9, 0.8, 0.6, 0.4, 0.2, 0.1, 0.0];
 /// it where the sheet calls it empty. Over this its voltage falls away to nothing. No
 /// sheet gives it: their curves end where they stop counting, and are steep there.
 pub const CELL_BEYOND: f64 = 0.03;
+/// In how many terms what is on its way through a cell is counted: ten, as in the paper
+/// the sum is from (Rakhmatov and Vrudhula, 2001).
+pub const CELL_TERMS: usize = 10;
+/// How warm the sheets of the cells have them, °C.
+pub const CELL_SHEET_CELSIUS: f64 = 21.0;
+
+/// How many times faster something goes at `celsius` than at the temperature of the
+/// sheets, where it goes with temperature as chemistry does, with an energy in kJ/mol.
+pub fn quickens(kilojoules: f64, celsius: f64) -> f64 {
+    const GAS: f64 = 8.314_462_618;
+    (-kilojoules * 1000.0 / GAS * (1.0 / (celsius + 273.15) - 1.0 / (CELL_SHEET_CELSIUS + 273.15))).exp()
+}
+
+/// What a cell holds, and how much of that can be had just now. What is drawn is taken
+/// where the plates of the cell meet what is between them, and what is deeper has to come
+/// there first: a cell that is drawn on hard runs low at that place while most of what it
+/// holds is still in it, and fills up there again when it rests. This is the diffusion of
+/// Rakhmatov and Vrudhula in one dimension, written as their sum: each term a share that
+/// builds with the drain and fades by itself, the n-th of them n² times as fast.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Charge {
+    /// The share of what it holds that is left.
+    pub left: f64,
+    /// What is still on its way, term by term, each as a share.
+    pub deep: [f64; CELL_TERMS],
+}
+
+impl Charge {
+    /// A cell with so much left that has rested: all of it can be had.
+    pub fn new(left: f64) -> Self {
+        Self { left, deep: [0.0; CELL_TERMS] }
+    }
+
+    /// One with so much left of which `held` cannot be had yet, spread over the terms as
+    /// a steady drain leaves them: each a share of it that falls with the square of its
+    /// number.
+    pub fn held_back(left: f64, held: f64) -> Self {
+        let whole: f64 = (1..=CELL_TERMS).map(|n| 1.0 / (n * n) as f64).sum();
+        let mut deep = [0.0; CELL_TERMS];
+        for (index, term) in deep.iter_mut().enumerate() {
+            let n = (index + 1) as f64;
+            *term = 0.5 * held / (n * n * whole);
+        }
+        Self { left, deep }
+    }
+
+    /// The share that is in the cell and cannot be had yet.
+    pub fn held(&self) -> f64 {
+        2.0 * self.deep.iter().sum::<f64>()
+    }
+
+    /// How full the cell is where it is drawn from: its voltage goes with this.
+    pub fn level(&self) -> f64 {
+        self.left - self.held()
+    }
+
+    /// So many hours pass while `drain` shares of what it holds are drawn an hour: less
+    /// than nothing fills it. `rate` is how fast what is deep comes up, an hour, and
+    /// `None` where nothing is held back. `shelf` is what it loses by itself, shares an
+    /// hour. Each term is taken to where it would be after that long, exactly, so a
+    /// long step and many short ones end in the same place.
+    pub fn pass(&mut self, drain: f64, hours: f64, rate: Option<f64>, shelf: f64) {
+        if hours <= 0.0 {
+            return;
+        }
+        if let Some(rate) = rate.filter(|rate| *rate > 0.0) {
+            for (index, term) in self.deep.iter_mut().enumerate() {
+                let fades = rate * ((index + 1) * (index + 1)) as f64;
+                // The share of the way to where it settles that it goes in this time.
+                let gone = -(-fades * hours).exp_m1();
+                *term += (drain / fades - *term) * gone;
+            }
+        }
+        // It goes on past where its sheet stops counting, by the little that is left then.
+        self.left = (self.left - (drain + shelf) * hours).clamp(-CELL_BEYOND, 1.0);
+    }
+}
 
 impl Chem {
     /// What one cell gives with nothing drawn from it, V, at each of `CELL_SHARES`.
     /// `docs/RESEARCH.md`, 15, has where each row is from.
     const fn volts(self) -> [f64; 8] {
         match self {
-            Chem::Alkaline => [1.60, 1.50, 1.40, 1.30, 1.20, 1.10, 1.00, 0.80],
+            Chem::Alkaline => [1.62, 1.46, 1.365, 1.28, 1.27, 1.185, 0.88, 0.86],
             Chem::LithiumCoin => [3.20, 3.05, 3.00, 2.95, 2.90, 2.80, 2.60, 2.00],
             Chem::LithiumIon => [4.20, 4.06, 3.98, 3.87, 3.79, 3.74, 3.68, 3.00],
             Chem::NickelHydride => [1.40, 1.32, 1.28, 1.26, 1.24, 1.21, 1.17, 1.00],
@@ -105,7 +182,7 @@ impl Chem {
     /// what is inside the full one: it grows with the square of what has been taken.
     const fn grows(self) -> f64 {
         match self {
-            Chem::Alkaline => 11.0,
+            Chem::Alkaline => 13.0,
             Chem::LithiumCoin => 1.7,
             Chem::LithiumIon | Chem::NickelHydride => 1.0,
         }
@@ -114,6 +191,41 @@ impl Chem {
     /// Whether a current into it fills it again.
     pub const fn charges(self) -> bool {
         matches!(self, Chem::LithiumIon | Chem::NickelHydride)
+    }
+
+    /// How fast what is deep inside a cell comes to where it is drawn from, as a rate an
+    /// hour at the temperature of its sheet. An alkaline cell gives less the harder it is
+    /// drawn on, and comes back when it rests: what it gives has to find its way through
+    /// it first. `None` for the kinds whose sheets show next to nothing of that.
+    /// `docs/RESEARCH.md`, 20, has the handbook this figure is held against.
+    pub const fn comes_up(self) -> Option<f64> {
+        match self {
+            Chem::Alkaline => Some(1.6),
+            Chem::LithiumCoin | Chem::LithiumIon | Chem::NickelHydride => None,
+        }
+    }
+
+    /// With how much energy that rate, and what is inside the cell, go with how warm the
+    /// cell is, kJ/mol: in the cold the first falls and the second grows.
+    pub const fn with_the_cold(self) -> (f64, f64) {
+        match self {
+            Chem::Alkaline => (46.0, 10.0),
+            Chem::LithiumCoin | Chem::LithiumIon | Chem::NickelHydride => (0.0, 0.0),
+        }
+    }
+
+    /// What it loses in a year on the shelf at 0 °C, at 20 °C and at 40 °C, as shares of
+    /// what it holds. The alkaline figures are read off the chart of the handbook, the
+    /// coin has the one figure of its sheet, the NiMH cell what its maker states for this
+    /// kind (70 % left after ten years), and the sheet of the lithium-ion cell has none
+    /// for a room.
+    pub const fn on_the_shelf(self) -> [f64; 3] {
+        match self {
+            Chem::Alkaline => [0.0035, 0.02, 0.044],
+            Chem::LithiumCoin => [0.01, 0.01, 0.01],
+            Chem::NickelHydride => [0.035, 0.035, 0.035],
+            Chem::LithiumIon => [0.0, 0.0, 0.0],
+        }
     }
 
     pub const fn name(self) -> &'static str {
@@ -372,14 +484,40 @@ impl Radios {
 pub static RADIO_PLACES: [(&str, f64); 4] = [("Open sky, in sight", 2.0), ("Near the ground", 2.7), ("Between houses", 3.5), ("Through walls", 4.5)];
 /// Which of those a radio stands in until it is put somewhere else.
 pub const RADIO_USUAL_PLACE: usize = 1;
-/// The farthest a radio can be put along the line, m.
+/// The farthest a radio can be put along the line, and to either side of it, m.
 pub const RADIO_FARTHEST: f64 = 100_000.0;
 
-/// Where a radio stands, from what is set on the part: how many metres along the line,
-/// and which of [`RADIO_PLACES`].
-pub fn radio_set(set: &[f64]) -> (f64, usize) {
+/// Where a radio stands, as it is set on the part.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stands {
+    /// How many metres along the line.
+    pub metres: f64,
+    /// Which of [`RADIO_PLACES`].
+    pub place: usize,
+    /// How many metres to the side of the line.
+    pub across: f64,
+    /// How high its antenna is above the ground, m.
+    pub high: f64,
+}
+
+impl Stands {
+    /// What is set on the part for it.
+    pub fn set(&self) -> Vec<f64> {
+        vec![self.metres, self.place as f64, self.across, self.high]
+    }
+}
+
+/// Where a radio stands, from what is set on the part. What is not set is as it was before
+/// it could be: on the line, and its antenna as high as a mast or a roof.
+pub fn radio_set(set: &[f64]) -> Stands {
+    use kislap_esp::radios::{HIGHEST, LOWEST, USUAL_HEIGHT};
     let at = |index: usize, usual: f64| set.get(index).copied().filter(|value| value.is_finite()).unwrap_or(usual);
-    (at(RADIO_SET_METRES, 0.0).clamp(0.0, RADIO_FARTHEST), (at(RADIO_SET_PLACE, RADIO_USUAL_PLACE as f64).round().max(0.0) as usize).min(RADIO_PLACES.len() - 1))
+    Stands {
+        metres: at(RADIO_SET_METRES, 0.0).clamp(0.0, RADIO_FARTHEST),
+        place: (at(RADIO_SET_PLACE, RADIO_USUAL_PLACE as f64).round().max(0.0) as usize).min(RADIO_PLACES.len() - 1),
+        across: at(RADIO_SET_ACROSS, 0.0).clamp(-RADIO_FARTHEST, RADIO_FARTHEST),
+        high: at(RADIO_SET_HIGH, USUAL_HEIGHT).clamp(LOWEST, HIGHEST),
+    }
 }
 
 /// A MOSFET that is sold on a small board to switch a load.
@@ -1407,10 +1545,10 @@ pub static UNITS: &[UnitDef] = &[
     // ---- Cells and batteries, which run down. What each holds and what is inside it
     // are its maker's where the maker says it: `docs/RESEARCH.md`, 15, has which figure
     // is from where, and which is only usual.
-    unit("6LR61", Model::Cell { chem: Chem::Alkaline, cells: 6, amp_hours: 0.6, ohms: 1.7, most: 0.5 }, Pack::Block9, "A 9 V block, alkaline: six small cells in a row. About 600 mAh at 25 mA, and little more than half of that at 300 mA."),
-    unit("LR6", Model::Cell { chem: Chem::Alkaline, cells: 1, amp_hours: 2.8, ohms: 0.15, most: 2.0 }, Pack::RoundCell, "An AA cell, alkaline: 1.5 V, about 2800 mAh at 25 mA."),
-    unit("LR03", Model::Cell { chem: Chem::Alkaline, cells: 1, amp_hours: 1.2, ohms: 0.25, most: 1.0 }, Pack::RoundCell, "An AAA cell, alkaline: 1.5 V, about 1200 mAh at 25 mA."),
-    unit("4xLR6", Model::Cell { chem: Chem::Alkaline, cells: 4, amp_hours: 2.8, ohms: 0.7, most: 2.0 }, Pack::Holder, "Four AA cells in a holder: 6 V, for a small robot."),
+    unit("6LR61", Model::Cell { chem: Chem::Alkaline, cells: 6, amp_hours: 0.62, ohms: 1.7, most: 0.5 }, Pack::Block9, "A 9 V block, alkaline: six small cells in a row. About 600 mAh at 10 mA, and three quarters of that at 50 mA."),
+    unit("LR6", Model::Cell { chem: Chem::Alkaline, cells: 1, amp_hours: 2.9, ohms: 0.15, most: 2.0 }, Pack::RoundCell, "An AA cell, alkaline: 1.5 V, about 2850 mAh at 25 mA and 1900 mAh at 250 mA."),
+    unit("LR03", Model::Cell { chem: Chem::Alkaline, cells: 1, amp_hours: 1.25, ohms: 0.25, most: 1.0 }, Pack::RoundCell, "An AAA cell, alkaline: 1.5 V, about 1200 mAh at a light load."),
+    unit("4xLR6", Model::Cell { chem: Chem::Alkaline, cells: 4, amp_hours: 2.9, ohms: 0.7, most: 2.0 }, Pack::Holder, "Four AA cells in a holder: 6 V, for a small robot."),
     unit("CR2032", Model::Cell { chem: Chem::LithiumCoin, cells: 1, amp_hours: 0.235, ohms: 15.0, most: 0.015 }, Pack::Coin, "A coin of lithium: 3 V and 235 mAh, for years of a few microamperes. For long it gives 3 mA at most."),
     unit("INR18650-25R", Model::Cell { chem: Chem::LithiumIon, cells: 1, amp_hours: 2.5, ohms: 0.025, most: 20.0 }, Pack::RoundCell, "A lithium-ion cell of 18 by 65 mm: 3.6 V, 2500 mAh, and 20 A if it must."),
     unit("2xINR18650-25R", Model::Cell { chem: Chem::LithiumIon, cells: 2, amp_hours: 2.5, ohms: 0.06, most: 20.0 }, Pack::Holder, "Two lithium-ion cells in a holder: 7.2 V on the label, 8.4 V full."),
@@ -1997,6 +2135,10 @@ pub const CELL_OHMS: usize = 3;
 pub const CELL_AMPS: usize = 4;
 /// And how many were put in its place before this one.
 pub const CELL_FRESH: usize = 5;
+/// The share of what it holds that is still deep inside it and cannot be had yet, and how
+/// warm it is, °C.
+pub const CELL_HELD: usize = 6;
+pub const CELL_WARM: usize = 7;
 /// The paces a cell can be set to run down at, with what each is called: not at all, as
 /// a watch goes, an hour in a minute, and an hour in a second.
 pub const CELL_PACES: [(f64, &str); 4] = [(0.0, "Not at all"), (1.0, "As on a bench"), (60.0, "An hour in a minute"), (3600.0, "An hour in a second")];
@@ -2255,10 +2397,13 @@ pub const RADIO_SLEEPS: f32 = 1.0;
 pub const RADIO_STANDS_BY: f32 = 2.0;
 pub const RADIO_LISTENS: f32 = 4.0;
 pub const RADIO_SENDS: f32 = 5.0;
-// What is set on it: how many metres along the line it stands, and which of
-// [`RADIO_PLACES`] it stands in.
+// What is set on it: how many metres along the line it stands, which of
+// [`RADIO_PLACES`] it stands in, how many metres to the side of the line, and how high
+// its antenna is above the ground.
 pub const RADIO_SET_METRES: usize = 0;
 pub const RADIO_SET_PLACE: usize = 1;
+pub const RADIO_SET_ACROSS: usize = 2;
+pub const RADIO_SET_HIGH: usize = 3;
 /// What a radio that is switched off still lets through from its supply to ground, Ω, and
 /// what its pins are to whatever drives them, Ω.
 pub const RADIO_OFF_OHMS: f64 = 5e6;
@@ -2881,6 +3026,38 @@ impl UnitDef {
         ohms * (1.0 + chem.grows() * taken * taken)
     }
 
+    /// What is inside it when it is so warm, Ω: more in the cold, as its kind has it.
+    pub fn cell_ohms_at(&self, left: f64, celsius: f64) -> f64 {
+        let Model::Cell { chem, .. } = self.model else {
+            return 0.0;
+        };
+        self.cell_ohms(left) / quickens(chem.with_the_cold().1, celsius)
+    }
+
+    /// How fast what is deep in it comes to where it is drawn from when it is so warm,
+    /// an hour. `None` for a cell that holds nothing back.
+    pub fn cell_comes_up(&self, celsius: f64) -> Option<f64> {
+        let Model::Cell { chem, .. } = self.model else {
+            return None;
+        };
+        chem.comes_up().map(|rate| rate * quickens(chem.with_the_cold().0, celsius))
+    }
+
+    /// What it loses by itself when it is so warm, as a share of what it holds an hour:
+    /// a straight line through the logarithms of the two nearest figures of its kind,
+    /// and on beyond them.
+    pub fn cell_shelf(&self, celsius: f64) -> f64 {
+        let Model::Cell { chem, .. } = self.model else {
+            return 0.0;
+        };
+        let [cold, room, warm] = chem.on_the_shelf();
+        if cold <= 0.0 || room <= 0.0 || warm <= 0.0 {
+            return 0.0;
+        }
+        let yearly = if celsius < 20.0 { cold * (room / cold).powf(celsius / 20.0) } else { room * (warm / room).powf((celsius - 20.0) / 20.0) };
+        yearly / (365.25 * 24.0)
+    }
+
     /// How across and how tall a round cell is, mm.
     pub fn cell_size(&self) -> (f32, f32) {
         match self.number {
@@ -3132,6 +3309,28 @@ impl UnitDef {
                     "For every ampere that is drawn, so many volts stay inside it. It grows as the cell empties: an old cell still shows its voltage on a meter, and loses it under a load.",
                 ),
                 ("Gives", format!("{} at most", a(most)), "What it is made to give for long. More warms it, and wastes what it holds."),
+                (
+                    "Rested",
+                    if chem.comes_up().is_some() { "comes back".to_owned() } else { "stays as it is".to_owned() },
+                    if chem.comes_up().is_some() {
+                        "What is drawn is taken at one place in it, and what is deeper has to come there first. Drawn on hard it gives less than it holds, and rested it comes back: a torch that has gone dim is brighter the next evening. In the cold all of that is slower, and at 0 °C it gives half of what it gives in a room."
+                    } else {
+                        "Its sheet shows next to nothing of what an alkaline cell does when it is drawn on hard: it gives nearly all it holds at any current it is made for."
+                    },
+                ),
+                (
+                    "On the shelf",
+                    match chem.on_the_shelf()[1] {
+                        yearly if yearly > 0.0 => format!("{:.1} % a year", 100.0 * yearly),
+                        _ => "not counted".to_owned(),
+                    },
+                    match chem {
+                        Chem::Alkaline => "What it loses by itself at 20 °C. A sixth of that at 0 °C, and more than twice that at 40 °C.",
+                        Chem::LithiumCoin => "What it loses by itself at 21 °C, by its sheet.",
+                        Chem::NickelHydride => "As its maker states for this kind: 70 % is left after ten years. An ordinary cell of nickel and metal hydride loses as much in months.",
+                        Chem::LithiumIon => "Its sheet gives a figure only for 60 °C. Here it loses nothing that is not drawn.",
+                    },
+                ),
             ],
             Model::Fuse { amps, slow } => vec![
                 ("Rated", a(amps), "It carries this for ever."),
@@ -4867,6 +5066,7 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
             let across = volts(CELL_PLUS) - volts(CELL_MINUS);
             let (left, own, inside, gives) = (f64::from(live.unit[CELL_LEFT]), f64::from(live.unit[CELL_EMF]), f64::from(live.unit[CELL_OHMS]), f64::from(live.unit[CELL_AMPS]));
             let share = format!("{:.0} %", 100.0 * left.max(0.0));
+            let held = f64::from(live.unit[CELL_HELD]);
             let then = if chem.charges() { "Charge it." } else { "Put a new one in." };
             if inside <= 0.0 {
                 // Not looked at yet: nothing is known of it but what stands across it.
@@ -4889,6 +5089,13 @@ pub fn doing(def: &UnitDef, live: &PartLive) -> Option<Doing> {
                 wrong(format!("Giving {}, more than the {} it is made for: {} stay inside it, and it gets warm.", a(gives), made_a(most), v(gives * inside)))
             } else if gives > FLOWS {
                 works(format!("Giving {} at {}. With nothing drawn it would have {}: {} stay inside it. {} of what it holds is left.", a(gives), v(across), v(own), v(own - across), share))
+            } else if held > 0.01 {
+                rests(format!(
+                    "Nothing is drawn from it, and it is coming back: it stands at {} and rises. {} of what it holds is left, and {:.0} % of it is still deep inside.",
+                    v(across),
+                    share,
+                    100.0 * held
+                ))
             } else {
                 rests(format!("Nothing is drawn from it. It stands at {}, with {} of what it holds left.", v(across), share))
             }
@@ -7902,12 +8109,16 @@ mod tests {
     #[test]
     fn a_cell_gives_less_and_keeps_more_inside_as_it_empties() {
         let block = def("6LR61");
-        assert!((block.cell_emf(1.0) - 9.6).abs() < 1e-9 && (block.cell_emf(0.9) - 9.0).abs() < 1e-9);
-        // Half way between 60 % and 40 %: six cells of 1.25 V. Empty: six of 0.8 V.
-        assert!((block.cell_emf(0.5) - 7.5).abs() < 1e-9 && (block.cell_emf(0.0) - 4.8).abs() < 1e-9);
-        // 1.7 Ω fresh. Half taken: 1.7 Ω × (1 + 11 × 0.25). Empty: twelve times 1.7 Ω.
-        assert!((block.cell_ohms(1.0) - 1.7).abs() < 1e-9 && (block.cell_ohms(0.5) - 1.7 * 3.75).abs() < 1e-9);
-        assert!((block.cell_ohms(0.0) - 20.4).abs() < 1e-9);
+        assert!((block.cell_emf(1.0) - 9.72).abs() < 1e-9 && (block.cell_emf(0.9) - 8.76).abs() < 1e-9);
+        // Half way between 60 % and 40 %: six cells of 1.275 V. Empty: six of 0.86 V.
+        assert!((block.cell_emf(0.5) - 7.65).abs() < 1e-9 && (block.cell_emf(0.0) - 5.16).abs() < 1e-9);
+        // 1.7 Ω fresh. Half taken: 1.7 Ω × (1 + 13 × 0.25). Empty: fourteen times 1.7 Ω.
+        assert!((block.cell_ohms(1.0) - 1.7).abs() < 1e-9 && (block.cell_ohms(0.5) - 1.7 * 4.25).abs() < 1e-9);
+        assert!((block.cell_ohms(0.0) - 23.8).abs() < 1e-9);
+        // And in the cold more of it stays inside: 1.7 Ω at 21 °C, where its sheet has it,
+        // and e to the 10 kJ/mol over R times (1/253.15 K - 1/294.15 K) as much at -20 °C.
+        let colder = (10_000.0 / 8.314_462_618 * (1.0 / 253.15 - 1.0 / 294.15f64)).exp();
+        assert!((block.cell_ohms_at(1.0, 21.0) - 1.7).abs() < 1e-12 && (block.cell_ohms_at(1.0, -20.0) - 1.7 * colder).abs() < 1e-9 && (1.9..2.0).contains(&colder), "{colder}");
         let mut cells = 0;
         for unit in UNITS {
             let Model::Cell { chem, cells: row, amp_hours, ohms, most } = unit.model else {
@@ -7931,14 +8142,14 @@ mod tests {
         assert_eq!(cells, 8, "the cells of the catalogue");
     }
 
-    /// A fresh block of 9 V on 360 Ω: 9.6 V behind 1.7 Ω, so by hand 9.6 V × 360 / 361.7
+    /// A fresh block of 9 V on 360 Ω: 9.72 V behind 1.7 Ω, so by hand 9.72 V × 360 / 361.7
     /// across the load. Told not to run down, it stays as full as it was put in.
     #[test]
     fn a_fresh_cell_under_a_load_stands_where_the_sum_says() {
         let (rig, cell, pins) = cell_rig("6LR61", 360.0, &[1.0, 0.0]);
         let mut bench = rig.bench();
         bench.run(0.5);
-        let by_hand = 9.6 * 360.0 / 361.7;
+        let by_hand = 9.72 * 360.0 / 361.7;
         let across = bench.volts(pins[CELL_PLUS]);
         assert!((across - by_hand).abs() < 1e-3 * by_hand, "{across} V, and by hand {by_hand} V");
         let shown = bench.shown(cell);
@@ -7954,17 +8165,20 @@ mod tests {
         assert!(says.mood == Mood::Wrong && says.says.contains("more than the 500 mA it is made for"), "{}", says.says);
     }
 
-    /// The sheet of a 9 V block says what it gives down to 4.8 V at three drains: some
-    /// 600 mAh at 25 mA, 480 at 100 and 300 at 300. The more is drawn at once, the more
-    /// stays inside it, and the sooner what is left of its voltage is too little. Run down
-    /// an hour in a second, on three loads that draw about those currents.
+    /// The sheet of a 9 V block draws what it gives down to 4.8 V at three steady drains:
+    /// 604 mAh at 10 mA, 565 at 25 and 445 at 50, the bars of its chart as they are drawn.
+    /// The harder it is drawn on, the more of what it holds is still on its way when its
+    /// voltage has become too little. Run down an hour in a second on three resistors
+    /// that draw about those currents, a little less as the block empties.
     #[test]
     fn a_block_of_nine_volts_holds_less_the_harder_it_is_drawn_on() {
         let mut gave = Vec::new();
-        // What each should give was worked out a second time, outside this program, from
-        // the same table and in steps a twentieth as long: 584.4 mAh on 300 Ω, 541.9 on
-        // 70 Ω and 386.3 on 20 Ω. The two have to agree to a hundredth.
-        for (ohms, second) in [(300.0, 0.5844), (70.0, 0.5419), (20.0, 0.3863)] {
+        // What each should give was worked out a second time, outside this program
+        // (`tools/cells_second.py`), in steps a tenth as long: 608.0 mAh on 750 Ω, 588.8
+        // on 300 Ω and 491.3 on 150 Ω. The two have to agree to a hundredth. On a resistor
+        // the current falls with the voltage, so the block gives somewhat more than its
+        // sheet draws for the current it began with: within an eighth of the chart.
+        for (ohms, second, sheet) in [(750.0, 0.6080, 0.604), (300.0, 0.5888, 0.565), (150.0, 0.4913, 0.445)] {
             let (rig, cell, pins) = cell_rig("6LR61", ohms, &[1.0, 3600.0]);
             let mut bench = rig.bench();
             let mut left = 1.0;
@@ -7975,11 +8189,206 @@ mod tests {
                 }
                 left = f64::from(bench.shown(cell)[CELL_LEFT]);
             }
-            let amp_hours = (1.0 - left) * 0.6;
+            let amp_hours = (1.0 - left) * 0.62;
             assert!((amp_hours - second).abs() < 0.01 * second, "on {ohms} Ω it gave {amp_hours} Ah before it fell under 4.8 V, and worked a second time {second} Ah");
+            assert!((amp_hours / sheet - 1.0).abs() < 0.125, "on {ohms} Ω it gave {amp_hours} Ah, and its sheet draws {sheet} Ah");
             gave.push(amp_hours);
         }
         assert!(gave[0] > gave[1] && gave[1] > gave[2], "{gave:?}");
+    }
+
+    /// An alkaline cell with no circuit round it, drawn on steadily or by turns (`turns`:
+    /// so many seconds on, so many off) at a temperature: its charge, its table and what
+    /// is inside it, a second of its own time at a go. What it gives before it stands
+    /// under `cut` volts for each of its cells, Ah.
+    fn drawn_on(number: &str, amps: f64, turns: Option<(f64, f64)>, celsius: f64, cut: f64) -> f64 {
+        let unit = def(number);
+        let Model::Cell { amp_hours, cells, .. } = unit.model else {
+            panic!("{number} is no cell");
+        };
+        let cut = cut * f64::from(cells);
+        let (rate, drain, second) = (unit.cell_comes_up(celsius), amps / amp_hours, 1.0 / 3600.0);
+        let stands = |charge: &Charge| unit.cell_emf(charge.level()) - amps * unit.cell_ohms_at(charge.left, celsius);
+        let mut charge = Charge::new(1.0);
+        let (mut given, mut on_for) = (0.0, 0.0);
+        loop {
+            let before = stands(&charge);
+            charge.pass(drain, second, rate, 0.0);
+            let after = stands(&charge);
+            if after < cut {
+                return given + amps * second * ((before - cut) / (before - after)).clamp(0.0, 1.0);
+            }
+            given += amps * second;
+            on_for += 1.0;
+            if let Some((on, off)) = turns.filter(|(on, _)| on_for >= *on) {
+                let _ = on;
+                charge.pass(0.0, off / 3600.0, rate, 0.0);
+                on_for = 0.0;
+            }
+            assert!(given < 2.0 * amp_hours, "{number} at {amps} A never stood under {cut} V");
+        }
+    }
+
+    /// What Energizer's handbook of the alkaline cell draws for an AA cell, read off the
+    /// drawings themselves (`docs/RESEARCH.md`, 20): what it gives down to 0.8 V at five
+    /// steady drains, at three drains taken ten seconds in every hundred, and at 250 mA in
+    /// the cold. Kislap is held to a second working of its own model to a half per cent
+    /// (`tools/cells_second.py`), and that model to the handbook: within a ninth for a
+    /// steady drain, a sixth by turns, and a twentieth in the cold. The 9 V block is held
+    /// to the three bars of its own sheet, with the figures of the AA cell.
+    #[test]
+    fn an_alkaline_cell_gives_what_its_handbook_draws() {
+        let agree = |what: &str, gave: f64, second: f64, sheet: f64, within: f64| {
+            assert!((gave / second - 1.0).abs() < 0.005, "{what}: {gave} Ah, and worked a second time {second} Ah");
+            assert!((gave / sheet - 1.0).abs() < within, "{what}: {gave} Ah, and its maker draws {sheet} Ah");
+        };
+        // Steadily. Where the handbook has two charts for a drain, the middle of the two.
+        for (amps, second, sheet) in [(0.025, 2.852, 2.848), (0.1, 2.356, 2.469), (0.25, 1.955, 1.844), (0.5, 1.428, 1.3415), (1.0, 0.808, 0.903)] {
+            agree(&format!("an AA cell at {amps} A"), drawn_on("LR6", amps, None, 21.0, 0.8), second, sheet, 0.11);
+        }
+        // By turns, ten seconds on and ninety off: more than steadily, because it comes
+        // back in between.
+        for (amps, second, sheet) in [(0.25, 2.302, 2.297), (0.5, 1.789, 1.854), (1.0, 1.183, 1.394)] {
+            let gave = drawn_on("LR6", amps, Some((10.0, 90.0)), 21.0, 0.8);
+            agree(&format!("an AA cell at {amps} A by turns"), gave, second, sheet, 0.16);
+            assert!(gave > 1.15 * drawn_on("LR6", amps, None, 21.0, 0.8), "at {amps} A it gave no more by turns: {gave} Ah");
+        }
+        // In the cold, at 250 mA: less than half at 0 °C, an eighth at -20 °C.
+        for (celsius, second, sheet) in [(0.0, 0.878, 0.875), (-20.0, 0.254, 0.245)] {
+            agree(&format!("an AA cell at 250 mA and {celsius} °C"), drawn_on("LR6", 0.25, None, celsius, 0.8), second, sheet, 0.05);
+        }
+        // The block of 9 V, down to 4.8 V.
+        for (amps, second, sheet) in [(0.010, 0.601, 0.6037), (0.025, 0.528, 0.565), (0.050, 0.454, 0.445)] {
+            agree(&format!("a 9 V block at {amps} A"), drawn_on("6LR61", amps, None, 21.0, 0.8), second, sheet, 0.07);
+        }
+        // A cell of another kind holds nothing back: the same at any drain it is made for,
+        // but for what stays inside it.
+        let light = drawn_on("INR18650-25R", 0.5, None, 21.0, 3.0);
+        let heavy = drawn_on("INR18650-25R", 10.0, None, 21.0, 3.0);
+        assert!((light - 2.5).abs() < 0.02 && heavy > 0.9 * light, "{light} Ah at 0.5 A and {heavy} Ah at 10 A");
+    }
+
+    /// A cell that rests comes back. Two hours at 500 mA take 0.345 of what an AA cell
+    /// holds, and leave another 0.325 of it deep inside, on its way: the sum of the ten
+    /// terms, each as far as it gets in two hours. So it stands as a cell with 0.330
+    /// left, at 1.240 V with nothing drawn. An hour of rest later only the slowest term is
+    /// still there, a fifth of what it was (e to the minus 1.6): 0.042 is held back, it
+    /// stands as a cell with 0.613 left, at 1.286 V, and nothing was drawn meanwhile.
+    #[test]
+    fn a_cell_that_rests_comes_back() {
+        let unit = def("LR6");
+        let rate = unit.cell_comes_up(21.0);
+        assert_eq!(rate, Some(1.6));
+        let mut charge = Charge::new(1.0);
+        charge.pass(0.5 / 2.9, 2.0, rate, 0.0);
+        assert!((charge.left - 0.65517).abs() < 1e-5 && (charge.held() - 0.32522).abs() < 1e-5, "{} left, {} held", charge.left, charge.held());
+        let tired = unit.cell_emf(charge.level());
+        assert!((tired - 1.2402).abs() < 1e-4, "{tired} V");
+        // In many small steps it ends in the same place as in one.
+        let mut stepped = Charge::new(1.0);
+        for _ in 0..7_200 {
+            stepped.pass(0.5 / 2.9, 1.0 / 3600.0, rate, 0.0);
+        }
+        assert!((stepped.left - charge.left).abs() < 1e-9 && (stepped.held() - charge.held()).abs() < 1e-9, "{stepped:?} and {charge:?}");
+        charge.pass(0.0, 1.0, rate, 0.0);
+        assert!((charge.left - 0.65517).abs() < 1e-5 && (charge.held() - 0.04183).abs() < 1e-5, "{} left, {} held", charge.left, charge.held());
+        let rested = unit.cell_emf(charge.level());
+        assert!((rested - 1.2857).abs() < 1e-4 && rested > tired + 0.03, "{rested} V after {tired} V");
+        // What an edit to the circuit keeps of it: how much is left and how much is held
+        // back, spread as a steady drain leaves it.
+        let kept = Charge::held_back(charge.left, charge.held());
+        assert!((kept.held() - charge.held()).abs() < 1e-12 && kept.left == charge.left);
+        // A cell that holds nothing back is the same after any rest.
+        let mut other = Charge::new(1.0);
+        other.pass(0.2, 2.0, def("INR18650-25R").cell_comes_up(21.0), 0.0);
+        assert!(other.held() == 0.0 && (other.left - 0.6).abs() < 1e-12, "{other:?}");
+    }
+
+    /// And in a circuit: an AA cell on 2.2 Ω for two hours, an hour in a second, then
+    /// with its load taken off. What stands across it rises by itself, the share that is
+    /// held back falls to a quarter and less, and it says that it is coming back.
+    #[test]
+    fn a_cell_in_a_circuit_comes_back_when_its_load_is_taken_off() {
+        let (mut rig, cell, pins) = cell_rig("LR6", 2.2, &[1.0, 3600.0]);
+        let mut bench = rig.bench();
+        bench.run(2.0);
+        let shown = bench.shown(cell);
+        let (left, held) = (shown[CELL_LEFT], shown[CELL_HELD]);
+        assert!((0.6..0.75).contains(&left) && (0.2..0.4).contains(&held), "{left} left, {held} held back");
+        let says = doing(def("LR6"), &live_of(&bench, cell, &pins)).expect("a cell says what it does");
+        assert!(says.mood == Mood::Works && says.says.starts_with("Giving "), "{}", says.says);
+        for part in &mut rig.doc.parts {
+            if let PartKind::Resistor { ohms, .. } = &mut part.kind {
+                *ohms = 10e6;
+            }
+        }
+        let mut after = bench.goes_on(&rig.doc);
+        after.run(0.001);
+        let at_once = after.volts(pins[CELL_PLUS]);
+        // What was held back is still held back, but for what came up in those four
+        // seconds of its own: the quickest terms fade in less than a minute.
+        assert!((after.shown(cell)[CELL_LEFT] - left).abs() < 1e-3 && (held - 0.02..=held).contains(&after.shown(cell)[CELL_HELD]), "{:?}", after.shown(cell));
+        let says = doing(def("LR6"), &live_of(&after, cell, &pins)).expect("a cell says what it does");
+        assert!(says.mood == Mood::Rests && says.says.contains("it is coming back"), "{}", says.says);
+        after.run(1.0);
+        let rested = after.volts(pins[CELL_PLUS]);
+        assert!(rested > at_once + 0.02, "{rested} V after an hour of rest, {at_once} V at once");
+        assert!(after.shown(cell)[CELL_HELD] < 0.3 * held && (after.shown(cell)[CELL_LEFT] - left).abs() < 1e-3, "{:?}", after.shown(cell));
+    }
+
+    /// On the shelf a cell loses what its kind loses in a year: an alkaline cell 2 % at
+    /// 20 °C, 0.35 % at 0 °C and 4.4 % at 40 °C (the three lines of the chart of the
+    /// handbook), and between two of them what lies between them in the logarithm; a coin
+    /// 1 %, by its sheet; a NiMH cell of the kind that keeps, 3.5 %; and a lithium-ion
+    /// cell nothing, because its sheet says nothing of a room.
+    #[test]
+    fn a_cell_on_the_shelf_loses_what_its_kind_loses() {
+        let year = 365.25 * 24.0;
+        for (number, celsius, loses) in [
+            ("LR6", 20.0, 0.02),
+            ("LR6", 0.0, 0.0035),
+            ("LR6", 40.0, 0.044),
+            ("LR6", 30.0, (0.02f64 * 0.044).sqrt()),
+            ("6LR61", 20.0, 0.02),
+            ("CR2032", 21.0, 0.01),
+            ("BK-3MCC", 21.0, 0.035),
+            ("INR18650-25R", 21.0, 0.0),
+        ] {
+            let unit = def(number);
+            let mut charge = Charge::new(1.0);
+            charge.pass(0.0, year, unit.cell_comes_up(celsius), unit.cell_shelf(celsius));
+            assert!((1.0 - charge.left - loses).abs() < 1e-9, "{number} at {celsius} °C lost {} in a year", 1.0 - charge.left);
+            assert_eq!(charge.held(), 0.0, "{number}: nothing was drawn");
+        }
+    }
+
+    /// A cell is as cold as the room where parts drift as they warm, and as its sheet has
+    /// it (21 °C) where they do not. An AA cell on 4.7 Ω gives 2138 mAh down to 0.8 V in a
+    /// room, 1109 at 0 °C and 366 at -20 °C: worked a second time outside this program
+    /// (`tools/cells_second.py`), with the two activation energies that the curves of the
+    /// handbook at 0 °C and at -20 °C were fitted with.
+    #[test]
+    fn a_cell_is_as_cold_as_the_room_where_parts_drift_as_they_warm() {
+        let run_down = |heat: bool, room: f64| {
+            let (mut rig, cell, pins) = cell_rig("LR6", 4.7, &[1.0, 3600.0]);
+            rig.doc.heat = heat;
+            rig.doc.room = room;
+            let mut bench = rig.bench();
+            let mut left = 1.0;
+            for _ in 0..10_000 {
+                bench.run(0.002);
+                if bench.volts(pins[CELL_PLUS]) < 0.8 {
+                    break;
+                }
+                left = f64::from(bench.shown(cell)[CELL_LEFT]);
+            }
+            ((1.0 - left) * 2.9, bench.shown(cell)[CELL_WARM])
+        };
+        for (heat, room, second, warm) in [(false, 25.0, 2.138, 21.0), (true, 0.0, 1.109, 0.0), (true, -20.0, 0.366, -20.0), (false, -20.0, 2.138, 21.0)] {
+            let (gave, is) = run_down(heat, room);
+            assert!((gave / second - 1.0).abs() < 0.015, "with the room at {room} °C it gave {gave} Ah, and worked a second time {second} Ah");
+            assert_eq!(is, warm, "with the room at {room} °C");
+        }
     }
 
     /// Where its sheet stops counting a cell has a little more in it, and its voltage goes
@@ -8055,7 +8464,10 @@ mod tests {
 
         let (mut bench, cell, pins) = charger("6LR61", 12.0, 100.0);
         bench.run(1.0);
-        assert!((bench.shown(cell)[CELL_LEFT] - 0.5).abs() < 1e-6, "{}", bench.shown(cell)[CELL_LEFT]);
+        // It is not filled: it has what it had, less the 2 % a year that it loses by
+        // itself, which are two millionths in this hour.
+        let left = f64::from(bench.shown(cell)[CELL_LEFT]);
+        assert!((0.5 - 5e-6..=0.5).contains(&left), "{left}");
         let says = doing(def("6LR61"), &live_of(&bench, cell, &pins)).expect("a cell says what it does");
         assert!(says.mood == Mood::Wrong && says.says.contains("is not charged"), "{}", says.says);
     }
@@ -8064,7 +8476,7 @@ mod tests {
     /// what was left. Another share set on it is another cell.
     #[test]
     fn a_cell_goes_on_from_what_was_left_when_the_circuit_is_changed() {
-        // An AA cell on 10 Ω gives about 0.15 A: three hours of that are 0.45 of its 2.8 Ah.
+        // An AA cell on 10 Ω gives about 0.14 A: three hours of that are 0.42 of its 2.9 Ah.
         let (mut rig, cell, _) = cell_rig("LR6", 10.0, &[1.0, 3600.0]);
         let mut bench = rig.bench();
         bench.run(3.0);

@@ -1201,11 +1201,19 @@ one is spent in hours, gives less the harder it is drawn on, and keeps more insi
 empties. What was looked up is what the sheets of the makers say of that, for the cells a
 student has on the bench.
 
+**Corrected in 0.1.19.** The row of the 9 V block in 15.1 and the table of 15.3 were written
+from memory and credited to the sheet. The sheet does not hold them: its chart ends at
+50 mA, and read off the drawing itself it gives 603.7 mAh at 10 mA, 565.0 at 25 and 445.0 at
+50, down to 4.8 V. The row below is corrected. 15.2 and 15.3 are kept as they were written,
+and are no longer what Kislap does; of 15.4 the first four lines are now in the model, for
+alkaline cells. Section 20 has the cells as they are now, and `docs/LEARNED.md`, 143, what
+went wrong.
+
 ### 15.1 What the sheets give
 
 | Cell | From its sheet |
 |---|---|
-| 9 V alkaline block (6LR61), Energizer 522 (<https://data.energizer.com/pdfs/522.pdf>) | six cells in a row, 9 V; its chart of capacity down to 4.8 V reads about 600 mAh at 25 mA, 480 at 100 and 300 at 300. A second reading of the same chart gives 550, 450 and 250: it is a chart, not a table |
+| 9 V alkaline block (6LR61), Energizer 522 (<https://data.energizer.com/pdfs/522.pdf>, form 522GL1019) | six cells in a row, 9 V; its chart of capacity down to 4.8 V, read off the drawing: 603.7 mAh at 10 mA, 565.0 at 25 mA and 445.0 at 50 mA, where the chart ends |
 | AA alkaline (LR6), Energizer E91 | 1.5 V; 2800 to 3000 mAh at a light load, down to 0.8 V; 150 to 300 mΩ inside when fresh |
 | AAA alkaline (LR03), Energizer E92 | 1.5 V; about 1250 mAh at a light load |
 | Coin cell CR2032 (lithium and manganese dioxide) | 3 V; 235 mAh down to 2.0 V on 15 kΩ; 3 mA for long and 15 mA as a pulse; 10 to 40 Ω inside |
@@ -1275,3 +1283,365 @@ in the panel of the block ("little more than half of that at 300 mA").
   how much that is missed.
 - **A cell that is charged wears**, and a lithium cell that is emptied too far is harmed.
   Here a cell is the same after any number of charges.
+
+## 16. Looked up on 11 December 2026, for parts that drift as they warm (0.1.19)
+
+A sheet states a part at 25 °C. With "Parts drift as they warm" switched on in the panel of
+a circuit, a part is what it is at the temperature it has: that of the room, which can be
+set, and what its own heat adds (`crates/kislap-app/src/heat.rs`). What each kind does, and
+where the figure is from:
+
+| What | By how much | From |
+|---|---|---|
+| A resistor of carbon film | 400 millionths less for every kelvin | the usual figure of its makers; not one sheet |
+| A resistor of metal film | 50 millionths more | the class its makers sell (50 ppm/K) |
+| Copper: a coil, a winding of a motor or a relay | 0.393 % more for every kelvin | the figure of every table of materials, at 20 °C |
+| A junction of silicon, forward: a diode, an LED, base to emitter | 2 mV less for every kelvin, at any current | every textbook; held by making the saturation current grow |
+| The gain of a transistor | 0.5 % more for every kelvin | the usual figure; sheets give curves, not one number |
+| The threshold of a MOSFET | 3 mV less for every kelvin | the usual figure |
+| The channel of a MOSFET | slower by the square of the absolute temperature: 1.57 times the resistance at 100 °C | the law of the mobility of carriers |
+| A zener diode | by the voltage it holds: less as it warms under 5 V, more over 6 V, steady between | Vishay, BZX55 series, document 85604, the column TKVZ: the middle of what it allows each of 23 types |
+| A ceramic capacitor, C0G | nothing (30 millionths a kelvin at most) | what the class stands for |
+| X7R and X5R | 15 % less at the warm end of the range of the class | the limit the name stands for, taken at its edge |
+| Y5V | 82 % less at 85 °C, as a bell about room temperature | the limit the name stands for |
+| Film, mica, tantalum, polymer, electrolytic | a few hundred millionths a kelvin, each its own way; an electrolytic loses faster in the cold | the usual figures of the makers' notes |
+
+No part is reckoned colder than −55 °C or warmer than 200 °C. Twenty-three sums hold it
+(`docs/CALCULATIONS.md`, "Parts as they warm"), each worked from the figure above: a divider
+of the two kinds of resistor where parts do not drift and at 25, 85 and −40 °C, a 1N4148 and
+a red LED at 85 and −40 °C, zeners of 3.3, 5.1 and 12 V, a 2N3904, a 2N7000, a filter with
+each of three classes of ceramic, and a coil of copper.
+
+What is only taken: one figure for a kind where real parts spread (the gain of a transistor
+most of all), and the kelvins a part rises for each watt, which were there before and are
+from no sheet. What does not drift at all: an op-amp, a regulator, a 555, a chip of a board,
+and the modules of the club.
+
+## 17. Looked up on 11 December 2026, for radios that stand anywhere, and the curve of the earth (0.1.19)
+
+Two radios had a distance between them and nothing else. Each now has a place: where it
+stands on the ground, in metres east and north, and how high its antenna is (10 m until it
+is set; never under 0.5 m or over 1000 m). The way between two of them is the ground
+between their places, never less than a metre (`crates/kislap-esp/src/radios.rs`).
+
+What the earth takes off a signal on top of what empty space takes is Recommendation ITU-R
+P.526-15 (10/2019), *Propagation by diffraction*, section 3, as it was read from the text:
+
+- **The radius** is four thirds of 6371 km, since the air bends a wave a little round the
+  curve (the usual standard atmosphere).
+- **In sight, and clear**: nothing, while the straight way clears the bulge of the earth by
+  more than 0.55 of the first Fresnel zone (section 3.2).
+- **Behind the horizon**: the first term of the residue series for upright antennas, with
+  the distance and the two heights made into the numbers the section calls X, Y1 and Y2
+  (3.1.1.2). The ground is taken as neither wet nor dry: it holds a field 15 times better
+  than empty space and conducts 0.01 S/m.
+- **Between the two**: a share of what the earth would take if the two antennas stood just
+  at each other's horizon, by how far the way is from clear (3.2). So the horizon is no
+  step: a test holds the loss just inside it and just behind it to 0.05 dB of each other.
+
+Held by tests: figures of a second working of the same sections, done outside Kislap, to a
+hundredth of a decibel; that the earth takes nothing near by and never less further out;
+that it is the same whichever end is the higher one; and that over flat ground, well inside
+the horizon, the whole comes to the law of the two rays that a textbook has
+(40 log d − 20 log(h1 h2)). A link that the place alone would let go on is stopped by the
+earth, and a test shows one.
+
+Not in it: a hill, a house, a wood, rain, the sea, and ducts in the air. The ground is of
+one kind everywhere. A place still fades as its kind says (open field, town, indoors), and
+the larger of the two losses is the one that counts.
+
+## 18. Looked up on 11 December 2026, for a bus that a sketch makes pin by pin (0.1.19)
+
+A chip has a part of itself for each bus, and a library speaks through it. A sketch can
+also make the bus by hand: put a bit on one pin, raise the clock on another, read a third.
+Many first lessons do, to show what a bus is. The parts of Kislap understood only the first.
+
+Now the wires are watched as a sketch moves them, on an Arduino and on a board of the ESP32
+family (`crates/kislap-avr/src/bypins.rs`). On the two-wire bus a start is the data wire
+falling while the clock is high and a stop is its rising; between them every bit is taken
+as the clock rises, the ninth of each byte is the answer of the other side, and whoever
+answers holds the data wire low for it. On the four-wire bus the clock rests low, a bit is
+taken as it rises and the next is put out as it falls, the high bit first: what the sheets
+of the radios here call mode 0. What hangs on the wires gets its bytes whole, as from the
+hardware, and what it answers is put where the sketch reads it. Two sketches that come with
+Kislap do it, one on each bus (`spi-by-hand` and `i2c-by-hand`).
+
+Not in it: a PIC (its buses are still the hardware ones only); the other three modes of the
+four-wire bus; and the oscilloscope shows what the sketch drives on the wires, not what the
+part answers on them.
+
+## 19. Looked up on 11 December 2026, for the clap and the microphone (0.1.19)
+
+The open list of 0.1.17 said the level of a clap was an assumption and that the microphone
+had no noise of its own and heard the same from every side. What was read:
+
+- **The clap.** Papadakis and Stavroulakis, *Handclap for Acoustic Measurements: Optimal
+  Application and Limitations*, Acoustics 2020, and Seetharaman and Tarzia, *The Hand Clap
+  as an Impulse Source for Measuring Room Acoustics*, AES 132nd Convention, 2012. Neither
+  gives one level for a clap. They give what matters more for a circuit that listens for
+  one: a clap stood 26.4 dB above the noise of a hall, with 4.4 dB between one clap and the
+  next; one person differs from another by 0.7 to 5.2 dB; and it is 15 dB louder in some
+  directions than in others. So the 110 dB that Kislap puts at the microphone stays a
+  figure that is taken, for a clap close by.
+- **The microphone.** The capsule of the kind the lessons use (CUI Devices, CMA-4544PF-W)
+  hears the same from every side by its sheet: that was not a limit but what the part is.
+  Its sheet gives 60 dBA between a sound of 94 dB and its own noise, so its noise is that
+  of a sound of 34 dBA, 76 dB under the clap: about 6 µV at its output, where the sheet
+  gives −44 dB for a pascal. Kislap does not add that noise. After a stage that amplifies a
+  hundred times it would be 0.6 mV, under what the oscilloscope shows at the scales the
+  lessons use.
+
+## 20. Looked up on 11 December 2026, for cells that are drawn on hard, rest, and are cold (0.1.19)
+
+### 20.1 What the makers draw, read off the drawings
+
+The charts of a sheet are lines, and the lines are numbers in the file. They were read from
+there, not by eye (`tools/cells_second.py` has every figure with its page, and the SHA-256
+of the four files they were read from).
+
+Energizer, *Alkaline Manganese Dioxide Handbook and Application Manual*, for an AA cell:
+
+| What | The handbook draws |
+|---|---|
+| Drawn on steadily until 0.8 V, at 21 °C (page 11) | 2848 mAh at 25 mA, 2469 at 100, 1898 at 250, 1384 at 500 |
+| The same, another chart (page 12) | 1790 mAh at 250 mA, 1299 at 500, 903 at 1000 |
+| Drawn on for 10 s in every 100 s (page 12) | 2297 mAh at 250 mA, 1854 at 500, 1394 at 1000 |
+| At 250 mA in the cold (page 4) | 7.557 h at 20 °C, 3.500 h at 0 °C, 0.980 h at −20 °C |
+| On the shelf | 95 % left after 14.3 years at 0 °C, 80 % after 10 years at 20 °C, 75 % after 5.7 years at 40 °C |
+| Inside, fresh | 150 to 300 mΩ |
+| Where it works | −18 to 55 °C |
+
+Energizer 522 (the 9 V block, form 522GL1019), until 4.8 V: 603.7 mAh at 10 mA, 565.0 at
+25 mA, 445.0 at 50 mA. Energizer CR2032: 1 % lost in a year at 21 °C, and it works from
+−30 to 60 °C. Samsung INR18650-25R: 13.2 mΩ to an alternating current and 22.15 mΩ to a
+steady one, 2.47 to 2.56 Ah from a light drain to 25 A, 92 to 97 % of that from 0 down to
+−20 °C at 10 A, and 81.7 % kept after 50 days at 60 °C. That an eneloop keeps 70 % after
+ten years is what its maker says of it, and was read from no sheet.
+
+### 20.2 The law
+
+What a cell can give at a moment is what is left in it, less what has not yet reached the
+electrode. That is the diffusion model of Rakhmatov and Vrudhula (*An analytical high-level
+battery model for use in energy management of portable electronic systems*, ICCAD 2001), as
+Jongerden and Haverkort set it out beside the others (*Which battery model to use?*, IET
+Software, 2009): what is held back is a sum of terms, ten here, each of which follows the
+drain at its own pace and fades at its own pace when the drain stops. So a cell that is
+drawn on hard seems empty early, and one that rests comes back. The steps are taken
+exactly, each term as its own exponential, so a step of an hour is as right as one of a
+second.
+
+The model with two wells of Manwell and McGowan (*Lead acid battery storage model for
+hybrid energy systems*, Solar Energy, 1993) was tried first. It has one pace, and could not
+be made to give both what the handbook draws at 20 °C and what it draws at −20 °C.
+
+For an alkaline cell: what is deep comes up at 1.6 in an hour at 21 °C; that pace goes with
+the temperature as Arrhenius says with 46 kJ/mol, and the resistance of the cell with
+10 kJ/mol the other way. One energy fits both cold curves. The table of its voltage is
+fitted to the 100 mA curve of the handbook (1.62, 1.46, 1.365, 1.28, 1.27, 1.185, 0.88 and
+0.86 V from full to none), and what stays inside an empty cell is fourteen times what
+stays inside a fresh one. On the shelf it loses 0.35 %, 2 % and 4.4 % in a year at 0, 20
+and 40 °C, which are the three points of the handbook; a coin cell 1 %, a NiMH cell 3.5 %,
+a lithium-ion cell nothing.
+
+### 20.3 The law against the handbook
+
+Worked a second time outside Kislap (`python tools/cells_second.py`, which the regular
+check runs); Kislap agrees with that second working to half a percent, and a test holds it.
+
+| What | The handbook draws | The law gives | Apart |
+|---|---|---|---|
+| AA, steady, 25 mA | 2848 mAh | 2852 mAh | 0.2 % |
+| 100 mA | 2469 | 2356 | 4.6 % under |
+| 250 mA | 1844 (the mean of two charts) | 1955 | 6.0 % over |
+| 500 mA | 1342 (the mean of two charts) | 1428 | 6.4 % over |
+| 1000 mA | 903 | 808 | 10.6 % under |
+| AA, 10 s in every 100 s, 250 mA | 2297 | 2302 | 0.2 % |
+| 500 mA | 1854 | 1789 | 3.5 % under |
+| 1000 mA | 1394 | 1183 | 15.1 % under |
+| AA, 250 mA at 0 °C | 875 | 878 | 0.3 % |
+| at −20 °C | 245 | 254 | 3.5 % over |
+| 9 V block, 10 mA | 603.7 | 601 | 0.4 % under |
+| 25 mA | 565.0 | 528 | 6.5 % under |
+| 50 mA | 445.0 | 454 | 2.1 % over |
+
+So it is within a fifteenth up to half an ampere, steady or in pulses, warm or cold, and a
+tenth to a sixth short at one ampere, where a cell of this size is not meant to be used.
+
+### 20.4 Not in the law
+
+- **Only an alkaline cell** has what is held back and the cold. A coin, a lithium-ion and a
+  NiMH cell give what the drain takes, at any temperature, as in 0.1.18.
+- **An AAA cell and the block** take the pace of the AA cell: their sheets have no chart of
+  pulses or of cold to fit one to.
+- **A lithium-ion cell loses nothing on the shelf**, and no cell wears from being charged.
+- **The kelvins for each watt of a cell** are taken, as before.
+- **A cell is as cold as the room**, and the room is set only where parts drift as they
+  warm. Elsewhere a cell is at the 21 °C of its sheet.
+
+## 21. Looked up on 11 December 2026, for checks that hold where nobody worked the answer out (0.1.19)
+
+His word was: "improve your verification checking, add things there too, that something we
+might miss, so take a research on that one". Every sum on the page of sums has an answer that
+somebody worked out. A fault can live where nobody worked one out. This is what was read on
+how to look there, what was taken from each, where it stands in Kislap, and what it found.
+
+### 21.1 A relation in place of an answer
+
+T. Y. Chen, S. C. Cheung and S. M. Yiu, *Metamorphic testing: a new approach for generating
+next test cases*, Hong Kong University of Science and Technology, report HKUST-CS98-01, 1998
+(arXiv:2002.12543). S. Segura, G. Fraser, A. B. Sanchez and A. Ruiz-Cortés, *A Survey on
+Metamorphic Testing*, IEEE Transactions on Software Engineering 42 (9), 2016, pages 805 to
+824.
+
+Where no answer is known, one run can still be held against another run of an input that
+was changed in a way whose effect is known. Six such relations hold the solver now
+(`crates/kislap-sim/src/tests.rs`, under "Relations"), over circuits that a generator draws
+and nobody worked out:
+
+| The relation | Over what |
+|---|---|
+| A circuit drawn in another order, its nodes numbered otherwise, stands where it stood | 300 drawings, half of them with diodes |
+| With every source 2.5 times as large and the other way round, every voltage is that; with every resistance a tenth and every current source ten times as large, every voltage stays; and what all sources do together is the sum of what each does alone | 200 drawings of resistors, each three ways |
+| A milliampere into one node raises another by as much as the same into that one raises the first | 200 networks, two nodes of each |
+| With every source and every diode turned over, every voltage is as large and the other way; the same for an NPN stage against its PNP and a MOSFET of either kind | 150 drawings with diodes, and the two stages |
+| With every capacitor, coil, period and step made longer by one factor, what stands anywhere after that many times the time is what stood there | a filter of two capacitors and a coil, ten times as slow and ten times as fast |
+| Half the step is a quarter of the error (21.2) | a capacitor charged through a resistor by a sine, against its formula |
+
+They found no fault when they were written. What they are for is what follows them: a change
+to the solver that keeps every worked sum and breaks one of these.
+
+### 21.2 Whether the method is as good as its order says
+
+P. J. Roache, *Perspective: A Method for Uniform Reporting of Grid Refinement Studies*,
+Journal of Fluids Engineering 116 (3), 1994, pages 405 to 413, and his book *Verification and
+Validation in Computational Science and Engineering*, Hermosa, 1998.
+
+A method of the second order has to lose three quarters of its error when its step is halved.
+Run at three steps against a problem with a known answer, the order it shows can be reckoned,
+and a slip in one coefficient shows as an order that is not the one the method has, while
+every single answer is still inside its tolerance. `half_the_step_is_a_quarter_of_the_error`
+runs a capacitor of 1 µF through 1 kΩ on a sine of 100 Hz in even steps of 100, 50 and 25 µs
+and holds the order it shows to two.
+
+### 21.3 Every part on every supply
+
+D. R. Kuhn, D. R. Wallace and A. M. Gallo, *Software Fault Interactions and Implications for
+Software Testing*, IEEE Transactions on Software Engineering 30 (6), 2004, pages 418 to 421:
+failures in several fields "were caused by combinations of relatively few conditions". So
+all the combinations of a few settings, each over its whole range, reach most of what there
+is, where worked examples reach what their writer thought of.
+
+`the_output_of_an_op_amp_stays_inside_its_supply` puts each of the three op-amps of the
+solver on nine supplies from 0.6 V to 30 V with five voltages at its input, following and
+comparing: 270 circuits, of which it asks that the output stay between the rails, that the
+books add up, and, where the part has room to work, that it stop where its sheet says. It
+found three faults in the solver, all of them mended (`docs/LEARNED.md`, 149 to 151): an
+LM358 on 0.6 V that stood 0.43 V below ground; a 741 on exactly 3 V, two cells either side,
+whose two halves of the model did not meet; and a try taken for the answer across the bend
+of an input stage. No sum had asked for any of them, because every op-amp in a sum has
+supply to spare.
+
+`an_op_amp_without_room_to_work_rests_inside_whatever_feeds_it` asks the same of the one
+function those faults were in, on every supply from nothing up to what the part loses, a
+quarter of a millivolt at a time: five parts, some forty-two thousand supplies.
+
+### 21.4 Changes made on purpose, to see whether a test notices
+
+R. A. DeMillo, R. J. Lipton and F. G. Sayward, *Hints on Test Data Selection: Help for the
+Practicing Programmer*, IEEE Computer 11 (4), 1978, pages 34 to 41. T. A. Budd and D.
+Angluin, *Two notions of correctness and their relation to testing*, Acta Informatica, 1982
+(doi:10.1007/BF00625279): whether a change alters anything that can be seen from outside
+cannot be decided by a program in general, so each change that goes unnoticed has to be read.
+
+The tool is `cargo-mutants`. It changes the solver in one place at a time (a plus made a
+minus, a comparison turned, a function made to return nothing) and runs the tests.
+
+- **A fresh sixteenth.** 0.1.17 tried a sixteenth of the places and wrote tests for what it
+  found, so its figure was no longer a fair one. Another sixteenth was drawn, which no test
+  had been written for: 207 changes, one of which could not be built. 193 of the 206 were
+  noticed at the first run (148 by a test that failed, 45 by one that never ended), which is
+  93.7 %. Of the 13 that were not, six are comparisons that take their equal case to the
+  other side. The other seven are noticed now, by tests of the mean of a wave, of a function
+  far to its left, of a ramp that rests at its top, of a potentiometer by where its wiper
+  stands, and of an optocoupler that rides on what it feeds.
+- **What 0.1.19 wrote.** 122 changes were aimed at the functions this version wrote or
+  changed in the solver. 105 were noticed at first. Ten more are noticed by tests written
+  for them: the four currents into the node inside an op-amp taken one by one, the bend of
+  its input stage from both sides, and the sweep of 21.3 over every supply. Seven are left.
+  Six are equal cases: at the one supply where two branches of a function meet they give
+  the same answer by construction, which is what 150 of `docs/LEARNED.md` asked for. One
+  switches on a check of every matrix that the solver's own tests have on in any case; a
+  test of the application holds it (`netlist.rs`).
+
+Seven eighths of the places the tool knows were never tried.
+
+### 21.5 A second working
+
+The law of an alkaline cell is written twice: in Kislap, and in `tools/cells_second.py`,
+from the papers and not from the code (section 20). The regular check runs the second and
+holds it to the handbook, and a test holds Kislap to the second. The loss over the curve of
+the earth was worked a second time the same way (section 17). Two workings by one hand can
+share a misreading. They do not share a slip of the pen, and those are most of what is found.
+
+### 21.6 Figures that move from one version to the next
+
+M. C. Feathers, *Working Effectively with Legacy Code*, Prentice Hall PTR, 2004, chapter 13,
+calls a test that writes down what a program does now, so that a change in what it does is
+seen, a characterization test.
+
+A sum is held when what Kislap gives is within what the sum allows. That leaves room, and a
+change can move a figure inside it. The page of sums of 0.1.19 was held against the page of
+0.1.18 (`python tools/byhand_ledger.py --since 17bcf72`): of the 529 sums of 0.1.18, 521
+stand on both pages, and 519 of those give what they gave, to one in the last place. Eight
+were written anew with the figures of the handbook of the cells. Two had moved, and nothing
+had said so:
+
+- The amplifier of his comparison with its two supplies changed over gave 28.0 mV and gives
+  3.02 mV. 28 mV is the figure he saw on his own screen. It is the mending of 150 that moved
+  it. Either figure says that the part does not amplify, and the sum allowed 50 mV.
+- A coin cell on 15 kΩ lasted 1242 h and lasts 1240 h: it now loses a hundredth in a year on
+  the shelf, and is on its load for 52 days.
+
+Both are right, and both are now written down with their reason (`tools/sums-moved.txt`,
+printed at the end of `docs/CALCULATIONS.md`). So that the next one is not found by chance:
+the step `byhand` of the regular check holds every figure of a run against the page, to one
+in its last place, and `tools/byhand_ledger.py` does not write the page again while a figure
+has moved further and no line says why.
+
+### 21.7 What none of this is
+
+- **Not a bench.** All of it holds Kislap against Kislap, against sums and against papers.
+  `docs/BENCH.md` is the sheet for whoever has the parts and a meter.
+- **Not the models of the parts.** A relation holds the solver. A model that is wrong the
+  same way whichever way round it is drawn keeps every one of them.
+- **Not all of the solver.** A sixteenth, twice, and 122 places more.
+- **Not the figures that are on no page.** What moves is seen for the 552 sums. What a
+  circuit of the examples gives at a moment nobody wrote down can still move unseen.
+
+### 21.8 Tests that fail now and then
+
+- **What they are, and how many.** Luo, Hariri, Eloussi and Marinov read 201 changes that
+  mended a test which passed and failed by turns, in 51 projects of Apache ("An Empirical
+  Analysis of Flaky Tests", FSE 2014, pp. 643 to 653, doi:10.1145/2635868.2635920). The
+  commonest cause was a test that waits a set time for something that goes on at its own
+  pace, then two threads with something between them, then tests that depend on the order
+  they are run in: 37 %, 16 % and 9 % of the 201, as the survey of Parry, Kapfhammer, Hilton
+  and McMinn counts them ("A Survey of Flaky Tests", ACM Transactions on Software
+  Engineering and Methodology 31(1), article 17, 2021, doi:10.1145/3476105). At Google,
+  Micco wrote, about 1.5 % of all runs of tests gave such a result, almost 16 % of the
+  tests did so at some time, and 84 % of the changes from passing to failing that were
+  seen had such a test in them ("Flaky Tests at Google and How We Mitigate Them", Google
+  Testing Blog, May 2016).
+- **Noise finds them.** Silva, Teixeira and d'Amorim keep the computer busy on purpose
+  while the tests are run again ("Shake It! Detecting Flaky Tests Caused by Concurrency
+  with Shaker", ICSME 2020, pp. 301 to 311, doi:10.1109/ICSME46990.2020.00037). Of the tests
+  of their sample that fail now and then, that found 95 %, where running them again on a
+  quiet computer found 37.5 %.
+- **What Kislap took from it.** The faults the first whole check of 0.1.19 found were of the
+  commonest kind: a second of the circuit's time allowed for a board to answer, four
+  seconds by the wall for a name on the scope, three frames between the aim of a click and
+  its press (LEARNED 158 to 160, and 137 before them). Each is mended by asking for the
+  thing itself. And that check found them because somebody was working at the computer:
+  noise is a test.
+- **What it is not.** No test is run a hundred times. One that fails once in a thousand
+  runs, for a cause that a busy computer does not touch, is not found by any of this.

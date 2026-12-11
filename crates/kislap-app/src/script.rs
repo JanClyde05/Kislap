@@ -136,6 +136,18 @@ pub enum Action {
     /// Input events for one frame.
     Events(Vec<Event>),
     Wait(f64),
+    /// The pointer is sent to a place, and to where the place is in the next frame, until
+    /// it has stood on it for a frame. The number is of the frames it was looked for.
+    /// The script makes events of this and of the three below itself: see `Script::next`.
+    Go(Place, u32),
+    /// The button goes down on a place. It is looked once more where the place is, and if
+    /// it has moved the pointer follows before anything is pressed.
+    Press(Place, PointerButton, u32),
+    /// The button goes down or comes up where the pointer stands.
+    Button(PointerButton, bool),
+    /// The whole of a drag from one place to another, and where the other was when the
+    /// command was read: it ends there if the place is on the screen no more.
+    Sweep(Place, Place, Pos2, u32),
     Pick(String),
     View(String),
     Select(String),
@@ -159,11 +171,20 @@ pub enum Action {
     Quit,
 }
 
+/// How many frames a place is looked for, or followed while it moves, before the script
+/// goes on with it as it is: a place that never comes to rest must not hold a run for ever.
+const LOOKS: u32 = 90;
+/// How far from where it was a frame ago a place may be, in points, and count as standing
+/// still.
+const STILL: f32 = 0.5;
+
 #[derive(Default)]
 pub struct Script {
     commands: VecDeque<Command>,
     actions: VecDeque<Action>,
     wait_until: f64,
+    /// Where the script last sent the pointer.
+    pointer: Option<Pos2>,
     /// Files that pictures already asked for are to be saved to, oldest first.
     pub shots: VecDeque<PathBuf>,
 }
@@ -327,6 +348,13 @@ impl Script {
     /// The next thing to do at time `now`, if it is time for one. `resolve` turns a place of
     /// the script into a screen position; it fails while the place is not on screen yet, and
     /// the command is then tried again on the next frame.
+    ///
+    /// Where a place is, is asked again in every frame that has to do with it, and never
+    /// kept from one frame to the next. The pointer is sent to a place until it has stood
+    /// on it for a frame, and the button goes down only where the place still is. A
+    /// window that changes size, a panel that opens or a view that is fitted anew between
+    /// the aim and the press moves the place, and the press follows it: once it did not,
+    /// and a wire was drawn a step beside where the script had clicked (LEARNED 159).
     pub fn next(&mut self, now: f64, resolve: impl Fn(&Place) -> Option<Pos2>) -> Option<Action> {
         if now < self.wait_until {
             return None;
@@ -337,12 +365,75 @@ impl Script {
             self.commands.pop_front();
             self.actions = actions.into();
         }
-        let action = self.actions.pop_front()?;
-        if let Action::Wait(seconds) = action {
-            self.wait_until = now + seconds;
-            return None;
+        let moved = |at: Pos2| Some(Action::Events(vec![Event::PointerMoved(at)]));
+        match self.actions.pop_front()? {
+            Action::Wait(seconds) => {
+                self.wait_until = now + seconds;
+                None
+            }
+            Action::Go(place, looks) => {
+                let found = resolve(&place);
+                let Some(at) = found.or(self.pointer.filter(|_| looks >= LOOKS)) else {
+                    // It is not on the screen in this frame: it is waited for, though not
+                    // for ever.
+                    if looks < LOOKS {
+                        self.actions.push_front(Action::Go(place, looks + 1));
+                    }
+                    return None;
+                };
+                // The second look at the least: one frame is for the application to see
+                // what the pointer is on.
+                let stood = looks > 0 && self.stands_on(at);
+                self.pointer = Some(at);
+                if !stood && looks < LOOKS {
+                    self.actions.push_front(Action::Go(place, looks + 1));
+                }
+                moved(at)
+            }
+            Action::Press(place, which, looks) => {
+                let at = resolve(&place).or(self.pointer)?;
+                if !self.stands_on(at) && looks < LOOKS {
+                    // It has moved since the pointer was sent to it: the pointer follows,
+                    // and the button waits a frame.
+                    self.pointer = Some(at);
+                    self.actions.push_front(Action::Press(place, which, looks + 1));
+                    return moved(at);
+                }
+                self.pointer = Some(at);
+                Some(Action::Events(vec![button(at, which, true)]))
+            }
+            Action::Button(which, pressed) => Some(Action::Events(vec![button(self.pointer?, which, pressed)])),
+            Action::Sweep(from, to, was, looks) => {
+                let start = resolve(&from).or(self.pointer)?;
+                if !self.stands_on(start) && looks < LOOKS {
+                    self.pointer = Some(start);
+                    self.actions.push_front(Action::Sweep(from, to, was, looks + 1));
+                    return moved(start);
+                }
+                let end = resolve(&to).unwrap_or(was);
+                self.pointer = Some(end);
+                let mut frames = vec![vec![button(start, PointerButton::Primary, true)]];
+                let steps = 12;
+                for step in 1..=steps {
+                    let position = start + (end - start) * (step as f32 / steps as f32);
+                    frames.push(vec![Event::PointerMoved(position)]);
+                }
+                frames.push(vec![Event::PointerMoved(end)]);
+                frames.push(vec![button(end, PointerButton::Primary, false)]);
+                let mut frames = frames.into_iter().map(Action::Events);
+                let first = frames.next();
+                for frame in frames.rev() {
+                    self.actions.push_front(frame);
+                }
+                first
+            }
+            other => Some(other),
         }
-        Some(action)
+    }
+
+    /// Whether the pointer was last sent to this very spot.
+    fn stands_on(&self, at: Pos2) -> bool {
+        self.pointer.is_some_and(|last| (last - at).length() < STILL)
     }
 
     fn expand(command: &Command, resolve: &impl Fn(&Place) -> Option<Pos2>) -> Option<Vec<Action>> {
@@ -351,41 +442,34 @@ impl Script {
             Command::Wait(seconds) => vec![Action::Wait(*seconds)],
             Command::Move(place) => vec![events(vec![Event::PointerMoved(resolve(place)?)])],
             Command::Click(place, which, times) => {
-                let position = resolve(place)?;
-                let mut actions = vec![
-                    events(vec![Event::PointerMoved(position)]),
-                    // A frame for the application to see what the pointer is on.
-                    events(vec![Event::PointerMoved(position)]),
-                ];
-                for _ in 0..*times {
-                    actions.push(events(vec![button(position, *which, true)]));
-                    actions.push(events(vec![button(position, *which, false)]));
+                // It has to be on the screen before the pointer is sent to it.
+                resolve(place)?;
+                let mut actions = vec![Action::Go(place.clone(), 0)];
+                if *times > 0 {
+                    actions.push(Action::Press(place.clone(), *which, 0));
+                    actions.push(Action::Button(*which, false));
+                }
+                // Twice in the same spot, as a hand presses twice.
+                for _ in 1..*times {
+                    actions.push(Action::Button(*which, true));
+                    actions.push(Action::Button(*which, false));
                 }
                 actions.push(Action::Wait(0.05));
                 actions
             }
             Command::Drag(from, to) => {
-                let (start, end) = (resolve(from)?, resolve(to)?);
-                let mut actions = vec![
-                    events(vec![Event::PointerMoved(start)]),
-                    events(vec![Event::PointerMoved(start)]),
-                    events(vec![button(start, PointerButton::Primary, true)]),
-                ];
-                let steps = 12;
-                for step in 1..=steps {
-                    let position = start + (end - start) * (step as f32 / steps as f32);
-                    actions.push(events(vec![Event::PointerMoved(position)]));
-                }
-                actions.push(events(vec![Event::PointerMoved(end)]));
-                actions.push(events(vec![button(end, PointerButton::Primary, false)]));
-                actions.push(Action::Wait(0.05));
-                actions
+                resolve(from)?;
+                let was = resolve(to)?;
+                vec![
+                    Action::Go(from.clone(), 0),
+                    Action::Sweep(from.clone(), to.clone(), was, 0),
+                    Action::Wait(0.05),
+                ]
             }
             Command::Scroll(place, amount) => {
-                let position = resolve(place)?;
+                resolve(place)?;
                 vec![
-                    events(vec![Event::PointerMoved(position)]),
-                    events(vec![Event::PointerMoved(position)]),
+                    Action::Go(place.clone(), 0),
                     events(vec![Event::MouseWheel {
                         unit: egui::MouseWheelUnit::Point,
                         delta: egui::vec2(0.0, *amount),
@@ -498,5 +582,76 @@ mod tests {
         assert_eq!(pressed, vec![true, false]);
         assert!(quit);
         assert!(!script.is_active());
+    }
+
+    /// What a click at a place makes of the frames it is given: where the pointer was
+    /// sent in each, and the frame and the spot of every press and release.
+    /// Also whether the pointer had been sent to the spot of each before, and whether the
+    /// script came to its end.
+    fn clicked(frames: usize, place_at: impl Fn(usize) -> Option<Pos2>) -> (Vec<(usize, Pos2, bool)>, Vec<bool>, bool) {
+        let frame = std::cell::Cell::new(0);
+        let resolve = |_: &Place| place_at(frame.get());
+        let mut script = Script::new(vec![Command::Click(Place::Grid(-6.0, 4.0), PointerButton::Primary, 1), Command::Quit]);
+        let (mut pointer, mut buttons, mut aimed, mut quit) = (None, Vec::new(), Vec::new(), false);
+        for index in 0..frames {
+            frame.set(index);
+            match script.next(index as f64, resolve) {
+                Some(Action::Events(events)) => {
+                    for event in events {
+                        match event {
+                            Event::PointerMoved(at) => pointer = Some(at),
+                            Event::PointerButton { pos, pressed, .. } => {
+                                aimed.push(pointer == Some(pos));
+                                buttons.push((index, pos, pressed));
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Some(Action::Quit) => quit = true,
+                _ => {}
+            }
+        }
+        (buttons, aimed, quit)
+    }
+
+    /// A place that is somewhere else from one frame on: a window was made larger, a
+    /// panel opened, the view was fitted anew. At whichever frame of a click that is, the
+    /// button goes down where the place is in that very frame, and comes up in the same
+    /// spot a frame later.
+    #[test]
+    fn a_click_follows_a_place_that_moves_before_the_button_is_down() {
+        let (first, second) = (Pos2::new(498.0, 371.0), Pos2::new(525.0, 374.0));
+        for moves_at in 0..8 {
+            let there = |frame: usize| if frame >= moves_at { second } else { first };
+            let (buttons, aimed, quit) = clicked(40, |frame| Some(there(frame)));
+            assert!(quit, "the place moved in frame {moves_at}: the script did not come to its end");
+            assert_eq!(buttons.len(), 2, "the place moved in frame {moves_at}: {buttons:?}");
+            assert_eq!(aimed, [true, true], "the place moved in frame {moves_at}: the pointer was not sent there first");
+            let ((down_frame, down, went_down), (up_frame, up, stayed_down)) = (buttons[0], buttons[1]);
+            assert!(went_down && !stayed_down, "{buttons:?}");
+            assert_eq!(down, there(down_frame), "the place moved in frame {moves_at}, and the button went down in frame {down_frame}");
+            assert_eq!((up, up_frame), (down, down_frame + 1), "the place moved in frame {moves_at}");
+        }
+    }
+
+    /// A place that never comes to rest does not hold a run for ever, and neither does
+    /// one that has gone from the screen: the first is pressed where it is in the end,
+    /// the second is not pressed at all, and the script goes on.
+    #[test]
+    fn a_place_that_does_not_come_to_rest_does_not_hold_the_script() {
+        let (buttons, _, quit) = clicked(400, |frame| Some(Pos2::new(frame as f32 * 3.0, 20.0)));
+        assert!(quit);
+        assert_eq!(buttons.len(), 2, "{buttons:?}");
+        let (down_frame, down, _) = buttons[0];
+        assert_eq!(down, Pos2::new(down_frame as f32 * 3.0, 20.0));
+        assert!(down_frame > LOOKS as usize, "it was followed for a while first: pressed in frame {down_frame}");
+
+        let (buttons, aimed, quit) = clicked(400, |frame| if frame == 0 { Some(Pos2::new(10.0, 20.0)) } else { None });
+        assert!(quit);
+        // It was there for one frame, and the pointer went to it: with nothing to look
+        // at after that, the press is where the pointer stands.
+        assert_eq!(buttons.iter().map(|(_, at, _)| *at).collect::<Vec<_>>(), [Pos2::new(10.0, 20.0); 2], "{buttons:?}");
+        assert_eq!(aimed, [true, true]);
     }
 }

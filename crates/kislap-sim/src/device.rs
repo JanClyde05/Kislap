@@ -622,7 +622,7 @@ pub struct OpAmpModel {
 /// The compensation capacitor of the macromodel, F.
 pub(crate) const OPAMP_CAP: f64 = 30e-12;
 /// Conductance that holds the internal node at a rail when the output saturates, S: the
-/// least there is, and what holds the node of an op-amp that has too little supply.
+/// least there is.
 pub(crate) const OPAMP_CLAMP: f64 = 1e-3;
 /// How far past its swing the internal node may be pushed by all the input stage gives, V.
 pub(crate) const OPAMP_OVER: f64 = 1e-3;
@@ -1203,5 +1203,44 @@ mod tests {
         assert!((corner - 0.25e-3).abs() < 1e-12);
         let corner = wave.next_breakpoint(0.9e-3).unwrap();
         assert!((corner - 1.0e-3).abs() < 1e-12);
+    }
+    /// The mean of a wave is the mean of what it gives over a period, whatever its shape and
+    /// however long a square stays up: it is what a meter set to DC shows of it. The sum is
+    /// done here the long way, over two hundred thousand moments of one period.
+    #[test]
+    fn the_mean_of_a_wave_is_the_mean_of_what_it_gives() {
+        let mut waves = vec![
+            (Waveform::Dc(-3.3), 1.0),
+            (Waveform::Sine { offset: 1.5, amplitude: 2.0, freq: 50.0, phase_deg: 37.0 }, 1.0 / 50.0),
+            (Waveform::Triangle { offset: -0.7, amplitude: 3.0, freq: 440.0 }, 1.0 / 440.0),
+            (Waveform::Sawtooth { offset: 2.2, amplitude: 1.5, freq: 1000.0 }, 1e-3),
+            // The carrier goes round a whole number of times while its tone goes round once.
+            (Waveform::Am { amplitude: 2.0, freq: 10_000.0, tone: 500.0, depth: 0.6 }, 1.0 / 500.0),
+        ];
+        for duty in [0.0, 0.1, 0.25, 0.5, 0.8, 1.0] {
+            waves.push((Waveform::Square { offset: 1.0, amplitude: 2.5, freq: 200.0, duty }, 1.0 / 200.0));
+        }
+        const MOMENTS: usize = 200_000;
+        for (wave, period) in waves {
+            let sum: f64 = (0..MOMENTS).map(|index| wave.value((index as f64 + 0.5) * period / MOMENTS as f64)).sum();
+            let mean = sum / MOMENTS as f64;
+            assert!((mean - wave.mean()).abs() <= 1e-6 * wave.peak().max(1.0), "{wave:?}: its mean is given as {}, and what it gives adds up to {mean}", wave.mean());
+        }
+        // A square from 0 to 5 V that is up for a quarter of its time shows 1.25 V.
+        let quarter = Waveform::Square { offset: 2.5, amplitude: 2.5, freq: 1000.0, duty: 0.25 };
+        assert!((quarter.mean() - 1.25).abs() < 1e-12, "{}", quarter.mean());
+    }
+
+    /// Far to the left the answer is nothing at all, and not a number too small to be worked
+    /// with: a junction that is shut by seven hundred times its own voltage lets nothing
+    /// through, and what the solver adds up stays a number it can add.
+    #[test]
+    fn far_to_the_left_wright_omega_is_nothing_at_all() {
+        for argument in [-701.0, -720.0, -745.0, -1e4, -1e9, f64::NEG_INFINITY] {
+            assert_eq!(wright_omega(argument), 0.0, "at {argument}");
+        }
+        // Just short of there it is still exp(argument), which is the first term of it.
+        let near = wright_omega(-690.0);
+        assert!(near > 0.0 && (near / (-690.0f64).exp() - 1.0).abs() < 1e-12, "{near}");
     }
 }

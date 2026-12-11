@@ -585,13 +585,14 @@ fn the_books_ring_when_the_node_inside_an_amplifier_is_out() {
     let settled = entered(&mut sim, false);
     assert!(settled.inner_share > 0.1, "{settled:?}");
 
-    // On a volt either way it has no swing at all, and the node is held between its
-    // rails by a straight line: 15 mV up, for the 15 microamperes of the input stage.
+    // On a volt either way it has no swing at all, and the node is held where it rests
+    // between its rails by what holds it at the end of a swing: a millivolt up, for the
+    // 15 microamperes of the input stage.
     let (sim, amp) = amplifier(1.0);
     let starved = sim.ledger().unwrap();
     assert!(starved.steps > 10 && starved.unsettled == 0, "{starved:?}");
     assert_eq!(starved.inner_share, 0.0, "{starved:?}");
-    close(sim.x[sim.rt[amp].extra], model.i_max() / OPAMP_CLAMP, 1e-3, "where the node of a starved amplifier stands");
+    close(sim.x[sim.rt[amp].extra], model.i_max() / hold, 1e-3, "where the node of a starved amplifier stands");
 }
 
 /// Whether a solving has settled is asked of the gain node of an op-amp too: how far it
@@ -633,7 +634,166 @@ fn an_op_amp_says_how_far_its_gain_node_went_past_its_swing() {
     close(opamp_over(&low_reach, &rt, &with_node(-11.9803)), -0.3e-3, 1e-9, "past the lower end of one that reaches its rail");
     assert_eq!(opamp_over(&low_reach, &rt, &with_node(-11.5)), 0.0);
 
-    // With too little supply for any swing there is no corner to go round.
+    // With too little supply for any swing it is how far the node stands from where it
+    // rests: half way between the rails for a part that loses as much at either, and a
+    // millivolt inside the lower rail for one that reaches it and would rest beyond it.
     let starved = [0.0, 0.0, 0.0, 0.0, 1.0, -1.0, 0.4];
-    assert_eq!(opamp_over(&model, &rt, &starved), 0.0);
+    close(opamp_over(&model, &rt, &starved), 0.4, 1e-12, "from where a starved one rests");
+    let on_one_volt = [0.0, 0.0, 0.0, 0.0, 0.5, -0.5, 0.4];
+    close(opamp_over(&low_reach, &rt, &on_one_volt), 0.4 + 0.499, 1e-12, "from just inside its lower rail");
+    // On exactly what it loses at its rails, both ends of its swing and where it rests are
+    // one place: a hair more supply or a hair less, and the node is as far from it.
+    let just = |supply: f64| [0.0, 0.0, 0.0, 0.0, supply, -supply, 0.3];
+    close(opamp_over(&model, &rt, &just(1.5 + 1e-12)), 0.3, 1e-9, "a hair above no swing");
+    close(opamp_over(&model, &rt, &just(1.5 - 1e-12)), 0.3, 1e-9, "a hair below no swing");
+}
+
+/// What the input stage of an op-amp gives runs out as a tanh does, and a try that took it
+/// for a straight line across that bend is not the answer: the node inside the part would
+/// be left out by what lies between the line and the bend. Deep inside what it can give,
+/// and far out where it gives all it has, it is straight, and says nothing. What counts is
+/// the voltage between its two inputs, wherever the two stand: here they stand at five
+/// volts and more, and it is the same from either side.
+#[test]
+fn an_op_amp_says_when_its_input_stage_went_round_its_bend() {
+    let model = OpAmpModel::lm358();
+    let kind = DeviceKind::OpAmp(model);
+    // IN+, IN-, OUT, V+ and V- at the unknowns 1 to 5, the gain node at 6: on 12 V, with
+    // the node in the middle of its swing.
+    let rt = legs(5, 6);
+    let with_inputs = |plus: f64, minus: f64| [0.0, plus, minus, 0.0, 12.0, 0.0, 6.0];
+    assert!(junction_move(&kind, &rt, &with_inputs(5.000_001, 5.0), &with_inputs(5.000_003, 5.0)) < 1e-3);
+    assert!(junction_move(&kind, &rt, &with_inputs(7.0, 5.0), &with_inputs(8.0, 5.0)) < 1e-3);
+    assert!(junction_move(&kind, &rt, &with_inputs(5.0, 7.0), &with_inputs(5.0, 8.0)) < 1e-3);
+    // Both inputs moved together move nothing between them.
+    assert!(junction_move(&kind, &rt, &with_inputs(5.01, 5.0), &with_inputs(8.01, 8.0)) < 1e-3);
+
+    // From a volt across its inputs, where it gives all it has and no more for a volt
+    // more, to where it gives half of that: the line from the first says it still gives
+    // all, so half of all it has is unaccounted for. The hold takes a thousandth of all it
+    // has over the microvolt it may move by, so that is five hundred times what is allowed.
+    let (gm, most) = (model.gm(), model.i_max());
+    let half_way = (most / gm) * 0.5f64.atanh();
+    let allowed = OPAMP_CLAMP.max(most / OPAMP_OVER) * CLAMP_VOLTS;
+    close(junction_move(&kind, &rt, &with_inputs(6.0, 5.0), &with_inputs(5.0 + half_way, 5.0)), 0.5 * most / allowed, 1e-6, "from all it gives to half of it");
+    close(0.5 * most / allowed, 500.0, 1e-9, "which is five hundred times what is allowed");
+    close(junction_move(&kind, &rt, &with_inputs(5.0, 6.0), &with_inputs(5.0, 5.0 + half_way)), 500.0, 1e-6, "and the same the other way");
+    // Out of the straight part and a quarter of the way round: what it gives there, less
+    // what the line from the start says it gives.
+    let (from, to) = (0.2 * most / gm, 1.2 * most / gm);
+    let line = most * 0.2f64.tanh() + gm * (1.0 - 0.2f64.tanh().powi(2)) * (to - from);
+    let off = (most * 1.2f64.tanh() - line).abs();
+    close(junction_move(&kind, &rt, &with_inputs(5.0 + from, 5.0), &with_inputs(5.0 + to, 5.0)), off / allowed, 1e-6, "from its straight part into the bend");
+}
+
+/// The currents into the node inside an op-amp, term by term: what its input stage gives,
+/// what leaks away through the resistance at the node, what the capacitor there takes as
+/// its voltage moves, and what holds the node at the end of its swing. The books add the
+/// four up and compare the sum with all that flowed. Here each of the four is made a
+/// different size, so that one taken the wrong way round, or left out, shows in both.
+#[test]
+fn the_node_inside_an_op_amp_adds_up_term_by_term() {
+    // An amplifier that leaks: a gain of a thousand makes the resistance at its node small
+    // enough for the leak to count beside the rest.
+    let model = OpAmpModel { gain: 1000.0, ..OpAmpModel::lm741() };
+    let kind = DeviceKind::OpAmp(model);
+    let mut rt = legs(5, 6);
+    // The node rises by a tenth of a volt in a microsecond: 30 pF take 3 microamperes.
+    rt.st[0].dx = 1e5;
+    let (gm, most) = (model.gm(), model.i_max());
+    let hold = OPAMP_CLAMP.max(most / OPAMP_OVER);
+
+    // 20 mV between its inputs, and the node half a millivolt past the upper end of its swing.
+    let x = [0.0, 3.02, 3.0, 0.0, 12.0, -12.0, 10.5005];
+    let given = most * (gm * 0.02 / most).tanh();
+    let leaked = 10.5005 * gm / 1000.0;
+    let stored = 30e-12 * 1e5;
+    let held = hold * 0.5e-3;
+    for (name, term) in [("given", given), ("leaked", leaked), ("stored", stored), ("held", held)] {
+        assert!((1e-6..1e-5).contains(&term), "{name} is {term} A: all four are to count");
+    }
+    let (sum, flowed, allowed) = inner_balance(&kind, &rt, &x).expect("an op-amp has a node inside it");
+    close(sum, given - leaked - stored - held, 1e-9, "what the four add up to");
+    close(flowed, given + leaked + stored + held, 1e-9, "all that flowed there");
+    close(allowed, 2.0 * hold * CLAMP_VOLTS + 1e-9, 1e-12, "what the solver is allowed");
+    assert!(allowed > 2.0 * hold * CLAMP_VOLTS, "a nanoampere more than the hold over two microvolts, not less");
+
+    // The other way round at every term: the inputs reversed, the node falling, and held
+    // from below at the lower end of its swing.
+    rt.st[0].dx = -1e5;
+    let x = [0.0, 3.0, 3.02, 0.0, 12.0, -12.0, -10.5005];
+    let (sum, flowed, _) = inner_balance(&kind, &rt, &x).unwrap();
+    close(sum, -(given - leaked - stored - held), 1e-9, "the same four, each the other way");
+    close(flowed, given + leaked + stored + held, 1e-9, "and as much flowed");
+
+    // With too little supply for any swing the hold is how far the node stands from where
+    // it rests: half way between rails of 1 V and -0.5 V, a quarter of a volt up.
+    rt.st[0].dx = 0.0;
+    let x = [0.0, 0.0, 0.0, 0.0, 1.0, -0.5, 0.2505];
+    let (sum, flowed, _) = inner_balance(&kind, &rt, &x).unwrap();
+    let (leaked, held) = (0.2505 * gm / 1000.0, hold * 0.5e-3);
+    close(sum, -leaked - held, 1e-9, "a starved one, held where it rests");
+    close(flowed, leaked + held, 1e-9, "and what flowed there");
+
+    // Nothing else has such a node.
+    assert!(inner_balance(&DeviceKind::Resistor { ohms: 1000.0 }, &rt, &x).is_none());
+}
+
+/// Where an op-amp without room to work rests, asked on every supply from nothing up to
+/// what the part loses at its two rails together, a quarter of a millivolt at a time: of
+/// the three on the shelf, of one that reaches its upper rail in place of its lower, and
+/// of one that loses unlike amounts at both. Five things hold for every one of them. It
+/// rests inside its supply. Where the supply has room for it, it rests no nearer to a rail
+/// than all its input stage can push it, so that a push leaves it inside. It moves no
+/// faster than the rail that moves. The part turned upside down rests as far from the
+/// middle on the other side. And with both rails lifted it is lifted as much. At the ends:
+/// on no supply at all it rests on the one rail there is, and on exactly what it loses it
+/// rests where its swing begins and ends, so that the part with room to work and the part
+/// without it meet there.
+#[test]
+fn an_op_amp_without_room_to_work_rests_inside_whatever_feeds_it() {
+    let reaches_up = OpAmpModel { drop_high: 0.02, drop_low: 1.5, ..OpAmpModel::lm358() };
+    let lopsided = OpAmpModel { drop_high: 0.4, drop_low: 1.1, ..OpAmpModel::lm741() };
+    let models = [
+        ("an LM741", OpAmpModel::lm741()),
+        ("an LM358", OpAmpModel::lm358()),
+        ("a TL072", OpAmpModel::tl072()),
+        ("an LM358 upside down", reaches_up),
+        ("one that loses 0.4 V above and 1.1 V below", lopsided),
+    ];
+    let rests = |model: &OpAmpModel, upper: f64, lower: f64| {
+        let (of_upper, of_lower, added) = opamp_rest(model, upper, lower);
+        of_upper * upper + of_lower * lower + added
+    };
+    // The lower rail stands a third of a volt below ground, so that neither rail is nothing.
+    let lower = -0.3;
+    let hair = 1e-12;
+    for (name, model) in models {
+        let mirror = OpAmpModel { drop_high: model.drop_low, drop_low: model.drop_high, ..model };
+        let push = OPAMP_OVER.min(model.drop_low).min(model.drop_high);
+        let loses = model.drop_high + model.drop_low;
+        let steps = (loses / 0.25e-3).round() as usize;
+        let step = loses / steps as f64;
+        let mut before = lower;
+        for count in 0..=steps {
+            let supply = step * count as f64;
+            let upper = lower + supply;
+            let at = rests(&model, upper, lower);
+            let what = format!("{name} on {supply} V rests at {at} V, between {lower} V and {upper} V");
+            assert!((lower - hair..=upper + hair).contains(&at), "{what}: outside its supply");
+            if supply >= 2.0 * push {
+                assert!((lower + push - hair..=upper - push + hair).contains(&at), "{what}: a push would take it outside");
+            }
+            assert!((at - before).abs() <= step + hair, "{what}: it stood at {before} V a step before");
+            let turned = rests(&mirror, upper, lower);
+            assert!((turned + at - upper - lower).abs() <= hair, "{what}: upside down it rests at {turned} V");
+            let lifted = rests(&model, upper + 7.0, lower + 7.0);
+            assert!((lifted - at - 7.0).abs() <= 1e-11, "{what}: lifted by 7 V it rests at {lifted} V");
+            before = at;
+        }
+        close(rests(&model, lower, lower), lower, 1e-12, "on no supply at all");
+        let upper = lower + loses;
+        close(rests(&model, upper, lower), upper - model.drop_high, 1e-9, "on exactly what it loses, by its upper stop");
+        close(rests(&model, upper, lower), lower + model.drop_low, 1e-9, "and by its lower stop");
+    }
 }

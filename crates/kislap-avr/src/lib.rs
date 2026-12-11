@@ -8,12 +8,14 @@
 //! The chip does not know about volts. Whoever uses it says what each pin sees from outside
 //! ([`Avr::set_level`], [`Avr::set_volts`]) and asks what each pin does ([`Avr::drive`]).
 
+mod bypins;
 mod io;
 mod isp;
 mod oled;
 pub mod stk500;
 mod tiny;
 
+pub use bypins::{SpiByPins, TwoWireByPins, TwoWirePeer};
 pub use io::{SpiPeer, SpiSlot};
 pub use isp::Isp;
 pub use oled::Ssd1306;
@@ -1651,11 +1653,12 @@ mod tests {
     use super::*;
 
     /// The programs that come with Kislap for the ATmega328P, and for the ATtiny85.
-    const FOR_THE_MEGA: [&str; 18] = [
+    const FOR_THE_MEGA: [&str; 20] = [
         "blink",
         "button",
         "esc-throttle",
         "fade",
+        "i2c-by-hand",
         "isp",
         "lora-receive",
         "lora-send",
@@ -1668,6 +1671,7 @@ mod tests {
         "servo-ends",
         "servo-knob",
         "servo-sweep",
+        "spi-by-hand",
         "stepper",
         "voltmeter",
     ];

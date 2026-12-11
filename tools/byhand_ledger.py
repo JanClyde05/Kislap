@@ -7,6 +7,9 @@
                                                   tools/check.ps1 printed into LOG, that every sum
                                                   was held, and that docs/CALCULATIONS.md lists the
                                                   sums as they stand
+    python tools/byhand_ledger.py --since REF     lists what is new on the page, what is gone
+                                                  from it and what moved since the page of
+                                                  another commit: `--since main`
     python tools/byhand_ledger.py --target-dir D  where cargo builds: target-next by default
 
 `crates/kislap-app/src/byhand.rs` builds the circuits of the textbook from the parts of the
@@ -17,9 +20,14 @@ sum that was held prints a line:
 
 This turns those lines into a page somebody can read. The check fails when a sum was not held,
 when there are none, or when the page is not the list as it stands: a sum that is added is added
-there in the same commit. What the bench gave may differ in its last figure from one computer to
-another, so the check compares the circuit, the sum, what it comes to by hand and how far apart
-the two may be, and not the measured figures.
+there in the same commit.
+
+What the bench gave may differ in its last figure from one computer to another. More than that
+it may not differ, from one run to the next or from one version to the next, without a reason:
+a change to the solver that moves what a circuit of the book gives, and stays inside what the
+sum allows, is seen by nothing else. So the check holds every figure of a run against the page,
+and the page is not written again while a figure has moved by more than one in its last place
+and tools/sums-moved.txt does not say why. The page prints that list at its end.
 """
 
 import argparse
@@ -30,6 +38,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "docs" / "CALCULATIONS.md"
+MOVED = ROOT / "tools" / "sums-moved.txt"
+
+# What stands before a unit and makes it a thousand times more, or less.
+PREFIXES = {"p": 1e-12, "n": 1e-9, "µ": 1e-6, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6, "G": 1e9}
+# The units such a letter stands before: "min" is not a thousandth of an "in".
+UNITS = {"V", "A", "Ω", "W", "Hz", "s", "F", "H", "C", "Ah", "Wh", "J", "S"}
 
 # The kinds of sums in the order they are read, each with the heading it has on the page.
 TOPICS = [
@@ -46,6 +60,7 @@ TOPICS = [
     ("op-amps", "Op-amps: the gain two resistors set, for every op-amp on the list"),
     ("op-amps, their limits", "Op-amps: how far they swing and how fast they are, for every op-amp on the list"),
     ("parts as they are bought", "Parts as they are bought: between their worst cases, and exact for the pieces as they came"),
+    ("parts as they warm", "Parts as they warm: what their sheets say a degree does to them"),
 ]
 
 HEAD = """# The sums Kislap is held to
@@ -69,6 +84,11 @@ against Kislap itself, every time the tests are run (`crates/kislap-app/src/byha
 
 There are {count} sums on this page, in {circuits} circuits. A test fails when one of them is
 not held, and `tools\\check.ps1` counts them in its step `byhand`.
+
+What stands under "on the bench" changes only when Kislap does. The same step holds every
+figure of a run against this page, and the page is not written again while one has moved by
+more than its last place without a reason on record. The end of the page has every figure
+that has moved from one version to the next, and why.
 
 ## What it does not hold
 
@@ -100,6 +120,18 @@ not held, and `tools\\check.ps1` counts them in its step `byhand`.
   peaks.
 """
 
+MOVES = """
+## Figures that moved from one version to the next
+
+A sum is held when what the bench gives is within what the last column allows. That leaves room:
+a change to Kislap can move a figure inside it, and no sum fails. So the figures themselves are
+held as well. `tools\\check.ps1` holds every figure of a run against this page, to one in its last
+place, and `python tools/byhand_ledger.py` does not write the page again while a figure has
+moved further than that and `tools/sums-moved.txt` does not say why. `python
+tools/byhand_ledger.py --since main` lists what is new, what is gone and what moved since the
+page of another commit. These have moved, each with its reason:
+"""
+
 
 def read_lines(text):
     """The sums a run printed: those that were held, and those that were not."""
@@ -123,6 +155,113 @@ def room_of(apart):
 def distance_of(apart):
     match = re.match(r"(.+) apart,", apart)
     return match.group(1) if match else ""
+
+
+def figure(cell):
+    """A figure of the page: its worth in its own unit, the worth of its last place, the unit."""
+    match = re.match(r"^([-\u2212]?)(\d+)(?:\.(\d+))?\s*(.*)$", cell.strip())
+    if not match:
+        return None
+    sign, whole, part, unit = match.groups()
+    value = float(whole + "." + (part or "0"))
+    place = 10.0 ** -len(part or "")
+    if len(unit) >= 2 and unit[0] in PREFIXES and unit[1:] in UNITS:
+        value, place, unit = value * PREFIXES[unit[0]], place * PREFIXES[unit[0]], unit[1:]
+    return (-value if sign else value), place, unit
+
+
+def moved(before, now):
+    """Whether two figures are apart by more than one in the last place of the coarser of them."""
+    if before == now:
+        return False
+    first, second = figure(before), figure(now)
+    if first is None or second is None or first[2] != second[2]:
+        return True
+    return abs(first[0] - second[0]) > 1.01 * max(first[1], second[1])
+
+
+def sure():
+    """The rule above, tried on figures as the page has them."""
+    for before, now, is_moved in (
+        ("28.0 mV", "3.02 mV", True),
+        ("9.55 V", "9.56 V", False),
+        ("9.55 V", "9.57 V", True),
+        ("999 mV", "1.00 V", False),
+        ("1.00 V", "1.02 V", True),
+        ("1175 h", "1242 h", True),
+        ("45.00\u00b0", "45.01\u00b0", False),
+        ("-1.50 V", "1.50 V", True),
+        ("\u22121.50 V", "-1.50 V", False),
+        ("12.50 %", "12.52 %", True),
+        ("1.59 kHz", "1.59 kHz", False),
+        ("1.59 kHz", "1.59 Hz", True),
+        ("5.00 min", "5.00 mA", True),
+        ("no figure", "3.02 mV", True),
+    ):
+        assert moved(before, now) == is_moved, f"{before} and {now}: moved should be {is_moved}"
+
+
+def sums_of(held):
+    """The sums of a run as the page keys them, each with what the bench gave."""
+    return [((fields[0], fields[1], fields[2], fields[3], room_of(fields[5])), fields[4]) for fields in held]
+
+
+def moves(before, now):
+    """The sums that stand in both, with a figure that moved: what each is, what it gave, what it gives."""
+    was = {}
+    for key, measured in before:
+        was.setdefault(key, []).append(measured)
+    found = []
+    for key, measured in now:
+        earlier = was.get(key)
+        if earlier:
+            gave = earlier.pop(0)
+            if moved(gave, measured):
+                found.append((key, gave, measured))
+    return found
+
+
+def recorded():
+    """The moves that are on record, each with its reason: tools/sums-moved.txt."""
+    entries = []
+    if not MOVED.exists():
+        return entries
+    for number, line in enumerate(MOVED.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = [field.strip() for field in line.split(" | ")]
+        if len(fields) != 6 or not all(fields):
+            raise SystemExit(f"tools/sums-moved.txt, line {number}: version | the circuit | the sum | before | now | why")
+        entries.append(fields)
+    return entries
+
+
+def unexplained(found):
+    """Of the moves that were found, those that tools/sums-moved.txt does not explain."""
+    known = {(entry[1], entry[2], entry[3], entry[4]) for entry in recorded()}
+    return [move for move in found if (move[0][1], move[0][2], move[1], move[2]) not in known]
+
+
+def told(found):
+    """Moves as lines to read, and to put on record."""
+    return "\n".join(f"  {key[1]} | {key[2]} | {gave} | {gives}" for key, gave, gives in found)
+
+
+def committed(ref):
+    """The page as git has it at a commit, or nothing where there is no git or no page there."""
+    try:
+        done = subprocess.run(
+            ["git", "show", f"{ref}:docs/CALCULATIONS.md"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError:
+        return None
+    return done.stdout if done.returncode == 0 else None
 
 
 def page(held):
@@ -153,11 +292,22 @@ def page(held):
             last = circuit
             cells = [shown, working, by_hand, measured, distance_of(apart), room_of(apart)]
             out.append("| " + " | ".join(cell.replace("|", "/") for cell in cells) + " |")
+    out.append(MOVES)
+    entries = recorded()
+    for version, circuit, working, before, now, why in entries:
+        out.append(f"- **{version}.** {circuit[0].upper() + circuit[1:]} ({working}): {before} before, {now} since. {why}")
+    if not entries:
+        out.append("None has moved since the page was first held this way, in 0.1.19.")
     return "\n".join(out) + "\n"
 
 
 def listed(text):
     """What the page lists of each sum, without what the bench gave: for the check."""
+    return [key for key, _ in on_page(text)]
+
+
+def on_page(text):
+    """The sums of a page as they are keyed, each with what the bench gave."""
     rows = []
     topic = None
     headings = {heading: name for name, heading in TOPICS}
@@ -174,8 +324,34 @@ def listed(text):
             continue
         circuit = last if cells[0] == "〃" else cells[0]
         last = circuit
-        rows.append((topic, circuit, cells[1], cells[2], cells[5]))
+        rows.append(((topic, circuit, cells[1], cells[2], cells[5]), cells[3]))
     return rows
+
+
+def since(ref):
+    """What is new on the page, what is gone from it and what moved since the page of a commit."""
+    earlier = committed(ref)
+    if earlier is None:
+        raise SystemExit(f"git has no docs/CALCULATIONS.md at {ref}")
+    before, now = on_page(earlier), on_page(LEDGER.read_text(encoding="utf-8"))
+    keys_before, keys_now = [key for key, _ in before], [key for key, _ in now]
+    gone = [key for key in keys_before if key not in set(keys_now)]
+    new = [key for key in keys_now if key not in set(keys_before)]
+    found = moves(before, now)
+    both = len(keys_now) - len(new)
+    print(f"{len(before)} sums on the page at {ref}, {len(now)} now: {both} stand in both, {len(new)} are new, {len(gone)} are gone")
+    print(f"of the {both} that stand in both, {both - len(found)} give what they gave, to one in the last place, and {len(found)} moved")
+    for key, gave, gives in found:
+        print(f"  moved: {key[1]} | {key[2]} | {gave} then, {gives} now")
+    if unexplained(found):
+        print("not in tools/sums-moved.txt:")
+        print(told(unexplained(found)))
+    for word, keys in (("gone", gone), ("new", new)):
+        for key in keys[:40]:
+            print(f"  {word}: {key[1]} | {key[2]} | {key[3]}")
+        if len(keys) > 40:
+            print(f"  and {len(keys) - 40} more that are {word}")
+    return 0
 
 
 def run(target_dir):
@@ -198,8 +374,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", metavar="LOG", help="check a run against docs/CALCULATIONS.md")
     parser.add_argument("--from", dest="source", metavar="LOG", help="write the page from what a run printed")
+    parser.add_argument("--since", metavar="REF", help="what is new, gone and moved since the page of a commit")
     parser.add_argument("--target-dir", default="target-next")
     args = parser.parse_args()
+    sure()
+
+    if args.since:
+        return since(args.since)
 
     if args.check:
         text = Path(args.check).read_text(encoding="utf-8", errors="replace")
@@ -209,16 +390,26 @@ def main():
             problems.append(f"{len(wrong)} sums were not held:\n" + "\n".join(" | ".join(fields) for fields in wrong))
         if not held:
             problems.append("no sum was held: the tests of byhand.rs printed nothing")
-        on_page = listed(LEDGER.read_text(encoding="utf-8")) if LEDGER.exists() else []
+        page_has = listed(LEDGER.read_text(encoding="utf-8")) if LEDGER.exists() else []
         now = [(fields[0], fields[1], fields[2], fields[3], room_of(fields[5])) for fields in held]
-        if sorted(on_page) != sorted(now):
-            missing = sorted(set(now) - set(on_page))
-            gone = sorted(set(on_page) - set(now))
+        if sorted(page_has) != sorted(now):
+            missing = sorted(set(now) - set(page_has))
+            gone = sorted(set(page_has) - set(now))
             problems.append(
                 "docs/CALCULATIONS.md is not the list as it stands: run python tools/byhand_ledger.py\n"
                 + "\n".join(f"  not on the page: {' | '.join(row)}" for row in missing[:20])
                 + "\n".join(f"  on the page and no longer held: {' | '.join(row)}" for row in gone[:20])
             )
+        elif LEDGER.exists():
+            found = moves(on_page(LEDGER.read_text(encoding="utf-8")), sums_of(held))
+            if found:
+                problems.append(
+                    f"{len(found)} of the figures {'is' if len(found) == 1 else 'are'} not what docs/CALCULATIONS.md has, by more than one in the last place\n"
+                    "(the circuit | the sum | on the page | in this run):\n"
+                    + told(found)
+                    + "\nIf Kislap was meant to change them, put each in tools/sums-moved.txt with its reason,"
+                    + "\nand write the page again: python tools/byhand_ledger.py"
+                )
         if problems:
             print("\n".join(problems))
             print(f"{len(held)} sums held, and the ledger is not in order")
@@ -230,6 +421,18 @@ def main():
     held, wrong = read_lines(text)
     if wrong or not held:
         raise SystemExit(f"{len(wrong)} sums were not held, {len(held)} were: nothing was written")
+    # Against the page of the last commit, and without git against the page there is.
+    earlier = committed("HEAD")
+    if earlier is None and LEDGER.exists():
+        earlier = LEDGER.read_text(encoding="utf-8")
+    without_reason = unexplained(moves(on_page(earlier), sums_of(held))) if earlier else []
+    if without_reason:
+        print(f"{len(without_reason)} of the figures moved by more than one in the last place, and tools/sums-moved.txt does not say why")
+        print("(the circuit | the sum | before | now):")
+        print(told(without_reason))
+        print("Read each. If Kislap was meant to change it, add a line to tools/sums-moved.txt:")
+        print("  version | the circuit | the sum | before | now | why")
+        raise SystemExit("nothing was written")
     LEDGER.write_text(page(held), encoding="utf-8", newline="\n")
     print(f"docs/CALCULATIONS.md: {len(held)} sums in {len({(f[0], f[1]) for f in held})} circuits")
     return 0

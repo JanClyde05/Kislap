@@ -1621,6 +1621,216 @@ one whose decision it is (`docs/NEXT.md`).
 Before it is moved, every place that holds it is looked for, and the one who decides is
 told, not only the tests.
 
+### 0.1.19, 12 December 2026
+
+**142. A default moved a figure a quarter of a decibel.** Radios got a place on the ground,
+and an antenna ten metres up until it is put somewhere else. A test of a LoRa link that
+had read 12.0 dB under the noise now read 12.25 dB: on that link the curve of the earth
+takes a quarter of a decibel, and before 0.1.19 nothing took it. Nothing was wrong, and a
+test said so by failing, which is what it is for. The figure was changed with its reason
+beside it. What is to be kept: a new law arrives with a default, and the default is a
+change to every circuit that never asked for the law.
+
+**143. A figure credited to a sheet that the sheet does not hold.** `docs/RESEARCH.md`, 15,
+said the chart of the 9 V block read "about 600 mAh at 25 mA, 480 at 100 and 300 at 300",
+with the address of the sheet beside it. The chart ends at 50 mA. The three figures were
+written from the memory of charts like it. The model of 0.1.18 was fitted to them, a table
+compared the model with them, and a text in the application repeated them. It was found
+when the sheet was fetched again to fit the new law of 0.1.19: read off the drawing itself
+(the lines of a chart are numbers in the file) it gives 603.7 mAh at 10 mA, 565.0 at 25
+and 445.0 at 50. Mended: the figures, the catalogue (0.62 Ah), the texts and the tests;
+and `tools/cells_second.py` keeps every figure with its page and the SHA-256 of the file
+it was read from. The rule: a figure with a source beside it was read from that source in
+the same sitting, or it says that it is remembered.
+
+**144. A log that held only what the last command said.** Three commands were started as
+one job, joined so that each runs if the one before it passed, with what they said sent to
+a file. The file held the last one only: a redirect belongs to the command it stands
+behind. The first two could have failed unseen. They had not, which was luck and not a
+check. Now the commands of a job stand in brackets, and the file is looked at for the words
+of each.
+
+**145. Run until a moment, and the circuit stands a little past it.** The test that a
+circuit made a thousand times slower does the same a thousand times more slowly failed by
+a few percent. `run_until` takes whole steps and stops after the one that passes the
+moment, so the two circuits were read at moments that were not the same share of their
+time. The solver was right and the test was not: both are now read in the middle of a step
+that is set for it. The application asks for a stop wherever it needs one (`set_stop`),
+and always did.
+
+**146. The formatter is not the style of the house.** `cargo fmt` was run once on a file
+that was being worked on, and rewrote most of it: long lines are kept long here, and it
+breaks them. It was undone before anything was committed. It is not run. A new line is
+matched to the lines around it by hand.
+
+**147. A method that only the tests used.** `Doc::device` was written for a test and stood
+in the program. The build of the program, which allows no warning, said that it is never
+used. It is now built for the tests only. A warning in the build of the tests is not seen
+by that step: the two builds are different programs.
+
+**148. A circuit that stood still went on wearing its parts.** The half second after which
+a part that is fed the wrong way round ends, and the seconds a part may carry too much,
+were counted by the clock of the window. A circuit that was paused, or run a thousand
+times slower, burned its op-amp while nothing in it moved; one run fast could outlive what
+should have ended it. They are now counted on the clock of the circuit, a quarter of a
+second at the most for one frame, and a test holds a paused circuit to wearing nothing.
+
+**149. An op-amp with too little supply stood outside its supply.** A part that loses 1.5 V
+at its upper rail and reaches its lower one (an LM358) rested half way between where its
+output would stop on either side. On less than 1.5 V that is below ground: on 0.6 V its
+output stood at -0.43 V, with nothing in the circuit below 0 V. No sum had asked: every
+op-amp in a sum has supply to spare. It was found by trying each op-amp of the solver on
+nine supplies from 0.6 V to 30 V, with five voltages at its input, following and comparing,
+and asking only that the output stay between the rails. It now rests just inside the
+nearer rail.
+
+**150. Two halves of a model that did not meet where they join.** The same sweep, on a 741
+on exactly 3 V, which is exactly what it loses at its two rails: the books of the circuit
+rang, with two thirds of what flowed at the node inside the part unaccounted for. With
+supply to spare the node is held at the end of its swing by one conductance, with too
+little by another, fifteen times weaker. On exactly 3 V the last bit of a sum decides
+which half is asked, the equations were written by one and the books kept by the other.
+Two 1.5 V cells either side of a 741 are that supply, and students build it. Both halves
+now hold the node by the same conductance and at the same place where they meet, and a
+test holds a hair more supply and a hair less to the same answer.
+
+**151. A try that was taken for the answer across a bend.** The same sweep, an LM358 that
+follows a step to 8.4 V: at the moment it comes out of slewing, 0.4 % of what flowed at
+the node inside it was unaccounted for, four times what the books allow. A solving is
+taken for settled when no node moved by more than a thousandth of its voltage: seven
+millivolts at 8.4 V. The input stage of an op-amp runs out over fifty millivolts, so
+across seven its current is not the straight line the try took it for. The solver now
+asks the input stage too: how far what it gives at the new try lies off that line. It
+costs one solving in a hundred on that circuit and none on four others that were counted.
+
+**152. A page written from another, and the other had moved.** The sheet for a real bench
+(`docs/BENCH.md`) takes what Kislap shows from the page of sums. It named "a fresh 9 V
+block, 9.6 V with 1.7 Ω inside it"; the page of sums, written again, said 9.72 V. The page
+in the folder was still that of 0.1.18: a tool writes it from what the tests print, and it
+had not been run since the cells changed. The step `byhand` of the regular check would
+have said so an hour later. The check of the sheet said it at once, on its first run. The
+sheet now finds a row by the part of its name that holds no figure of a model.
+
+**153. A window on his screen.** A job of an hour was started by hand, another way than
+every job before it, and without a console of its own. Windows gave it one: a black window
+opened over his work and took the keyboard for half a minute, until it was killed and
+started again hidden. There is one way to start a job here (`start`, which hides it), and
+it is the only one.
+
+**154. An answer that a search gave, and no sheet holds.** Asked for the gain of a 2N3904
+at 10 mA "as its sheet has it", a search answered 70 to 300 and named no sheet for it.
+Asked when ITU-R P.526-15 was approved, it answered 2013; the first page of the
+recommendation, which was in the folder, says 10/2019. Neither went into a page. What a
+search says is where to read, as memory is (143). The sheet for the bench says of the
+gain only that it differs by a factor of three from piece to piece.
+
+**155. A figure he had seen on his own screen moved, and nothing said so.** His comparison
+with another program ended in a line of the page of sums: wired as in his picture, with its
+two supplies changed over, the amplifier gives 28 mV, the figure he saw. The mending of 150
+holds an op-amp without room to work fifteen times more firmly where it rests, and that line
+gives 3 mV since. The sum allowed 50 mV, so no test failed. The page was written again for
+the 23 new sums, and the row changed among forty others. A comment in the test went on
+saying "it gives the 28 mV again". It was found by holding the page of 0.1.19 against the
+page of 0.1.18 figure by figure, which nothing did before. A second came out with it: a coin
+cell that lasts 1240 h where it lasted 1242 h, because a cell now loses a hundredth in a year
+on the shelf. Both figures are right. Neither move was known. The tool that writes the page
+now refuses to write it over a figure that moved without a reason on record, and the regular
+check holds every figure of a run against the page (`tools/sums-moved.txt`).
+
+**156. A branch that no part on the shelf can reach.** Where an op-amp without room to work
+rests has a branch for a part that loses more at its lower rail than at its upper one. None
+of the three on the shelf is such a part, and the one test that made one tried it on one
+supply. A minus made a plus in that branch showed on a band of supplies four millivolts
+wide and nowhere else. 122 changes aimed at the new code found it, and another under two
+millivolts of supply. The function is now asked on every supply from nothing up, a quarter
+of a millivolt at a time, for five parts, and is held to what it is for (inside the supply,
+a push away from either rail, no step, and the mirror of itself upside down), not to its own
+lines.
+
+**157. A name used twice in one function.** The tool that writes the page of sums got a
+function called `on_page`, and its `main` already had a list by that name. The list hid the
+function, and the first real run ended in an error after four minutes of tests. The rule
+itself had been tried on a dozen figures and was right: that trial never went through
+`main`. A new path of a tool is run once from end to end, on the smallest input there is,
+before a long job is put in front of it.
+
+**158. Two tests that passed only on a computer with nothing else to do.** The whole check
+was run while somebody worked at the computer, and two tests failed that pass every time
+when nobody does. One asks a board for a page as a browser does, runs the boards for a
+second of the circuit's time and then reads the answer to its end. What a browser sends
+comes through the network of the computer, a moment later by the clock on the wall. On a
+busy computer the board had not answered and closed the line when its second was over; the
+boards were run no more, and the test sat reading a line on which nothing more could come,
+until it gave up after five seconds. The other closes the switch of a rectifier and asked
+that the scope call the generator a sine all the while, for four seconds by the wall. The
+capacitor fills in the first rise that reaches it, through the two ohms inside the
+generator, and that one period is not a sine: whether it was among the periods the scope
+measured depended on how fast the frames came.
+*Found by* the regular check, and by reading what each failure said: a line that timed out,
+and "A repeating signal" for four tenths of a second.
+*Mended:* `answered` in `esplive.rs` runs the boards a twentieth of a second at a time and
+takes what has come after each bit, until the board has closed the line. Seven requests in
+four tests go through it, and what a servo or a second board needs after the answer is
+counted from the answer. The test of the scope waits by the clock of the circuit, and says
+what may be heard in each stretch.
+*Rule:* 137 said that a circuit is given its own time, and that was applied to the tests
+that wait for a circuit to settle. These two waited for something else that takes time: a
+line of the network, a name on a screen. Whatever a test waits for, it asks whether the
+thing has happened. It does not count on a stretch of time being enough.
+
+**159. The scope called one signal two things by turns.** The test of 158, written anew,
+printed what the scope said once the switch was closed: a sine, a repeating signal, a sine,
+a repeating signal, eight changes of name in three seconds. With its tops pressed down by
+the capacitor as it fills again in every period, the generator is six hundredths away from
+a pure sine, and six hundredths is where a sine ended. What is measured moves a hair from
+one frame to the next, and the name went to and fro with it, for as long as anybody
+watched. The old test did not see it: it closed the switch as soon as the circuit was made
+anew, and in the four seconds it watched the name happened to stay on one side.
+*Found by* a test that printed what it heard, and did not only say yes or no.
+*Mended:* a signal on a border keeps the name it came with. One that was called a sine
+stays a sine up to seven hundredths, and one that was not becomes one below six
+(`analyze_after` in `signal.rs`; the scope remembers what it called each trace). A test in
+the solver moves a signal a hair to either side of both borders forty times and counts the
+changes of name. One in the application runs every circuit that comes with a probe on it,
+and lets no signal be called two things by turns.
+*Rule:* where a measure is cut at a border, something will sit on the border. A name that
+is shown to a person has two borders, one to get it and one to lose it. And a test says
+what it saw: a yes had hidden this since the test was written.
+
+**160. A window was made larger in the middle of a wire.** One of the tests that work the
+real window built its LED circuit with nine wires where eight were asked for. The picture
+it kept showed a window that filled the screen, and it opens at 1280 by 700: somebody at
+the computer, over whose work it had come up, had made it larger while the script was
+drawing the last wire. A click of a script was aimed once, when its command was read, and
+landed three frames later on the same spot of the screen. In between the view was fitted
+to the new size of the window, and the spot was one step of the grid beside the place.
+*Found by* the regular check, and by what the test had written down: a ninth wire from
+(−6, 4) to (−7, 4), and a window of 1366 by 705.
+*Mended:* three things. A script asks where a place is in every frame that has to do with
+it: the pointer is sent there until it has stood on it for a frame, and the button goes
+down only where the place still is (`Script::next`). The view is not fitted while a button
+is held on the sheet, nor in the frame it goes down or comes up, and that holds for a
+person's own click as well. And the windows of the tests are made off the edge of the
+screen and are not the window in front (`--aside`), with the keyboard of whoever sits
+there kept out of a run that a script works: they are in nobody's way, and nobody is in
+theirs. A test changes the size of the window at each frame of every click in turn, and
+builds the same circuit each time.
+*Rule:* what is aimed in one frame and done in a later one is aimed again when it is done.
+And a test that needs the screen to itself does not get it on a computer somebody uses:
+it is taken out of their way, not hoped to be left alone.
+
+**161. A crate was taken back by its authors, and one failure hid fifteen tests.** Between
+two runs of the check `owned_ttf_parser` 0.25.1 was taken back: its authors say that a
+field it left open let a font be moved while parts of it were still in use. The check held
+the crates against the list of RustSec and said so, and 0.25.3 with `ab_glyph` 0.2.33 take
+their places in `Cargo.lock` (0.25.3 alone does not build with the `ab_glyph` there was).
+In the same run cargo stopped at the first crate with a failing test, so the two failures
+of 158 kept the fifteen tests of Kisla's crate from being run at all. The step that counts
+every test said so, "was not run by any step", which is what it is for.
+*Mended:* the units are run with `--no-fail-fast`.
+*Rule:* a check that stops at the first thing wrong says less than it knows about the
+rest.
+
 ### 0.1.18, 11 December 2026
 
 **137. Three tests failed in three runs, a different one each time, for one cause.** The
@@ -1864,6 +2074,51 @@ circuit. They found three faults in the solver that 483 sums had not (117, 118, 
 because a lesson does what a student does: it turned the sound up until the amplifier
 clipped, on batteries. The touch switch found a leak (127). Writing the lesson is part
 of the checking, and the circuit is run before the words are written.
+
+**A figure read off the drawing.** The chart of a sheet is a drawing, and in the file of
+the sheet the drawing is a list of points. Read from there, a curve gives its figures to
+four places and the same every time; read by eye it gave 550 or 600 for one point (143).
+The charts of four sheets were read that way for the cells of 0.1.19, and a tool keeps
+the figures (`tools/cells_second.py`).
+
+**A relation in place of an answer.** Nobody knows what three hundred circuits thrown
+together at random should show. But any of them drawn in another order shows the same,
+made of resistors ten times larger passes a tenth of the current, turned over stands
+turned over, made slower does the same more slowly, and solved with half the step is a
+quarter as far from the truth. Six such relations hold the solver now, each over hundreds
+of circuits that nobody worked out (`docs/RESEARCH.md`, 21).
+
+**Every part of a kind, on every supply.** One sweep that asked one thing (that the output
+of an op-amp stay between its rails, on nine supplies from 0.6 V to 30 V) found three
+faults in an afternoon that 552 sums by hand had not (149, 150, 151). A sum is chosen by
+somebody who knows where the part works. The faults were where it does not, and at the
+exact supply where it just begins to.
+
+**A sample that the tests were not written for.** The audit by changes of 0.1.17 looked at
+one sixteenth of the solver, and the tests for what it found were written knowing which.
+A fresh sixteenth was the fair figure, and it was lower: 193 of 206 changes noticed at
+first, where the old sample had ended at all but four. The thirteen that were missed
+pointed at a potentiometer nothing held to a figure, the mean of a square wave, and an
+optocoupler whose transistor never stood anywhere but on ground.
+
+**One version's page held against the next.** Everything for it was there: a page with 529
+figures in git, and the same page a version later. A few lines that compare the two found
+two figures that had moved in a version of which every test passed (155). It is the cheapest
+check that 0.1.19 added, and the only one that asks what a version did to the figures of the
+one before. The regular check does it now for every run, so it does not wait for somebody to
+think of it.
+
+**Changes aimed at what was just written.** A sixteenth drawn at random says how well the
+tests hold the solver as a whole. It says little about the forty lines a version has just
+added, where a fault is likeliest. 122 changes aimed at those lines took half an hour and
+found ten that no test noticed (156), each a place where the new code could have been wrong
+without a word.
+
+**A check that was run while the computer was in use.** The first whole check of 0.1.19
+ran while its owner worked at the computer with five other programs, and that is why it
+found what it found: two tests that count on a quiet computer (158), a name that blinked
+behind one of them (159), and a click that was aimed in one frame and landed in another
+(160). A check that passes only on a computer nobody touches has not been asked much.
 
 ## What is still done by eye
 

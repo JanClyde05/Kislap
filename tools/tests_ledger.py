@@ -90,14 +90,14 @@ whether any slipped out (`python tools\\tests_ledger.py --check target-next\\che
 
 | step | what it runs | how long |
 |---|---|---|
-| units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
+| units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size. They are run two to a processor, so that each has a busy computer: a test that counts on a quiet one fails here, and not on the day somebody works at the computer meanwhile | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
-| byhand | the sums of the textbook against the bench: 529 sums in 324 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
+| byhand | the sums of the textbook against the bench: 552 sums in 345 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
 | laws | the books of every circuit a test ran, counted (`tools/laws_ledger.py`): nothing collected at a node, in a part or inside an amplifier beyond what the solver is allowed, and the power into every part was its heat and what it stores | seconds |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
-| windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
+| windows | the application itself in a window, worked with mouse and keyboard by scripts. The windows are made off the edge of the screen and are not the window in front (`--aside`): out of the way of whoever works at the computer, who is then not in theirs | five minutes |
 | browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in, and a circuit built in it works; no long dash | a few minutes |
 | debug | the unit tests of the solver and of the chips once more, built as a debug build: a sum that overflows, and whatever the code asserts of itself, stops there | some minutes |
 | style | what clippy remarks on, held to the count in `tools/clippy-baseline.txt` | a minute |
@@ -117,6 +117,10 @@ frame after frame, and each frame is read as a list of shapes:
 - words drawn over other words;
 - a letter no font has, which would be drawn as an empty box;
 - a line that jumps, or keeps changing its width, with nobody touching anything;
+- a signal that the scope calls now one thing and now another while its circuit only runs:
+  every circuit that comes with a probe on it is run and watched for it;
+- a click of a script that lands beside where it was aimed because the window changed size
+  between the aim and the press: the size is changed at every frame of every click in turn;
 - words past the edge of the window;
 - a light of a lesson that is not where the lesson means it, and a step that never arrives;
 - the name a lesson gives to what it has lit lying on something that is written, or on
@@ -176,17 +180,28 @@ Said plainly, so that nobody takes a green check for more than it is.
   board say that they did not look.
 - **A real part on a real bench.** The sums of the textbook are held against the
   simulator (`docs/CALCULATIONS.md`), with every part at the value that is printed on
-  it, and for three circuits with parts as they are bought, between the worst cases
-  their tolerances give. That a real part, at its temperature, gives the same on a bench
-  was measured by nobody. Another simulator was held against Kislap once, by a
-  student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
+  it, for three circuits with parts as they are bought, between the worst cases their
+  tolerances give, and for parts as they warm, by the figures of their sheets. That a
+  real part gives the same on a bench was measured by nobody. `docs/BENCH.md` is the
+  sheet for it: fourteen of those circuits, each with what Kislap shows and room for
+  what a meter shows, and nobody has filled it in. Another simulator was held against
+  Kislap once, by a student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
 - **Whether a test would notice a change to the solver, for most of it.** A tool
-  changed one sixteenth of the solver in 200 places, one at a time (`docs/NEXT.md`,
-  0.1.17). 195 of the 199 changes that could be built are noticed by a test now. Four are
-  not, and each was read: a comparison that takes its equal case to the other side, three
-  times (twice in `stamp_nonlinear`, once in `Simulator::foresee`), and a minus made a
-  division in `analyze` of `signal.rs`. The other fifteen sixteenths were not tried, and
-  the tests for what was found were written knowing the sample.
+  changes the solver in one place at a time and runs the tests (`docs/RESEARCH.md`,
+  21.4). A first sixteenth of the places it knows (0.1.17) ended with 195 of 199 changes
+  noticed, but the tests for what it found were written knowing the sample. So a second
+  sixteenth was drawn for 0.1.19, which no test had been written for: 193 of its 206
+  changes were noticed at the first run, and that is the fair figure. Of the 13 that
+  were not, six are comparisons that take their equal case to the other side, and the
+  other seven are noticed now. Then 122 changes were aimed at what 0.1.19 wrote in the
+  solver: 105 were noticed at first and ten more by tests written for them. Of the seven
+  that are left, six are equal cases that change nothing which can be measured, and one
+  is held by a test of the application. Seven eighths of the places were never tried.
+- **What a circuit gives where no sum is written down.** The 552 figures of the page of
+  sums are held from one run to the next and from one version to the next: one that moves
+  has to stand in `tools/sums-moved.txt` with its reason (`docs/RESEARCH.md`, 21.6). What
+  a circuit of the examples gives at a moment nobody wrote down can still move unseen,
+  as long as the tests of that circuit pass.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.
@@ -195,7 +210,8 @@ Said plainly, so that nobody takes a green check for more than it is.
   with Kislap run as their compiler made them, and one more library was tried by hand.
   That a real nRF24L01+ or a real Ra-02 on the bench answers as Kislap's does at every
   point was not tried, and how far a real one reaches depends on what is not in the sum
-  (`docs/NEXT.md`, 0.1.15: one line, a flat earth, nothing that fades).
+  (`docs/RESEARCH.md`, 17: smooth ground of one kind under the usual air, with the curve
+  of the earth as Recommendation ITU-R P.526 has it; no hill, no house, no rain).
 - **The compilers of others.** The Arduino compiler, mikroC and the compilers of Espressif
   are used when they are installed. The tests do not need them, and do not try them.
 - **The list of the Arcade Club on Google.** The script that answers for it is tried

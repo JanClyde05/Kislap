@@ -58,8 +58,28 @@ impl Default for WaveStats {
     }
 }
 
+/// How far from a pure sine a signal may be, as what is left of it over its fundamental,
+/// and be called a sine.
+const SINE: f64 = 0.06;
+/// How far one that was called a sine a moment ago may be, and keep the name.
+const SINE_KEPT: f64 = 0.07;
+
 /// Measures evenly spaced samples, `dt` seconds apart.
 pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
+    analyze_after(samples, dt, SignalKind::Unknown)
+}
+
+/// Measures as [`analyze`] does, knowing what the same signal was called a moment ago.
+///
+/// What is measured moves a hair from one look to the next, as the stretch that is
+/// looked at moves along the signal. A signal on the border between two kinds was called
+/// now the one and now the other, a few times a second: the generator of a rectifier,
+/// whose tops the charging of the capacitor presses down by a sixteenth, was a sine and
+/// a repeating signal by turns for as long as anybody watched. So a sine is kept a sine
+/// until it is clearly something else: the border it has to cross to lose the name lies
+/// beyond the one it crossed to get it, and a signal between the two keeps the name it
+/// came with.
+pub fn analyze_after(samples: &[f32], dt: f64, was: SignalKind) -> WaveStats {
     let count = samples.len();
     if count < 8 || !(dt > 0.0) {
         return WaveStats::default();
@@ -265,7 +285,7 @@ pub fn analyze(samples: &[f32], dt: f64) -> WaveStats {
         } else {
             SignalKind::Pulse
         }
-    } else if distortion < 0.06 {
+    } else if distortion < if was == SignalKind::Sine { SINE_KEPT } else { SINE } {
         SignalKind::Sine
     } else if (0.07..0.2).contains(&distortion) && (0.35..0.65).contains(&rising_share) && (straight || period_samples < 16.0) {
         // With fewer than sixteen samples to a period the corners take too large a share
@@ -551,5 +571,72 @@ mod tests {
             .map(|index| 9.0 + 0.1 * (index as f32 * 0.05).sin())
             .collect();
         assert_eq!(analyze(&ripple, 1e-4).kind, SignalKind::Ripple);
+    }
+    /// A ramp that rests a moment at its top before it falls back is still a ramp: most of
+    /// its steps are of one size, and the few that are nothing do not make it a wave that
+    /// stands at two levels. Held for an even and for an odd count of steps, since the usual
+    /// step is the one in the middle of them all when they are laid out by size.
+    #[test]
+    fn a_ramp_that_rests_at_its_top_is_still_a_ramp() {
+        for rise in [45usize, 46] {
+            let mut samples = Vec::new();
+            for _ in 0..6 {
+                for index in 0..rise {
+                    samples.push(-1.0 + 2.0 * index as f32 / (rise - 1) as f32);
+                }
+                // Two moments more at the top: two steps of nothing.
+                samples.push(1.0);
+                samples.push(1.0);
+            }
+            let stats = analyze(&samples, 1e-5);
+            assert_eq!(stats.kind, SignalKind::Sawtooth, "with {rise} samples on the way up: {stats:?}");
+        }
+    }
+
+    /// A signal on the border between two kinds keeps the name it came with. A sine with a
+    /// little of its third harmonic on it is as far from a pure sine as there is of the
+    /// harmonic: at 6.5 % it is further than a signal may be to be called a sine, and not as
+    /// far as one may be to stay one.
+    #[test]
+    fn a_sine_on_the_border_keeps_the_name_it_had() {
+        let kind = |third: f64, was: SignalKind| {
+            let wave: Vec<f32> = (0..2000)
+                .map(|index| {
+                    let angle = TAU * index as f64 / 200.0;
+                    (angle.sin() + third * (3.0 * angle).sin()) as f32
+                })
+                .collect();
+            analyze_after(&wave, 1e-4, was).kind
+        };
+        for was in [SignalKind::Unknown, SignalKind::Sine, SignalKind::Periodic, SignalKind::Triangle] {
+            // Clearly a sine, and clearly not one, whatever it was called before.
+            assert_eq!(kind(0.050, was), SignalKind::Sine, "{was:?}");
+            assert_eq!(kind(0.080, was), SignalKind::Periodic, "{was:?}");
+        }
+        // Between the two it keeps what it had, and what was nothing yet is not a sine.
+        assert_eq!(kind(0.065, SignalKind::Sine), SignalKind::Sine);
+        assert_eq!(kind(0.065, SignalKind::Periodic), SignalKind::Periodic);
+        assert_eq!(kind(0.065, SignalKind::Unknown), SignalKind::Periodic);
+        // The two borders are where they are said to be.
+        assert_eq!(kind(0.056, SignalKind::Periodic), SignalKind::Sine);
+        assert_eq!(kind(0.064, SignalKind::Periodic), SignalKind::Periodic);
+        assert_eq!(kind(0.066, SignalKind::Sine), SignalKind::Sine);
+        assert_eq!(kind(0.074, SignalKind::Sine), SignalKind::Periodic);
+        // What is measured moves a hair to either side of a border from one look to the
+        // next: the name changes once at the most, whatever it was to begin with.
+        for began in [SignalKind::Unknown, SignalKind::Sine, SignalKind::Periodic] {
+            for (one, other) in [(0.059, 0.061), (0.061, 0.059), (0.069, 0.071), (0.071, 0.069)] {
+                let mut was = began;
+                let mut changes = 0;
+                for look in 0..40 {
+                    let now = kind(if look % 2 == 0 { one } else { other }, was);
+                    if look > 0 && now != was {
+                        changes += 1;
+                    }
+                    was = now;
+                }
+                assert!(changes <= 1, "{began:?}, and then a hair to either side of {one}: the name changed {changes} times");
+            }
+        }
     }
 }

@@ -1737,7 +1737,7 @@ fn water() -> Doc {
 fn rundown() -> Doc {
     let mut b = Builder::new(
         "A battery that runs down",
-        "BT1 is a 9 V block as it is bought: 0.6 Ah in it, and 1.7 Ω inside it while it is \
+        "BT1 is a 9 V block as it is bought: 0.62 Ah in it, and 1.7 Ω inside it while it is \
          fresh. LED1 and R1 take 23 mA at first and less as its voltage falls: it lasts a day \
          and a half. Here an hour passes in every second: watch the voltmeter. The voltage \
          falls quickly at first, then slowly for a long while, and away at the end, and the \
@@ -4111,6 +4111,152 @@ mod tests {
         println!("the radios: {:?} {:?}", bench.shown(named(&doc, "RF1")), bench.shown(far));
     }
 
+    /// The four-wire bus made pin by pin. A sketch that asks a radio for its registers with
+    /// digitalWrite and digitalRead alone gets what a library gets: first on the pins of
+    /// the chip's own bus, which stays switched off, then on five other pins, with the
+    /// same sketch compiled for those and the circuit wired to them.
+    #[test]
+    fn a_radio_answers_a_bus_that_a_sketch_makes_pin_by_pin() {
+        use crate::doc::{Firmware, BOARD_PINS};
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+        let runs = |doc: &mut Doc, firmware: Firmware| {
+            let board = named(doc, "A1");
+            match &mut doc.part_mut(board).unwrap().kind {
+                PartKind::Board { firmware: loaded, .. } => *loaded = firmware,
+                other => panic!("{other:?} is no board"),
+            }
+            let mut bench = crate::live::Bench::new(doc);
+            bench.run(0.6);
+            assert_eq!(bench.unsettled(), 0);
+            bench.board(board).serial
+        };
+        // What a new nRF24L01+ has in those registers, by its sheet, and the 76 written.
+        let found = ["STATUS = 0x0E", "CONFIG = 0x08", "SETUP_AW = 0x03", "RF_CH = 0x02", "RF_CH, after 76 was written to it, = 0x4C", "The radio answers."];
+        let mut doc = (find_any("nrf-link").expect("the circuit").build)();
+        let said = runs(&mut doc, Firmware::built_in("spi-by-hand"));
+        for line in found {
+            assert!(said.lines().any(|said| said == line), "\"{line}\" is not among what it said:\n{said}");
+        }
+
+        // The five wires of the first radio are moved: the clock from pin 13 to pin 4,
+        // data in from 12 to 6, data out from 11 to 5, the select wire from 10 to 7 and
+        // the wire beside it from 9 to 8.
+        let board = named(&doc, "A1");
+        let at = doc.part(board).unwrap().pin_positions();
+        let place = |pin: u8| BOARD_PINS.iter().position(|each| *each == Some(pin)).expect("a pin of the board");
+        for (was, now) in [(13, 4), (12, 6), (11, 5), (10, 7), (9, 8)] {
+            let (from, to) = (at[place(was)], at[place(now)]);
+            let wire = doc.wires.iter_mut().find(|wire| wire.a == from || wire.b == from).unwrap_or_else(|| panic!("no wire at pin {was}"));
+            if wire.a == from {
+                wire.a = to;
+            } else {
+                wire.b = to;
+            }
+        }
+        let netlist = crate::netlist::Netlist::build(&doc);
+        assert!(netlist.issues.is_empty(), "{:?}", netlist.issues);
+        let host = netlist.units.iter().find(|unit| unit.part == named(&doc, "RF1")).and_then(|unit| unit.host).expect("the radio is on the bus of no board");
+        assert_eq!((host.bus, host.select, host.wire), ([4, 5, 6], Some(7), Some(8)));
+        // The sketch for the pins of the chip's own bus finds nothing there now.
+        let said = runs(&mut doc, Firmware::built_in("spi-by-hand"));
+        assert!(said.contains("STATUS = 0x00") && said.contains("Nothing answers."), "{said}");
+        // Compiled for the other five, it finds the radio as it did.
+        let other = Firmware {
+            name: "spi-by-hand, on other pins".to_owned(),
+            hex: Some(include_str!("../../../assets/firmware/spi-by-hand/spi-by-hand.other.hex").to_owned()),
+            source: None,
+            files: Vec::new(),
+        };
+        let said = runs(&mut doc, other);
+        for line in found {
+            assert!(said.lines().any(|said| said == line), "on the other pins, \"{line}\" is not among what it said:\n{said}");
+        }
+    }
+
+    /// The two-wire bus made pin by pin. A sketch that calls every address with pinMode
+    /// and digitalRead alone is answered by the display and by nothing else, and what it
+    /// then writes lights every point of the display.
+    #[test]
+    fn a_display_answers_a_bus_that_a_sketch_makes_pin_by_pin() {
+        use crate::doc::Firmware;
+        let named = |doc: &Doc, name: &str| doc.parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no part called {name}")).id;
+        let mut doc = (find_any("display").expect("the circuit").build)();
+        let board = named(&doc, "A1");
+        match &mut doc.part_mut(board).unwrap().kind {
+            PartKind::Board { firmware, .. } => *firmware = Firmware::built_in("i2c-by-hand"),
+            other => panic!("{other:?} is no board"),
+        }
+        let mut bench = crate::live::Bench::new(&doc);
+        bench.run(0.05);
+        // The display is on the bus of this board, and the board keeps its picture.
+        assert!(bench.board(board).pictures.first().is_some_and(|(_, on)| !on), "the display is lit before anything was said to it");
+        bench.run(0.75);
+        assert_eq!(bench.unsettled(), 0);
+        let said = bench.board(board).serial;
+        let answered: Vec<&str> = said.lines().filter(|line| line.ends_with(" answers.")).collect();
+        assert_eq!(answered, ["0x3C answers."], "{said}");
+        assert!(said.contains("A display there is lit now, every point of it."), "{said}");
+        let (picture, on) = bench.board(board).pictures.first().cloned().expect("the picture of the display");
+        assert!(on && picture.len() == 1024 && picture.iter().all(|byte| *byte == 0xFF), "on: {on}, and {} of its 1024 bytes are all lit", picture.iter().filter(|byte| **byte == 0xFF).count());
+    }
+
+    /// The buses made pin by pin on a board of the ESP32 family: three sketches of the tests,
+    /// each compiled as the Arduino IDE compiles one, on three circuits that come with
+    /// Kislap. A LoRa modem gives its version and takes a register, a motion sensor says
+    /// who it is and is woken, and a display is lit, to digitalWrite and digitalRead alone.
+    #[test]
+    fn a_modem_a_sensor_and_a_display_answer_a_bus_that_an_esp32_makes_pin_by_pin() {
+        const BY_FOUR_WIRES: &[u8] = include_bytes!("../../kislap-esp/tests/sketches/pins-spi/pins-spi.esp32c3.elf");
+        const BY_TWO_WIRES: &[u8] = include_bytes!("../../kislap-esp/tests/sketches/pins-i2c/pins-i2c.esp32c3.elf");
+        // A circuit with the first of its boards given a program: the circuit, the bench
+        // after so many seconds, and what the board has said.
+        let runs = |circuit: &str, program: &[u8], seconds: f64| {
+            let mut doc = (find_any(circuit).expect("the circuit").build)();
+            let board = doc.parts.iter().find(|part| matches!(part.kind, PartKind::Esp { .. })).expect("a board of the family").id;
+            match &mut doc.part_mut(board).unwrap().kind {
+                PartKind::Esp { board: name, firmware, .. } => {
+                    assert!(name.contains("C3"), "{name}: the programs of this test are compiled for an ESP32-C3");
+                    *firmware = crate::doc::Firmware {
+                        name: "a bus by hand".to_owned(),
+                        hex: Some(crate::firmware::to_text(program)),
+                        source: None,
+                        files: Vec::new(),
+                    };
+                }
+                other => panic!("{other:?} is no board"),
+            }
+            let mut bench = crate::live::Bench::new(&doc);
+            bench.run(seconds);
+            assert_eq!(bench.unsettled(), 0);
+            let said = bench.esp(board).serial;
+            (doc, bench, said)
+        };
+        let has = |said: &str, lines: &[&str]| {
+            for line in lines {
+                assert!(said.lines().any(|said| said.trim() == *line), "\"{line}\" is not among what it said:\n{said}");
+            }
+        };
+        let answered = |said: &str| said.lines().filter(|line| line.starts_with("answers:")).count();
+
+        // The modem: its version is 0x12 by its sheet, and a register keeps what is written.
+        let (_, _, said) = runs("lora-link", BY_FOUR_WIRES, 0.5);
+        has(&said, &["version 0x12", "sync word 0x34", "sync word 0x12", "done"]);
+
+        // The sensor: it is 0x68, it sleeps when it is new (bit 6 of register 0x6B), and
+        // it is woken by a nought written there.
+        let (_, _, said) = runs("esp-motion", BY_TWO_WIRES, 0.6);
+        has(&said, &["answers: 0x68", "who am I: 0x68", "asleep: 0x40", "awake: 0x00", "who, and the next: 0x68", "done"]);
+        assert_eq!(answered(&said), 1, "{said}");
+
+        // The display: it answers at 0x3C and nothing else does, and it is lit.
+        let (doc, mut bench, said) = runs("esp-oled", BY_TWO_WIRES, 0.6);
+        has(&said, &["answers: 0x3C", "lit", "done"]);
+        assert_eq!(answered(&said), 1, "{said}");
+        let display = doc.parts.iter().find(|part| matches!(part.kind, PartKind::Oled)).expect("the display").id;
+        let (picture, on) = bench.display(display);
+        assert!(on && picture.iter().all(|byte| *byte == 0xFF), "on: {on}, and {} of its {} bytes are all lit", picture.iter().filter(|byte| **byte == 0xFF).count(), picture.len());
+    }
+
     /// Two boards of the ESP32 family with a LoRa modem each. A line of text goes from the
     /// one to the other through the library as it is; what the second says of its strength
     /// is what the way leaves of it; too far off for the spreading factor it is not read;
@@ -4160,7 +4306,10 @@ mod tests {
         let then = lines(&mut bench);
         assert!(then.len() > first.len() && then.last().is_some_and(|line| line.ends_with(" came in at -102 dBm, 12.00 dB against the noise.")), "{then:?}");
         // Thirty kilometres off it is 12 dB under the noise, and a spreading factor of 7
-        // reads no further than 7.5 dB under it: nothing comes.
+        // reads no further than 7.5 dB under it: nothing comes. Antennas ten metres up
+        // are 4 km behind each other's horizon there, and the curve of the earth takes a
+        // sixth of a decibel more than the place does: 12.25 dB under, as the modem
+        // counts it, in quarters.
         bench.set_unit(far, &[30_000.0, 1.0]);
         bench.run(4.5);
         assert_eq!(lines(&mut bench).len(), then.len());
@@ -4173,9 +4322,29 @@ mod tests {
         let (said, heard) = (bench.esp(sender).serial, bench.esp(listener).serial);
         assert!(said.contains("Spreading factor 12") && heard.contains("Listening with a spreading factor of 12"), "{said}\n{heard}");
         let last = lines(&mut bench);
-        assert!(last.len() > then.len() && last.last().is_some_and(|line| line.ends_with(" came in at -117 dBm, -12.00 dB against the noise.")), "{last:?}");
+        assert!(last.len() > then.len() && last.last().is_some_and(|line| line.ends_with(" came in at -117 dBm, -12.25 dB against the noise.")), "{last:?}");
         let slow: f64 = said.lines().rev().find(|line| line.starts_with("Sent reading ")).and_then(|line| line.split(": ").nth(1)?.split(' ').next()?.parse().ok()).unwrap_or(0.0);
         assert!((990.0..=1200.0).contains(&slow), "{slow} ms");
+        // Eighteen kilometres along and twenty-four to the side are thirty kilometres too.
+        bench.set_unit(far, &[18_000.0, 1.0, 24_000.0]);
+        bench.run(3.0);
+        let aside = lines(&mut bench);
+        assert!(aside.len() > last.len() && aside.last().is_some_and(|line| line.ends_with(" came in at -117 dBm, -12.25 dB against the noise.")), "{aside:?}");
+        // Sixty kilometres off under an open sky, antennas ten metres up are 34 km behind
+        // each other's horizon: the earth takes 50 dB, and nothing comes.
+        bench.set_unit(near, &[0.0, 0.0]);
+        bench.set_unit(far, &[60_000.0, 0.0]);
+        bench.run(3.0);
+        assert_eq!(lines(&mut bench).len(), aside.len());
+        // On masts of a hundred metres they see each other for 82 km: the earth takes
+        // 2.4 dB of the 17 dBm less the 121 dB of the way, and the line comes in at
+        // -106 dBm, 11 dB over the noise.
+        bench.set_unit(near, &[0.0, 0.0, 0.0, 100.0]);
+        bench.set_unit(far, &[60_000.0, 0.0, 0.0, 100.0]);
+        bench.run(3.0);
+        let high = lines(&mut bench);
+        let over: f64 = high.last().and_then(|line| line.split("dBm, ").nth(1)?.split(' ').next()?.parse().ok()).unwrap_or(f64::NAN);
+        assert!(high.len() > aside.len() && high.last().is_some_and(|line| line.contains(" came in at -106 dBm, ")) && (10.5..=11.25).contains(&over), "{high:?}");
         assert_eq!(bench.unsettled(), 0);
     }
 

@@ -1347,7 +1347,7 @@ impl App {
             );
             // The warmest part, by the warmest each has been in the last few seconds: a
             // part that warms and cools by turns is not named and dropped by turns.
-            let named = crate::app::name_warmest(self.warmest, &warm);
+            let named = crate::app::name_warmest(self.warmest, &warm, self.doc.room() as f32);
             self.warmest = named.map(|(id, _)| id);
             if let Some((name, warmth)) = named.and_then(|(id, warmth)| Some((self.doc.part(id)?.name.clone(), warmth))) {
                 note(ui, format!("Warmest part: {name}, about {warmth:.0} °C."));
@@ -1370,8 +1370,9 @@ impl App {
             }
         }
 
-        // Every part exactly what is marked on it, or as a drawer of real parts has them.
-        if self.doc.parts.iter().any(|part| matches!(part.kind, PartKind::Resistor { .. } | PartKind::Capacitor { .. })) {
+        // Every part exactly what is marked on it, or as a drawer of real parts has them;
+        // and what its sheet states however warm it gets, or what it is as warm as it is.
+        if self.doc.parts.iter().any(|part| part.kind.drifts()) {
             section_with(ui, Some(Icon::Sliders), "The parts");
             let bought = self.doc.as_bought;
             if crate::radio::switch(
@@ -1393,6 +1394,47 @@ impl App {
                     "Each resistor and capacitor is off by something within its tolerance: 5 % for carbon film, 1 % for metal film, 20 % for an electrolytic."
                 } else {
                     "Every part is exactly what is marked on it."
+                },
+            );
+            let heat = self.doc.heat;
+            if crate::radio::switch(
+                ui,
+                heat,
+                "Parts drift as they warm",
+                "Off: a part is what its sheet states at 25 °C however warm it gets, as lessons and problems reckon. On: it is \
+                 what it is at the temperature it has. A resistor moves by so many millionths for every kelvin, a junction drops \
+                 2 mV less, a transistor gains more, a MOSFET lets less through, a zener moves by what its voltage makes it, and \
+                 a ceramic capacitor by its class.",
+            ) {
+                self.checkpoint();
+                self.doc.heat = !heat;
+                self.dirty = true;
+                self.rebuild(true);
+                self.sound(crate::sound::Sound::Tick);
+            }
+            if self.doc.heat {
+                let means = "How warm it is round the circuit. Every part starts from there, and warms further by what it turns to heat.";
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("The room is at").color(theme::TEXT_DIM)).on_hover_text(means);
+                    let mut room = self.doc.room();
+                    let response = ui
+                        .add(DragValue::new(&mut room).speed(0.2).range(crate::doc::ROOM_COLDEST..=crate::doc::ROOM_WARMEST).max_decimals(0).suffix(" °C"))
+                        .on_hover_text(means);
+                    if response.drag_started() || response.gained_focus() {
+                        self.checkpoint();
+                    }
+                    if response.changed() {
+                        self.doc.room = room;
+                        self.dirty = true;
+                    }
+                });
+            }
+            faint(
+                ui,
+                if self.doc.heat {
+                    "Each part is what it is at its own temperature: what its sheet states at 25 °C, moved as its kind moves."
+                } else {
+                    "Every part is what its sheet states at 25 °C, however warm it gets."
                 },
             );
         }
@@ -1905,31 +1947,49 @@ impl App {
                                 choice(ui, &mut edit, "Propeller", &mut which, &options);
                                 *set = vec![which as f64];
                             }
-                            // A radio stands somewhere: how far along a line on which all
-                            // the radios of the circuit stand, and in what kind of place.
+                            // A radio stands somewhere on the ground: so far along a line
+                            // and so far to the side of it, its antenna so high, and in
+                            // what kind of place.
                             if let crate::units::Model::Radio { .. } = crate::units::def(number).model {
-                                let (metres, place) = crate::units::radio_set(set);
-                                *set = vec![metres, place as f64];
-                                let means = "How many metres along a line on which every radio of the circuit stands. Two radios are as far apart as their places on it, and never nearer than a metre.";
-                                ui.label(RichText::new("Stands at").color(theme::TEXT_DIM)).on_hover_text(means);
-                                let speed = (set[crate::units::RADIO_SET_METRES] * 0.02).max(0.2);
-                                let response = ui
-                                    .add(
-                                        DragValue::new(&mut set[crate::units::RADIO_SET_METRES])
-                                            .speed(speed)
-                                            .range(0.0..=crate::units::RADIO_FARTHEST)
-                                            .custom_formatter(|number, _| format_si(number, "m"))
-                                            .custom_parser(parse_si),
-                                    )
-                                    .on_hover_text(means);
-                                if response.drag_started() || response.gained_focus() {
-                                    edit.begin = true;
+                                use crate::units::{RADIO_FARTHEST, RADIO_SET_ACROSS, RADIO_SET_HIGH, RADIO_SET_METRES};
+                                use kislap_esp::radios::{HIGHEST, LOWEST};
+                                let stands = crate::units::radio_set(set);
+                                *set = stands.set();
+                                let rows = [
+                                    (
+                                        "Stands at",
+                                        RADIO_SET_METRES,
+                                        0.0..=RADIO_FARTHEST,
+                                        "How many metres along a line over the ground. Two radios are as far apart as the straight way between their places, and never nearer than a metre.",
+                                    ),
+                                    (
+                                        "To the side",
+                                        RADIO_SET_ACROSS,
+                                        -RADIO_FARTHEST..=RADIO_FARTHEST,
+                                        "How many metres to the side of that line. With it a radio stands anywhere on the ground, and three of them need not stand in one row.",
+                                    ),
+                                    (
+                                        "Antenna up",
+                                        RADIO_SET_HIGH,
+                                        LOWEST..=HIGHEST,
+                                        "How high its antenna is above the ground. Two antennas see each other over the curve of the earth for about 4.1 km times the sum of the square roots of their heights in metres: 26 km with both at 10 m, 12 km with both at 2 m. Behind that the earth is in the way, and a signal falls fast.",
+                                    ),
+                                ];
+                                for (label, index, range, means) in rows {
+                                    ui.label(RichText::new(label).color(theme::TEXT_DIM)).on_hover_text(means);
+                                    let speed = (set[index].abs() * 0.02).max(0.2);
+                                    let response = ui
+                                        .add(DragValue::new(&mut set[index]).speed(speed).range(range).custom_formatter(|number, _| format_si(number, "m")).custom_parser(parse_si))
+                                        .on_hover_text(means);
+                                    if response.drag_started() || response.gained_focus() {
+                                        edit.begin = true;
+                                    }
+                                    if response.changed() {
+                                        edit.changed = true;
+                                    }
+                                    ui.end_row();
                                 }
-                                if response.changed() {
-                                    edit.changed = true;
-                                }
-                                ui.end_row();
-                                let mut which = place;
+                                let mut which = stands.place;
                                 let options: Vec<(usize, &str)> = crate::units::RADIO_PLACES.iter().enumerate().map(|(index, (name, _))| (index, *name)).collect();
                                 choice(ui, &mut edit, "Where", &mut which, &options);
                                 set[crate::units::RADIO_SET_PLACE] = which as f64;

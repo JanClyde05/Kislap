@@ -229,6 +229,58 @@ enum Wire {
     Receive,
 }
 
+/// The pins of the two-wire bus, as port and bit: A5 is its clock and A4 its data.
+const TWO_WIRE_CLOCK: (usize, u8) = (1, 5);
+const TWO_WIRE_DATA: (usize, u8) = (1, 4);
+
+/// The displays on the two-wire bus, as a program that makes the bus pin by pin finds
+/// them: each by its address, and one at a time.
+struct Displays<'a> {
+    displays: &'a mut [Ssd1306],
+    to: &'a mut Option<usize>,
+}
+
+impl crate::bypins::TwoWirePeer for Displays<'_> {
+    fn begin(&mut self, address: u8, _read: bool, seconds: f64) -> bool {
+        // A message that begins again without a stop ends the one before it.
+        self.end(seconds);
+        *self.to = self.displays.iter().position(|display| display.powered && display.address == address);
+        match self.to.and_then(|index| self.displays.get_mut(index)) {
+            Some(display) => {
+                display.start();
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn write(&mut self, byte: u8, _seconds: f64) -> bool {
+        match self.to.and_then(|index| self.displays.get_mut(index)) {
+            Some(display) => {
+                display.write(byte);
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn read(&mut self, _seconds: f64) -> u8 {
+        // A display asked about itself says whether it is on.
+        let on = self.to.and_then(|index| self.displays.get(index)).is_some_and(|display| display.on);
+        if on {
+            0x00
+        } else {
+            0x40
+        }
+    }
+
+    fn end(&mut self, _seconds: f64) {
+        if let Some(display) = self.to.take().and_then(|index| self.displays.get_mut(index)) {
+            display.stop();
+        }
+    }
+}
+
 /// Something on the four-wire bus that is spoken to a byte at a time: a radio, a memory
 /// card. The chip is its master. Every time is the circuit's, in seconds.
 pub trait SpiPeer: Send {
@@ -241,6 +293,13 @@ pub trait SpiPeer: Send {
     /// Another wire it listens to has changed, by the number it knows that wire by: the
     /// enable of a radio, a reset. `None` is a wire that the chip no longer drives.
     fn told(&mut self, _wire: u8, _level: Option<bool>, _seconds: f64) {}
+    /// The byte it gives back for the next one that goes out to it, before that one has
+    /// gone. A program that makes the bus pin by pin reads it off the wire back a bit at
+    /// a time while its own byte is still on its way: no chip's answer depends on the
+    /// byte it is being given in the same eight beats.
+    fn offers(&mut self, _seconds: f64) -> u8 {
+        0
+    }
 }
 
 /// A peer on the bus, and the pins of the chip that its wires are on: each as the port
@@ -251,8 +310,12 @@ pub struct SpiSlot {
     pub select: Option<(usize, u8)>,
     /// The pins of up to two more wires it listens to.
     pub wires: [Option<(usize, u8)>; 2],
+    /// The pins its clock, its data-in and its data-out are on, where a program may make
+    /// the bus on them pin by pin: any three pins of the chip.
+    pub bus: Option<[(usize, u8); 3]>,
     selected: bool,
     levels: [Option<bool>; 2],
+    by_pins: crate::bypins::SpiByPins,
 }
 
 impl SpiSlot {
@@ -261,9 +324,23 @@ impl SpiSlot {
             peer,
             select,
             wires,
+            bus: None,
             selected: false,
             levels: [None; 2],
+            by_pins: crate::bypins::SpiByPins::default(),
         }
+    }
+
+    /// Whether it is on the bus of the chip itself: pins 13, 11 and 12, which are bits 5,
+    /// 3 and 4 of port B. One of which that is not said is taken to be.
+    fn on_own_bus(&self) -> bool {
+        self.bus.is_none_or(|bus| bus == [(0, 5), (0, 3), (0, 4)])
+    }
+
+    /// The same, with its clock, its data-in and its data-out on these pins of the chip.
+    pub fn on_pins(mut self, clock: (usize, u8), data_in: (usize, u8), data_out: (usize, u8)) -> Self {
+        self.bus = Some([clock, data_in, data_out]);
+        self
     }
 }
 
@@ -310,6 +387,10 @@ pub struct Io {
     wire_begun: bool,
     wire_to: Option<usize>,
     wire_ack: bool,
+    /// The two-wire bus as a program makes it pin by pin on A5 and A4, while the part of
+    /// the chip that is for that bus is switched off; and which display it speaks to.
+    two_wire: crate::bypins::TwoWireByPins,
+    pins_to: Option<usize>,
     eeprom: Vec<u8>,
     eear: u16,
     eedr: u8,
@@ -387,6 +468,8 @@ impl Default for Io {
             wire_begun: false,
             wire_to: None,
             wire_ack: false,
+            two_wire: crate::bypins::TwoWireByPins::default(),
+            pins_to: None,
             eeprom: vec![0xFF; 1024],
             eear: 0,
             eedr: 0,
@@ -556,8 +639,12 @@ impl Io {
             // Only a pin that is driven low selects: one that is let go is high.
             let selected = self.peers[index].select.is_some_and(|pin| self.wire_level(pin) == Some(false));
             let levels = self.peers[index].wires.map(|pin| pin.and_then(|pin| self.wire_level(pin)));
+            // Where the part of the chip for this bus is switched off, a program may make
+            // the bus by hand: how it has the clock wire and the wire out just now.
+            let by_hand = self.peers[index].bus.filter(|_| self.spcr & 0x40 == 0).map(|[clock, out, _]| (self.wire_level(clock) == Some(true), self.wire_level(out) == Some(true)));
             let slot = &mut self.peers[index];
-            if selected == slot.selected && levels == slot.levels {
+            let clocked = selected && by_hand.is_some_and(|(clock, _)| clock != slot.by_pins.clock());
+            if selected == slot.selected && levels == slot.levels && !clocked {
                 continue;
             }
             let Ok(mut peer) = slot.peer.lock() else {
@@ -571,14 +658,55 @@ impl Io {
             if selected != slot.selected {
                 if selected {
                     peer.selected(seconds);
+                    if let Some((clock, _)) = by_hand {
+                        slot.by_pins.begin(&mut *peer, clock, seconds);
+                    }
                 } else {
                     peer.released(seconds);
+                    slot.by_pins.end();
                 }
+            } else if let Some((clock, out)) = by_hand.filter(|_| clocked) {
+                slot.by_pins.clocked(&mut *peer, clock, out, seconds);
             }
             drop(peer);
             slot.selected = selected;
             slot.levels = levels;
         }
+    }
+
+    /// What the pins of a port read, with what answers a bus that is made pin by pin: the
+    /// bit a peer on the four-wire bus has on its wire back, and the data wire of the
+    /// two-wire bus held low by a display that answers. Only a pin that is an input reads it.
+    fn answered(&self, port: usize, seen: u8) -> u8 {
+        let mut seen = seen;
+        let mut put = |pin: (usize, u8), high: bool| {
+            let mask = 1u8 << pin.1;
+            if pin.0 == port && self.ddr[port] & mask == 0 {
+                seen = if high { seen | mask } else { seen & !mask };
+            }
+        };
+        for slot in &self.peers {
+            if let (Some([_, _, back]), Some(level)) = (slot.bus, slot.by_pins.back()) {
+                if slot.selected && self.spcr & 0x40 == 0 {
+                    put(back, level);
+                }
+            }
+        }
+        if self.two_wire.holds() && self.twcr & 0x04 == 0 {
+            put(TWO_WIRE_DATA, false);
+        }
+        seen
+    }
+
+    /// The two-wire bus as a program has its two pins just now, told to the displays on
+    /// it. A wire is low only where a pin drives it low: let go, or driven high, the
+    /// resistors of the bus have it high.
+    fn two_wire_by_hand(&mut self, now: u64, displays: &mut [Ssd1306]) {
+        let clock = self.wire_level(TWO_WIRE_CLOCK) != Some(false);
+        let data = self.wire_level(TWO_WIRE_DATA) != Some(false);
+        let seconds = self.peer_seconds(now);
+        let mut bus = Displays { displays, to: &mut self.pins_to };
+        self.two_wire.wires(&mut bus, clock, data, seconds);
     }
 
     /// The chip is held in reset: it lets go of every wire, and what is on the bus is
@@ -654,7 +782,7 @@ impl Io {
             0x23..=0x2B => {
                 let (port, kind) = ((address - 0x23) / 3, (address - 0x23) % 3);
                 match kind {
-                    0 => self.input[port] & !self.ddr[port] | self.level_out(port) & self.ddr[port],
+                    0 => self.answered(port, self.input[port] & !self.ddr[port] | self.level_out(port) & self.ddr[port]),
                     1 => self.ddr[port],
                     _ => self.port[port],
                 }
@@ -741,6 +869,9 @@ impl Io {
                 if !self.peers.is_empty() {
                     self.peers_see(now);
                 }
+                if port == 1 && self.twcr & 0x04 == 0 && !displays.is_empty() {
+                    self.two_wire_by_hand(now, displays);
+                }
                 return self.pins_changed();
             }
             // A flag is cleared by writing a one to it.
@@ -793,7 +924,7 @@ impl Io {
                     self.spi_answer = None;
                     if !self.peers.is_empty() {
                         let seconds = self.peer_seconds(now);
-                        for slot in self.peers.iter().filter(|slot| slot.selected) {
+                        for slot in self.peers.iter().filter(|slot| slot.selected && slot.on_own_bus()) {
                             if let Ok(mut peer) = slot.peer.lock() {
                                 let back = peer.exchange(value, seconds);
                                 self.spi_answer.get_or_insert(back);
@@ -1297,6 +1428,154 @@ mod tests {
         assert_eq!(fresh.peers.len(), 1);
         assert!((fresh.peer_time.0 - 2.0002).abs() < 1e-9 && fresh.peer_time.1 == 0);
         assert!(said(&witness).is_empty());
+    }
+
+    /// What is on a four-wire bus and gives back bytes it was handed before, so that it can
+    /// say beforehand what it will give.
+    #[derive(Default)]
+    struct Fixed {
+        gives: std::collections::VecDeque<u8>,
+        took: Vec<u8>,
+    }
+
+    impl SpiPeer for Fixed {
+        fn selected(&mut self, _seconds: f64) {}
+        fn exchange(&mut self, out: u8, _seconds: f64) -> u8 {
+            self.took.push(out);
+            self.gives.pop_front().unwrap_or(0)
+        }
+        fn released(&mut self, _seconds: f64) {}
+        fn offers(&mut self, _seconds: f64) -> u8 {
+            self.gives.front().copied().unwrap_or(0)
+        }
+    }
+
+    /// A program that makes the four-wire bus by hand, on pins that are not those of the
+    /// chip's own bus: select on pin 7, the clock on 4, data out on 5 and data in on 6.
+    /// The peer has each byte whole, and its answer is read off pin 6 a bit at a time.
+    #[test]
+    fn a_four_wire_bus_made_pin_by_pin_reaches_the_peer_and_reads_its_answer() {
+        use std::sync::{Arc, Mutex};
+        let peer = Arc::new(Mutex::new(Fixed { gives: [0x0E, 0xC3, 0x5A].into(), ..Fixed::default() }));
+        let mut io = Io::default();
+        io.peers.push(SpiSlot::new(peer.clone(), Some((2, 7)), [None, None]).on_pins((2, 4), (2, 5), (2, 6)));
+        let data = [0u8; 0x900];
+        let mut none: [Ssd1306; 0] = [];
+        let mut now = 100;
+        // PORTD is 0x2B, DDRD 0x2A and PIND 0x29. Select high, then pins 7, 5 and 4 out.
+        io.write(0x2B, 0x80, now, &mut none);
+        io.write(0x2A, 0xB0, now, &mut none);
+        // Nothing is selected: a clock means nothing, and pin 6 reads what the circuit has on it.
+        io.write(0x2B, 0x90, now, &mut none);
+        io.write(0x2B, 0x80, now, &mut none);
+        assert!(peer.lock().unwrap().took.is_empty());
+        assert_eq!(io.read(0x29, now, &data) & 0x40, 0);
+        // The select wire goes low: from here the peer listens.
+        io.write(0x2B, 0x00, 116, &mut none);
+        let mut by_hand = |io: &mut Io, out: u8| {
+            let mut read = 0u8;
+            for bit in (0..8).rev() {
+                now += 16;
+                let level = (out >> bit & 1) << 5;
+                io.write(0x2B, level, now, &mut none);
+                io.write(0x2B, level | 0x10, now, &mut none);
+                read = read << 1 | (io.read(0x29, now, &data) >> 6 & 1);
+                io.write(0x2B, level, now, &mut none);
+            }
+            read
+        };
+        assert_eq!(by_hand(&mut io, 0x07), 0x0E);
+        assert_eq!(by_hand(&mut io, 0xFF), 0xC3);
+        assert_eq!(peer.lock().unwrap().took, [0x07, 0xFF]);
+        // Let go, pin 6 reads the circuit again; and with the chip's own bus switched on
+        // the pins are that bus's, and a program that moves them by hand moves nothing.
+        io.write(0x2B, 0x80, 2000, &mut none);
+        assert_eq!(io.read(0x29, 2000, &data) & 0x40, 0);
+        io.write(0x4C, 0x50, 2016, &mut none);
+        io.write(0x2B, 0x00, 2032, &mut none);
+        for _ in 0..8 {
+            io.write(0x2B, 0x30, 2048, &mut none);
+            io.write(0x2B, 0x20, 2048, &mut none);
+        }
+        assert_eq!(peer.lock().unwrap().took, [0x07, 0xFF]);
+    }
+
+    /// A program that makes the two-wire bus by hand on A5 and A4, as open drains: a pin
+    /// is made an output to pull its wire low and an input to let it go. A display at its
+    /// address answers, takes what is written, and is read; another address is not answered.
+    #[test]
+    fn a_two_wire_bus_made_pin_by_pin_reaches_a_display() {
+        let mut io = Io::default();
+        let mut displays = [Ssd1306::new(0x3C)];
+        displays[0].powered = true;
+        let data = [0u8; 0x900];
+        // The resistors of the bus hold both wires high.
+        io.set_input(1, 4, true);
+        io.set_input(1, 5, true);
+        io.write(0x28, 0x00, 0, &mut displays);
+        // DDRC is 0x27 and PINC 0x26: A5 is bit 5, A4 bit 4.
+        fn set(io: &mut Io, displays: &mut [Ssd1306], clock: bool, wire: bool) {
+            io.write(0x27, u8::from(!clock) << 5 | u8::from(!wire) << 4, 0, displays);
+        }
+        fn start(io: &mut Io, displays: &mut [Ssd1306]) {
+            set(io, displays, true, true);
+            set(io, displays, true, false);
+            set(io, displays, false, false);
+        }
+        fn stop(io: &mut Io, displays: &mut [Ssd1306]) {
+            set(io, displays, false, false);
+            set(io, displays, true, false);
+            set(io, displays, true, true);
+        }
+        fn write(io: &mut Io, displays: &mut [Ssd1306], data: &[u8], byte: u8) -> bool {
+            for bit in (0..8).rev() {
+                let level = byte >> bit & 1 != 0;
+                set(io, displays, false, level);
+                set(io, displays, true, level);
+                set(io, displays, false, level);
+            }
+            set(io, displays, false, true);
+            set(io, displays, true, true);
+            let answered = io.read(0x26, 0, data) & 0x10 == 0;
+            set(io, displays, false, true);
+            answered
+        }
+        fn read(io: &mut Io, displays: &mut [Ssd1306], data: &[u8]) -> u8 {
+            let mut byte = 0u8;
+            for _ in 0..8 {
+                set(io, displays, false, true);
+                set(io, displays, true, true);
+                byte = byte << 1 | (io.read(0x26, 0, data) >> 4 & 1);
+                set(io, displays, false, true);
+            }
+            // And no more is asked for: the wire is left high for the ninth beat.
+            set(io, displays, true, true);
+            set(io, displays, false, true);
+            byte
+        }
+        assert!(!displays[0].on);
+        start(&mut io, &mut displays);
+        assert!(write(&mut io, &mut displays, &data, 0x3C << 1), "the display did not answer to its address");
+        // Commands follow, and the one that lights it.
+        assert!(write(&mut io, &mut displays, &data, 0x00) && write(&mut io, &mut displays, &data, 0xAF));
+        stop(&mut io, &mut displays);
+        assert!(displays[0].on, "it was told to light, and did not");
+        // Asked about itself, it says that it is on: nought in the bit that says off.
+        start(&mut io, &mut displays);
+        assert!(write(&mut io, &mut displays, &data, 0x3C << 1 | 1));
+        assert_eq!(read(&mut io, &mut displays, &data) & 0x40, 0x00);
+        stop(&mut io, &mut displays);
+        // Nobody has the address 0x50.
+        start(&mut io, &mut displays);
+        assert!(!write(&mut io, &mut displays, &data, 0x50 << 1));
+        stop(&mut io, &mut displays);
+        // With the chip's own two-wire bus switched on, the pins are that bus's.
+        displays[0].reset();
+        io.write(0xBC, 0x04, 0, &mut displays);
+        start(&mut io, &mut displays);
+        assert!(!write(&mut io, &mut displays, &data, 0x3C << 1));
+        stop(&mut io, &mut displays);
+        assert!(!displays[0].on);
     }
 
     /// A pin with nothing on it but the select wire of a peer: the peer hears each time it

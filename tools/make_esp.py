@@ -51,6 +51,8 @@ TEST_BUILDS = {
     "mqtt-ask": ["esp32c3"],
     "mqtt-hear": ["esp32c3"],
     "motion-three": ["esp32s3"],
+    "pins-spi": ["esp32c3"],
+    "pins-i2c": ["esp32c3"],
 }
 
 

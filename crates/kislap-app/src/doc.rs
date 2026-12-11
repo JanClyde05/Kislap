@@ -946,6 +946,13 @@ pub struct Thermal {
 }
 
 pub const AMBIENT_C: f64 = 25.0;
+/// The coldest and the warmest a room can be made, °C.
+pub const ROOM_COLDEST: f64 = -40.0;
+pub const ROOM_WARMEST: f64 = 85.0;
+
+fn default_room() -> f64 {
+    AMBIENT_C
+}
 
 impl PartKind {
     pub fn diode(part: &str) -> Self {
@@ -1421,9 +1428,36 @@ impl PartKind {
         }
     }
 
+    /// Whether it is a part that moves as it warms, where a circuit reckons with that.
+    pub fn drifts(&self) -> bool {
+        matches!(
+            self,
+            PartKind::Resistor { .. }
+                | PartKind::Capacitor { .. }
+                | PartKind::Inductor { .. }
+                | PartKind::Diode { .. }
+                | PartKind::Zener { .. }
+                | PartKind::Led { .. }
+                | PartKind::Npn { .. }
+                | PartKind::Pnp { .. }
+                | PartKind::Nmos { .. }
+                | PartKind::Pmos { .. }
+        )
+    }
+
     /// The device the solver sees. `burnt` parts have become an open circuit.
+    #[cfg(test)]
     pub fn device(&self, id: PartId, burnt: bool, bought: bool) -> Option<DeviceKind> {
+        self.device_at(id, burnt, bought, None)
+    }
+
+    /// The device the solver sees when the part is this warm, °C: what its sheet states
+    /// at 25 °C, moved by as much as its kind moves from there (see [`crate::heat`]).
+    /// With `None` it is what its sheet states.
+    pub fn device_at(&self, id: PartId, burnt: bool, bought: bool, warm: Option<f64>) -> Option<DeviceKind> {
         const OPEN: f64 = 1e12;
+        // At the temperature of its sheet nothing is moved, to the last bit.
+        let celsius = warm.unwrap_or(AMBIENT_C);
         if burnt {
             // A tantalum ends as a short: what feeds it feeds the short from then on.
             if let PartKind::Capacitor { make, .. } = self {
@@ -1447,8 +1481,8 @@ impl PartKind {
             let spec = library::transistor(part, npn);
             DeviceKind::Bjt(BjtModel {
                 npn,
-                is: spec.is * spread,
-                bf: spec.gain,
+                is: crate::heat::junction(spec.is * spread, 1.0, celsius),
+                bf: spec.gain * crate::heat::gain(celsius),
                 br: spec.reverse_gain,
                 cbe: spec.cbe,
                 cbc: spec.cbc,
@@ -1458,8 +1492,8 @@ impl PartKind {
             let spec = library::mosfet(part, n_channel);
             DeviceKind::Mosfet(MosModel {
                 n_channel,
-                vth: spec.threshold,
-                kp: spec.k,
+                vth: crate::heat::threshold(spec.threshold, celsius),
+                kp: spec.k * crate::heat::channel(celsius),
                 lambda: 0.02,
                 cgs: spec.cgs,
                 cgd: spec.cgd,
@@ -1476,32 +1510,38 @@ impl PartKind {
                 series_ohms: ohms.max(0.0),
             },
             PartKind::Resistor { ohms, make, .. } => DeviceKind::Resistor {
-                ohms: (ohms * off(make.tolerance())).max(1e-3),
+                ohms: (ohms * off(make.tolerance()) * crate::heat::resistor(*make, celsius)).max(1e-3),
             },
             PartKind::Sensor { sense, level } => DeviceKind::Resistor {
                 ohms: sense.ohms(*level).max(1e-3),
             },
             PartKind::Capacitor { farads, make, .. } => DeviceKind::Capacitor {
-                farads: (farads * off(make.tolerance())).max(1e-15),
+                farads: (farads * off(make.tolerance()) * crate::heat::capacitor(*make, celsius)).max(1e-15),
             },
             PartKind::VarCap { farads, turn } => DeviceKind::Capacitor {
                 farads: PartKind::var_cap_farads(*farads, *turn).max(1e-15),
             },
             PartKind::Inductor { henries, ohms, .. } => DeviceKind::Inductor {
                 henries: henries.max(1e-12),
-                series_ohms: ohms.max(0.0),
+                series_ohms: ohms.max(0.0) * crate::heat::copper(celsius),
             },
             PartKind::Diode { part } => {
                 let spec = library::diode(part);
                 DeviceKind::Diode(DiodeModel {
-                    is: spec.is,
+                    is: crate::heat::junction(spec.is, spec.n, celsius),
                     n: spec.n,
                     rs: spec.rs,
                     bv: spec.volts,
                 })
             }
-            PartKind::Zener { volts } => DeviceKind::Diode(DiodeModel::zener(*volts)),
-            PartKind::Led { color } => DeviceKind::Diode(DiodeModel::led(color.forward_volts())),
+            PartKind::Zener { volts } => DeviceKind::Diode(DiodeModel::zener(crate::heat::zener(*volts, celsius))),
+            PartKind::Led { color } => {
+                let cold = DiodeModel::led(color.forward_volts());
+                DeviceKind::Diode(DiodeModel {
+                    is: crate::heat::junction(cold.is, cold.n, celsius),
+                    ..cold
+                })
+            }
             PartKind::Switch { closed } => DeviceKind::Switch {
                 closed: *closed,
                 on_ohms: 0.01,
@@ -1777,6 +1817,15 @@ pub struct Doc {
     /// which is what lessons and problems reckon with.
     #[serde(default)]
     pub as_bought: bool,
+    /// Parts that drift as they warm: each is what its sheet states at 25 °C, moved by as
+    /// much as its kind moves at the temperature it has (see [`crate::heat`]). Off, a
+    /// part is what its sheet states however warm it gets, which is what lessons and
+    /// problems reckon with.
+    #[serde(default)]
+    pub heat: bool,
+    /// How warm the room is where parts drift as they warm, °C.
+    #[serde(default = "default_room")]
+    pub room: f64,
 }
 
 impl Default for Doc {
@@ -1791,11 +1840,23 @@ impl Default for Doc {
             timebase: default_timebase(),
             speed: default_speed(),
             as_bought: false,
+            heat: false,
+            room: default_room(),
         }
     }
 }
 
 impl Doc {
+    /// How warm it is round the parts, °C: the room where parts drift as they warm, and
+    /// the 25 °C of every sheet where they do not.
+    pub fn room(&self) -> f64 {
+        if self.heat && self.room.is_finite() {
+            self.room.clamp(ROOM_COLDEST, ROOM_WARMEST)
+        } else {
+            AMBIENT_C
+        }
+    }
+
     pub fn part(&self, id: PartId) -> Option<&Part> {
         self.parts.iter().find(|part| part.id == id)
     }

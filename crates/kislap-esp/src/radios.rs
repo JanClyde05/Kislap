@@ -9,7 +9,9 @@
 //! silicon. A packet is in the air from one moment to another, as strong as its sender
 //! made it less what the way took, and it arrives whole or not at all: there are no bits
 //! that are wrong, no fading from one moment to the next, no frequency that is a little
-//! off. The way is one line along which every radio stands (see [`Place`]).
+//! off. The radios stand on one smooth ground, each with its antenna so high above it,
+//! and the way between two of them is the straight one: the place takes from a signal, and
+//! behind the horizon the curve of the earth does. No hill is in it (see [`Place`]).
 //!
 //! What was read for it: Nordic Semiconductor, *nRF24L01+ Single Chip 2.4GHz Transceiver,
 //! Product Specification v1.0*; Semtech, *SX1276/77/78/79 datasheet, rev. 7* and
@@ -1571,11 +1573,17 @@ impl Radio for Sx1278 {
 // ---------------------------------------------------------------------------------------
 // The air.
 
-/// Where a radio stands: so many metres along a line on which all of them are, what its
-/// antenna adds, dB, and how fast a signal fades with the distance where it is.
+/// Where a radio stands: so many metres along and to the side on a ground on which all
+/// of them are, how high its antenna is above that ground, what its antenna adds, dB, and
+/// how fast a signal fades with the distance where it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
     pub metres: f64,
+    /// How far to the side of the line it stands, m. Two radios are as far apart as the
+    /// straight way between them over the ground.
+    pub across: f64,
+    /// How high its antenna is above the ground, m.
+    pub high: f64,
     pub gain: f64,
     /// The exponent of the way: 2 in empty space, about 2.7 near the ground out of
     /// doors, 3.5 between houses, more through walls.
@@ -1586,14 +1594,35 @@ impl Default for Place {
     fn default() -> Self {
         Self {
             metres: 0.0,
+            across: 0.0,
+            high: USUAL_HEIGHT,
             gain: 0.0,
             exponent: 2.7,
         }
     }
 }
 
+impl Place {
+    /// How far it is from another over the ground, m.
+    pub fn apart(&self, other: &Place) -> f64 {
+        (self.metres - other.metres).hypot(self.across - other.across)
+    }
+}
+
 /// Two radios are never nearer than this, m: on one bench.
 pub const NEAREST: f64 = 1.0;
+/// How high an antenna is until it is put somewhere else, m: on a mast or on a roof.
+pub const USUAL_HEIGHT: f64 = 10.0;
+/// No antenna is lower than this, m.
+pub const LOWEST: f64 = 0.5;
+/// And none is higher than this, m.
+pub const HIGHEST: f64 = 1000.0;
+/// The radius of the earth as a radio wave finds it, m: four thirds of the 6371 km it
+/// has, since the air bends a wave a little round the curve.
+pub const EARTH: f64 = 4.0 / 3.0 * 6_371_000.0;
+/// What the ground is taken to be made of: how many times it holds a field better than
+/// empty space does, and how well it conducts, S/m. Ground that is neither wet nor dry.
+pub const GROUND: (f64, f64) = (15.0, 0.01);
 
 /// What a way takes off a signal, dB: what empty space takes over the first metre, and
 /// ten times the exponent for every tenfold of the distance after it.
@@ -1601,16 +1630,119 @@ pub fn path_loss(metres: f64, exponent: f64, hertz: f64) -> f64 {
     20.0 * (4.0 * std::f64::consts::PI * hertz / LIGHT).log10() + 10.0 * exponent * metres.max(NEAREST).log10()
 }
 
-/// How strong a signal is at another place, dBm. Between two places that fade
-/// differently it fades as the mean of the two.
+/// How far two antennas so high see each other over smooth ground, m: each as far as its
+/// own horizon, and the two horizons touching.
+pub fn sight(first: f64, second: f64) -> f64 {
+    (2.0 * EARTH).sqrt() * (first.max(LOWEST).sqrt() + second.max(LOWEST).sqrt())
+}
+
+/// What the earth takes off a signal between two antennas that do not see each other, dB
+/// more than empty space takes, on an earth of this `radius`, m: the first term of the
+/// series, as section 3.1.1.2 of the recommendation writes it for upright antennas over
+/// the ground of [`GROUND`]. In sight its sum may come out under nothing, and means
+/// nothing there.
+fn behind_the_curve(metres: f64, first: f64, second: f64, megahertz: f64, radius: f64) -> f64 {
+    let kilometres = radius / 1000.0;
+    let (holds, conducts) = GROUND;
+    let lossy = 18_000.0 * conducts / megahertz;
+    let level = 0.36 * (kilometres * megahertz).powf(-1.0 / 3.0) * ((holds - 1.0).powi(2) + lossy * lossy).powf(-0.25);
+    let upright = level * (holds * holds + lossy * lossy).sqrt();
+    let x = 2.188 * megahertz.cbrt() * kilometres.powf(-2.0 / 3.0) * (metres / 1000.0);
+    let of_height = |height: f64| {
+        let y = 9.575e-3 * megahertz.powf(2.0 / 3.0) * kilometres.powf(-1.0 / 3.0) * height;
+        let gain = if y > 2.0 { 17.6 * (y - 1.1).sqrt() - 5.0 * (y - 1.1).log10() - 8.0 } else { 20.0 * (y + 0.1 * y.powi(3)).log10() };
+        gain.max(2.0 + 20.0 * upright.log10())
+    };
+    let of_distance = if x >= 1.6 { 11.0 + 10.0 * x.log10() - 17.6 * x } else { -20.0 * x.log10() - 5.6488 * x.powf(1.425) };
+    -(of_distance + of_height(first) + of_height(second))
+}
+
+/// What the curve of the earth takes off a signal, dB, on top of what empty space takes:
+/// between antennas `first` and `second` metres above smooth ground, `metres` apart, at
+/// `hertz`. It is nothing while the way clears the ground by more than 0.55 of the first
+/// Fresnel zone, grows from there to the horizon, and grows fast behind it.
+///
+/// Recommendation ITU-R P.526-15, *Propagation by diffraction*, section 3.2: diffraction
+/// over a spherical earth at any distance. No hill is in it, no house and no wood.
+pub fn earth_loss(metres: f64, first: f64, second: f64, hertz: f64) -> f64 {
+    let megahertz = hertz / 1e6;
+    let (first, second) = (first.max(LOWEST), second.max(LOWEST));
+    let metres = metres.max(NEAREST);
+    if metres >= sight(first, second) {
+        return behind_the_curve(metres, first, second, megahertz, EARTH).max(0.0);
+    }
+    // In sight. Where the wave that the ground throws back leaves the ground: so far from
+    // the first antenna, and so far from the second.
+    let c = (first - second) / (first + second);
+    let m = metres * metres / (4.0 * EARTH * (first + second));
+    let b = 2.0 * ((m + 1.0) / (3.0 * m)).sqrt() * (std::f64::consts::FRAC_PI_3 + (1.5 * c * (3.0 * m / (m + 1.0).powi(3)).sqrt()).acos() / 3.0).cos();
+    let near = 0.5 * metres * (1.0 + b);
+    let far = metres - near;
+    // How far the straight way clears the bulge of the earth there, and how far it has to.
+    let clears = ((first - near * near / (2.0 * EARTH)) * far + (second - far * far / (2.0 * EARTH)) * near) / metres;
+    let wanted = 0.552 * (near * far * (LIGHT / hertz) / metres).sqrt();
+    if clears > wanted {
+        return 0.0;
+    }
+    // Between there and the horizon: a share of what an earth takes on which these two
+    // antennas would stand just at each other's horizon.
+    let smaller = 0.5 * (metres / (first.sqrt() + second.sqrt())).powi(2);
+    let at_the_edge = behind_the_curve(metres, first, second, megahertz, smaller);
+    if at_the_edge < 0.0 {
+        return 0.0;
+    }
+    (1.0 - clears / wanted) * at_the_edge
+}
+
+/// What the whole way between two places takes off a signal, dB: the more of what the
+/// place takes ([`path_loss`]; between two places that fade differently, as the mean of
+/// the two) and of what empty space and the curve of the earth take ([`earth_loss`]).
+pub fn way_loss(hertz: f64, from: &Place, to: &Place) -> f64 {
+    let metres = from.apart(to);
+    let place = path_loss(metres, 0.5 * (from.exponent + to.exponent), hertz);
+    let earth = path_loss(metres, 2.0, hertz) + earth_loss(metres, from.high, to.high, hertz);
+    place.max(earth)
+}
+
+/// How strong a signal is at another place, dBm.
 pub fn strength(dbm: f64, hertz: f64, from: &Place, to: &Place) -> f64 {
-    dbm + from.gain + to.gain - path_loss((from.metres - to.metres).abs(), 0.5 * (from.exponent + to.exponent), hertz)
+    dbm + from.gain + to.gain - way_loss(hertz, from, to)
+}
+
+/// How far a signal would reach between two such places before it is weaker than `least`,
+/// m, if the place alone took from it and the earth were flat.
+pub fn reach_of_the_place(dbm: f64, least: f64, hertz: f64, from: &Place, to: &Place) -> f64 {
+    let exponent = 0.5 * (from.exponent + to.exponent);
+    let spare = dbm + from.gain + to.gain - least - path_loss(NEAREST, exponent, hertz);
+    10f64.powf(spare / (10.0 * exponent)).max(NEAREST)
+}
+
+/// How far a signal reaches between two such places before it is weaker than `least`, m,
+/// and whether it is the curve of the earth that stops it there, and not the place.
+pub fn reaches(dbm: f64, least: f64, hertz: f64, from: &Place, to: &Place) -> (f64, bool) {
+    let spend = dbm + from.gain + to.gain - least;
+    let by_place = reach_of_the_place(dbm, least, hertz, from, to);
+    let over_the_earth = |metres: f64| path_loss(metres, 2.0, hertz) + earth_loss(metres, from.high, to.high, hertz);
+    if by_place <= NEAREST || over_the_earth(by_place) <= spend {
+        return (by_place, false);
+    }
+    // The earth takes more than there is to spend before the place does. What it takes
+    // never falls with the distance: the way is halved until it is found, by tenfolds.
+    let (mut near, mut far) = (NEAREST, by_place);
+    for _ in 0..60 {
+        let middle = (near * far).sqrt();
+        if over_the_earth(middle) <= spend {
+            near = middle;
+        } else {
+            far = middle;
+        }
+    }
+    (near, true)
 }
 
 /// How far a signal reaches between two such places before it is weaker than `least`, m.
 pub fn reach(dbm: f64, least: f64, hertz: f64, from: &Place, to: &Place) -> f64 {
-    let spare = dbm + from.gain + to.gain - least - 20.0 * (4.0 * std::f64::consts::PI * hertz / LIGHT).log10();
-    10f64.powf(spare / (10.0 * 0.5 * (from.exponent + to.exponent))).max(NEAREST)
+    reaches(dbm, least, hertz, from, to).0
 }
 
 #[derive(Clone, Debug)]
@@ -1946,6 +2078,129 @@ mod tests {
         assert_eq!((sender.tally.resent, sender.tally.failed, sender.tally.sent, status(&mut sender, 30e-3) & 0x70), (3, 1, 0, 0));
     }
 
+    /// What the curve of the earth takes, worked a second time away from this file, in
+    /// Python, from the text of the recommendation: the frequency in Hz, the two heights
+    /// and the distance in m, and the dB.
+    const EARTH_TAKES: [(f64, f64, f64, f64, f64); 36] = [
+        (4.330e+08, 2.0, 2.0, 300.0, 11.156),
+        (4.330e+08, 2.0, 2.0, 1000.0, 20.866),
+        (4.330e+08, 2.0, 2.0, 3000.0, 30.566),
+        (4.330e+08, 2.0, 2.0, 10000.0, 43.778),
+        (4.330e+08, 2.0, 2.0, 30000.0, 59.584),
+        (4.330e+08, 2.0, 2.0, 100000.0, 103.774),
+        (4.330e+08, 10.0, 10.0, 300.0, 0.000),
+        (4.330e+08, 10.0, 10.0, 1000.0, 0.000),
+        (4.330e+08, 10.0, 10.0, 3000.0, 4.076),
+        (4.330e+08, 10.0, 10.0, 10000.0, 14.932),
+        (4.330e+08, 10.0, 10.0, 30000.0, 31.505),
+        (4.330e+08, 10.0, 10.0, 100000.0, 75.695),
+        (4.330e+08, 1.5, 30.0, 300.0, 0.000),
+        (4.330e+08, 1.5, 30.0, 1000.0, 1.445),
+        (4.330e+08, 1.5, 30.0, 3000.0, 11.005),
+        (4.330e+08, 1.5, 30.0, 10000.0, 22.287),
+        (4.330e+08, 1.5, 30.0, 30000.0, 38.018),
+        (4.330e+08, 1.5, 30.0, 100000.0, 82.208),
+        (2.440e+09, 2.0, 2.0, 300.0, 0.000),
+        (2.440e+09, 2.0, 2.0, 1000.0, 7.108),
+        (2.440e+09, 2.0, 2.0, 3000.0, 16.309),
+        (2.440e+09, 2.0, 2.0, 10000.0, 30.557),
+        (2.440e+09, 2.0, 2.0, 30000.0, 53.810),
+        (2.440e+09, 2.0, 2.0, 100000.0, 135.750),
+        (2.440e+09, 10.0, 10.0, 300.0, 0.000),
+        (2.440e+09, 10.0, 10.0, 1000.0, 0.000),
+        (2.440e+09, 10.0, 10.0, 3000.0, 0.000),
+        (2.440e+09, 10.0, 10.0, 10000.0, 2.054),
+        (2.440e+09, 10.0, 10.0, 30000.0, 24.688),
+        (2.440e+09, 10.0, 10.0, 100000.0, 106.628),
+        (2.440e+09, 1.5, 30.0, 300.0, 0.000),
+        (2.440e+09, 1.5, 30.0, 1000.0, 0.000),
+        (2.440e+09, 1.5, 30.0, 3000.0, 0.000),
+        (2.440e+09, 1.5, 30.0, 10000.0, 7.831),
+        (2.440e+09, 1.5, 30.0, 30000.0, 28.564),
+        (2.440e+09, 1.5, 30.0, 100000.0, 110.503),
+    ];
+
+    #[test]
+    fn the_curve_of_the_earth_takes_what_the_recommendation_says() {
+        for (hertz, first, second, metres, takes) in EARTH_TAKES {
+            let found = earth_loss(metres, first, second, hertz);
+            assert!((found - takes).abs() < 0.01, "{hertz} Hz, {first} m and {second} m up, {metres} m apart: {found} dB, and {takes} dB by the second working");
+        }
+        // Whichever end is the higher one.
+        assert!((earth_loss(30_000.0, 1.5, 30.0, 433e6) - earth_loss(30_000.0, 30.0, 1.5, 433e6)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_earth_takes_nothing_near_by_and_never_less_further_out() {
+        for hertz in [433e6, 868e6, 2.44e9] {
+            for (first, second) in [(0.5, 0.5), (2.0, 2.0), (10.0, 10.0), (1.5, 30.0), (100.0, 2.0), (1000.0, 1000.0), (0.5, 1000.0)] {
+                assert_eq!(earth_loss(1.0, first, second, hertz), 0.0, "{hertz} Hz, {first} m and {second} m up");
+                let mut last = 0.0;
+                let mut metres = 1.0;
+                while metres < 200_000.0 {
+                    let takes = earth_loss(metres, first, second, hertz);
+                    assert!(takes.is_finite() && takes >= last - 1e-9, "{hertz} Hz, {first} m and {second} m up: {takes} dB at {metres} m after {last} dB");
+                    last = takes;
+                    metres *= 1.02;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_horizon_is_no_step() {
+        // Ten metres up sees 13 km, and two such antennas see each other for 26 km.
+        assert!((sight(10.0, 10.0) - 26_069.0).abs() < 1.0, "{} m", sight(10.0, 10.0));
+        for (hertz, high) in [(433e6, 2.0), (433e6, 10.0), (2.44e9, 10.0), (433e6, 100.0)] {
+            let horizon = sight(high, high);
+            let (inside, outside) = (earth_loss(0.9999 * horizon, high, high, hertz), earth_loss(1.0001 * horizon, high, high, hertz));
+            assert!((outside - inside).abs() < 0.05, "{hertz} Hz, {high} m up: {inside} dB just inside the horizon and {outside} dB just behind it");
+        }
+    }
+
+    #[test]
+    fn over_flat_ground_it_agrees_with_the_law_of_the_two_rays() {
+        // Well past where the wave from the ground first cancels the straight one, and
+        // well inside the horizon, a way over flat ground takes 40 log d - 20 log(h1 h2):
+        // a law that knows nothing of the recommendation. The two agree within 2.5 dB.
+        for (first, second, metres) in [(2.0, 2.0, 1000.0), (2.0, 2.0, 3000.0), (10.0, 10.0, 3000.0), (10.0, 10.0, 10_000.0)] {
+            let here = path_loss(metres, 2.0, 433e6) + earth_loss(metres, first, second, 433e6);
+            let flat = 40.0 * f64::log10(metres) - 20.0 * f64::log10(first * second);
+            assert!((here - flat).abs() < 2.5, "{first} m and {second} m up, {metres} m apart: {here} dB here, {flat} dB over flat ground");
+        }
+    }
+
+    #[test]
+    fn radios_stand_anywhere_on_the_ground() {
+        // Three hundred metres along and four hundred to the side are five hundred away.
+        let here = near();
+        let along = at(300.0);
+        let aside = Place { across: 400.0, ..Place::default() };
+        assert!((here.apart(&along) - 300.0).abs() < 1e-9 && (here.apart(&aside) - 400.0).abs() < 1e-9 && (along.apart(&aside) - 500.0).abs() < 1e-9);
+        assert_eq!(strength(0.0, 2.476e9, &along, &aside), strength(0.0, 2.476e9, &near(), &at(500.0)));
+        // And it is as far there as back.
+        assert_eq!(strength(0.0, 2.476e9, &along, &aside), strength(0.0, 2.476e9, &aside, &along));
+    }
+
+    #[test]
+    fn the_earth_stops_a_link_that_the_place_would_let_go_on() {
+        // 150 dB to spend at 433 MHz. Near the ground (n = 2.7) the place alone lets that
+        // go 42 km: antennas 2 m and 10 m up are stopped by the earth before, one 100 m up
+        // is not. In open sky (n = 2) the place would let it go on for 23 000 km.
+        let stands = |high: f64, exponent: f64| Place { high, exponent, ..Place::default() };
+        for (high, exponent, metres, earth) in [(2.0, 2.7, 10_471.0, true), (10.0, 2.7, 34_209.0, true), (100.0, 2.7, 41_981.0, false), (100.0, 2.0, 97_532.0, true)] {
+            let place = stands(high, exponent);
+            let (found, by_earth) = reaches(150.0, 0.0, 433e6, &place, &place);
+            assert!((found / metres - 1.0).abs() < 0.005 && by_earth == earth, "{high} m up, n = {exponent}: {found} m (by the earth: {by_earth}), and {metres} m by the second working");
+            // At the end of its reach a signal is just what can still be read.
+            let there = Place { metres: found, ..place };
+            assert!(strength(150.0, 433e6, &place, &there).abs() < 0.01, "{high} m up, n = {exponent}: {} dBm at its reach", strength(150.0, 433e6, &place, &there));
+            assert!(reach_of_the_place(150.0, 0.0, 433e6, &place, &place) >= found);
+        }
+        // With nothing to spend it reaches no further than the bench, and no earth is in that.
+        assert_eq!(reaches(0.0, 0.0, 433e6, &near(), &near()), (NEAREST, false));
+    }
+
     #[test]
     fn how_far_it_reaches_goes_with_its_speed() {
         // At full power and a million bits a second, near the ground: some 45 m.
@@ -2180,15 +2435,19 @@ mod tests {
         assert_eq!((snr, dbm), (12.0, -102.0));
         put(&mut listener, after, 0x12, 0xFF);
         assert!(!listener.irq());
-        // Thirty kilometres: 12 dB under the noise. A spreading factor of 7 reads down to
-        // 7.5 dB under it, one of 10 down to 15 dB.
+        // Thirty kilometres: 12 dB under the noise by the place alone. A spreading factor of
+        // 7 reads down to 7.5 dB under it, one of 10 down to 15 dB.
         let (_, listener, _) = run(7, 30_000.0);
         assert_eq!((listener.tally.received, listener.last_heard.map(|(_, heard)| heard)), (0, Some(Heard::Weak)));
         let (long, listener, _) = run(10, 30_000.0);
         assert_eq!(listener.tally.received, 1);
         assert!(long > 0.2, "and it is in the air eight times as long: {long} s");
-        // Under the noise, what the modem measures as strength is the noise.
-        assert_eq!(listener.last_packet(), (-12.0, -117.0));
+        // Under the noise, what the modem measures as strength is the noise. Both antennas
+        // are 10 m up, as a place is unless it is told otherwise, and at 30 km the two no
+        // longer see each other over the curve of the earth (26 km is as far as they do):
+        // the earth takes 0.165 dB more than the place does, and the modem tells the ratio
+        // in quarters of a decibel. Until the earth was in, this read -12.00.
+        assert_eq!(listener.last_packet(), (-12.25, -117.0));
     }
 
     #[test]

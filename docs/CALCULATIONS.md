@@ -17,8 +17,13 @@ against Kislap itself, every time the tests are run (`crates/kislap-app/src/byha
   0.2 V) it is a few hundredths, and where that is so there is usually a second line with the
   sum done to the end, which agrees far closer.
 
-There are 529 sums on this page, in 324 circuits. A test fails when one of them is
+There are 552 sums on this page, in 345 circuits. A test fails when one of them is
 not held, and `tools\check.ps1` counts them in its step `byhand`.
+
+What stands under "on the bench" changes only when Kislap does. The same step holds every
+figure of a run against this page, and the page is not written again while one has moved by
+more than its last place without a reason on record. The end of the page has every figure
+that has moved from one version to the next, and why.
 
 ## What it does not hold
 
@@ -67,6 +72,7 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | Op-amps: the gain two resistors set, for every op-amp on the list | 145 |
 | Op-amps: how far they swing and how fast they are, for every op-amp on the list | 145 |
 | Parts as they are bought: between their worst cases, and exact for the pieces as they came | 36 |
+| Parts as they warm: what their sheets say a degree does to them | 23 |
 
 ## The amplifier that was compared with another program
 
@@ -76,7 +82,7 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | 〃 | with the 50 Ω of the generator beside R1: Vin × R2 / (R1 + 50 Ω) | 3.98 V | 3.98 V | 0.00 % | 0.2 % |
 | the same on ±12 V, as the other program had it | what the other program shows: 3.99 V | 3.99 V | 3.98 V | 0.25 % | 0.5 % |
 | the same on ±12 V with a generator that has no resistance, as the other program's has | what the other program shows: 3.99 V | 3.99 V | 4.00 V | 0.25 % | 0.5 % |
-| the same with its two supplies changed over, as it was copied from the picture | it does not amplify: a few hundredths of a volt | at most 50.0 mV | 28.0 mV |  | below it |
+| the same with its two supplies changed over, as it was copied from the picture | it does not amplify: a few thousandths of a volt come through its two resistors | at most 10.0 mV | 3.02 mV |  | below it |
 
 ## Steady currents: Ohm, Kirchhoff, dividers, a bridge, meters
 
@@ -108,15 +114,15 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 
 | the circuit | the sum | by hand | on the bench | apart | allowed |
 |---|---|---|---|---|---|
-| A fresh 9 V block, 9.6 V with 1.7 Ω inside it, on 330 Ω | V = E × R / (R + r) | 9.55 V | 9.55 V | 0.00 % | 0.1 % |
-| 〃 | I = E / (R + r) | 28.9 mA | 28.9 mA | 0.00 % | 0.1 % |
-| The same block half empty, 7.5 V with 6.375 Ω inside it, on 330 Ω | V = E × R / (R + r) | 7.36 V | 7.36 V | 0.00 % | 0.1 % |
-| 〃 | I = E / (R + r) | 22.3 mA | 22.3 mA | 0.00 % | 0.1 % |
-| Two fresh AA cells in a row on 10 Ω | V = 2 E × R / (R + 2 r) | 3.11 V | 3.11 V | 0.00 % | 0.1 % |
-| Two fresh AA cells side by side on 1 Ω | V = E × R / (R + r / 2) | 1.49 V | 1.49 V | 0.00 % | 0.1 % |
-| 〃 | each cell gives half of what the load takes | 744 mA | 744 mA | 0.00 % | 0.1 % |
-| A holder of four fresh AA cells on 10 Ω | V = 4 E × R / (R + r) | 5.98 V | 5.98 V | 0.00 % | 0.1 % |
-| A coin cell, 0.235 Ah, on 15 kΩ until nothing is left | t = Q / I, with I = V / R at the 3 V printed on it | 1175 h | 1242 h | 5.70 % | 6 % |
+| A fresh 9 V block, 9.72 V with 1.7 Ω inside it, on 330 Ω | V = E × R / (R + r) | 9.67 V | 9.67 V | 0.00 % | 0.1 % |
+| 〃 | I = E / (R + r) | 29.3 mA | 29.3 mA | 0.00 % | 0.1 % |
+| The same block half empty, 7.65 V with 7.225 Ω inside it, on 330 Ω | V = E × R / (R + r) | 7.49 V | 7.49 V | 0.00 % | 0.1 % |
+| 〃 | I = E / (R + r) | 22.7 mA | 22.7 mA | 0.00 % | 0.1 % |
+| Two fresh AA cells in a row on 10 Ω | V = 2 E × R / (R + 2 r) | 3.15 V | 3.15 V | 0.00 % | 0.1 % |
+| Two fresh AA cells side by side on 1 Ω | V = E × R / (R + r / 2) | 1.51 V | 1.51 V | 0.00 % | 0.1 % |
+| 〃 | each cell gives half of what the load takes | 753 mA | 753 mA | 0.00 % | 0.1 % |
+| A holder of four fresh AA cells on 10 Ω | V = 4 E × R / (R + r) | 6.06 V | 6.06 V | 0.00 % | 0.1 % |
+| A coin cell, 0.235 Ah, on 15 kΩ until nothing is left | t = Q / I, with I = V / R at the 3 V printed on it | 1175 h | 1240 h | 5.53 % | 6 % |
 | A lithium-ion cell, 2.5 Ah, on 1.44 Ω until nothing is left | t = Q / I, with I = V / R at the 3.6 V printed on it | 1.00 h | 0.97 h | 3.20 % | 6 % |
 
 ## Diodes, LEDs, zeners and rectifiers
@@ -661,3 +667,44 @@ not held, and `tools\check.ps1` counts them in its step `byhand`.
 | 〃 | the same sum with the two as they came | 0.7043 times | 0.7043 times | 0.00 % | 0.5 % |
 | draw 6: a TL081 with 9.1 kΩ of carbon film (5 %) back and 1 kΩ of metal film (1 %) to ground | gain = 1 + R2 / R1, R2 at its least with R1 at its most, and the other way | from 9.5594 times to 10.6515 times | 10.0808 times | 48 % of the way up | anywhere between the two |
 | 〃 | the same sum with the two as they came | 10.0813 times | 10.0808 times | 0.01 % | 0.5 % |
+
+## Parts as they warm: what their sheets say a degree does to them
+
+| the circuit | the sum | by hand | on the bench | apart | allowed |
+|---|---|---|---|---|---|
+| 9 V over 10 kΩ of carbon film (400 millionths less a kelvin) and 4.7 kΩ of metal film (50 more), where parts do not drift | Vout = V × R2 / (R1 + R2) | 2.88 V | 2.88 V | 0.00 % | 0.1 % |
+| 9 V over 10 kΩ of carbon film (400 millionths less a kelvin) and 4.7 kΩ of metal film (50 more), in a room at 25 °C | the same: a sheet states a part at 25 °C | 2.88 V | 2.88 V | 0.00 % | 0.1 % |
+| 9 V over 10 kΩ of carbon film (400 millionths less a kelvin) and 4.7 kΩ of metal film (50 more), in a room at 85 °C | the same with each 60 K warmer: 9.76 kΩ and 4.714 kΩ | 2.93 V | 2.93 V | 0.00 % | 0.1 % |
+| 9 V over 10 kΩ of carbon film (400 millionths less a kelvin) and 4.7 kΩ of metal film (50 more), in a room at -40 °C | the same with each 65 K colder: 10.26 kΩ and 4.685 kΩ | 2.82 V | 2.82 V | 0.00 % | 0.1 % |
+| a 1N4148 behind 8.2 kΩ on 9 V, in a room at 85 °C | it drops 2 mV less for every kelvin: 120 mV less than at 25 °C | 466 mV | 466 mV | 0.11 % | 0.5 % |
+| a 1N4148 behind 8.2 kΩ on 9 V, in a room at -40 °C | and 2 mV more for every kelvin it is colder: 130 mV more than at 25 °C | 716 mV | 715 mV | 0.08 % | 0.5 % |
+| a red LED behind 8.2 kΩ on 9 V, in a room at 85 °C | it drops 2 mV less for every kelvin: 120 mV less than at 25 °C | 1.55 V | 1.55 V | 0.04 % | 0.5 % |
+| a red LED behind 8.2 kΩ on 9 V, in a room at -40 °C | and 2 mV more for every kelvin it is colder: 130 mV more than at 25 °C | 1.80 V | 1.80 V | 0.04 % | 0.5 % |
+| a 3.3 V zener behind 1.4 kΩ on 10.3 V, in a room at 85 °C | Vz × (1 - 0.065 % × 60 K): under 5 V a zener holds less as it warms | 3.17 V | 3.17 V | 0.02 % | 0.5 % |
+| a 5.1 V zener behind 1.4 kΩ on 12.1 V, in a room at 85 °C | Vz: at 5.1 V it stays where it is | 5.10 V | 5.10 V | 0.00 % | 0.5 % |
+| a 12 V zener behind 1.4 kΩ on 19 V, in a room at 85 °C | Vz × (1 + 0.07 % × 60 K): over 6 V it holds more as it warms | 12.5 V | 12.5 V | 0.03 % | 0.5 % |
+| a 12 V zener behind 1.4 kΩ on 19 V, in a room at -40 °C | Vz × (1 - 0.07 % × 65 K): and less in the cold | 11.5 V | 11.5 V | 0.03 % | 0.5 % |
+| a 2N3904 on 12 V with 1 MΩ to its base and 1 kΩ above it, in a room at 85 °C | its gain IC / IB is half a hundredth more for every kelvin than at 25 °C | 260.0002 times | 260.0002 times | 0.00 % | 0.5 % |
+| 〃 | VBE = what it is at 25 °C, less 2 mV for every kelvin, and VT ln(IC / IC at 25 °C) for the current that is another | 573 mV | 573 mV | 0.00 % | 0.2 % |
+| a 2N3904 on 12 V with 1 MΩ to its base and 1 kΩ above it, in a room at -40 °C | its gain IC / IB is half a hundredth more for every kelvin than at 25 °C | 135.0001 times | 135.0001 times | 0.00 % | 0.5 % |
+| 〃 | VBE = what it is at 25 °C, less 2 mV for every kelvin, and VT ln(IC / IC at 25 °C) for the current that is another | 805 mV | 805 mV | 0.00 % | 0.2 % |
+| a 2N7000 with 10 V at its gate and 470 Ω to 5 V, in a room at 85 °C | RDS(on) = what it is at 25 °C × (T / 298.15 K)² × (VGS - Vth) / (VGS - Vth + 3 mV for every kelvin) | 885 mΩ | 885 mΩ | 0.01 % | 0.5 % |
+| a 2N7000 with 10 V at its gate and 470 Ω to 5 V, in a room at -40 °C | RDS(on) = what it is at 25 °C × (T / 298.15 K)² × (VGS - Vth) / (VGS - Vth + 3 mV for every kelvin) | 392 mΩ | 392 mΩ | 0.01 % | 0.5 % |
+| 10 kΩ of metal film and 10 nF of Ceramic C0G (NP0), at the 1.59 kHz their marks give, in a room at 85 °C | a C0G holds what it holds: Vout / Vin = 1 / √(1 + (2 π f R C)²), with R 0.3 % more | 0.7060 times | 0.7060 times | 0.00 % | 0.5 % |
+| 10 kΩ of metal film and 10 nF of Ceramic X7R, at the 1.59 kHz their marks give, in a room at 85 °C | an X7R at the edge of its class holds 1 - 0.15 × (60 K / 100 K)² of its 10 nF: 9.46 nF | 0.7254 times | 0.7254 times | 0.00 % | 0.5 % |
+| 10 kΩ of metal film and 10 nF of Ceramic Y5V, at the 1.59 kHz their marks give, in a room at 85 °C | a Y5V holds e^-(60 K / 46 K)² of its 10 nF: 1.82 nF, and the tone comes through nearly whole | 0.9837 times | 0.9837 times | 0.00 % | 0.5 % |
+| a coil of 100 mH with 100 Ω of copper on 12 V, in a room at 85 °C | I = V / R, R = 100 Ω × (1 + 0.00393 × 65 K) / (1 + 0.00393 × 5 K): copper is counted from 20 °C | 97.5 mA | 97.5 mA | 0.00 % | 0.2 % |
+| a coil of 100 mH with 100 Ω of copper on 12 V, in a room at -40 °C | the same 60 K under 20 °C: 74.95 Ω | 160 mA | 160 mA | 0.00 % | 0.2 % |
+
+## Figures that moved from one version to the next
+
+A sum is held when what the bench gives is within what the last column allows. That leaves room:
+a change to Kislap can move a figure inside it, and no sum fails. So the figures themselves are
+held as well. `tools\check.ps1` holds every figure of a run against this page, to one in its last
+place, and `python tools/byhand_ledger.py` does not write the page again while a figure has
+moved further than that and `tools/sums-moved.txt` does not say why. `python
+tools/byhand_ledger.py --since main` lists what is new, what is gone and what moved since the
+page of another commit. These have moved, each with its reason:
+
+- **0.1.19.** The same with its two supplies changed over, as it was copied from the picture (it does not amplify: a few thousandths of a volt come through its two resistors): 28.0 mV before, 3.02 mV since. An op-amp without room to work is held where it rests as firmly as it is held at the ends of its swing, so all its input stage gives moves it a millivolt where it was fifteen (`docs/LEARNED.md`, 150). What is left comes through the two resistors into its output. The sum was written anew with it: it said a few hundredths of a volt and allowed 50 mV, and allows 10 mV now. Nothing said that the figure had moved until this page was held against the page of 0.1.18 (`docs/LEARNED.md`, 155).
+- **0.1.19.** A coin cell, 0.235 Ah, on 15 kΩ until nothing is left (t = Q / I, with I = V / R at the 3 V printed on it): 1242 h before, 1240 h since. A cell now loses on the shelf what its kind loses, a coin of this kind a hundredth in a year by its sheet (`docs/RESEARCH.md`, 20). This one is on its load for 52 days, a seventh of a year, and a seventh of a hundredth of 1242 h is the 2 h.

@@ -7,14 +7,21 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 11 December 2026** Kislap is 0.1.18: one program for everybody, which opens on a home
+**On 12 December 2026** Kislap is 0.1.19: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.18 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). Nothing of 0.1.17 or 0.1.18 was
-sent anywhere: by his word no update goes out until the open part is resolved, and the
-section below says what of it is and what is not. The fourteen sections after this one say
-what was asked and what was done: first 0.1.18 (the first line of what 0.1.17 left open:
+at noon of 9 December and waits for its certification; 0.1.19 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). Nothing of 0.1.17, 0.1.18 or
+0.1.19 was sent anywhere: by his word no update goes out until the open part is resolved,
+and the section below says what of it is and what is not. The fifteen sections after this
+one say what was asked and what was done: first 0.1.19 (the open lists of 0.1.18 and 0.1.17
+taken line by line: cells that rest and feel the cold, parts that drift as they warm,
+radios anywhere on the ground with the curve of the earth, a bus made pin by pin, what a
+part stands counted on the clock of the circuit; and checks where nobody worked the answer
+out, which found three more faults in the solver and two figures that had moved unseen;
+and a check run on a busy computer, which found a name that blinked on the scope and a
+click that landed beside its aim),
+then 0.1.18 (the first line of what 0.1.17 left open:
 cells and batteries that run down; and tests that give a circuit its own time, after three
 of them failed on a busy computer), then 0.1.17 (the open list of 0.1.16 taken line by line:
 sums held with parts as they are bought, three more chips that say they are fed the
@@ -70,6 +77,223 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.19: the open part line by line, and every op-amp on every supply (the fourteenth message, going on)
+
+His word of 11 December stands: "resolve the still open part. until then, we will not
+release a new update. also please improve your verification checking, add things there too,
+that something we might miss, so take a research on that one". 0.1.18 took the first line
+of what 0.1.17 left open. This takes the others, line by line, says of each what became of
+it, and then what the checking gained and what it found. **Nothing was released**: 0.1.19
+is on GitHub and is packed, and that is all.
+
+### The open lists of 0.1.18 and 0.1.17, line by line
+
+- **"A cell that rests does not recover, cold does nothing to it, and it loses nothing on
+  the shelf. At a heavy drain the model is too generous."** Done for the alkaline cells:
+  the 9 V block, the AA and the AAA cell, the holder of four. Drawn on hard, a cell gives
+  less. Left alone, it comes back. In the cold it gives less, and on the shelf it loses 2 %
+  in a year. It is held to the handbook of its maker to a fifteenth up to half an ampere,
+  steady or in pulses, at 21 °C, at 0 °C and at −20 °C (`docs/RESEARCH.md`, 20.3, has the
+  table). At one ampere it is a tenth to a sixth short, and the page says so.
+  Tests: `an_alkaline_cell_gives_what_its_handbook_draws`, `a_cell_that_rests_comes_back`,
+  `a_cell_in_a_circuit_comes_back_when_its_load_is_taken_off`,
+  `a_cell_on_the_shelf_loses_what_its_kind_loses`,
+  `a_cell_is_as_cold_as_the_room_where_parts_drift_as_they_warm`.
+- **"The shapes of the curves between their ends are the usual ones, from no one sheet."**
+  The alkaline cells have the figures of the handbook now, read off its drawings: the lines
+  of a chart are numbers in the file of the sheet. That reading found three figures of
+  0.1.18 that no sheet holds (`docs/LEARNED.md`, 143). The block holds 0.62 Ah, and a fresh
+  cell shows 1.62 V. The kelvins for each watt of a cell are still taken.
+- **"Nothing drifts with heat."** With "Parts drift as they warm" switched on in the panel
+  of a circuit, every resistor, capacitor, diode, zener, transistor, MOSFET, coil and
+  winding is what it is at the temperature it has: that of the room, which can be set, and
+  what its own heat adds. Each kind moves by the figure of its sheet or of its class
+  (`docs/RESEARCH.md`, 16). Twenty-three sums hold it: 552 sums in 345 circuits now.
+  Tests: six in `heat.rs`, `parts_drift_as_they_warm_by_what_their_sheets_say`,
+  `parts_that_warm_drift_while_the_circuit_runs`.
+- **"The air is one line over a flat earth."** A radio has a place on the ground, in metres
+  east and north, and an antenna at a height. What the curve of the earth takes is
+  Recommendation ITU-R P.526-15, section 3: nothing while the way is clear, the residue
+  series behind the horizon, and a share of it between the two, so that the horizon is no
+  step (`docs/RESEARCH.md`, 17). Over flat ground, well inside the horizon, it comes to the
+  law of the two rays that a textbook has.
+  Tests: six in `radios.rs`, among them
+  `the_curve_of_the_earth_takes_what_the_recommendation_says`, to a hundredth of a decibel
+  of a second working, and `the_earth_stops_a_link_that_the_place_would_let_go_on`.
+- **"The bus is the hardware one."** A sketch that makes a bus pin by pin is understood by
+  the parts on it, on an Arduino and on a board of the ESP32 family: the two-wire bus with
+  its start, its stop and the answer in the ninth bit, and the four-wire bus in the mode
+  the radios use (`docs/RESEARCH.md`, 18). Two sketches that come with Kislap do it,
+  `spi-by-hand` and `i2c-by-hand`.
+  Tests: four in `bypins.rs`, two in `io.rs`, and three that run the sketches against a
+  radio, a display, and a modem with a sensor and a display.
+- **"The half second after which a part that is fed the wrong way round ends is by the
+  clock of the window."** 0.1.17 kept it so on purpose, and that was wrong: a circuit that
+  was paused burned its op-amp while nothing in it moved. What a part stands is counted on
+  the clock of the circuit now (`docs/LEARNED.md`, 148).
+  Test: `a_part_stands_nothing_while_its_circuit_stands_still`.
+- **"The audit by changes looked at one sixteenth of the solver, and the tests for what it
+  found were written knowing the sample."** A fresh sixteenth was drawn: 193 of its 206
+  changes were noticed at the first run. That is the fair figure, and it is lower than the
+  195 of 199 that the first sample ended with. What it pointed at has tests now: a
+  potentiometer by where its wiper stands, the mean of a wave, an optocoupler that rides on
+  what it feeds.
+- **"The level of a clap is an assumption, and the microphone has no noise of its own and
+  hears the same from every side."** Read, and left as it is, each with its reason
+  (`docs/RESEARCH.md`, 19). No paper gives one level for a clap, so the 110 dB at the
+  microphone stay a figure that is taken. The capsule of the lessons hears the same from
+  every side by its sheet: that is the part, and was never a limit. Its own noise is 6 µV,
+  under what the oscilloscope shows at the scales of the lessons, and is not added.
+- **Still open, and said so plainly at the end of this section:** a real part on a real
+  bench, the voice that nobody has heard, and what waits for his word.
+
+### What the checking gained
+
+- **Every op-amp on every supply** (`the_output_of_an_op_amp_stays_inside_its_supply`).
+  Each of the three op-amps of the solver, on nine supplies from 0.6 V to 30 V, with five
+  voltages at its input, following and comparing: 270 circuits, of which it is asked that
+  the output stay between the rails and that the books add up. It found three faults in
+  the solver, each mended and each held by a test (`docs/LEARNED.md`, 149 to 151). An
+  LM358 on 0.6 V stood 0.43 V below ground. A 741 on exactly 3 V, which is two cells
+  either side of it, left two thirds of what flowed at the node inside it unaccounted
+  for: the two halves of its model did not meet where they join. And an LM358 that came
+  out of slewing was taken for settled across the bend of its input stage. No sum had
+  asked for any of them, because every op-amp in a sum has supply to spare.
+- **Relations in place of answers** (`docs/RESEARCH.md`, 21.1). Six relations hold the
+  solver over circuits that a generator draws and nobody worked out: drawn in another
+  order a circuit stands where it stood, of resistors it keeps its proportions, a network
+  is the same from either end, turned over it stands turned over, made slower it does the
+  same more slowly, and with half the step it is a quarter as far from the truth.
+- **A second working that the check runs** (`tools/cells_second.py`). The law of an
+  alkaline cell is written a second time, from the papers and not from the code, and held
+  to nineteen figures read off the handbook. The regular check runs it, a test holds
+  Kislap to it to half a percent, and it keeps the SHA-256 of each sheet it read.
+- **Changes aimed at what was just written** (`docs/RESEARCH.md`, 21.4). 122 changes were
+  made on purpose in the functions this version wrote in the solver, one at a time. 105
+  were noticed at the first run. Ten more are noticed by tests that were written for them.
+  Of the seven that are left, six are comparisons that take their equal case to the other
+  side and change nothing that can be measured, and one is held by a test of the
+  application.
+- **Figures that move from one version to the next** (`docs/RESEARCH.md`, 21.6). The page
+  of sums of 0.1.19 was held against the page of 0.1.18, figure by figure. Of the 521 sums
+  that stand on both, 519 give what they gave. Two had moved and nothing had said so. The
+  amplifier of his comparison with its two supplies changed over gave 28 mV, the figure he
+  saw on his own screen, and gives 3 mV: the mending of the 741 above moved it. A coin
+  cell lasts 1240 h where it lasted 1242 h, by what it now loses on the shelf. Both are
+  right, and both are written down with their reason (`tools/sums-moved.txt`, and the end
+  of `docs/CALCULATIONS.md`). From now on the regular check holds every figure of a run
+  against the page, and the page is not written again over a figure that moved without a
+  reason (`docs/LEARNED.md`, 155).
+- **A sheet for a real bench** (`docs/BENCH.md`, written by `tools/bench_sheet.py`).
+  Fourteen circuits of the page of sums that can be built from the box of the club, each
+  with what Kislap shows and room for what a meter shows, and how a cell comes back after
+  ten minutes on a load. What Kislap shows is read from the page of sums, and the regular
+  check says when the two no longer agree: it did, on its first run
+  (`docs/LEARNED.md`, 152).
+- **The books hold the node inside an op-amp** in every circuit the tests of the solver
+  run, to a thousandth of what flows there. That is what rang on the 741 above.
+- **Tests that count on a quiet computer** (`docs/RESEARCH.md`, 21.8; `docs/LEARNED.md`,
+  158). The first whole check of this version ran while its owner worked at the computer,
+  and two tests failed that pass when nobody does: one allowed a board a second of the
+  circuit's time to answer a browser, the other four seconds by the wall for a name on the
+  scope. Both now ask whether the thing has happened. And the check no longer waits for a
+  busy day to find the next one: the units are run two to a processor, so that every test
+  has a busy computer every time. All 360 of the application pass that way.
+- **A name with two borders** (`docs/LEARNED.md`, 159). The second of those tests, written
+  anew, printed what the scope said: a sine and a repeating signal by turns, eight changes
+  in three seconds, for the generator of the rectifier of the lesson that designs a supply.
+  A signal on a border keeps the name it came with now (`analyze_after`). A test moves a
+  signal a hair to either side of both borders forty times, and another runs each of the 64
+  circuits that come with a probe on them and lets none be called two things by turns.
+- **A click that is aimed again when it lands** (`docs/LEARNED.md`, 160). A window that was
+  made larger in the middle of a wire gave a circuit a ninth wire. A script now asks where
+  a place is in every frame, the view is not fitted under a held button, and the windows of
+  the tests are made off the edge of the screen (`--aside`), where nobody can press, type
+  or drag in them and they are in nobody's way. A test changes the size of the window at
+  every frame of every click in turn.
+- **Every crate's tests are run to their end** (`docs/LEARNED.md`, 161): one failing test
+  had kept the fifteen of Kisla's crate from being run at all. And a crate that its authors
+  took back between two runs was seen by the check, and replaced.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check with its nineteen steps, all of them well:
+  643 tests, of which 639 were seen to pass and four are never run, each with its reason;
+  607 of them as units, two to a processor; the 552 sums, each held, and each figure of
+  the page held to the page of the version before; the books of 1070 circuits that 108
+  tests ran, over 12.3 million steps, none of them unsettled, where the worst node kept
+  0.00016 of what flowed through it; every lesson by itself and all of them in a row; 193
+  places with everything in them pressed; 3539 files with nonsense in them opened and run;
+  30 tests in a real window, off the edge of the screen; a real browser; the script of the
+  club; the solver and the chips once more as a debug build, 232 tests; clippy at its 89
+  remarks; what is written against what there is (the version in every place, 61 links
+  and pictures, 31 tools on their page); the 1780 recordings against their steps; 432
+  crates against the list of known holes, with none, and none taken back; the Kislap that
+  is handed out compiled without a warning, and a circuit built in it; and no long dash
+  in 370 files. It took 97 minutes, on the mains, while its owner worked at the computer.
+- **The run before that one was not well, and most of what this section says of the
+  checking comes from it.** Four steps of nineteen failed: two tests that count on a
+  quiet computer, a window that somebody made larger in the middle of a wire, and a crate
+  its authors had taken back; the step that counts every test then said that fifteen
+  tests had not been run at all (`docs/LEARNED.md`, 158 to 161). One of the two tests,
+  written anew, showed a name on the scope that went to and fro. Each was mended at its
+  cause, and the whole check was run again from its start.
+- **Between the two runs**: the 360 tests of the application two to a processor, all
+  well; the 30 tests of the window with their windows off the screen, all well; the
+  tests of the scope's reading in the solver; and the three new tests of the look by
+  themselves, with what they saw printed.
+- **By eye**: the picture the failed test had kept of its circuit, in a window that filled
+  the screen, with the wire that runs a step too far.
+- **What it does in the application**, read off its state and off what a test printed: the
+  ninth wire ran from (−6, 4) to (−7, 4); and the scope calls the generator of the
+  rectifier a sine before the switch is closed, while two values are changed, and after
+  it, once.
+- **The check on GitHub** was well for 0.1.18 (run 29).
+- **What nobody has heard** is as it was: no step of a lesson was added.
+
+### What these lines still leave open, said plainly
+
+- **No real part on a real bench.** The sheet for it is ready and nobody has filled it in.
+  Everything here holds Kislap against sums, against papers and against itself.
+- **The voice was read, not heard.** As before: nothing here can hear, and no step of a
+  lesson was added.
+- **Only an alkaline cell rests, feels the cold and has the curves of its handbook.** A
+  coin, a lithium-ion and a NiMH cell give what the drain takes at any temperature, and an
+  AAA cell and the block take the pace of the AA cell (`docs/RESEARCH.md`, 20.4).
+- **An op-amp, a regulator, a 555, the chip of a board and the modules do not drift with
+  heat**, and one figure stands for a kind where real pieces spread.
+- **A PIC has no bus by hand**, the four-wire bus by hand has one mode of four, and the
+  oscilloscope shows what a sketch drives on the wires, not what the part answers on them.
+- **The earth is smooth and of one kind**: no hill, no house, no rain, no sea.
+- **The clap is a figure that is taken**, and the microphone adds no noise of its own.
+- **Seven eighths of the solver were never tried by changes.**
+- **Only the border of a sine has two sides.** A square wave that is nearly a pulse train,
+  a ripple that is nearly a tenth of its level and a triangle that is nearly a repeating
+  signal can still be called two things by turns. The watch over the 64 circuits that
+  come with a probe found none, at the values they come with.
+- **What was written last was not tried by changes.** The border of a sine and the aim of
+  a click have tests of their own, and no change was made to either to see whether the
+  tests notice.
+- **No test is run a hundred times.** Two to a processor is a busy computer, not every
+  busy computer: a test that fails once in a thousand runs is still not found.
+- **What a circuit gives where no sum is written down** can still move unseen from one
+  version to the next.
+- **A window opened on his screen once**, for half a minute, when a job was started
+  another way than every job before it (`docs/LEARNED.md`, 153). The windows of the tests no longer come
+  up there at all: they are made off the edge of the screen (`--aside`).
+- **Two circuits more are open to everybody, G8 waits for his answer, and the installer
+  and the website are still 0.1.0**, by his word. Nothing of 0.1.17, 0.1.18 or 0.1.19 was
+  sent anywhere.
+
+### The next pass
+
+What is left of the open part needs a person or his word: a bench, an ear, and his
+decisions. What can still be done here without them, in the order it would be taken: the
+figures of the example circuits written down, so that they too are held from one version
+to the next; another eighth of the solver by changes; rest and cold for the other kinds of
+cell, where their sheets have a chart for it; drift for the op-amp and the regulator from
+the figures of their sheets; and a bus by hand on a PIC.
 
 ## Version 0.1.18: a battery that runs down, and tests that wait by the clock of the circuit (the fourteenth message, going on)
 

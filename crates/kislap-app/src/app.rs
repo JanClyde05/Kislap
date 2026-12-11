@@ -45,6 +45,9 @@ pub struct Args {
     /// A file of commands that operate the application as a user would. See `script.rs`.
     pub script: Option<PathBuf>,
     pub windowed: bool,
+    /// Make the window off the edge of the screen, and not the one in front: for a run
+    /// nobody watches, while somebody works at the computer.
+    pub aside: bool,
     /// Play the opening even in a run that is driven by a script.
     pub intro: bool,
     /// Fill the screen even in such a run.
@@ -143,21 +146,32 @@ pub struct PartState {
     /// warm: what the overview of the circuit goes by. See [`PartState::follow_warmth`].
     pub warmest: f32,
     pub warmest_at: f64,
+    /// How warm the solver was last told it is, °C, where parts drift as they warm. It is
+    /// told again when the part has warmed or cooled by half a kelvin from this.
+    pub told_at: f32,
 }
 
 impl Default for PartState {
     fn default() -> Self {
+        Self::at(AMBIENT_C as f32)
+    }
+}
+
+impl PartState {
+    /// A part that has stood in a room this warm, °C.
+    pub fn at(room: f32) -> Self {
         Self {
             live: PartLive {
-                temp: AMBIENT_C as f32,
+                temp: room,
                 ..PartLive::default()
             },
             overheat: 0.0,
             wrong_way: 0.0,
             shut: false,
             shut_told: 0,
-            warmest: AMBIENT_C as f32,
+            warmest: room,
             warmest_at: 0.0,
+            told_at: room,
         }
     }
 }
@@ -205,8 +219,8 @@ pub(crate) const STILL_WARM: f32 = 2.4;
 /// the warmest each part has lately been. A part stays the one that is named until
 /// another has been warmer by half a kelvin: two alike do not take turns. Nothing is
 /// named while nothing is warm enough to be worth a line.
-pub(crate) fn name_warmest(named: Option<PartId>, parts: &[(PartId, f32)]) -> Option<(PartId, f32)> {
-    let ambient = AMBIENT_C as f32;
+pub(crate) fn name_warmest(named: Option<PartId>, parts: &[(PartId, f32)], room: f32) -> Option<(PartId, f32)> {
+    let ambient = room;
     let hottest = parts.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1))?;
     let kept = named.and_then(|named| parts.iter().copied().find(|(id, _)| *id == named));
     match kept {
@@ -463,6 +477,9 @@ pub struct App {
     pub(crate) brought_back: bool,
 
     pub(crate) script: Script,
+    /// Whether a script works this run from its start (`--script`): such a run has the
+    /// keyboard to itself as well as the mouse.
+    scripted: bool,
     pub(crate) quit_requested: bool,
     started: Instant,
 }
@@ -496,6 +513,11 @@ pub(crate) const KEPT_EVERY: f64 = 15.0;
 
 /// From one frame to the next while the window is put away: ten of them a second.
 const PUT_AWAY_FRAME: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// The most a circuit is taken to have lived from one frame to the next, in seconds. What
+/// a part stands is read once a frame, and a frame that comes late is not taken for the
+/// whole of the time it comes after: the part ends a frame or two later instead.
+const LIVED_AT_MOST: f32 = 0.25;
 
 /// A circuit that breaks the thread it runs on twice within this many seconds is not
 /// started a third time by itself.
@@ -661,6 +683,7 @@ impl App {
             kept_as: 0,
             brought_back: false,
             script: Script::default(),
+            scripted: args.script.is_some(),
             quit_requested: false,
             started: Instant::now(),
         };
@@ -843,6 +866,29 @@ impl App {
             self.rebuild(true);
             return;
         }
+        // The circuit itself, where no part has that name: `parts=bought` and
+        // `parts=marked`, `heat=on` and `heat=off`, and how warm the room is, as `room=40`.
+        if !self.doc.parts.iter().any(|part| part.name == name) {
+            match (name, value) {
+                ("parts", "bought" | "marked") => {
+                    self.doc.as_bought = value == "bought";
+                    self.rebuild(true);
+                    return;
+                }
+                ("heat", "on" | "off") => {
+                    self.doc.heat = value == "on";
+                    self.rebuild(true);
+                    return;
+                }
+                ("room", degrees) => {
+                    if let Ok(degrees) = degrees.parse::<f64>() {
+                        self.doc.room = degrees.clamp(crate::doc::ROOM_COLDEST, crate::doc::ROOM_WARMEST);
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
         // A label: the name it gives its wire, as `name:SCK`.
         if let Some(called) = value.strip_prefix("name:") {
             let label = self.doc.parts.iter_mut().find(|part| part.name == name).is_some_and(|part| match &mut part.kind {
@@ -947,16 +993,24 @@ impl App {
                     let which: usize = amount.parse().ok()?;
                     *set = vec![which.min(crate::units::PROPELLERS.len() - 1) as f64];
                 }
-                // A radio: how many metres along the line it stands, and in which of the
-                // places a signal fades in, as `at:3000` and `place:2`.
+                // A radio: how many metres along the line it stands and how many to the
+                // side of it, how high its antenna is, and in which of the places a signal
+                // fades in, as `at:3000`, `across:400`, `high:30` and `place:2`.
                 crate::units::Model::Radio { .. } => {
                     let amount: f64 = amount.parse().ok()?;
-                    let (metres, place) = crate::units::radio_set(set);
-                    *set = match what {
-                        "at" => vec![amount.clamp(0.0, crate::units::RADIO_FARTHEST), place as f64],
-                        "place" => vec![metres, amount.round().clamp(0.0, (crate::units::RADIO_PLACES.len() - 1) as f64)],
+                    let mut now = set.clone();
+                    now.resize(4, f64::NAN);
+                    let index = match what {
+                        "at" => crate::units::RADIO_SET_METRES,
+                        "place" => crate::units::RADIO_SET_PLACE,
+                        "across" => crate::units::RADIO_SET_ACROSS,
+                        "high" => crate::units::RADIO_SET_HIGH,
                         _ => return None,
                     };
+                    now[index] = amount;
+                    // What is out of its range comes to the end of it, and what was never
+                    // set is as it usually is.
+                    *set = crate::units::radio_set(&now).set();
                 }
                 _ => return None,
             }
@@ -1183,6 +1237,26 @@ impl App {
         }
         self.doc.tidy_seats();
         self.netlist = Netlist::build(&self.doc);
+        // Where parts drift as they warm, each goes to the solver as warm as it is now,
+        // and the solver is told of it again when it has warmed or cooled further.
+        let room = self.doc.room() as f32;
+        for part in &self.doc.parts {
+            let Some(&device) = self.netlist.part_device.get(&part.id) else {
+                continue;
+            };
+            let state = self.states.entry(part.id).or_insert_with(|| PartState::at(room));
+            state.told_at = AMBIENT_C as f32;
+            if !self.doc.heat || part.burnt || !part.kind.drifts() {
+                continue;
+            }
+            let Some(kind) = part.kind.device_at(part.id, part.burnt, self.doc.as_bought, Some(f64::from(state.live.temp))) else {
+                continue;
+            };
+            if let Some(entry) = self.netlist.circuit.devices.get_mut(device) {
+                entry.kind = kind;
+                state.told_at = state.live.temp;
+            }
+        }
         let states = self
             .carry
             .iter()
@@ -1357,7 +1431,9 @@ impl App {
         }
         let device = self.netlist.part_device.get(&id).copied();
         if let (Some(part), Some(device)) = (self.doc.part(id), device) {
-            if let Some(kind) = part.kind.device(part.id, part.burnt, self.doc.as_bought) {
+            // Where parts drift as they warm, it is as warm as it is just now.
+            let warm = self.doc.heat.then(|| self.states.get(&id).map_or(self.doc.room(), |state| f64::from(state.live.temp)));
+            if let Some(kind) = part.kind.device_at(part.id, part.burnt, self.doc.as_bought, warm) {
                 if let Some(entry) = self.netlist.circuit.devices.get_mut(device) {
                     entry.kind = kind;
                 }
@@ -1608,6 +1684,13 @@ impl App {
             .fold(0.0f32, |peak, volts| peak.max(volts.abs() as f32))
             .max(1.0);
         let ease = |seconds: f32| 1.0 - (-dt / seconds).exp();
+        // What a part has stood, and how warm it has got, is counted on the clock of the circuit
+        // and not on that of the window: in seconds the circuit has got through, at the pace it
+        // is watched at. A circuit that is paused, or that the computer cannot keep up with,
+        // stands nothing meanwhile. Until 0.1.19 these counted the frames of the window, and a
+        // part ended after half a second of a circuit that had not lived a tenth of one.
+        let lived = if advanced { ((dt_sim / self.doc.speed.max(1e-12)) as f32).min(LIVED_AT_MOST) } else { 0.0 };
+        let warm = |seconds: f32| 1.0 - (-lived / seconds).exp();
         self.volt_scale = if peak > self.volt_scale {
             peak
         } else {
@@ -1697,6 +1780,10 @@ impl App {
         let mut beeps: Vec<(Sound, f64)> = Vec::new();
 
         let mut burns: Vec<(PartId, String)> = Vec::new();
+        // How warm it is round the parts, and the parts the solver is to be told of again
+        // because they have warmed or cooled: each with its device and how warm it is.
+        let room = self.doc.room();
+        let mut warmed: Vec<(PartId, usize, f64)> = Vec::new();
         for part in &self.doc.parts {
             let Some(&device) = self.netlist.part_device.get(&part.id) else {
                 continue;
@@ -1726,14 +1813,14 @@ impl App {
                 // The temperature the part settles at with this power. It is eased in over
                 // about a second of real time whatever the speed of the simulation, so that
                 // the effect of a change shows at once.
-                let target = AMBIENT_C + live.watts as f64 * thermal.kelvin_per_watt;
-                live.temp += (target as f32 - live.temp) * ease(0.9);
+                let target = room + live.watts as f64 * thermal.kelvin_per_watt;
+                live.temp += (target as f32 - live.temp) * warm(0.9);
                 // Overworked by the warmest it has lately been: a part that is switched
                 // on and off about its rating is overworked all the while, and its
                 // warning does not come and go with every turn.
                 live.stressed = f64::from(live.temp.max(state.warmest)) > thermal.rated_c;
                 if live.temp as f64 > thermal.fail_c && !part.burnt {
-                    state.overheat += dt;
+                    state.overheat += lived;
                     if state.overheat > 0.45 {
                         destroyed = Some(match part.kind {
                             PartKind::Led { .. } => format!(
@@ -1753,11 +1840,18 @@ impl App {
                         });
                     }
                 } else {
-                    state.overheat = (state.overheat - dt).max(0.0);
+                    state.overheat = (state.overheat - lived).max(0.0);
                 }
             } else {
-                live.temp = AMBIENT_C as f32;
+                live.temp = room as f32;
                 live.stressed = false;
+            }
+
+            // A part that drifts as it warms: the solver is told of it again when it has
+            // warmed or cooled by half a kelvin since it was last told.
+            if self.doc.heat && !part.burnt && part.kind.drifts() && (live.temp - state.told_at).abs() >= 0.5 {
+                state.told_at = live.temp;
+                warmed.push((part.id, device, f64::from(live.temp)));
             }
 
             // A transistor ends at once when more is put across it than it stands: the
@@ -1814,7 +1908,7 @@ impl App {
                     // kind stands: a tantalum next to nothing.
                     let (over, reversed) = make.limits();
                     if across < -reversed || across > over * volts {
-                        state.overheat += dt;
+                        state.overheat += lived;
                         if state.overheat > 0.8 {
                             let how = if make.end() == crate::doc::CapEnd::Short {
                                 " It failed as a short, as a tantalum does: what feeds it now feeds the short."
@@ -1835,7 +1929,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.overheat = (state.overheat - lived).max(0.0);
                     }
                 }
                 // An op-amp whose supply is the wrong way round ends, as a real one does:
@@ -1844,7 +1938,7 @@ impl App {
                 PartKind::OpAmp { .. } if !part.burnt => {
                     let supply = f64::from(live.volts[3] - live.volts[4]);
                     if supply < -0.6 {
-                        state.wrong_way += dt;
+                        state.wrong_way += lived;
                         if state.wrong_way > 0.5 {
                             destroyed = Some(format!(
                                 "Its supply was the wrong way round: the pin marked + stood {} below the pin marked -. Swap what feeds the two, then replace it.",
@@ -1852,7 +1946,7 @@ impl App {
                             ));
                         }
                     } else {
-                        state.wrong_way = (state.wrong_way - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - lived).max(0.0);
                     }
                 }
                 _ => {}
@@ -1910,11 +2004,11 @@ impl App {
 
             let mut destroyed: Option<String> = None;
             if let Some(thermal) = link.def.thermal() {
-                let target = AMBIENT_C + live.watts as f64 * thermal.kelvin_per_watt;
-                live.temp += (target as f32 - live.temp) * ease(link.def.warms_in());
+                let target = room + live.watts as f64 * thermal.kelvin_per_watt;
+                live.temp += (target as f32 - live.temp) * warm(link.def.warms_in());
                 live.stressed = f64::from(live.temp.max(state.warmest)) > thermal.rated_c;
                 if live.temp as f64 > thermal.fail_c && !part.burnt {
-                    state.overheat += dt;
+                    state.overheat += lived;
                     if state.overheat > 0.45 {
                         destroyed = Some(format!("{} as heat, about {:.0} °C.", format_si(live.watts as f64, "W"), live.temp));
                     }
@@ -1923,10 +2017,10 @@ impl App {
                     // What a chip stands at its supply is counted apart (`wrong_way`):
                     // counted in this, it was taken off here as fast as it was put on, and
                     // a 555 fed the wrong way round stayed whole for ever.
-                    state.overheat = (state.overheat - dt).max(0.0);
+                    state.overheat = (state.overheat - lived).max(0.0);
                 }
             } else {
-                live.temp = AMBIENT_C as f32;
+                live.temp = room as f32;
                 live.stressed = false;
             }
 
@@ -1941,7 +2035,7 @@ impl App {
                     // conducts where it should block. It said "Nothing at its input" to
                     // that, and stayed whole.
                     if (input > most || input < -0.6) && !part.burnt {
-                        state.wrong_way += dt;
+                        state.wrong_way += lived;
                         if state.wrong_way > 0.5 {
                             destroyed = Some(if input < 0.0 {
                                 "Its input was connected the wrong way round.".to_owned()
@@ -1950,7 +2044,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.wrong_way = (state.wrong_way - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - lived).max(0.0);
                     }
                     let hot = live.temp > SHUTS_AT;
                     let cool = live.temp < STARTS_AGAIN_AT;
@@ -1982,7 +2076,7 @@ impl App {
                     // looked at sixty times a second, is a shimmer that no lamp has.
                     live.glow += (shown[crate::units::LAMP_LIGHT] - live.glow) * ease(0.05);
                     if shown[1] > 1.7 && !part.burnt {
-                        state.overheat += dt;
+                        state.overheat += lived;
                         if state.overheat > 0.6 {
                             let across = f64::from(live.volts[0] - live.volts[1]).abs();
                             destroyed = Some(format!(
@@ -1992,7 +2086,7 @@ impl App {
                             ));
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.overheat = (state.overheat - lived).max(0.0);
                     }
                 }
                 Model::Fuse { amps, slow } => {
@@ -2001,7 +2095,7 @@ impl App {
                     let through = (f64::from(live.watts).max(0.0) / link.def.fuse_ohms()).sqrt();
                     let ratio = through / amps;
                     if ratio > if slow { 1.5 } else { 1.25 } && !part.burnt {
-                        state.overheat += dt * (ratio * ratio - 1.0) as f32;
+                        state.overheat += lived * (ratio * ratio - 1.0) as f32;
                         if state.overheat > if slow { 2.5 } else { 0.5 } {
                             destroyed = Some(format!(
                                 "{} through a fuse for {}. That is what it is there for: find what drew so much before you fit another.",
@@ -2010,7 +2104,7 @@ impl App {
                             ));
                         }
                     } else {
-                        state.overheat = (state.overheat - dt).max(0.0);
+                        state.overheat = (state.overheat - lived).max(0.0);
                     }
                 }
                 Model::Timer { most, .. } | Model::Comparator { most, .. } => {
@@ -2020,7 +2114,7 @@ impl App {
                     };
                     let supply = f64::from(live.volts[up] - live.volts[down]);
                     if (supply > most * 1.12 || supply < -0.6) && !part.burnt {
-                        state.wrong_way += dt;
+                        state.wrong_way += lived;
                         if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its supply was connected the wrong way round.".to_owned()
@@ -2029,7 +2123,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.wrong_way = (state.wrong_way - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - lived).max(0.0);
                     }
                     if let Model::Timer { .. } = link.def.model {
                         // Too quick to follow, it is as bright as it is high of the time.
@@ -2058,12 +2152,12 @@ impl App {
                     live.glow += (shown[0] - live.glow) * ease(0.05);
                     let supply = f64::from(live.volts[crate::units::MOTION_VCC] - live.volts[crate::units::MOTION_GND]);
                     if supply > 6.5 && !part.burnt {
-                        state.wrong_way += dt;
+                        state.wrong_way += lived;
                         if state.wrong_way > 0.5 {
                             destroyed = Some(format!("{} at the VCC of a sensor whose regulator stands 6 V.", format_si(supply, "V")));
                         }
                     } else {
-                        state.wrong_way = (state.wrong_way - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - lived).max(0.0);
                     }
                 }
                 Model::Driver { chip } => {
@@ -2074,7 +2168,7 @@ impl App {
                     // does that supply the wrong way round.
                     let supply = f64::from(live.volts[at.motors] - live.volts[at.ground]);
                     if (supply > spec.ends || supply < -0.6) && !part.burnt {
-                        state.wrong_way += dt;
+                        state.wrong_way += lived;
                         if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its supply was connected the wrong way round.".to_owned()
@@ -2083,7 +2177,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.wrong_way = (state.wrong_way - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - lived).max(0.0);
                     }
                     // Too much heat does not end it: it lets its motors go, cools, and
                     // drives them again, for as long as it is asked to.
@@ -2106,7 +2200,7 @@ impl App {
                     // supply the wrong way round.
                     let supply = f64::from(live.volts[crate::units::SERVO_PLUS] - live.volts[crate::units::SERVO_GND]);
                     if (supply > most || supply < -0.6) && !part.burnt {
-                        state.wrong_way += dt;
+                        state.wrong_way += lived;
                         if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its supply was connected the wrong way round.".to_owned()
@@ -2115,7 +2209,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.wrong_way = (state.wrong_way - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - lived).max(0.0);
                     }
                 }
                 Model::Esc { .. } => {
@@ -2127,7 +2221,7 @@ impl App {
                     // wrong way round ends it at once: nothing in it stands against that.
                     let supply = f64::from(live.volts[ESC_PLUS] - live.volts[ESC_MINUS]);
                     if (supply > spec.ends || supply < -0.6) && !part.burnt {
-                        state.wrong_way += dt * if supply < 0.0 { 4.0 } else { 1.0 };
+                        state.wrong_way += lived * if supply < 0.0 { 4.0 } else { 1.0 };
                         if state.wrong_way > 0.5 {
                             destroyed = Some(if supply < 0.0 {
                                 "Its battery was connected the wrong way round.".to_owned()
@@ -2136,7 +2230,7 @@ impl App {
                             });
                         }
                     } else {
-                        state.wrong_way = (state.wrong_way - dt).max(0.0);
+                        state.wrong_way = (state.wrong_way - lived).max(0.0);
                     }
                     // Too much heat does not end it: it lets its motor go, cools, and
                     // drives it again.
@@ -2211,6 +2305,19 @@ impl App {
         }
         self.audio.hum(&tones);
         for (device, kind) in told {
+            self.sim.send(Command::Update { device, kind });
+        }
+        // The parts that have warmed or cooled, as they are now.
+        for (id, device, warm) in warmed {
+            let Some(part) = self.doc.part(id) else {
+                continue;
+            };
+            let Some(kind) = part.kind.device_at(id, part.burnt, self.doc.as_bought, Some(warm)) else {
+                continue;
+            };
+            if let Some(entry) = self.netlist.circuit.devices.get_mut(device) {
+                entry.kind = kind;
+            }
             self.sim.send(Command::Update { device, kind });
         }
         for (unit, set) in sets {
@@ -3287,6 +3394,24 @@ impl eframe::App for App {
                     | egui::Event::Zoom(_)
             )
         });
+        // A run that a script works from its start has the keyboard to itself as well.
+        // Its window comes up while somebody works at the computer, and a key of
+        // theirs that lands in it must change nothing: F fits the view anew, R turns
+        // what is selected, Delete takes it away (LEARNED 159).
+        if self.scripted && self.script.is_active() {
+            raw_input.events.retain(|event| {
+                !matches!(
+                    event,
+                    egui::Event::Key { .. }
+                        | egui::Event::Text(_)
+                        | egui::Event::Copy
+                        | egui::Event::Cut
+                        | egui::Event::Paste(_)
+                        | egui::Event::Ime(_)
+                )
+            });
+            raw_input.modifiers = egui::Modifiers::NONE;
+        }
         let now = self
             .film_time()
             .unwrap_or_else(|| self.started.elapsed().as_secs_f64());
@@ -3452,7 +3577,8 @@ impl App {
                 });
                 raw_input.events.extend(events);
             }
-            Action::Wait(_) => {}
+            // The script makes events of these itself, in `Script::next`: none comes here.
+            Action::Wait(_) | Action::Go(..) | Action::Press(..) | Action::Button(..) | Action::Sweep(..) => {}
             Action::Pick(title) => {
                 let kind = catalog()
                     .into_iter()
@@ -4705,16 +4831,19 @@ mod tests {
         let (first, second): (PartId, PartId) = (1, 2);
         let room = AMBIENT_C as f32;
         // Nothing is named until something is warm enough.
-        assert_eq!(name_warmest(None, &[(first, room + 2.9), (second, room)]), None);
-        assert_eq!(name_warmest(None, &[(first, room + 3.1), (second, room)]), Some((first, room + 3.1)));
+        assert_eq!(name_warmest(None, &[(first, room + 2.9), (second, room)], room), None);
+        assert_eq!(name_warmest(None, &[(first, room + 3.1), (second, room)], room), Some((first, room + 3.1)));
         // Once named it stays named a little below that: at the mark itself it would
         // come and go with every wobble of its temperature.
-        assert_eq!(name_warmest(Some(first), &[(first, room + 2.9), (second, room)]), Some((first, room + 2.9)));
-        assert_eq!(name_warmest(Some(first), &[(first, room + 2.0), (second, room)]), None);
+        assert_eq!(name_warmest(Some(first), &[(first, room + 2.9), (second, room)], room), Some((first, room + 2.9)));
+        assert_eq!(name_warmest(Some(first), &[(first, room + 2.0), (second, room)], room), None);
         // Two alike do not take turns: the other has to be warmer by half a kelvin.
-        assert_eq!(name_warmest(Some(first), &[(first, room + 8.0), (second, room + 8.3)]), Some((first, room + 8.0)));
-        assert_eq!(name_warmest(Some(first), &[(first, room + 8.0), (second, room + 8.6)]), Some((second, room + 8.6)));
+        assert_eq!(name_warmest(Some(first), &[(first, room + 8.0), (second, room + 8.3)], room), Some((first, room + 8.0)));
+        assert_eq!(name_warmest(Some(first), &[(first, room + 8.0), (second, room + 8.6)], room), Some((second, room + 8.6)));
         // A part that is no more leaves the name to the warmest of the others.
-        assert_eq!(name_warmest(Some(9), &[(first, room + 8.0)]), Some((first, room + 8.0)));
+        assert_eq!(name_warmest(Some(9), &[(first, room + 8.0)], room), Some((first, room + 8.0)));
+        // In a room that is warm, what is as warm as the room is not warm for that.
+        assert_eq!(name_warmest(None, &[(first, 60.0), (second, 60.0)], 60.0), None);
+        assert_eq!(name_warmest(None, &[(first, 64.0), (second, 60.0)], 60.0), Some((first, 64.0)));
     }
 }

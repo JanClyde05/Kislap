@@ -1,13 +1,16 @@
 # The regular check of Kislap: one command that tries everything there is a test for, and
 # says at the end what is well and what is not.
 #
-#   tools\check.ps1              everything (about an hour; it opens windows)
+#   tools\check.ps1              everything (about an hour and a quarter; its windows are
+#                                made off the edge of the screen, out of the way)
 #   tools\check.ps1 -Quick       what needs no window: it builds, and runs the unit tests
 #   tools\check.ps1 -Only lessons,windows     only the steps that are named
 #
 # The steps, in the order they are run:
 #
-#   units     every unit test of the six crates, and how each screen looks at every size
+#   units     every unit test of the six crates, and how each screen looks at every size.
+#             They are run two to a processor: each has a busy computer, and one that
+#             counts on a quiet one fails here
 #   laws      the laws no circuit can break (laws.rs): every bench the unit tests set up
 #             keeps its books (at every node, at the legs of every part, in its power,
 #             and at the node inside an amplifier), and a circuit whose books are out
@@ -30,7 +33,9 @@
 #             of each (the unit tests open four of each): opened, drawn and run, and
 #             nothing breaks
 #   windows   the application itself, worked with mouse and keyboard as a person works it
-#             (tests\e2e): it opens a window for each of its tests
+#             (tests\e2e): it opens a window for each of its tests, off the edge of the
+#             screen and not in front (--aside), so that nobody at the computer is in
+#             its way
 #   browser   a real browser (Edge or Chrome, without a window) opens the page of a board
 #             and speaks to it over a WebSocket (tools\browser_check.py)
 #   club      the script that goes on the club's sheet answers as it should, tried without
@@ -145,7 +150,12 @@ foreach ($step in $steps) {
             $books = Join-Path $logs 'books.tsv'
             Remove-Item $books -ErrorAction SilentlyContinue
             $env:KISLAP_BOOKS = $books
-            $lines = Cargo 'units' "test --release --workspace --target-dir $TargetDir"
+            # Every crate is run to its end: a test that fails in one must not hide the tests
+            # of the crates after it. And the tests are run two to a processor, so that each
+            # has a busy computer: one that counts on a quiet one fails here, and not on
+            # the day somebody works at the computer while the check runs (LEARNED 158).
+            $crowd = 2 * [Environment]::ProcessorCount
+            $lines = Cargo 'units' "test --release --workspace --no-fail-fast --target-dir $TargetDir -- --test-threads=$crowd"
             Remove-Item Env:KISLAP_BOOKS -ErrorAction SilentlyContinue
             $counts = Count $lines
             $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -gt 0)
@@ -274,7 +284,14 @@ foreach ($step in $steps) {
             # And the search itself: a page that points at nothing has to be seen.
             cmd /c "python tools\docs_check.py --try >> `"$log`" 2>&1"
             $sees = ($LASTEXITCODE -eq 0)
-            Note $step (($code -eq 0) -and $sees) "$last$(if (-not $sees) { ': and the search does not see a link that points at nothing' })" ((Get-Date) - $began).TotalSeconds
+            # Two things that are written from others: the sheet for a real bench, from the
+            # page of sums, and the cells worked a second time, held to their handbook.
+            cmd /c "python tools\bench_sheet.py --check >> `"$log`" 2>&1"
+            $sheet = ($LASTEXITCODE -eq 0)
+            cmd /c "python tools\cells_second.py --check >> `"$log`" 2>&1"
+            $cells = ($LASTEXITCODE -eq 0)
+            $more = "$(if (-not $sees) { ': and the search does not see a link that points at nothing' })$(if (-not $sheet) { ': and the sheet for a bench is not what the page of sums gives' })$(if (-not $cells) { ': and the cells worked a second time are not held' })"
+            Note $step (($code -eq 0) -and $sees -and $sheet -and $cells) "$last$more" ((Get-Date) - $began).TotalSeconds
         }
         'voice' {
             # Nothing listens here. Every recording was written down by a recogniser when
@@ -330,7 +347,7 @@ foreach ($step in $steps) {
             New-Item -ItemType Directory -Force -Path $work | Out-Null
             Remove-Item (Join-Path $work '*.json') -ErrorAction SilentlyContinue
             "wait 1.0`ndump ship.json`nquit`n" | Set-Content -Encoding ascii (Join-Path $work 'ship.script')
-            $run = Start-Process -FilePath $program -ArgumentList '--windowed', '--member', '--script', 'ship.script' -WorkingDirectory $work -PassThru
+            $run = Start-Process -FilePath $program -ArgumentList '--windowed', '--aside', '--member', '--script', 'ship.script' -WorkingDirectory $work -PassThru
             if (-not $run.WaitForExit(60000)) { $run.Kill() }
             $state = Get-Content (Join-Path $work 'ship.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
             $says = Version
@@ -340,7 +357,7 @@ foreach ($step in $steps) {
             # And it works: a circuit built in it with mouse and keyboard lights its LED,
             # with the current that nine volts drive through a thousand ohms and an LED.
             $script = Join-Path $root 'tests\e2e\build_led.script'
-            $run = Start-Process -FilePath $program -ArgumentList '--windowed', '--script', "`"$script`"" -WorkingDirectory $work -PassThru
+            $run = Start-Process -FilePath $program -ArgumentList '--windowed', '--aside', '--script', "`"$script`"" -WorkingDirectory $work -PassThru
             if (-not $run.WaitForExit(120000)) { $run.Kill() }
             $made = Get-Content (Join-Path $work 'built.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
             $led = if ($null -ne $made) { @($made.parts | Where-Object { $_.name -eq 'LED1' })[0] } else { $null }

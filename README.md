@@ -14,7 +14,32 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-11: version 0.1.18.** A battery that runs down, which is the first line
+**State on 2026-12-12: version 0.1.19.** The open part of 0.1.18, and what trying every
+part on every supply found. Radios stand anywhere on the ground, each with its antenna at
+its own height, and the curve of the earth takes what Recommendation ITU-R P.526 says it
+takes. Parts drift as they warm when a circuit asks for it, by the figures of their sheets,
+in a room that can be made warm or cold. A sketch that makes a bus pin by pin is understood
+by the parts on it, on an Arduino and on a board of the ESP32 family. What a part can stand
+is counted on the clock of the circuit, so a circuit that is paused wears nothing. An
+alkaline cell gives less the harder it is drawn on, comes back when it rests, gives less in
+the cold and loses a little on the shelf, held to the handbook of its maker to a fifteenth
+up to half an ampere. Twenty-three sums more are held, which makes 552 sums in 345 circuits
+(`docs/CALCULATIONS.md`), and `docs/BENCH.md` is new: a sheet of fourteen of them to fill
+in at a real bench. The checking gained six relations that hold the solver over circuits
+nobody worked out, a second working of the cells that the regular check runs, and a sweep
+of every op-amp on every supply, which found three faults in the solver
+(`docs/LEARNED.md`, 149 to 151). The figures of the page of sums are held from one version
+to the next now, after two of them turned out to have moved unseen (155). The first whole
+check of it was run while its owner worked at the computer, and found what a quiet
+computer hides: two tests that only pass on one, a name on the scope that went to and fro
+between two kinds, and a click of a script that landed beside its aim when a window
+changed size (158 to 160). The tests are run two to a processor since, so that each has
+a busy computer every time.
+`docs/RESEARCH.md`, 16 to 21, has what was read. Nothing
+of it was sent anywhere: no update goes out until what is open is resolved, and
+`docs/NEXT.md` says what still is.
+
+Version 0.1.18 before it was a battery that runs down, the first line
 of what 0.1.17 left open. Eight cells and batteries are new for members of the club: a 9 V
 block, an AA and an AAA cell, four AA cells in a holder, a coin cell, a lithium-ion cell
 and two of them in a row, and a NiMH cell. Each is a voltage with a resistance inside it,
@@ -22,12 +47,10 @@ and both follow what is left: the voltage falls along the curve of its kind, mor
 inside as it empties, the harder it is drawn on the less it gives, and at the end its
 voltage falls away. It runs down as on a bench, an hour in a minute or an hour in a second,
 and a new circuit shows it: a 9 V block that feeds a light for a day and a half. Ten sums
-more are held for them, which makes 529 sums in 324 circuits (`docs/CALCULATIONS.md`).
+more were held for them, which made 529 sums in 324 circuits (`docs/CALCULATIONS.md`).
 `docs/RESEARCH.md`, 15, has what the sheets give and how far the model is from them, and
 `docs/LEARNED.md`, 137 to 141, what went wrong on the way: three tests that failed on a
-busy computer for one cause, which is mended in how the tests wait. Nothing of it was sent
-anywhere: no update goes out until what is open is resolved, and `docs/NEXT.md` says what
-still is.
+busy computer for one cause, which is mended in how the tests wait.
 
 ![A 9 V block feeds a light, an hour in every second, and its voltage falls on the oscilloscope](docs/pictures/0.1.18/rundown.png)
 
@@ -782,12 +805,12 @@ with the words it should say.
 ## Tests
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 65 minutes
+powershell -ExecutionPolicy Bypass -File tools\check.ps1          everything, about 75 minutes
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Quick   what needs no window
 
-cargo test --release --workspace                                  548 tests, nine minutes
+cargo test --release --workspace                                  606 tests, nine minutes
 cargo test --release -p kislap-app --features club-test --test e2e -- --ignored
-                                                                  30 tests, each opens a window
+                                                                  30 tests, each in a window off the edge of the screen
 python tools\tests_ledger.py                                      writes docs\TESTS.md: every test there is
 python tools\byhand_ledger.py                                     writes docs\CALCULATIONS.md: every sum, by hand and measured
 python tools\browser_check.py                                     a real browser on the page of a board
@@ -871,7 +894,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.18 is 1.1.18.0.
+the package of Kislap 0.1.19 is 1.1.19.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,
@@ -894,20 +917,26 @@ npx --yes netlify-cli deploy --prod --dir site --site a145632d-6b7e-4eef-a238-73
 
 - Nothing here was measured on a real bench. Kislap is held against sums by hand, against
   the laws of a circuit and against itself; `docs/CALCULATIONS.md` lists what a meter
-  should read in 324 small circuits, for whoever has the parts and a meter.
+  should read in 345 small circuits, and `docs/BENCH.md` is a sheet of fourteen of them to
+  fill in, for whoever has the parts and a meter.
 - No noise analysis and no Monte Carlo run. With "parts as they are bought" each part
   takes one value within its tolerance: one draw, not a statistic.
 - Models are simple where simple is enough for teaching. The antennas and cables of the radio
   bench are typical values, not measurements: a real board is measured and then matched.
-- No value drifts with heat: a part gets hot and burns, and its value does not move on the
-  way there.
+- A value drifts with heat only where "Parts drift as they warm" is switched on for the
+  circuit, and then for resistors, capacitors, diodes, zeners, transistors, MOSFETs and
+  copper, by one figure for each kind (`docs/RESEARCH.md`, 16). An op-amp, a regulator, a
+  555 and the modules of the club do not drift.
 - A battery runs down only if it is one of the cells of the club (the battery of the first
-  Kislap is a steady voltage, for sums). A cell that rests does not recover, cold does
-  nothing to it, it loses nothing on the shelf, and at a heavy drain it gives a sixth more
-  than the chart of its sheet (`docs/RESEARCH.md`, 15).
-- The air between two radios is one line over flat, open ground, and reach is an estimate
-  from the textbook formulas. A bus is the one the chip has in hardware: a sketch that makes
-  a bus pin by pin is not understood by the parts on it.
+  Kislap is a steady voltage, for sums). An alkaline cell rests, feels the cold and loses
+  a little on the shelf, and is a tenth to a sixth short of its handbook at one ampere; the
+  other kinds do not rest or feel the cold, a lithium-ion cell loses nothing on the shelf,
+  and no cell wears from being charged (`docs/RESEARCH.md`, 20).
+- The air between two radios follows the ground between them and the curve of the earth,
+  over smooth ground of one kind: no hill, no house, no wood and no rain is in it
+  (`docs/RESEARCH.md`, 17). A bus that a sketch makes pin by pin is understood on an
+  Arduino and on a board of the ESP32 family, not on a PIC, and the oscilloscope shows what
+  the sketch drives on the wires, not what a part answers on them.
 - The 3D board follows the schematic's positions. It is not a PCB layout and not a breadboard.
 - Wires stretch when a part is moved; they are not rerouted.
 - The radio bench is remembered from one run to the next, but is not part of a circuit file.

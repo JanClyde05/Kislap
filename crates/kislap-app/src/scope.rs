@@ -6,7 +6,7 @@ use crate::icons::{self, Icon};
 use crate::live::{ScopeData, BINS_PER_DIV};
 use crate::theme;
 use egui::{Align2, Color32, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Ui};
-use kislap_sim::{analyze, describe, format_si, WaveStats};
+use kislap_sim::{analyze, analyze_after, describe, format_si, SignalKind, WaveStats};
 
 /// Seconds per division, in the 1-2-5 steps of a real instrument.
 pub const TIMEBASES: [f64; 19] = [
@@ -20,6 +20,10 @@ const DIVISIONS_Y: f32 = 8.0;
 pub struct ScopeUi {
     /// Scope channel number of every recorded trace.
     pub channels: Vec<usize>,
+    /// What each trace was called when it was last looked at: a signal on the border
+    /// between two kinds keeps its name by it, where it was called now the one and now
+    /// the other a few times a second (LEARNED 158).
+    kinds: Vec<SignalKind>,
     /// Sample number where the sweep on screen starts.
     sweep: Option<f64>,
     /// Start of the sweep before it, still glowing where the new one has not reached.
@@ -44,6 +48,7 @@ impl Default for ScopeUi {
     fn default() -> Self {
         Self {
             channels: Vec::new(),
+            kinds: Vec::new(),
             sweep: None,
             previous: None,
             volts_per_div: 1.0,
@@ -230,9 +235,11 @@ impl App {
                     .skip(channel.len().saturating_sub(recent))
                     .map(|&(low, high)| 0.5 * (low + high))
                     .collect();
-                analyze(&samples, data.bin)
+                let was = self.scope.kinds.get(trace).copied().unwrap_or(SignalKind::Unknown);
+                analyze_after(&samples, data.bin, was)
             })
             .collect();
+        self.scope.kinds = stats.iter().map(|read| read.kind).collect();
 
         // A carrier too fast for this sweep fills every column of the screen from its lowest
         // to its highest point. Its middle says nothing; its envelope says everything: how

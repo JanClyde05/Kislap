@@ -1,0 +1,13 @@
+# Figures on the page of sums (docs/CALCULATIONS.md) that moved from one version of Kislap
+# to the next, each with its reason.
+#
+# tools/byhand_ledger.py does not write the page again while a figure has moved by more than
+# one in its last place and no line here says why, and tools\check.ps1 holds every figure of
+# a run against the page. The page prints this list at its end. A line is:
+#
+#   version | the circuit | the sum | before | now | why
+#
+# The circuit, the sum and the two figures are written as the page has them.
+
+0.1.19 | the same with its two supplies changed over, as it was copied from the picture | it does not amplify: a few thousandths of a volt come through its two resistors | 28.0 mV | 3.02 mV | An op-amp without room to work is held where it rests as firmly as it is held at the ends of its swing, so all its input stage gives moves it a millivolt where it was fifteen (`docs/LEARNED.md`, 150). What is left comes through the two resistors into its output. The sum was written anew with it: it said a few hundredths of a volt and allowed 50 mV, and allows 10 mV now. Nothing said that the figure had moved until this page was held against the page of 0.1.18 (`docs/LEARNED.md`, 155).
+0.1.19 | A coin cell, 0.235 Ah, on 15 kΩ until nothing is left | t = Q / I, with I = V / R at the 3 V printed on it | 1242 h | 1240 h | A cell now loses on the shelf what its kind loses, a coin of this kind a hundredth in a year by its sheet (`docs/RESEARCH.md`, 20). This one is on its load for 52 days, a seventh of a year, and a seventh of a hundredth of 1242 h is the 2 h.

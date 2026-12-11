@@ -10,6 +10,11 @@
 //! signed in to the Arcade Club without the club's list being asked, and that asks a list
 //! of the test's own when `KISLAP_CLUB_LIST` names one. The Kislap that is handed out has
 //! neither. Without that feature there are no tests here.
+//!
+//! The window of a test is made off the edge of the screen and is not the one in front
+//! (`--aside`): whoever works at the computer meanwhile is not in its way, nor it in
+//! theirs. A window that came up under somebody's pointer was once made larger by them in
+//! the middle of a wire, and the circuit had a wire too many (LEARNED 159).
 #![cfg(feature = "club-test")]
 
 use serde_json::Value;
@@ -36,7 +41,7 @@ fn run_as(folder: &str, script: &str, options: &[&str], member: bool, says: &[(&
         .join("../../tests/e2e")
         .join(format!("{script}.script"));
     let mut command = Command::new(env!("CARGO_BIN_EXE_kislap"));
-    command.current_dir(&out).arg("--windowed").arg("--script").arg(&script_path).args(options).envs(says.iter().copied());
+    command.current_dir(&out).arg("--windowed").arg("--aside").arg("--script").arg(&script_path).args(options).envs(says.iter().copied());
     // A list of somebody's own, left in the environment of this computer, is not asked.
     if !says.iter().any(|(name, _)| *name == "KISLAP_CLUB_LIST") {
         command.env_remove("KISLAP_CLUB_LIST");
@@ -919,7 +924,7 @@ fn somebody_who_is_not_signed_in_has_what_the_first_kislap_had() {
     assert!(out.join("member.kislap").exists(), "the member's circuit was not saved");
     let out = run_as("guest", "guest", &[], false, &[]);
     let start = load(&out, "start.json");
-    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.18"), Some(false)));
+    assert_eq!((start["version"].as_str(), start["club"].as_bool()), (Some("0.1.19"), Some(false)));
     // A run that a script works opens on the bench, with the first circuit there ever was.
     assert_eq!((start["home"].as_bool(), start["title"].as_str()), (Some(false), Some("LED with a series resistor")));
     // The 25 circuits of the first Kislap, and two of 0.1.17 that are made of nothing but

@@ -229,6 +229,8 @@ pub(crate) struct DisplayUnit {
     nodes: [usize; 4],
     chip: kislap_avr::Ssd1306,
     picture: (Vec<u8>, bool, u64),
+    /// Its bus as a sketch makes it pin by pin.
+    by_pins: crate::pinbus::TwoWireEnd,
 }
 
 impl DisplayUnit {
@@ -237,7 +239,26 @@ impl DisplayUnit {
             nodes: setup.nodes,
             chip: kislap_avr::Ssd1306::new(0x3C),
             picture: (vec![0; 1024], false, u64::MAX),
+            by_pins: crate::pinbus::TwoWireEnd::default(),
         }
+    }
+
+    /// A board has one of the two wires of its bus another way, pin by pin: the wire is
+    /// high unless the board holds it low.
+    pub(crate) fn pin_told(&mut self, sim: &Simulator, node: usize, high: bool, seconds: f64) {
+        let (scl, sda) = (self.nodes[2], self.nodes[3]);
+        let (clock, data) = ((node == scl).then_some(high), (node == sda).then_some(high));
+        if clock.is_none() && data.is_none() {
+            return;
+        }
+        let mut end = std::mem::take(&mut self.by_pins);
+        end.told(clock, data, seconds, &mut |address, write, read| self.transfer(sim, sda, scl, address, write, read));
+        self.by_pins = end;
+    }
+
+    /// Whether it holds this wire low just now, as its answer on a bus made pin by pin.
+    pub(crate) fn holds(&self, node: usize) -> bool {
+        node == self.nodes[3] && self.by_pins.holds()
     }
 
     /// Looks at its supply: without it, it does not answer, and forgets.
@@ -443,11 +464,36 @@ impl World for Wires<'_> {
             return;
         };
         let seconds = self.origin + micros as f64 * 1e-6;
+        // A wire of a two-wire bus is high unless the pin holds it low.
+        let high = level != Some(false);
         for unit in self.units.iter_mut() {
-            if let Unit::Radio(radio) = unit {
-                radio.pin_told(node, level, seconds);
+            match unit {
+                Unit::Radio(radio) => radio.pin_told(node, level, seconds),
+                Unit::Motion(sensor) => sensor.pin_told(self.sim, node, high, seconds),
+                _ => {}
             }
         }
+        for display in self.displays.iter_mut() {
+            display.pin_told(self.sim, node, high, seconds);
+        }
+    }
+
+    /// What answers a bus that the sketch makes pin by pin has its answer on a pin: the
+    /// bit a radio gives back, or a data wire held low by a sensor or a display.
+    fn pin_reads(&mut self, gpio: u8, _micros: u64) -> Option<bool> {
+        let node = self.nodes.get(usize::from(gpio)).copied().filter(|node| *node != usize::MAX)?;
+        for unit in self.units.iter() {
+            match unit {
+                Unit::Radio(radio) => {
+                    if let Some(level) = radio.pin_reads(node) {
+                        return Some(level);
+                    }
+                }
+                Unit::Motion(sensor) if sensor.holds(node) => return Some(false),
+                _ => {}
+            }
+        }
+        self.displays.iter().any(|display| display.holds(node)).then_some(false)
     }
 
     // What the sketch asks of its radio goes to the air of the circuit.
@@ -979,19 +1025,61 @@ mod tests {
         doc.parts.iter().filter(|part| matches!(part.kind, PartKind::Esp { .. })).map(|part| (part.id, part.pin_positions())).collect()
     }
 
-    /// Asks a server on this computer for a page, as a browser would. The answer is read
-    /// from the stream once the board has had time to give it.
+    /// Asks a server on this computer for a page, as a browser would. What the board
+    /// answers is taken by [`answered`].
     fn browse(door: std::net::SocketAddr, path: &str) -> std::net::TcpStream {
         use std::io::Write;
         let mut stream = std::net::TcpStream::connect(door).expect("the server of the board");
-        stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
         stream.write_all(format!("GET {path} HTTP/1.1\r\nHost: {}\r\n\r\n", door.ip()).as_bytes()).unwrap();
+        // What comes back is taken a little at a time, while the boards are run.
+        stream.set_nonblocking(true).unwrap();
         stream
+    }
+
+    /// Runs the boards until a server has answered a browser and closed the line, and for
+    /// no less than so many seconds of the circuit's time. Returns what it answered.
+    ///
+    /// What a browser sends comes through the network of this computer, a moment later by
+    /// the clock on the wall, and the board answers once it has got through the time that
+    /// takes it. On a computer with other things to do, neither had happened when a set
+    /// stretch of the circuit's time was over: the test then sat reading a line on which
+    /// nothing more could come, because the boards were no longer run, and gave up after
+    /// five seconds (LEARNED 158). So the boards are run a little at a time, and what has
+    /// come is taken after each bit, until the board has closed the line.
+    fn answered(bench: &mut Bench, stream: &mut std::net::TcpStream, seconds: f64) -> String {
+        use std::io::Read;
+        const BIT: f64 = 0.05;
+        let began = std::time::Instant::now();
+        let mut held = Vec::new();
+        let mut some = [0u8; 4096];
+        let (mut bits, mut closed) = (0u32, false);
+        while !closed || f64::from(bits) * BIT < seconds - 1e-9 {
+            assert!(
+                began.elapsed() < std::time::Duration::from_secs(30),
+                "the board has not answered and closed the line in thirty seconds; what came: {:?}",
+                String::from_utf8_lossy(&held)
+            );
+            bench.run(BIT);
+            bits += 1;
+            while !closed {
+                match stream.read(&mut some) {
+                    Ok(0) => closed = true,
+                    Ok(count) => held.extend_from_slice(&some[..count]),
+                    Err(error) if matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => break,
+                    Err(error) => panic!("the line to the board broke: {error}; what came: {:?}", String::from_utf8_lossy(&held)),
+                }
+            }
+            if !closed {
+                // What is on its way through this computer gets a moment by the clock on
+                // the wall as well.
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+        String::from_utf8_lossy(&held).into_owned()
     }
 
     #[test]
     fn a_page_in_the_browser_switches_the_led_of_the_board() {
-        use std::io::Read;
         let doc = example("esp-web");
         let (board, pins) = board_of(&doc);
         let mut bench = Bench::new(&doc);
@@ -1006,16 +1094,12 @@ mod tests {
         // "Open its page", and a press on "Switch it on".
         let door = bench.open_page(board, 80).expect("a place on the computer");
         let mut stream = browse(door, "/on");
-        bench.run(0.3);
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer).unwrap();
+        let answer = answered(&mut bench, &mut stream, 0.3);
         assert!(answer.starts_with("HTTP/1.1 303 See Other"), "{answer}");
         // HIGH is 3.3 V less what the LED's 6 mA drop in the pin.
         assert!((3.0..3.3).contains(&bench.volts(pin)), "the light is on: {} V", bench.volts(pin));
         let mut stream = browse(door, "/off");
-        bench.run(0.3);
-        answer.clear();
-        stream.read_to_string(&mut answer).unwrap();
+        answered(&mut bench, &mut stream, 0.3);
         assert!(bench.volts(pin).abs() < 0.05, "the light is off again: {} V", bench.volts(pin));
         let view = bench.esp(board);
         assert_eq!(view.radio.servers, [(80, Some(door))]);
@@ -1025,7 +1109,6 @@ mod tests {
 
     #[test]
     fn a_second_board_follows_the_light_of_the_first_over_the_wifi() {
-        use std::io::Read;
         let doc = example("esp-mirror");
         let boards = boards_of(&doc);
         assert_eq!(boards.len(), 2);
@@ -1038,9 +1121,10 @@ mod tests {
         assert!(bench.volts(first_led).abs() < 0.05 && bench.volts(second_led).abs() < 0.05);
         let door = bench.open_page(first, 80).expect("a place on the computer");
         let mut stream = browse(door, "/on");
+        answered(&mut bench, &mut stream, 0.0);
+        // The second board asks the first now and then: it is given its time once the
+        // first has answered the browser.
         bench.run(1.3);
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer).unwrap();
         // Both lights are on, each through its own resistor: nothing but the air joins them.
         assert!(bench.volts(first_led) > 3.0, "{} V", bench.volts(first_led));
         assert!(bench.volts(second_led) > 3.0, "{} V", bench.volts(second_led));
@@ -1892,7 +1976,6 @@ mod tests {
     /// anything but what it would be on a bench.
     #[test]
     fn a_page_turns_a_servo() {
-        use std::io::Read;
         let doc = example("esp-servo");
         let (board, _) = board_of(&doc);
         let servo = doc.parts.iter().find(|part| part.name == "SV1").expect("the servo").id;
@@ -1910,31 +1993,30 @@ mod tests {
         // The slider is moved to 150: the page asks for /to?angle=150.
         let page = bench.open_page(board, 80).expect("a place on the computer");
         let mut stream = browse(page, "/to?angle=150");
-        bench.run(1.0);
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer).unwrap();
+        let answer = answered(&mut bench, &mut stream, 0.0);
         assert!(answer.starts_with("HTTP/1.1 200 OK") && answer.trim_end().ends_with("150"), "{answer}");
+        // The horn takes its time to get there, by the clock of the circuit, from when
+        // the board has answered.
+        bench.run(1.0);
         let shown = bench.shown(servo);
         assert!((shown[crate::units::SERVO_ANGLE] - 150.0).abs() < 1.5, "sent to 150°, its horn is at {}°", shown[crate::units::SERVO_ANGLE]);
         assert!(bench.esp(board).serial.contains("The servo is sent to 150 degrees: pulses of 2090 microseconds"));
         // More than it turns is held to what it turns: the sketch does not send it
         // against its stop.
-        let _ = browse(page, "/to?angle=400");
+        let mut stream = browse(page, "/to?angle=400");
+        answered(&mut bench, &mut stream, 0.0);
         bench.run(1.0);
         let shown = bench.shown(servo);
         assert!((shown[crate::units::SERVO_ANGLE] - 180.0).abs() < 1.5 && shown[crate::units::SERVO_STOP] == 0.0, "{shown:?}");
         // And the page that is served next has its slider where the servo is.
         let mut stream = browse(page, "/");
-        bench.run(0.5);
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer).unwrap();
+        let answer = answered(&mut bench, &mut stream, 0.5);
         assert!(answer.contains("<title>A servo on an ESP32</title>") && answer.contains("value=\"180\""), "{}", &answer[..answer.len().min(600)]);
     }
 
     #[test]
     fn a_page_and_a_board_speak_over_a_websocket_as_things_happen() {
         use crate::esp::Button;
-        use std::io::Read;
         let doc = example("esp-socket");
         let (board, pins) = board_of(&doc);
         let knob = doc.parts.iter().find(|part| matches!(part.kind, PartKind::Potentiometer { .. })).expect("the knob").id;
@@ -1953,9 +2035,7 @@ mod tests {
         let line = bench.esp(board).radio.servers.iter().find(|(port, _)| *port == 81).and_then(|(_, door)| *door).expect("the WebSocket is open too");
         assert!(page.ip().is_loopback() && line.ip().is_loopback());
         let mut stream = browse(page, "/");
-        bench.run(0.5);
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer).unwrap();
+        let answer = answered(&mut bench, &mut stream, 0.5);
         assert!(answer.starts_with("HTTP/1.1 200 OK") && answer.contains("<title>A board on a WebSocket</title>"), "{}", &answer[..answer.len().min(300)]);
         // The page is served as the sketch has it, to the letter: nothing of the making of
         // the program was put into it.

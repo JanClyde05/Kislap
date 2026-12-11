@@ -484,12 +484,7 @@ fn inner_balance(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> Option<(f64, f64, 
     let leaked = node / model.r_gain();
     let stored = OPAMP_CAP * rt.st[0].dx;
     let hold = OPAMP_CLAMP.max(model.i_max() / OPAMP_OVER);
-    let (high, low) = (x[p[3]] - model.drop_high, x[p[4]] + model.drop_low);
-    let held = if high < low {
-        OPAMP_CLAMP * (node - 0.5 * (x[p[3]] + x[p[4]]) - 0.5 * (model.drop_low - model.drop_high))
-    } else {
-        hold * opamp_over(model, rt, x)
-    };
+    let held = hold * opamp_over(model, rt, x);
     let allowed = 2.0 * hold * CLAMP_VOLTS + 1e-9;
     Some((given - leaked - stored - held, given.abs() + leaked.abs() + stored.abs() + held.abs(), allowed))
 }
@@ -1088,11 +1083,15 @@ fn stamp_nonlinear(
             let low = x[vee] + model.drop_low;
             let hold = OPAMP_CLAMP.max(model.i_max() / OPAMP_OVER);
             if high < low {
-                // Too little supply: the node is held between the rails.
-                add(a, n, node, node, OPAMP_CLAMP);
-                add(a, n, node, vcc, -0.5 * OPAMP_CLAMP);
-                add(a, n, node, vee, -0.5 * OPAMP_CLAMP);
-                rhs[node] += 0.5 * OPAMP_CLAMP * (model.drop_low - model.drop_high);
+                // Too little supply: the node is held where it rests between the rails, by
+                // what holds it at the end of a swing. On exactly what the part loses at
+                // its two rails the swing has two ends in one place, and that place is
+                // where it rests: the part is the same from either side of that supply.
+                let (upper, lower, lean) = opamp_rest(&model, x[vcc], x[vee]);
+                add(a, n, node, node, hold);
+                add(a, n, node, vcc, -upper * hold);
+                add(a, n, node, vee, -lower * hold);
+                rhs[node] += hold * lean;
             } else if x[node] > high {
                 add(a, n, node, node, hold);
                 add(a, n, node, vcc, -hold);
@@ -1170,20 +1169,59 @@ fn junction_move(kind: &DeviceKind, rt: &DevRt, old: &[f64], new: &[f64]) -> f64
         DeviceKind::Mosfet(_) => across(1, 2).max(across(1, 0)) / CHANNEL_VOLTS,
         DeviceKind::Opto(_) => across(0, 1).max(across(2, 3)) / JUNCTION_VOLTS,
         DeviceKind::Regulator(_) => across(0, 2).max(across(1, 2)).max(across(3, 2)) / JUNCTION_VOLTS,
-        DeviceKind::OpAmp(model) => (opamp_over(model, rt, new) - opamp_over(model, rt, old)).abs() / CLAMP_VOLTS,
+        DeviceKind::OpAmp(model) => {
+            // What its input stage gives bends too, where it runs out. A try takes it for a
+            // straight line from where the try before stood, and the node inside the part
+            // is left out by as far as what it gives at the new try lies off that line. A
+            // follower that came out of slewing was taken for settled with a quarter of a
+            // percent of what flowed at that node unaccounted for: the nodes around it had
+            // moved by less than a thousandth of their eight volts, which is seven
+            // millivolts across inputs that turn the whole stage in fifty. In units of
+            // what the hold takes over as many volts as it may move by.
+            let over = (opamp_over(model, rt, new) - opamp_over(model, rt, old)).abs() / CLAMP_VOLTS;
+            let (before, slope) = opamp_input(model, old[p[0]] - old[p[1]]);
+            let (after, _) = opamp_input(model, new[p[0]] - new[p[1]]);
+            let turned = (new[p[0]] - new[p[1]]) - (old[p[0]] - old[p[1]]);
+            let hold = OPAMP_CLAMP.max(model.i_max() / OPAMP_OVER);
+            over.max((after - before - slope * turned).abs() / (hold * CLAMP_VOLTS))
+        }
         _ => 0.0,
+    }
+}
+
+/// Where the gain node of an op-amp rests when the part has less supply than it loses at
+/// its two rails together: half way between where its output would stop on either side.
+/// Where that lies outside the supply it rests just inside the nearer rail instead, by as
+/// much as all its input stage can push it, so that no output stands beyond what feeds
+/// it: an LM358, which reaches its lower rail and stops 1.5 V short of its upper one,
+/// would otherwise sit 0.43 V below ground on a supply of 0.6 V. As the shares of the
+/// upper and of the lower rail in where it rests, and what is added to them, V.
+fn opamp_rest(model: &crate::device::OpAmpModel, upper_rail: f64, lower_rail: f64) -> (f64, f64, f64) {
+    let lean = 0.5 * (model.drop_low - model.drop_high);
+    let half = 0.5 * (upper_rail - lower_rail);
+    let inside = OPAMP_OVER.min(model.drop_low).min(model.drop_high);
+    if half < inside {
+        (0.5, 0.5, 0.0)
+    } else if lean > half - inside {
+        (1.0, 0.0, -inside)
+    } else if lean < inside - half {
+        (0.0, 1.0, inside)
+    } else {
+        (0.5, 0.5, lean)
     }
 }
 
 /// How far the gain node of an op-amp stands past the end of its swing, V: above it,
 /// below it (then it is negative), or not at all. With too little supply for any swing
-/// the node is held between its rails by a straight line, and there is no corner.
+/// it is how far the node stands from where it rests: the two are the same thing on
+/// exactly the supply that leaves no swing, where both ends of it are in one place.
 fn opamp_over(model: &crate::device::OpAmpModel, rt: &DevRt, x: &[f64]) -> f64 {
     let node = x[rt.extra];
     let high = x[rt.n[3]] - model.drop_high;
     let low = x[rt.n[4]] + model.drop_low;
     if high < low {
-        0.0
+        let (upper, lower, lean) = opamp_rest(model, x[rt.n[3]], x[rt.n[4]]);
+        node - upper * x[rt.n[3]] - lower * x[rt.n[4]] - lean
     } else if node > high {
         node - high
     } else if node < low {

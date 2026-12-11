@@ -4,7 +4,7 @@ This file is written by `python tools/tests_ledger.py`, from the tests cargo lis
 Do not edit it by hand: add the test, run the tool, and commit both. The check fails
 when this list is not the tests as they stand, and when one of them was not run.
 
-There are **591 tests** in 12 programs of tests. 37 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
+There are **643 tests** in 12 programs of tests. 37 of them are marked `#[ignore]` because they take minutes or open a window: the check runs those by name, in steps of their own.
 
 ## What the check does with them
 
@@ -13,14 +13,14 @@ whether any slipped out (`python tools\tests_ledger.py --check target-next\check
 
 | step | what it runs | how long |
 |---|---|---|
-| units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size | some minutes |
+| units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size. They are run two to a processor, so that each has a busy computer: a test that counts on a quiet one fails here, and not on the day somebody works at the computer meanwhile | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
-| byhand | the sums of the textbook against the bench: 529 sums in 324 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
+| byhand | the sums of the textbook against the bench: 552 sums in 345 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
 | laws | the books of every circuit a test ran, counted (`tools/laws_ledger.py`): nothing collected at a node, in a part or inside an amplifier beyond what the solver is allowed, and the power into every part was its heat and what it stores | seconds |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
-| windows | the application itself in a window, worked with mouse and keyboard by scripts | ten minutes |
+| windows | the application itself in a window, worked with mouse and keyboard by scripts. The windows are made off the edge of the screen and are not the window in front (`--aside`): out of the way of whoever works at the computer, who is then not in theirs | five minutes |
 | browser, club, build, ship, words | a real browser at the page of a board; the script of the club's sheet; the build without a warning; what is handed out is nobody's until somebody signs in, and a circuit built in it works; no long dash | a few minutes |
 | debug | the unit tests of the solver and of the chips once more, built as a debug build: a sum that overflows, and whatever the code asserts of itself, stops there | some minutes |
 | style | what clippy remarks on, held to the count in `tools/clippy-baseline.txt` | a minute |
@@ -40,6 +40,10 @@ frame after frame, and each frame is read as a list of shapes:
 - words drawn over other words;
 - a letter no font has, which would be drawn as an empty box;
 - a line that jumps, or keeps changing its width, with nobody touching anything;
+- a signal that the scope calls now one thing and now another while its circuit only runs:
+  every circuit that comes with a probe on it is run and watched for it;
+- a click of a script that lands beside where it was aimed because the window changed size
+  between the aim and the press: the size is changed at every frame of every click in turn;
 - words past the edge of the window;
 - a light of a lesson that is not where the lesson means it, and a step that never arrives;
 - the name a lesson gives to what it has lit lying on something that is written, or on
@@ -99,17 +103,28 @@ Said plainly, so that nobody takes a green check for more than it is.
   board say that they did not look.
 - **A real part on a real bench.** The sums of the textbook are held against the
   simulator (`docs/CALCULATIONS.md`), with every part at the value that is printed on
-  it, and for three circuits with parts as they are bought, between the worst cases
-  their tolerances give. That a real part, at its temperature, gives the same on a bench
-  was measured by nobody. Another simulator was held against Kislap once, by a
-  student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
+  it, for three circuits with parts as they are bought, between the worst cases their
+  tolerances give, and for parts as they warm, by the figures of their sheets. That a
+  real part gives the same on a bench was measured by nobody. `docs/BENCH.md` is the
+  sheet for it: fourteen of those circuits, each with what Kislap shows and room for
+  what a meter shows, and nobody has filled it in. Another simulator was held against
+  Kislap once, by a student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
 - **Whether a test would notice a change to the solver, for most of it.** A tool
-  changed one sixteenth of the solver in 200 places, one at a time (`docs/NEXT.md`,
-  0.1.17). 195 of the 199 changes that could be built are noticed by a test now. Four are
-  not, and each was read: a comparison that takes its equal case to the other side, three
-  times (twice in `stamp_nonlinear`, once in `Simulator::foresee`), and a minus made a
-  division in `analyze` of `signal.rs`. The other fifteen sixteenths were not tried, and
-  the tests for what was found were written knowing the sample.
+  changes the solver in one place at a time and runs the tests (`docs/RESEARCH.md`,
+  21.4). A first sixteenth of the places it knows (0.1.17) ended with 195 of 199 changes
+  noticed, but the tests for what it found were written knowing the sample. So a second
+  sixteenth was drawn for 0.1.19, which no test had been written for: 193 of its 206
+  changes were noticed at the first run, and that is the fair figure. Of the 13 that
+  were not, six are comparisons that take their equal case to the other side, and the
+  other seven are noticed now. Then 122 changes were aimed at what 0.1.19 wrote in the
+  solver: 105 were noticed at first and ten more by tests written for them. Of the seven
+  that are left, six are equal cases that change nothing which can be measured, and one
+  is held by a test of the application. Seven eighths of the places were never tried.
+- **What a circuit gives where no sum is written down.** The 552 figures of the page of
+  sums are held from one run to the next and from one version to the next: one that moves
+  has to stand in `tools/sums-moved.txt` with its reason (`docs/RESEARCH.md`, 21.6). What
+  a circuit of the examples gives at a moment nobody wrote down can still move unseen,
+  as long as the tests of that circuit pass.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.
@@ -118,7 +133,8 @@ Said plainly, so that nobody takes a green check for more than it is.
   with Kislap run as their compiler made them, and one more library was tried by hand.
   That a real nRF24L01+ or a real Ra-02 on the bench answers as Kislap's does at every
   point was not tried, and how far a real one reaches depends on what is not in the sum
-  (`docs/NEXT.md`, 0.1.15: one line, a flat earth, nothing that fades).
+  (`docs/RESEARCH.md`, 17: smooth ground of one kind under the usual air, with the curve
+  of the earth as Recommendation ITU-R P.526 has it; no hill, no house, no rain).
 - **The compilers of others.** The Arduino compiler, mikroC and the compilers of Espressif
   are used when they are installed. The tests do not need them, and do not try them.
 - **The list of the Arcade Club on Google.** The script that answers for it is tried
@@ -165,7 +181,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-app: the application itself: every module, and the look of every screen
 
-343 tests.
+366 tests.
 
 **about**
 
@@ -209,6 +225,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - every op amp amplifies by its two resistors · _units_
 - every op amp is as fast and swings as far as its sheet says · _units_
 - parts as they are bought stay between their worst cases · _units_
+- parts drift as they warm by what their sheets say · _units_
 - steady currents are what ohm and kirchhoff say · _units_
 - the amplifier of the comparison gives what the other program gives · _units_
 - transistors switch and are biased as reckoned · _units_
@@ -294,9 +311,12 @@ Said plainly, so that nobody takes a green check for more than it is.
 **examples**
 
 - a battery taken out at full throttle leaves a controller that is off · _units_
+- a display answers a bus that a sketch makes pin by pin · _units_
 - a knob is sent by radio and a light follows it · _units_
 - a knob is the throttle of a brushless motor · _units_
 - a line is sent by lora and a higher spreading factor reaches further · _units_
+- a modem a sensor and a display answer a bus that an esp32 makes pin by pin · _units_
+- a radio answers a bus that a sketch makes pin by pin · _units_
 - a relay a mosfet and a stepper do in their circuits what they are there for · _units_
 - a supply that gives way is seen and its cure cures it · _units_
 - every example is on one shelf of the menu · _units_
@@ -326,6 +346,15 @@ Said plainly, so that nobody takes a green check for more than it is.
 - every sketch for the esp32 family loads and starts · _units_
 - mikroc is found by what it left behind and compiles as its window does · _units_
 - the sketches for the small chip and the programs for the pic load into theirs · _units_
+
+**heat**
+
+- a junction drops two millivolts less for every kelvin · _units_
+- at the temperature of its sheet a part is what its sheet states · _units_
+- capacitors stay within what their class allows · _units_
+- resistors and copper move as their makes do · _units_
+- transistors move as their sheets draw them · _units_
+- zener diodes move as the sheet of the bzx55 allows · _units_
 
 **home**
 
@@ -385,6 +414,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - a card that was set aside can be asked for again in the file menu · _units_
 - a circuit file with nonsense in it is refused or opened and breaks nothing · _units_
+- a circuit is built where it is clicked while the window changes size · _units_
 - a circuit that breaks the thread it runs on is started again and it is said · _units_
 - a circuit that is not saved is kept against a fault and no longer once it is saved · _units_
 - a circuit that was kept is brought back at the next start and it is said · _units_
@@ -392,6 +422,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a hole in a sentence is told from figures set in columns · _units_
 - a line that comes and goes makes the lines under it jump · _units_
 - a line that loses and gains a digit wobbles · _units_
+- a part stands nothing while its circuit stands still · _units_
 - a reading that changes where it stands is no jump · _units_
 - a regulator a timer and a comparator fed the wrong way round say so and burn · _units_
 - a scroll is told from a change · _units_
@@ -401,6 +432,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - another kind of a burnt part is a whole one · _units_
 - no lesson is spoilt by the one before it · _lessons_
 - no sentence in the source has a hole in it · _units_
+- no signal is called one thing and another by turns · _units_
 - no wire runs through a name in any circuit · _units_
 - nothing breaks when anything is pressed · _presses_
 - nothing is cut off for somebody who is not signed in · _units_
@@ -409,6 +441,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - nothing is cut off on any page · _units_
 - nothing jumps or is cut off in any circuit · _units_
 - numbers are taken out of a line · _units_
+- parts that warm drift while the circuit runs · _units_
 - the application draws without a window · _units_
 - the bars have room for everything in them · _units_
 - the cursors of the oscilloscope read what lies between them · _units_
@@ -452,6 +485,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - parts as they are bought are off within their tolerance and a spent tantalum is a short · _units_
 - parts that lie about unwired do not stop the circuit · _units_
 - the options a test asks for look every matrix through · _units_
+- where parts drift as they warm the netlist has them as warm as the room · _units_
 - wires that carry one name are one net and the current passes between them · _units_
 
 **outside**
@@ -464,6 +498,10 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a quarter wave at 2440 megahertz is what such boards have · _units_
 - the copper drawn is as long as the sums say · _units_
 - the footprint has its copper its pads and its empty room · _units_
+
+**pinbus**
+
+- a part that takes whole messages is spoken to pin by pin · _units_
 
 **practice**
 
@@ -525,6 +563,8 @@ Said plainly, so that nobody takes a green check for more than it is.
 **script**
 
 - a click becomes a press and a release on later frames · _units_
+- a click follows a place that moves before the button is down · _units_
+- a place that does not come to rest does not hold the script · _units_
 - a script is read line by line · _units_
 
 **settings**
@@ -610,7 +650,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a cell fills again only if it is of a kind that is charged · _units_
 - a cell gives less and keeps more inside as it empties · _units_
 - a cell goes on from what was left when the circuit is changed · _units_
+- a cell in a circuit comes back when its load is taken off · _units_
+- a cell is as cold as the room where parts drift as they warm · _units_
+- a cell on the shelf loses what its kind loses · _units_
 - a cell that is spent gives nothing · _units_
+- a cell that rests comes back · _units_
 - a coil that is switched off kicks and a diode tames it · _units_
 - a comparator says which is higher and an open collector needs its resistor · _units_
 - a darlington switches an ampere from a pin · _units_
@@ -644,6 +688,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a transformer gives its voltage at its full load and more without · _units_
 - a triac fired through a diac dims a lamp · _units_
 - a uln2003 switches to ground what a pin asks for and keeps a volt · _units_
+- an alkaline cell gives what its handbook draws · _units_
 - an optocoupler carries a signal between two circuits that do not touch · _units_
 - every regulator holds its voltage and falls out without headroom · _units_
 - every unit is something the solver takes · _units_
@@ -689,13 +734,22 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-avr: the ATmega328P and the ATtiny85
 
-12 tests.
+18 tests.
+
+**bypins**
+
+- a byte made pin by pin is the byte and its answer comes bit by bit · _units_
+- a message made pin by pin is written answered and ended · _units_
+- an address that nothing has is not answered · _units_
+- bytes are read pin by pin until the master has enough · _units_
 
 **io**
 
+- a four wire bus made pin by pin reaches the peer and reads its answer · _units_
 - a pin that only a peer hangs on is told of and stops nothing · _units_
 - a timer says no later than it is when it next does something · _units_
 - a timer with a pin says when the pin moves · _units_
+- a two wire bus made pin by pin reaches a display · _units_
 - what is on the four wire bus is selected given each byte whole and answers in the same beats · _units_
 
 **oled**
@@ -740,7 +794,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-esp: the ESP32 family
 
-49 tests.
+55 tests.
 
 **air**
 
@@ -800,7 +854,13 @@ Said plainly, so that nobody takes a green check for more than it is.
 - chirps made otherwise are not read and the modem says why · _units_
 - how far it reaches goes with its speed · _units_
 - how long a lora packet is in the air · _units_
+- over flat ground it agrees with the law of the two rays · _units_
 - payloads that say their length an answer that carries something and one that asks for none · _units_
+- radios stand anywhere on the ground · _units_
+- the curve of the earth takes what the recommendation says · _units_
+- the earth stops a link that the place would let go on · _units_
+- the earth takes nothing near by and never less further out · _units_
+- the horizon is no step · _units_
 - the lora modem is set up as its library does it · _units_
 - two that send at once spoil each other unless one is much the stronger · _units_
 - what is taken out of the queue before its first bit is not sent · _units_
@@ -891,7 +951,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 ### kislap-sim: the circuit simulator
 
-106 tests.
+123 tests.
 
 **audit**
 
@@ -921,8 +981,10 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 - an am signal swings between its envelopes · _units_
 - diode matches the shockley equation with series resistance · _units_
+- far to the left wright omega is nothing at all · _units_
 - led forward voltage is as asked · _units_
 - square wave corners are found · _units_
+- the mean of a wave is the mean of what it gives · _units_
 - the quick way to a diode is the slow way to thirteen figures · _units_
 - the slopes of a regulator are those of its currents · _units_
 - zener conducts in reverse near its voltage · _units_
@@ -939,6 +1001,8 @@ Said plainly, so that nobody takes a green check for more than it is.
 **signal**
 
 - a loaded sine is not a triangle · _units_
+- a ramp that rests at its top is still a ramp · _units_
+- a sine on the border keeps the name it had · _units_
 - a sine with few samples to a period is a sine · _units_
 - measures a sine · _units_
 - measures duty · _units_
@@ -954,22 +1018,31 @@ Said plainly, so that nobody takes a green check for more than it is.
 - a try is held against what stands across the part · _units_
 - a try that leaps past the answer is set down half way · _units_
 - an op amp says how far its gain node went past its swing · _units_
+- an op amp says when its input stage went round its bend · _units_
+- an op amp without room to work rests inside whatever feeds it · _units_
 - an optocoupler that sets out from nothing has not leapt · _units_
 - every part that bends says how far its voltages moved · _units_
 - every slope a part writes is the slope of what it writes · _units_
 - the books ring when a figure is cooked · _units_
 - the books ring when the node inside an amplifier is out · _units_
+- the node inside an op amp adds up term by term · _units_
 - what a part holds is the sum of what each thing in it stores · _units_
 
 **(the file itself)**
 
+- a circuit drawn in another order stands where it stood · _units_
+- a circuit made slower does the same more slowly · _units_
+- a circuit of resistors keeps its proportions · _units_
+- a circuit turned over stands turned over · _units_
 - a coupling steps the voltage down and the current up · _units_
 - a fast amplifier stops where a slow one does · _units_
 - a gauge reads the mean and the root of the mean square · _units_
 - a junction asked for far less comes down in a few tries · _units_
 - a moment to stop at that is a hair away is reached without a step · _units_
 - a negative regulator is the same turned round · _units_
+- a network of resistors is the same from either end · _units_
 - a phototransistor given more light than its resistor lets through settles · _units_
+- a potentiometer divides by where its wiper stands · _units_
 - a reflective sensor passes current as light comes back · _units_
 - a regulator fed through a resistor follows a source that moves · _units_
 - a regulator fed through next to nothing gives nothing and is solved · _units_
@@ -988,6 +1061,8 @@ Said plainly, so that nobody takes a green check for more than it is.
 - amplifier slews at its rated speed · _units_
 - an adjustable regulator is set by two resistors · _units_
 - an adjustable regulator settles with headroom and without · _units_
+- an op amp with too little supply rests inside it · _units_
+- an opto that rides on what it feeds passes what its light says · _units_
 - an order of the pivots is found once for a circuit that stays as it is · _units_
 - astable multivibrator oscillates at the textbook period · _units_
 - circuits of coils and capacitors that nobody drew swing as their phasors say · _units_
@@ -996,6 +1071,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - diode and resistor operating point · _units_
 - every kind of device keeps its books · _units_
 - half of what charges a capacitor is lost whatever the resistor · _units_
+- half the step is a quarter of the error · _units_
 - half wave rectifier charges to the peak · _units_
 - inverting amplifier has gain of minus ten · _units_
 - led with series resistor · _units_
@@ -1008,6 +1084,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 - rl current rises exponentially · _units_
 - series rlc rings at its natural frequency · _units_
 - square wave into rc matches the analytic curve · _units_
+- the output of an op amp stays inside its supply · _units_
 - thermal voltage is room temperature · _units_
 - two transistors that change places are not a thousand solvings each time · _units_
 - voltage divider · _units_

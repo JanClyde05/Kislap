@@ -1748,7 +1748,7 @@ impl Worker {
                     self.radios = true;
                     if let Some((host, board)) = setup.host.and_then(|host| Some((host, self.boards.get_mut(host.board)?))) {
                         let peer: Arc<Mutex<dyn kislap_avr::SpiPeer>> = radio.chip.clone();
-                        board.chip.spi_peers().push(kislap_avr::SpiSlot::new(peer, host.select, [host.wire, None]));
+                        board.chip.spi_peers().push(kislap_avr::SpiSlot::new(peer, host.select, [host.wire, None]).on_pins(host.bus[0], host.bus[1], host.bus[2]));
                         // A wire that only the radio hangs on moves nothing else: the chip
                         // need not stop for the circuit each time the sketch moves it.
                         for (pin, alone) in [host.select, host.wire].into_iter().zip(host.alone) {

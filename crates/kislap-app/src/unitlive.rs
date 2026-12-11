@@ -158,6 +158,8 @@ pub struct UnitSetup {
     /// beside its bus on a pin and tells it of that wire.
     pub host: Option<crate::radiolive::Host>,
     pub wire_told: bool,
+    /// How warm the room is, °C, where parts drift as they warm: a cell is as warm.
+    pub celsius: Option<f64>,
 }
 
 /// A speed controller and the brushless motor on its outputs, as each needs the other.
@@ -199,8 +201,10 @@ pub fn unit_setups(netlist: &Netlist, was: &HashMap<PartId, Shown>) -> Vec<UnitS
                 select: host.select.map(kislap_avr::Avr::place_of),
                 wire: host.wire.map(kislap_avr::Avr::place_of),
                 alone: host.alone,
+                bus: host.bus.map(kislap_avr::Avr::place_of),
             }),
             wire_told: link.wire_told,
+            celsius: netlist.room,
         })
         .collect()
 }
@@ -1337,6 +1341,8 @@ pub struct MotionUnit {
     powered: bool,
     /// The changes of its interrupt pin that are still to come, each with its time.
     edges: std::collections::VecDeque<(f64, bool)>,
+    /// Its bus as a sketch makes it pin by pin.
+    by_pins: crate::pinbus::TwoWireEnd,
 }
 
 /// What is on the shaft of a motor, from what is set on the part: the load as a share of
@@ -1398,6 +1404,24 @@ impl MotionUnit {
                 series_ohms: 100.0,
             },
         );
+    }
+
+    /// A board has one of the two wires of its bus another way, pin by pin: the wire is
+    /// high unless the board holds it low.
+    pub fn pin_told(&mut self, sim: &Simulator, node: usize, high: bool, seconds: f64) {
+        let (clock, data) = ((node == self.scl).then_some(high), (node == self.sda).then_some(high));
+        if clock.is_none() && data.is_none() {
+            return;
+        }
+        let mut end = std::mem::take(&mut self.by_pins);
+        let (sda, scl) = (self.sda, self.scl);
+        end.told(clock, data, seconds, &mut |address, write, read| self.transfer(sim, sda, scl, address, seconds, write, read));
+        self.by_pins = end;
+    }
+
+    /// Whether it holds this wire low just now, as its answer on a bus made pin by pin.
+    pub fn holds(&self, node: usize) -> bool {
+        node == self.sda && self.by_pins.holds()
     }
 
     /// One transaction of a bus, if this sensor is on that bus, has power and answers to
@@ -1552,9 +1576,13 @@ pub struct Cell {
     source: usize,
     nodes: [usize; 2],
     def: &'static UnitDef,
-    /// How much of what it holds is left, as a share, and how full it was put in.
-    left: f64,
+    /// What it holds: the share that is left, and what of that is still on its way to
+    /// where it is drawn from. And how full it was put in.
+    charge: units::Charge,
     from: f64,
+    /// How warm it is, °C: as warm as the room where parts drift as they warm, and else
+    /// as its sheet has it.
+    celsius: f64,
     /// How many times faster than a watch it runs down.
     pace: f64,
     /// How many were put in its place before this one.
@@ -1571,9 +1599,16 @@ pub struct Cell {
 const CELL_MOVES: f64 = 2e-4;
 
 impl Cell {
+    /// What it gives with nothing drawn from it, V, and what is inside it, Ω, as it is now:
+    /// the first by how full it is where it is drawn from, the second by what is left in
+    /// all and by how warm it is.
+    fn gives(&self) -> (f64, f64) {
+        (self.def.cell_emf(self.charge.level()), self.def.cell_ohms_at(self.charge.left, self.celsius))
+    }
+
     /// Sets the source inside it to what is left, where that has moved.
     fn give(&mut self, sim: &mut Simulator) {
-        let (volts, ohms) = (self.def.cell_emf(self.left), self.def.cell_ohms(self.left));
+        let (volts, ohms) = self.gives();
         if let Some((had_volts, had_ohms)) = self.given {
             // Near nothing a share of what it gives is nothing too: there it is so many
             // millivolts that count.
@@ -1596,19 +1631,20 @@ impl Cell {
         let Model::Cell { chem, amp_hours, .. } = self.def.model else {
             return None;
         };
-        let (volts, ohms) = self.given.unwrap_or((self.def.cell_emf(self.left), self.def.cell_ohms(self.left)));
+        let (volts, ohms) = self.given.unwrap_or(self.gives());
         let across = sim.node_voltage(self.nodes[0]) - sim.node_voltage(self.nodes[1]);
         // What leaves its plus leg is what its own voltage drives through what is inside it.
         self.amps = (volts - across) / ohms.max(1e-9);
         let passed = (now - self.last).max(0.0);
         self.last = now;
-        let mut taken = self.amps * passed * self.pace / (3600.0 * amp_hours);
-        // A cell that is used once is not filled by a current into it.
-        if taken < 0.0 && !chem.charges() {
-            taken = 0.0;
+        // What is drawn, as shares of what it holds an hour, over the hours of its own that
+        // have passed. A cell that is used once is not filled by a current into it.
+        let mut drain = self.amps / amp_hours;
+        if drain < 0.0 && !chem.charges() {
+            drain = 0.0;
         }
-        // It goes on past where its sheet stops counting, by the little that is left then.
-        self.left = (self.left - taken).clamp(-units::CELL_BEYOND, 1.0);
+        let hours = passed * self.pace / 3600.0;
+        self.charge.pass(drain, hours, self.def.cell_comes_up(self.celsius), self.def.cell_shelf(self.celsius));
         self.give(sim);
         None
     }
@@ -1801,16 +1837,17 @@ impl Unit {
                 // left, unless another share has been set on it since, or another one
                 // put in its place.
                 let same = |was: &Shown| (f64::from(was[units::CELL_FROM]) - set_left).abs() < 1e-6 && (f64::from(was[units::CELL_FRESH]) - fresh).abs() < 0.5;
-                let left = match setup.was {
-                    Some(was) if was[units::CELL_OHMS] > 0.0 && same(&was) => f64::from(was[units::CELL_LEFT]),
-                    _ => set_left,
+                let charge = match setup.was {
+                    Some(was) if was[units::CELL_OHMS] > 0.0 && same(&was) => units::Charge::held_back(f64::from(was[units::CELL_LEFT]), f64::from(was[units::CELL_HELD])),
+                    _ => units::Charge::new(set_left),
                 };
                 let mut cell = Cell {
                     source,
                     nodes: [plus, minus],
                     def: setup.def,
-                    left,
+                    charge,
                     from: set_left,
+                    celsius: setup.celsius.unwrap_or(units::CELL_SHEET_CELSIUS),
                     pace,
                     fresh,
                     last: sim.time(),
@@ -1837,6 +1874,7 @@ impl Unit {
                     driver,
                     powered: false,
                     edges: std::collections::VecDeque::new(),
+                    by_pins: crate::pinbus::TwoWireEnd::default(),
                 }))
             }
             Model::Motor { rpm, .. } => {
@@ -2175,7 +2213,7 @@ impl Unit {
                 // Another share set on it is a cell put in anew, and so is another one
                 // put in its place. Its pace alone leaves it as full as it is.
                 if (left - cell.from).abs() > 1e-9 || (fresh - cell.fresh).abs() > 0.5 {
-                    cell.left = left;
+                    cell.charge = units::Charge::new(left);
                     cell.from = left;
                     cell.fresh = fresh;
                 }
@@ -2266,12 +2304,14 @@ impl Unit {
             }
             Unit::Cell(cell) => {
                 let (volts, ohms) = cell.given.unwrap_or((0.0, 0.0));
-                shown[units::CELL_LEFT] = cell.left as f32;
+                shown[units::CELL_LEFT] = cell.charge.left as f32;
                 shown[units::CELL_FROM] = cell.from as f32;
                 shown[units::CELL_EMF] = volts as f32;
                 shown[units::CELL_OHMS] = ohms as f32;
                 shown[units::CELL_AMPS] = cell.amps as f32;
                 shown[units::CELL_FRESH] = cell.fresh as f32;
+                shown[units::CELL_HELD] = cell.charge.held() as f32;
+                shown[units::CELL_WARM] = cell.celsius as f32;
             }
             Unit::Microphone(microphone) => {
                 let (decibels, hertz) = microphone.given.unwrap_or((0.0, 0.0));

@@ -1517,6 +1517,14 @@ fn assert_books(sim: &Simulator, circuit: &Circuit, what: &str) {
         ledger.node_time
     );
     assert!(ledger.device_amps <= 1e-12, "{what}: the legs of device {} add up to {:.3e} A", ledger.device, ledger.device_amps);
+    assert!(
+        ledger.inner_share <= 1e-3,
+        "{what}: the node inside device {} was out by {:.3e} A, {:.2e} of what flowed there, at {:.3e} s",
+        ledger.inner_device,
+        ledger.inner_amps,
+        ledger.inner_share,
+        ledger.inner_time
+    );
     let [into, heat, rate] = ledger.power_watts;
     assert!(
         ledger.power_share <= 1e-6,
@@ -1952,5 +1960,574 @@ fn circuits_of_coils_and_capacitors_that_nobody_drew_swing_as_their_phasors_say(
             );
         }
         assert_books(&sim, &circuit, &format!("circuit {number} of coils and capacitors"));
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Relations. Nothing below knows the right answer: one run is held against another run of
+// a circuit that was changed in a way whose effect is known beforehand. A solver can be
+// wrong in a way that no worked example happens to show, and still has to keep these.
+// (T. Y. Chen, S. C. Cheung and S. M. Yiu, "Metamorphic Testing: A New Approach for
+// Generating Next Test Cases", 1998; `docs/RESEARCH.md`, 21.)
+// ---------------------------------------------------------------------------------------
+
+/// A part of a drawing that the dice threw, between two of its nodes. Node 0 is ground.
+#[derive(Clone, Copy, Debug)]
+enum Thrown {
+    Resistor { a: usize, b: usize, ohms: f64 },
+    Source { plus: usize, minus: usize, volts: f64, series: f64 },
+    Push { from: usize, to: usize, amps: f64 },
+    Diode { anode: usize, cathode: usize },
+}
+
+/// A drawing that nobody drew, and how many nodes it has beside ground: a tree of
+/// resistors that reaches every node, a few more across it, sources of voltage (each with
+/// something in series) and of current, and diodes where they are asked for.
+fn throw_a_drawing(dice: &mut Dice, diodes: bool) -> (usize, Vec<Thrown>) {
+    let nodes = 2 + dice.pick(6);
+    let mut parts = Vec::new();
+    for node in 1..=nodes {
+        parts.push(Thrown::Resistor { a: node, b: dice.pick(node), ohms: dice.decades(10.0, 1e5) });
+    }
+    for _ in 0..dice.pick(nodes + 1) {
+        let (a, b) = (dice.pick(nodes + 1), dice.pick(nodes + 1));
+        if a != b {
+            parts.push(Thrown::Resistor { a, b, ohms: dice.decades(10.0, 1e5) });
+        }
+    }
+    let mut sources = 0;
+    while sources == 0 {
+        for _ in 0..1 + dice.pick(3) {
+            let (plus, minus) = (1 + dice.pick(nodes), dice.pick(nodes + 1));
+            if plus != minus {
+                parts.push(Thrown::Source { plus, minus, volts: dice.roll() * 30.0 - 15.0, series: dice.decades(0.1, 1000.0) });
+                sources += 1;
+            }
+        }
+    }
+    for _ in 0..dice.pick(3) {
+        let (from, to) = (dice.pick(nodes + 1), dice.pick(nodes + 1));
+        if from != to {
+            parts.push(Thrown::Push { from, to, amps: dice.decades(1e-5, 0.05) });
+        }
+    }
+    if diodes {
+        for _ in 0..1 + dice.pick(3) {
+            let (anode, cathode) = (dice.pick(nodes + 1), dice.pick(nodes + 1));
+            if anode != cathode {
+                parts.push(Thrown::Diode { anode, cathode });
+            }
+        }
+    }
+    (nodes, parts)
+}
+
+/// The numbers from nothing up to `count`, in an order the dice choose.
+fn shuffled(dice: &mut Dice, count: usize) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..count).collect();
+    for last in (1..count).rev() {
+        order.swap(last, dice.pick(last + 1));
+    }
+    order
+}
+
+/// Options under which a circuit that does not move is solved as far as the arithmetic
+/// goes, so that two ways of drawing it can be held to each other closely.
+fn closely() -> SimOptions {
+    SimOptions { dt_max: 1e-4, reltol: 1e-10, vntol: 1e-12, abstol: 1e-15, ..SimOptions::default() }
+}
+
+/// Where every node of a drawing stands once it is built and has settled. Its parts are
+/// put into the circuit in `order`, and node n of the drawing is the `named[n - 1]`-th
+/// node the circuit makes.
+fn settled(nodes: usize, parts: &[Thrown], order: &[usize], named: &[usize]) -> Vec<f64> {
+    let mut circuit = Circuit::new();
+    let made: Vec<usize> = (0..nodes).map(|_| circuit.node()).collect();
+    let at = |node: usize| if node == 0 { GND } else { made[named[node - 1]] };
+    for &index in order {
+        match parts[index] {
+            Thrown::Resistor { a, b, ohms } => circuit.add(DeviceKind::Resistor { ohms }, &[at(a), at(b)]),
+            Thrown::Source { plus, minus, volts, series } => circuit.add(DeviceKind::VoltageSource { wave: Waveform::Dc(volts), series_ohms: series }, &[at(plus), at(minus)]),
+            Thrown::Push { from, to, amps } => circuit.add(DeviceKind::CurrentSource { wave: Waveform::Dc(amps) }, &[at(from), at(to)]),
+            Thrown::Diode { anode, cathode } => circuit.add(DeviceKind::Diode(DiodeModel::signal()), &[at(anode), at(cathode)]),
+        };
+    }
+    let mut sim = Simulator::new(&circuit, closely()).unwrap_or_else(|error| panic!("{parts:?}: {error}"));
+    sim.run_until(1e-3, 100_000).unwrap_or_else(|error| panic!("{parts:?}: {error}"));
+    std::iter::once(0.0).chain((1..=nodes).map(|node| sim.node_voltage(at(node)))).collect()
+}
+
+/// A drawing as it was thrown: its parts in the order they were thrown, its nodes as numbered.
+fn as_thrown(nodes: usize, parts: &[Thrown]) -> Vec<f64> {
+    let (order, named): (Vec<usize>, Vec<usize>) = ((0..parts.len()).collect(), (0..nodes).collect());
+    settled(nodes, parts, &order, &named)
+}
+
+/// The largest voltage among these, and never less than a millivolt.
+fn largest(volts: &[f64]) -> f64 {
+    volts.iter().fold(1e-3, |most, volts| most.max(volts.abs()))
+}
+
+/// The order in which a circuit is drawn, and the numbers its nodes happen to get, are
+/// not the circuit. Three hundred drawings, half of them with diodes, are each built a
+/// second time with their parts in another order and their nodes numbered otherwise:
+/// every node stands where it stood. A solver whose answer leans on the order of its
+/// rows, or on what a part left behind for the next, fails here.
+#[test]
+fn a_circuit_drawn_in_another_order_stands_where_it_stood() {
+    for number in 1..=300u64 {
+        let mut dice = Dice::new(7000 + number);
+        let diodes = number % 2 == 0;
+        let (nodes, parts) = throw_a_drawing(&mut dice, diodes);
+        let first = as_thrown(nodes, &parts);
+        let (order, named) = (shuffled(&mut dice, parts.len()), shuffled(&mut dice, nodes));
+        let second = settled(nodes, &parts, &order, &named);
+        let allowed = if diodes { 1e-7 * largest(&first) + 1e-8 } else { 1e-9 * largest(&first) + 1e-11 };
+        for node in 1..=nodes {
+            assert!((first[node] - second[node]).abs() <= allowed, "drawing {number}: node {node} stood at {} V, and at {} V drawn in another order\n{parts:?}", first[node], second[node]);
+        }
+    }
+}
+
+/// A circuit of resistors and sources keeps its proportions. With every source two and
+/// a half times as large and the other way round, every voltage is that. With every
+/// resistance a tenth and every source of current ten times as large, every voltage is
+/// what it was. And what all the sources do together is the sum of what each does alone,
+/// the others at nothing: two hundred drawings, each held to itself three ways.
+#[test]
+fn a_circuit_of_resistors_keeps_its_proportions() {
+    for number in 1..=200u64 {
+        let mut dice = Dice::new(8000 + number);
+        let (nodes, parts) = throw_a_drawing(&mut dice, false);
+        let base = as_thrown(nodes, &parts);
+        let scale = largest(&base);
+
+        let times = -2.5;
+        let louder: Vec<Thrown> = parts
+            .iter()
+            .map(|part| match *part {
+                Thrown::Source { plus, minus, volts, series } => Thrown::Source { plus, minus, volts: times * volts, series },
+                Thrown::Push { from, to, amps } => Thrown::Push { from, to, amps: times * amps },
+                other => other,
+            })
+            .collect();
+        let got = as_thrown(nodes, &louder);
+        for node in 1..=nodes {
+            assert!((got[node] - times * base[node]).abs() <= 1e-9 * scale * times.abs() + 1e-11, "drawing {number}: node {node} at {} V with every source {times} times as large, and {} V before", got[node], base[node]);
+        }
+
+        // The leak of every node to ground is the solver's and is not made larger with
+        // the rest: it is a millionth of a millionth of a siemens, and felt by that much.
+        let lower: Vec<Thrown> = parts
+            .iter()
+            .map(|part| match *part {
+                Thrown::Resistor { a, b, ohms } => Thrown::Resistor { a, b, ohms: 0.1 * ohms },
+                Thrown::Source { plus, minus, volts, series } => Thrown::Source { plus, minus, volts, series: 0.1 * series },
+                Thrown::Push { from, to, amps } => Thrown::Push { from, to, amps: 10.0 * amps },
+                other => other,
+            })
+            .collect();
+        let got = as_thrown(nodes, &lower);
+        for node in 1..=nodes {
+            assert!((got[node] - base[node]).abs() <= 2e-6 * scale + 1e-9, "drawing {number}: node {node} at {} V with every resistance a tenth, and {} V before", got[node], base[node]);
+        }
+
+        let mut sum = vec![0.0; nodes + 1];
+        let mut most = scale;
+        for (index, part) in parts.iter().enumerate() {
+            if !matches!(part, Thrown::Source { .. } | Thrown::Push { .. }) {
+                continue;
+            }
+            let alone: Vec<Thrown> = parts
+                .iter()
+                .enumerate()
+                .map(|(other, part)| match *part {
+                    Thrown::Source { plus, minus, series, .. } if other != index => Thrown::Source { plus, minus, volts: 0.0, series },
+                    Thrown::Push { from, to, .. } if other != index => Thrown::Push { from, to, amps: 0.0 },
+                    kept => kept,
+                })
+                .collect();
+            let does = as_thrown(nodes, &alone);
+            most = most.max(largest(&does));
+            for node in 1..=nodes {
+                sum[node] += does[node];
+            }
+        }
+        for node in 1..=nodes {
+            assert!((sum[node] - base[node]).abs() <= 1e-9 * most + 1e-11, "drawing {number}: node {node} at {} V, and its sources one at a time add up to {} V", base[node], sum[node]);
+        }
+    }
+}
+
+/// A network of resistors is the same from either end: a milliampere pushed into one
+/// node raises another by as much as the same milliampere pushed into that one raises
+/// the first (reciprocity). Two hundred networks, two nodes of each.
+#[test]
+fn a_network_of_resistors_is_the_same_from_either_end() {
+    for number in 1..=200u64 {
+        let mut dice = Dice::new(9000 + number);
+        let (nodes, parts) = throw_a_drawing(&mut dice, false);
+        let resistors: Vec<Thrown> = parts.into_iter().filter(|part| matches!(part, Thrown::Resistor { .. })).collect();
+        let (here, there) = (1 + dice.pick(nodes), 1 + dice.pick(nodes));
+        if here == there {
+            continue;
+        }
+        let raised = |into: usize, read: usize| {
+            let mut with = resistors.clone();
+            with.push(Thrown::Push { from: 0, to: into, amps: 1e-3 });
+            as_thrown(nodes, &with)[read]
+        };
+        let (one, other) = (raised(here, there), raised(there, here));
+        assert!((one - other).abs() <= 1e-9 * one.abs().max(other.abs()) + 1e-13, "network {number}: {one} V at node {there} for a milliampere into node {here}, and {other} V the other way round");
+    }
+}
+
+/// A circuit turned over stands turned over. With every source the other way round and
+/// every diode turned, every voltage is as large and the other way: a hundred and fifty
+/// drawings with diodes. And the same for a stage with a transistor, built once with an
+/// NPN and once with a PNP that is its like, and for one with a MOSFET of either kind.
+/// A model that is right one way round and wrong the other fails here.
+#[test]
+fn a_circuit_turned_over_stands_turned_over() {
+    for number in 1..=150u64 {
+        let mut dice = Dice::new(10_000 + number);
+        let (nodes, parts) = throw_a_drawing(&mut dice, true);
+        let base = as_thrown(nodes, &parts);
+        let turned: Vec<Thrown> = parts
+            .iter()
+            .map(|part| match *part {
+                Thrown::Source { plus, minus, volts, series } => Thrown::Source { plus, minus, volts: -volts, series },
+                Thrown::Push { from, to, amps } => Thrown::Push { from, to, amps: -amps },
+                Thrown::Diode { anode, cathode } => Thrown::Diode { anode: cathode, cathode: anode },
+                other => other,
+            })
+            .collect();
+        let got = as_thrown(nodes, &turned);
+        for node in 1..=nodes {
+            assert!((got[node] + base[node]).abs() <= 1e-7 * largest(&base) + 1e-8, "drawing {number}: node {node} at {} V, and at {} V turned over\n{parts:?}", base[node], got[node]);
+        }
+    }
+
+    // A stage with its base on a divider, a resistor above its collector and one below
+    // its emitter: where its three legs stand.
+    let stage = |npn: bool| {
+        let way = if npn { 1.0 } else { -1.0 };
+        let mut circuit = Circuit::new();
+        let (supply, base, collector, emitter) = (circuit.node(), circuit.node(), circuit.node(), circuit.node());
+        circuit.add(dc_source(way * 9.0), &[supply, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 47_000.0 }, &[supply, base]);
+        circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[base, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 2200.0 }, &[supply, collector]);
+        circuit.add(DeviceKind::Resistor { ohms: 470.0 }, &[emitter, GND]);
+        circuit.add(DeviceKind::Bjt(BjtModel { npn, ..BjtModel::npn_small_signal() }), &[collector, base, emitter]);
+        let mut sim = Simulator::new(&circuit, closely()).unwrap();
+        sim.run_until(2e-3, 100_000).unwrap();
+        [sim.node_voltage(base), sim.node_voltage(collector), sim.node_voltage(emitter)]
+    };
+    let (one, other) = (stage(true), stage(false));
+    assert!((1.0..2.0).contains(&one[0]) && (3.0..8.5).contains(&one[1]) && (0.4..1.4).contains(&one[2]), "the stage does not amplify: {one:?}");
+    for leg in 0..3 {
+        assert!((one[leg] + other[leg]).abs() < 1e-7, "leg {leg}: {} V with an NPN and {} V with a PNP", one[leg], other[leg]);
+    }
+
+    // A MOSFET with its gate on a divider and a resistor above its drain, small enough
+    // that it neither shuts nor opens wide.
+    let switch = |n_channel: bool| {
+        let way = if n_channel { 1.0 } else { -1.0 };
+        let mut circuit = Circuit::new();
+        let (supply, gate, drain) = (circuit.node(), circuit.node(), circuit.node());
+        circuit.add(dc_source(way * 12.0), &[supply, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 100_000.0 }, &[supply, gate]);
+        circuit.add(DeviceKind::Resistor { ohms: 33_000.0 }, &[gate, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[supply, drain]);
+        circuit.add(DeviceKind::Mosfet(MosModel { n_channel, ..MosModel::n_small_signal() }), &[drain, gate, GND]);
+        let mut sim = Simulator::new(&circuit, closely()).unwrap();
+        sim.run_until(2e-3, 100_000).unwrap();
+        [sim.node_voltage(gate), sim.node_voltage(drain)]
+    };
+    let (one, other) = (switch(true), switch(false));
+    assert!((2.9..3.1).contains(&one[0]) && (0.1..11.9).contains(&one[1]), "the MOSFET is neither on nor off: {one:?}");
+    for leg in 0..2 {
+        assert!((one[leg] + other[leg]).abs() < 1e-7, "leg {leg}: {} V with an N-channel and {} V with a P-channel", one[leg], other[leg]);
+    }
+}
+
+/// Options with which the solver takes the steps it is allowed and no shorter ones: what
+/// it would cut a step for is set out of reach.
+fn in_even_steps(dt: f64) -> SimOptions {
+    SimOptions { dt_max: dt, lte_rel: 1e12, lte_abs_v: 1e12, lte_abs_i: 1e12, lte_abs_q: 1e12, ..SimOptions::default() }
+}
+
+/// Everything that takes time made slower by the same factor: every capacitor and every
+/// coil that many times as large, the source that many times as slow, the steps that many
+/// times as long, the longest of them and the shortest. What stands anywhere after that
+/// many times the time is what stood there before. A filter of two capacitors and a coil, as it is, ten times as slow and ten
+/// times as fast.
+#[test]
+fn a_circuit_made_slower_does_the_same_more_slowly() {
+    let run = |slower: f64| {
+        let mut circuit = Circuit::new();
+        let (input, first, second) = (circuit.node(), circuit.node(), circuit.node());
+        circuit.add(DeviceKind::VoltageSource { wave: Waveform::Sine { offset: 0.0, amplitude: 5.0, freq: 1000.0 / slower, phase_deg: 0.0 }, series_ohms: 0.0 }, &[input, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[input, first]);
+        circuit.add(DeviceKind::Capacitor { farads: 100e-9 * slower }, &[first, GND]);
+        circuit.add(DeviceKind::Inductor { henries: 10e-3 * slower, series_ohms: 5.0 }, &[first, second]);
+        circuit.add(DeviceKind::Resistor { ohms: 470.0 }, &[second, GND]);
+        circuit.add(DeviceKind::Capacitor { farads: 47e-9 * slower }, &[second, GND]);
+        // The shortest step the solver may take is a time as well, and it begins from it.
+        let options = SimOptions { dt_min: 1e-13 * slower, ..in_even_steps(2e-6 * slower) };
+        let mut sim = Simulator::new(&circuit, options).unwrap();
+        let mut seen = Vec::new();
+        // The solver runs until it is past a moment, by a part of a step. The moments
+        // asked for here lie in the middle of a step, so that the same number of steps
+        // is past each of them however the last figure of the clock happens to fall.
+        for sample in 1..=8 {
+            sim.run_until(f64::from(sample) * 0.2931e-3 * slower, 10_000_000).unwrap();
+            seen.push((sim.time() / slower, sim.node_voltage(first), sim.node_voltage(second)));
+        }
+        seen
+    };
+    let (as_it_is, slow, fast) = (run(1.0), run(10.0), run(0.1));
+    assert!(as_it_is.iter().any(|(_, first, second)| first.abs() > 1.0 && second.abs() > 0.3), "nothing moves in it: {as_it_is:?}");
+    for (sample, &(when, first, second)) in as_it_is.iter().enumerate() {
+        for (name, other) in [("ten times as slow", &slow), ("ten times as fast", &fast)] {
+            let (then, one, two) = other[sample];
+            assert!((then - when).abs() < 1e-12 * when, "sample {sample}: read at {when} s as it is, and at {then} s of its own time {name}");
+            assert!((one - first).abs() < 1e-9 && (two - second).abs() < 1e-9, "sample {sample}: {first} V and {second} V as it is, {one} V and {two} V {name}");
+        }
+    }
+}
+
+/// Half the step is a quarter of the error: the method is of the second order, and what
+/// it gets wrong has to fall as that says. A capacitor of 1 µF charged through 1 kΩ by a
+/// sine of 100 Hz from rest stands at (sin ωt - ωτ cos ωt + ωτ e^(-t/τ)) / (1 + (ωτ)²)
+/// volts for each volt of the sine. The solver is run in even steps of 100, 50 and 25 µs,
+/// and the largest it is off by at fourteen moments is taken each time. A slip in one
+/// coefficient of the method can leave every answer within its tolerance and still shows
+/// here, as an order that is no longer two.
+/// (P. J. Roache, "Verification and Validation in Computational Science and Engineering",
+/// 1998, on the observed order of accuracy.)
+#[test]
+fn half_the_step_is_a_quarter_of_the_error() {
+    let (ohms, farads, hertz) = (1000.0, 1e-6, 100.0);
+    let (tau, omega) = (ohms * farads, 2.0 * std::f64::consts::PI * hertz);
+    let exact = |t: f64| ((omega * t).sin() - omega * tau * (omega * t).cos() + omega * tau * (-t / tau).exp()) / (1.0 + (omega * tau).powi(2));
+    let off_by = |dt: f64| {
+        let mut circuit = Circuit::new();
+        let (input, output) = (circuit.node(), circuit.node());
+        circuit.add(DeviceKind::VoltageSource { wave: Waveform::Sine { offset: 0.0, amplitude: 1.0, freq: hertz, phase_deg: 0.0 }, series_ohms: 0.0 }, &[input, GND]);
+        circuit.add(DeviceKind::Resistor { ohms }, &[input, output]);
+        circuit.add(DeviceKind::Capacitor { farads }, &[output, GND]);
+        let mut sim = Simulator::new(&circuit, in_even_steps(dt)).unwrap();
+        let mut worst: f64 = 0.0;
+        for sample in 1..=14 {
+            let t = f64::from(sample) * 0.5e-3;
+            sim.run_until(t, 1_000_000).unwrap();
+            worst = worst.max((sim.node_voltage(output) - exact(sim.time())).abs());
+        }
+        worst
+    };
+    let errors = [off_by(100e-6), off_by(50e-6), off_by(25e-6)];
+    assert!(errors[0] < 2e-3 && errors[2] > 1e-9, "the errors are not ones of the method: {errors:?}");
+    for pair in errors.windows(2) {
+        let order = (pair[0] / pair[1]).log2();
+        assert!((1.7..2.4).contains(&order), "half the step took the error from {} V to {} V: an order of {order}, where the method has two", pair[0], pair[1]);
+    }
+}
+
+
+/// A potentiometer is its track cut in two by its wiper: the share of the track between its
+/// first leg and the wiper is where the wiper stands. Only the books of a circuit with one
+/// in it were kept; nothing held what it divides to a figure. One of the changes that were
+/// made to the solver on purpose, to see whether a test would notice, cut the track
+/// somewhere else, and none did.
+#[test]
+fn a_potentiometer_divides_by_where_its_wiper_stands() {
+    let build = |wiper: f64, load: Option<f64>| {
+        let mut circuit = Circuit::new();
+        let (top, tap) = (circuit.node(), circuit.node());
+        circuit.add(dc_source(10.0), &[top, GND]);
+        let knob = circuit.add(DeviceKind::Potentiometer { ohms: 10_000.0, wiper }, &[top, GND, tap]);
+        if let Some(ohms) = load {
+            circuit.add(DeviceKind::Resistor { ohms }, &[tap, GND]);
+        }
+        let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+        sim.keep_books();
+        sim.run_until(5e-3, 1000).unwrap();
+        assert_books(&sim, &circuit, "a potentiometer");
+        (sim.node_voltage(tap), [sim.pin_current(knob, 0), sim.pin_current(knob, 1), sim.pin_current(knob, 2)], sim.heat_power(knob))
+    };
+    // Ten volts across ten kilohms and nothing on the wiper: it shows what lies below it.
+    // At either end half an ohm of the track is left, as there is on a real one.
+    for (wiper, volts) in [(0.0, 10.0 * 10_000.0 / 10_000.5), (0.25, 7.5), (0.5, 5.0), (0.9, 1.0), (1.0, 10.0 * 0.5 / 10_000.5)] {
+        let (tap, _, _) = build(wiper, None);
+        assert_close(tap, volts, 1e-6, &format!("the wiper at {wiper}"));
+    }
+    // Half way, with ten kilohms from the wiper to ground: 5 kΩ above, and 5 kΩ beside
+    // 10 kΩ below, which is 3333.3 Ω. Four volts, 1.2 mA in at the top, 0.8 mA out at the
+    // bottom and 0.4 mA out at the wiper; 7.2 mW in the upper half and 3.2 mW in the lower.
+    let (tap, legs, heat) = build(0.5, Some(10_000.0));
+    assert_close(tap, 4.0, 1e-6, "the wiper under a load");
+    assert_close(legs[0], 1.2e-3, 1e-6, "into the top of the track");
+    assert_close(legs[1], -0.8e-3, 1e-6, "out of the bottom of the track");
+    assert_close(legs[2], -0.4e-3, 1e-6, "out of the wiper");
+    assert_close(heat, 10.4e-3, 1e-6, "the heat of the track");
+    // A quarter of the way, loaded the same: 2.5 kΩ above, 7.5 kΩ beside 10 kΩ below.
+    let below = 7500.0 * 10_000.0 / 17_500.0;
+    let (tap, _, _) = build(0.25, Some(10_000.0));
+    assert_close(tap, 10.0 * below / (2500.0 + below), 1e-6, "a quarter of the way under a load");
+}
+
+/// A reflective sensor or an optocoupler whose transistor does not stand on ground: its
+/// emitter rides on the resistor it feeds, and its LED sits between two resistors. Every
+/// test of one had both at ground, where the voltage across the transistor is the voltage
+/// at its collector, and its heat could be reckoned from the wrong legs without a test
+/// saying so. Here the currents at its four legs and its heat are held to what the
+/// resistors around it say, with the transistor passing all of its light and with it all
+/// but shut across, and its books are kept.
+#[test]
+fn an_opto_that_rides_on_what_it_feeds_passes_what_its_light_says() {
+    use crate::device::OptoModel;
+    for (transfer, collector_ohms, all_of_it) in [(0.1, 10.0, true), (0.5, 10_000.0, false)] {
+        let mut circuit = Circuit::new();
+        let (supply, anode, cathode, collector, emitter) = (circuit.node(), circuit.node(), circuit.node(), circuit.node(), circuit.node());
+        circuit.add(dc_source(5.0), &[supply, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 220.0 }, &[supply, anode]);
+        circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[cathode, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: collector_ohms }, &[supply, collector]);
+        circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[emitter, GND]);
+        let sensor = circuit.add(DeviceKind::Opto(OptoModel { led: DiodeModel::led(1.2), transfer }), &[anode, cathode, collector, emitter]);
+        let mut sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+        sim.keep_books();
+        sim.run_until(2e-3, 100_000).unwrap();
+        assert_eq!(sim.stats().nonconverged, 0);
+        assert_books(&sim, &circuit, "an opto that rides on what it feeds");
+        let volts = |node| sim.node_voltage(node);
+        // What the resistors say goes through the LED and through the transistor.
+        let lit = (5.0 - volts(anode)) / 220.0;
+        let passed = volts(emitter) / 1000.0;
+        assert!(lit > 8e-3 && lit < 13e-3, "{lit}");
+        assert_close(volts(cathode) / 100.0, lit, 1e-6, "what leaves the LED is what entered it");
+        assert_close((5.0 - volts(collector)) / collector_ohms, passed, 1e-5, "what leaves the transistor is what entered it");
+        assert_close(sim.pin_current(sensor, 0), lit, 1e-6, "into the anode");
+        assert_close(sim.pin_current(sensor, 1), -lit, 1e-6, "out of the cathode");
+        assert_close(sim.pin_current(sensor, 2), passed, 1e-5, "into the collector");
+        assert_close(sim.pin_current(sensor, 3), -passed, 1e-5, "out of the emitter");
+        let across = volts(collector) - volts(emitter);
+        if all_of_it {
+            // With volts across it, it passes its share of the light.
+            assert!(across > 3.0, "{across}");
+            assert_close(passed, transfer * lit, 1e-5, "all of its light");
+        } else {
+            // The resistors let through less than a tenth of what the light asks for, so the
+            // transistor is all but shut across: 5 V over 11 kΩ, and what is left across it
+            // is what its knee says passes that much.
+            assert!(across > 0.0 && across < 0.05, "{across}");
+            assert_close(passed, (5.0 - across) / 11_000.0, 1e-5, "what the two resistors let through");
+            assert_close(passed, transfer * lit * (across / 0.15).tanh() + 1e-9 * across, 1e-4, "what its knee passes");
+        }
+        let heat = (volts(anode) - volts(cathode)) * lit + across * passed;
+        assert_close(sim.heat_power(sensor), heat, 1e-5, "its heat");
+    }
+}
+
+/// An op-amp on one supply with ten kilohms from its output to ground: following the
+/// voltage at its first input, or comparing it with half the supply. The circuit, run until
+/// it stands, and the node of its output.
+fn op_amp_on(model: OpAmpModel, supply: f64, input: f64, follows: bool) -> (Simulator, Circuit, usize) {
+    let mut circuit = Circuit::new();
+    let (rail, plus, out) = (circuit.node(), circuit.node(), circuit.node());
+    circuit.add(dc_source(supply), &[rail, GND]);
+    circuit.add(dc_source(input), &[plus, GND]);
+    let minus = if follows {
+        out
+    } else {
+        let half = circuit.node();
+        circuit.add(dc_source(0.5 * supply), &[half, GND]);
+        half
+    };
+    circuit.add(DeviceKind::OpAmp(model), &[plus, minus, out, rail, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[out, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+    sim.keep_books();
+    sim.run_until(20e-3, 1_000_000).unwrap();
+    (sim, circuit, out)
+}
+
+/// The output of an op-amp never leaves its own supply, whatever the supply is and whatever
+/// stands at its inputs: not with volts to spare, and not with less supply than the part
+/// loses at its two rails together, where it cannot work at all. Where it can work, a
+/// follower gives its input back as far as the sheet lets its output go, and a comparator
+/// stops where the sheet says: short of each rail by what the part loses there, less what
+/// its own output resistance loses into ten kilohms.
+#[test]
+fn the_output_of_an_op_amp_stays_inside_its_supply() {
+    let models = [("LM741", OpAmpModel::lm741()), ("LM358", OpAmpModel::lm358()), ("TL072", OpAmpModel::tl072())];
+    for (name, model) in models {
+        for supply in [0.6, 1.2, 1.5, 2.0, 3.0, 3.5, 5.0, 12.0, 30.0] {
+            for share in [0.0, 0.3, 0.5, 0.7, 1.0] {
+                for follows in [true, false] {
+                    let input = share * supply;
+                    let (sim, circuit, out) = op_amp_on(model, supply, input, follows);
+                    let stands = sim.node_voltage(out);
+                    let what = format!("{name} on {supply} V with {input} V at its input, {}", if follows { "following" } else { "comparing" });
+                    assert_eq!(sim.stats().nonconverged, 0, "{what}");
+                    assert_books(&sim, &circuit, &what);
+                    assert!((-1e-9..=supply + 1e-9).contains(&stands), "{what}: its output stands at {stands} V");
+                    let (high, low) = (supply - model.drop_high, model.drop_low);
+                    if high < low {
+                        continue;
+                    }
+                    let loaded = 10_000.0 / (10_000.0 + model.rout);
+                    let expected = if follows {
+                        input.clamp(low * loaded, high * loaded)
+                    } else if share > 0.5 {
+                        high * loaded
+                    } else if share < 0.5 {
+                        low * loaded
+                    } else {
+                        continue;
+                    };
+                    assert!((stands - expected).abs() < 2e-3, "{what}: its output stands at {stands} V, and the sheet says {expected} V");
+                }
+            }
+        }
+    }
+}
+
+/// An op-amp with less supply than it loses at its two rails together cannot work. A 741
+/// stops 1.5 V short of either rail, so on 2 V there is nowhere for its output to go: it
+/// rests half way, and all its input stage can do moves it a millivolt. An LM358 stops
+/// 1.5 V short of the upper rail and reaches the lower one, so half way between its two
+/// stops lies below ground on one cell of 1.2 V: it rests a millivolt inside its lower
+/// rail, and not beyond it. It did rest beyond it, 0.43 V below ground on 0.6 V, until
+/// every op-amp was tried on every supply. The node inside the part, where its gain is
+/// made, adds up in every case.
+#[test]
+fn an_op_amp_with_too_little_supply_rests_inside_it() {
+    let upside_down = OpAmpModel { drop_high: 0.02, drop_low: 1.5, ..OpAmpModel::lm358() };
+    let cases = [
+        ("a 741 on two volts", OpAmpModel::lm741(), 2.0, 1.0),
+        // Half way between where it stops short of 1.5 V and where it stops above ground.
+        ("an LM358 on one and a half volts", OpAmpModel::lm358(), 1.5, 0.01),
+        ("an LM358 on one cell of 1.2 V", OpAmpModel::lm358(), 1.2, 0.001),
+        ("an LM358 on 0.6 V", OpAmpModel::lm358(), 0.6, 0.001),
+        // One that reaches its upper rail and not its lower rests just inside the upper.
+        ("its mirror on 1.2 V", upside_down, 1.2, 1.199),
+    ];
+    for (what, model, supply, rests) in cases {
+        // What its own output resistance loses into ten kilohms.
+        let expected = rests * 10_000.0 / (10_000.0 + model.rout);
+        for (share, follows) in [(0.0, true), (0.5, true), (1.0, true), (0.0, false), (0.5, false), (1.0, false)] {
+            let (sim, circuit, out) = op_amp_on(model, supply, share * supply, follows);
+            assert_eq!(sim.stats().nonconverged, 0, "{what}");
+            assert_books(&sim, &circuit, what);
+            let stands = sim.node_voltage(out);
+            // With the same voltage at both inputs nothing pushes it from where it rests.
+            // With anything else there, all the input stage gives moves it a millivolt.
+            let reach = if share == 0.5 && !follows { 1e-6 } else { 1.1e-3 };
+            assert!((stands - expected).abs() <= reach, "{what}, with {share} of it at its input: its output stands at {stands} V and rests at {expected} V");
+            assert!((-1e-9..=supply + 1e-9).contains(&stands), "{what}: its output stands at {stands} V");
+        }
     }
 }

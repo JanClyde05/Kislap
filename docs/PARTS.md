@@ -379,6 +379,23 @@ families:**
 - Lessons with a voice for the parts of the club: the 27 that were left
   (`docs/LESSONS.md`), among them the fuse, the JFET and the thyristor.
 
+**In 0.1.19 (11 December 2026) no part was added, and the parts there are changed in four
+ways:**
+
+- **The alkaline cells** (6LR61, LR6, LR03 and the holder of four) give less the harder
+  they are drawn on, come back when they rest, give less in the cold and lose a little on
+  the shelf. The block holds 0.62 Ah, the AA cell 2.9 Ah and the AAA cell 1.25 Ah, and a
+  fresh cell shows 1.62 V: the figures of the handbook of their maker, read off its
+  drawings (`docs/RESEARCH.md`, 20). The panel of a cell says how much of it has not come
+  up yet, and that it is coming back.
+- **Every resistor, capacitor, diode, zener, transistor, MOSFET, coil and winding** drifts
+  as it warms when the circuit asks for it, by the figure of its kind (`docs/RESEARCH.md`,
+  16).
+- **The radios** (nRF24L01+ and the LoRa modules) have a place on the ground and an antenna
+  at a height, and the curve of the earth is in what a link loses (`docs/RESEARCH.md`, 17).
+- **An op-amp with less supply than it loses at its two rails** rests inside its supply,
+  and no longer below ground (`docs/LEARNED.md`, 149).
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:

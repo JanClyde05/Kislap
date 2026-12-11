@@ -6,7 +6,7 @@ use crate::doc::PartKind;
 // What these cards say, they say with the figures of the circuit as it runs: every
 // sentence here is one that keeps its place while those change.
 use crate::inspector::{card, formula, live_faint as faint, live_note as note};
-use crate::mathfmt::{frac, sub, sup, t};
+use crate::mathfmt::{frac, sqrt, sub, sup, t};
 use crate::symbols::PartLive;
 use crate::units::{self, Model, UnitDef};
 use egui::Ui;
@@ -67,8 +67,8 @@ impl App {
             PartKind::Unit { set, .. } => Some(units::radio_set(set)),
             _ => None,
         });
-        let (metres, place) = set.unwrap_or((0.0, units::RADIO_USUAL_PLACE));
-        let (where_it_is, exponent) = units::RADIO_PLACES[place];
+        let stands = set.unwrap_or_else(|| units::radio_set(&[]));
+        let (where_it_is, exponent) = units::RADIO_PLACES[stands.place];
         let dbm = |value: f64| format!("{value:.0} dBm");
         let far = |metres: f64| format_si(metres, "m");
         card(ui, "What a link has to spend", |ui| {
@@ -78,7 +78,11 @@ impl App {
                 ui,
                 "What is sent, in dBm, plus what the two antennas add, less what the way takes, is what arrives. The way takes what empty space takes over the first metre, and then ten times n decibels for every tenfold of the distance: n is 2 in empty space and more wherever there is ground, houses or walls.",
             );
-            note(ui, format!("This one stands at {}, and its place is \"{}\": n = {exponent}.", far(metres), where_it_is.to_lowercase()));
+            let aside = if stands.across == 0.0 { String::new() } else { format!(" along and {} to the side", far(stands.across)) };
+            note(
+                ui,
+                format!("This one stands at {}{aside}, its antenna {} up, and its place is \"{}\": n = {exponent}.", far(stands.metres), far(stands.high), where_it_is.to_lowercase()),
+            );
             match view {
                 Some(view) => {
                     let first = radios::path_loss(1.0, exponent, view.hertz);
@@ -93,11 +97,14 @@ impl App {
                             far(view.reach())
                         ),
                     );
-                    // The sum is the whole of the way here, and the earth is flat in it.
-                    if view.reach() > 10_000.0 {
+                    // Whether it is the earth that ends the link there, and not the place.
+                    if view.reaches().1 {
                         note(
                             ui,
-                            "That is further than two antennas at the height of a head see each other: past some ten kilometres the curve of the earth is between them, and this sum knows nothing of it. A link as long as that wants its antennas up high.",
+                            format!(
+                                "It is the curve of the earth that stops it there, and not the place: by n = {exponent} alone it would be heard {} away. Antennas higher up are heard further.",
+                                far(view.reach_of_the_place())
+                            ),
                         );
                     }
                     if let Some((strength, _)) = view.heard {
@@ -114,6 +121,17 @@ impl App {
                 }
                 None => faint(ui, "Run the circuit, and the figures of this radio stand here."),
             }
+        });
+        card(ui, "As far as the earth lets it", |ui| {
+            formula(ui, vec![sub("d", "sight"), t("="), sqrt(vec![t("2 a"), sub("h", "1")]), t("+"), sqrt(vec![t("2 a"), sub("h", "2")])]);
+            note(
+                ui,
+                "Over smooth ground two antennas see each other that far: h is how high each one is, and a is the radius of the earth as a wave finds it, 8495 km, four thirds of what it has, since the air bends a wave a little round the curve. Well inside that the earth takes nothing. Nearer the horizon the ground comes into the way and takes more and more, and behind the horizon it takes some 6 dB more for every ten kilometres at 433 MHz, and 11 dB at 2.4 GHz. The way takes whichever is more: this, or what the place takes.",
+            );
+            note(
+                ui,
+                format!("Its antenna is {} up: it sees another as high {} away.", far(stands.high), far(radios::sight(stands.high, stands.high))),
+            );
         });
         if spec.lora {
             card(ui, "Slower reaches further", |ui| {
