@@ -1,7 +1,7 @@
 # The regular check of Kislap: one command that tries everything there is a test for, and
 # says at the end what is well and what is not.
 #
-#   tools\check.ps1              everything (about an hour and a quarter; its windows are
+#   tools\check.ps1              everything (about an hour and a half; its windows are
 #                                made off the edge of the screen, out of the way)
 #   tools\check.ps1 -Quick       what needs no window: it builds, and runs the unit tests
 #   tools\check.ps1 -Only lessons,windows     only the steps that are named
@@ -17,12 +17,30 @@
 #             fails its test. Here
 #             the books are counted, and how near the worst came to each limit is
 #             said (tools\laws_ledger.py)
+#   second    a second opinion: every circuit the unit tests ran is written down the way
+#             SPICE reads one, and ngspice, a program other people wrote, is asked about
+#             each (tools\second_opinion.py). A circuit at rest is asked twice: held where
+#             Kislap has it, what ngspice's own equations lack at each wire, and left to
+#             itself, where ngspice comes to rest. One that still moves is run there from
+#             nothing. The check is tried itself: a wire is moved and has to be found.
+#             Fewer than 2000 circuits held is a failure too: a check that has quietly
+#             stopped holding circuits looks like one that finds nothing.
+#             ngspice is no part of Kislap; left out where it is not on the computer
 #   guest     what somebody sees who is not signed in to the Arcade Club: the home page, the
 #             page where a member signs in, the locks on what is the club's
 #   byhand    the sums of the textbook against the bench: each circuit a student reckons
 #             by hand is built from the parts of Kislap, run, and held against its sum
 #             (byhand.rs). What was held is counted, and docs\CALCULATIONS.md has to
 #             list it as it stands (tools\byhand_ledger.py)
+#   figures   what every circuit that comes with Kislap gives, wire by wire, to its fourth
+#             place (gives.rs), held against docs\FIGURES.md, the page of the version
+#             before: a figure that moved is a model that was changed, and is written
+#             down with its reason (tools\figures-moved.txt), or it is a fault nobody
+#             meant (tools\figures_ledger.py)
+#   speed     how fast the chip of a board is: the programs that come with Kislap have to
+#             run on it faster than on a real one. It is asked here, by itself, and is no
+#             unit test: on a computer that is given to other things the answer is about
+#             the computer
 #   lessons   every step of every lesson, played and looked at: nothing cut off, nothing
 #             over anything else, every light where it is meant. Then all of them once
 #             more, one after another in one application, as somebody watches them: what
@@ -95,7 +113,7 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 # The Kislap that is handed out, and the one the tests are run on.
 $program = Join-Path $root "$TargetDir\ship\kislap.exe"
 $forTests = Join-Path $root "$TargetDir\release\kislap.exe"
-$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'laws', 'guest', 'byhand', 'club', 'docs', 'voice', 'build', 'words') } else { @('units', 'laws', 'guest', 'byhand', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'debug', 'style', 'docs', 'voice', 'deps', 'build', 'ship', 'words', 'every') }
+$steps = if ($Only.Count -gt 0) { $Only } elseif ($Quick) { @('units', 'laws', 'guest', 'byhand', 'figures', 'club', 'docs', 'voice', 'build', 'words') } else { @('units', 'laws', 'second', 'guest', 'byhand', 'figures', 'speed', 'lessons', 'presses', 'files', 'windows', 'browser', 'club', 'debug', 'style', 'docs', 'voice', 'deps', 'build', 'ship', 'words', 'every') }
 # What an earlier run printed is not what this one found: a full run begins with no logs.
 if ($Only.Count -eq 0 -and -not $Quick) { Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue }
 $results = [System.Collections.Generic.List[object]]::new()
@@ -148,8 +166,17 @@ foreach ($step in $steps) {
         'units' {
             # Every bench a test sets up writes what its books say: `laws` counts them.
             $books = Join-Path $logs 'books.tsv'
+            # What the run before this one wrote is kept, and `laws` holds the two against
+            # each other test by test: the same tests take the same steps (LEARNED 185).
+            $kept = Join-Path $logs 'books-of-units.tsv'
+            if (Test-Path $kept) { Move-Item $kept (Join-Path $logs 'books-before.tsv') -Force }
             Remove-Item $books -ErrorAction SilentlyContinue
             $env:KISLAP_BOOKS = $books
+            # And every bench that is let go of is written down the way SPICE reads a
+            # circuit: `second` asks ngspice about each.
+            $second = Join-Path $logs 'second'
+            Remove-Item $second -Recurse -Force -ErrorAction SilentlyContinue
+            $env:KISLAP_SECOND = $second
             # Every crate is run to its end: a test that fails in one must not hide the tests
             # of the crates after it. And the tests are run two to a processor, so that each
             # has a busy computer: one that counts on a quiet one fails here, and not on
@@ -157,9 +184,33 @@ foreach ($step in $steps) {
             $crowd = 2 * [Environment]::ProcessorCount
             $lines = Cargo 'units' "test --release --workspace --no-fail-fast --target-dir $TargetDir -- --test-threads=$crowd"
             Remove-Item Env:KISLAP_BOOKS -ErrorAction SilentlyContinue
+            Remove-Item Env:KISLAP_SECOND -ErrorAction SilentlyContinue
+            if (Test-Path $books) { Copy-Item $books $kept -Force }
             $counts = Count $lines
             $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -gt 0)
             Note $step $well "$($counts[0]) passed, $($counts[1]) failed" ((Get-Date) - $began).TotalSeconds
+        }
+        'second' {
+            # What ngspice makes of every circuit the unit tests ran and wrote down. It is
+            # no part of Kislap: where it is not on the computer that is said, and nothing
+            # is held against it.
+            $second = Join-Path $logs 'second'
+            if ($steps -notcontains 'units') {
+                # Asked for by itself: the tests that write their circuits down are run for it.
+                Remove-Item $second -Recurse -Force -ErrorAction SilentlyContinue
+                $env:KISLAP_SECOND = $second
+                $null = Cargo 'second-tests' "test --release -p kislap-sim -p kislap-app --no-fail-fast --target-dir $TargetDir"
+                Remove-Item Env:KISLAP_SECOND -ErrorAction SilentlyContinue
+            }
+            $said = Join-Path $logs 'second.txt'
+            cmd /c "python tools\second_opinion.py `"$second`" --least 2000 > `"$said`" 2>&1"
+            $code = $LASTEXITCODE
+            $last = (Get-Content $said -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            if ($code -eq 3) {
+                Note $step $true 'ngspice is not on this computer: no second opinion was asked for' ((Get-Date) - $began).TotalSeconds
+            } else {
+                Note $step ($code -eq 0) "$last$(if ($code -ne 0) { ': see second.txt' })" ((Get-Date) - $began).TotalSeconds
+            }
         }
         'guest' {
             # Whether somebody is signed in is one thing known to the whole program, and in
@@ -187,6 +238,29 @@ foreach ($step in $steps) {
             $says = "$held sums held against the bench, $not not held"
             if (-not $listed) { $says += ': see byhand-ledger.txt' }
             Note $step $well $says ((Get-Date) - $began).TotalSeconds
+        }
+        'figures' {
+            # What every circuit that comes with Kislap gives, held against the page of
+            # the version before. The units run the test too; here what it printed is
+            # held against the page, and a figure that moved without a reason is a fault.
+            $lines = Cargo 'figures' "test --release -p kislap-app --target-dir $TargetDir --bin kislap gives:: -- --nocapture"
+            $counts = Count $lines
+            $said = Join-Path $logs 'figures-ledger.txt'
+            cmd /c "python tools\figures_ledger.py --check `"$(Join-Path $logs 'figures.txt')`" > `"$said`" 2>&1"
+            $listed = ($LASTEXITCODE -eq 0)
+            $last = (Get-Content $said -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 2) -and $listed
+            Note $step $well "$(if ($listed) { $last } else { 'the page is not what Kislap gives: see figures-ledger.txt' })" ((Get-Date) - $began).TotalSeconds
+        }
+        'speed' {
+            # One test, by itself: nothing else of the check runs meanwhile, and what it
+            # says is the least the chip did of the programs it was given.
+            $lines = Cargo 'speed' "test --release -p kislap-avr --test firmware --target-dir $TargetDir -- --ignored --test-threads=1 --nocapture"
+            $counts = Count $lines
+            $times = @($lines | ForEach-Object { if ($_ -match ', ([\d.]+) times real time; by the clock') { [double]$Matches[1] } })
+            $least = if ($times.Count -gt 0) { ($times | Measure-Object -Minimum).Minimum } else { 0 }
+            $well = ($script:code -eq 0) -and ($counts[1] -eq 0) -and ($counts[0] -ge 1) -and ($times.Count -ge 3)
+            Note $step $well "the chip of a board runs its programs at $least times the speed of a real one at the least" ((Get-Date) - $began).TotalSeconds
         }
         'lessons' {
             $env:KISLAP_LOOKS = 'all'
@@ -256,7 +330,9 @@ foreach ($step in $steps) {
                 Remove-Item Env:KISLAP_BOOKS -ErrorAction SilentlyContinue
             }
             $said = Join-Path $logs 'laws-ledger.txt'
-            cmd /c "python tools\laws_ledger.py --check `"$books`" > `"$said`" 2>&1"
+            $before = Join-Path $logs 'books-before.tsv'
+            $against = if (($steps -contains 'units') -and (Test-Path $before)) { " --before `"$before`"" } else { '' }
+            cmd /c "python tools\laws_ledger.py --check `"$books`"$against > `"$said`" 2>&1"
             $code = $LASTEXITCODE
             $last = (Get-Content $said -ErrorAction SilentlyContinue | Select-Object -Last 1)
             Note $step ($code -eq 0) "$last" ((Get-Date) - $began).TotalSeconds

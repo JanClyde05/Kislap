@@ -28,6 +28,7 @@ pub mod device;
 pub mod linalg;
 pub mod signal;
 pub mod sim;
+pub mod spice;
 pub mod units;
 
 #[cfg(test)]

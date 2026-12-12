@@ -1645,3 +1645,360 @@ has moved further and no line says why.
   noise is a test.
 - **What it is not.** No test is run a hundred times. One that fails once in a thousand
   runs, for a cause that a busy computer does not touch, is not found by any of this.
+
+## 22. Looked up on 12 December 2026, for a second opinion and for tests that say nothing (0.1.20)
+
+His word stands: "please improve your verification checking, add things there too, that
+something we might miss, so take a research on that one". Section 21 has what 0.1.19 read
+for it. This is what 0.1.20 read, and what was done with each.
+
+### 22.1 Two programs that check each other
+
+- **The method.** McKeeman calls it differential testing: two or more programs that are
+  meant to do the same thing are given the same input, and where they do not agree one of
+  them is wrong (W. M. McKeeman, "Differential Testing for Software", Digital Technical
+  Journal 10(1), 1998, pp. 100 to 107). He wrote it for compilers, where nobody can say what
+  the right output of an arbitrary program is. A simulator of circuits stands the same way:
+  the sums hold it where somebody worked the answer out (section 21), and for a circuit
+  nobody worked out there is no answer to hold it against, only another program.
+- **The other program** is ngspice, version 47, which other people wrote and which comes
+  down from the SPICE of Berkeley. The two can be held against each other because they have
+  the same laws from the same place: Shockley's equation for a junction, the two junctions of
+  a transistor each with its own, and for a MOSFET the square law with the lengthening of
+  the channel. `crates/kislap-sim/src/spice.rs` writes a circuit of Kislap the way SPICE
+  reads one, and `tools/second_opinion.py` has ngspice solve it.
+- **What cannot be written** is what only Kislap has a model for: an op-amp, a regulator and
+  an optocoupler. A circuit with one of them is counted and left out.
+- **Three questions are asked.** Held there: every wire is tied to where Kislap has it, and
+  ngspice says what flows through each tie, which is what its own equations lack at that
+  wire at Kislap's answer. By itself: ngspice solves the circuit from nothing and has to come
+  to rest where Kislap did. In time: a circuit that still moved is run by ngspice from
+  nothing for as long as it ran here, twice, once as carefully as Kislap runs it and once
+  far more carefully; where its own two runs are apart the circuit keeps its own time and no
+  moment of it can be compared, and where they agree Kislap has to stand where they stand.
+- **What had to be made alike before they agreed.** Each of these showed first as a
+  difference, was traced, and is not a fault of either program. They are the reason for
+  every allowance in the tool, and each stands there with its figure:
+  - The voltage of heat. Kislap has kT/q as 25.852 mV. By the constants ngspice is built
+    with, 300 K gives it 25.851991 mV, and that seventh figure showed as a
+    hundred-thousandth of every junction current. ngspice is told the temperature at which
+    it has Kislap's figure: 26.8501 °C.
+  - The leak of every wire. Kislap lets a picosiemens through from every wire to ground,
+    so that a wire nothing holds still has an answer. SPICE has no such thing. Left out, it
+    showed as half a part in a thousand at a divider of two gigaohms. It is written into
+    the circuit as a part.
+  - Where the other leaks are. Kislap leaks a picosiemens across the two ends of a
+    transistor, ngspice across each of its junctions; and a source with nothing on it leaks
+    nothing here and five picoamperes there.
+  - A junction the wrong way round. Below three times n kT/q, SPICE has had since Berkeley
+    I = -IS (1 + (3 n kT/q / (e v))^3) in place of Shockley's equation, which Kislap has. At
+    0.69 V the wrong way round the two are 0.056 % of IS apart, which showed as 27 µV on ten
+    megohms.
+- **The check is tried itself.** In every tenth circuit at rest one wire is moved by a
+  millivolt and a thousandth, and the check has to say that it differs. Left to itself it
+  did so in 236 of 236, and held there in 232 of 236: a wire that hangs on nothing but its
+  leak carries no current that says where it stands. A check that cannot fail is none.
+- **What it gave in 0.1.20.** The tests of the application let go of 3127 circuits. 2353
+  were at rest and could be written: all agree, and the one furthest apart uses 0.29 of
+  what is allowed. Held where Kislap has them, ngspice's own equations lack 0.29 millionths
+  of the largest current at a wire at the most; left to itself it comes to rest 27 µV from
+  where Kislap did at the most. 50 were run in time: all agree, the furthest at 0.26 of what
+  is allowed. 575 have a part SPICE has no word for (283 a regulator, 275 an op-amp, 17 an
+  optocoupler), and 149 could not be held: a hand was on 101 while they ran, something
+  beside the solver worked in 39, six keep their own time, two ask too many steps, and
+  ngspice did not run one to its end.
+- **A floor under it.** The step failed when a circuit differed, and when no circuit at all
+  could be held. Between none and all there was nothing: a change that made every bench say
+  that a hand was on it would have left a dozen circuits, all of them agreeing, and the step
+  would have passed in good faith. The regular check asks for 2000 of the 2403 there are
+  (`--least 2000`). The tool was tried on sixteen circuits with a floor of a hundred: it
+  fails, and says how many it held (`docs/LEARNED.md`, 173).
+- **What it is not.** Two programs with the same equations that agree say that the
+  equations are solved alike. They say nothing of a part on a bench (`docs/BENCH.md`), and
+  nothing of the three models that are Kislap's alone.
+
+### 22.2 A test that does not end says nothing
+
+- **What the tools call it.** A tool that changes a program in one place and runs its tests
+  has three answers: the tests noticed, they did not, or they did not end in time. PIT and
+  cargo-mutants both take the third for a change that was noticed, since something did
+  change, and name an endless loop as its usual cause.
+- **What it was here.** Of the 422 changes of 0.1.20's two sixteenths, 83 ended by the
+  clock, and the first aimed run was 74 by the clock out of 174. Counted as a third kind of
+  result, they were nobody's to explain. The logs were then read for the test that was being
+  waited for: one test, `every_kind_of_device_keeps_its_books`, in 71 of those 74, and in 168
+  logs of all the runs there have been. It gives the solver ten million steps to reach the
+  end of its run. A change that breaks the model of the MOSFET does not make that test
+  fail. Its circuit no longer settles, the solver takes its smallest step, and ten million of
+  those are hours.
+- **What was done.** Every simulator of a test of the solver's crate has a patience now
+  (`TEST_STEPS`, `TEST_SOLVINGS` and `TEST_UNSETTLED` in `sim.rs`): 500 000 steps, 500 000
+  solvings of a circuit that is not a straight line, and 1000 steps left unsettled. They were
+  set by counting: over the 146 tests of the crate no simulator took 32 768 steps or as many
+  solvings, and the one that is starved on purpose leaves 49 steps unsettled. A simulator
+  that is asked for more stops its test and says what it was asked for. Two tests hold the
+  patience itself: one that crawls is stopped, and one that does its work is let be.
+- **What it changed.** The aimed run that followed made 732 changes, and 29 of them
+  ended by the clock: four in a hundred, where it had been twenty in a hundred of the
+  drawn sample (83 of 422) and forty-three in a hundred of the first aimed run (74 of
+  174). The 29 were then made again, in a fresh copy of the tree, with nothing running
+  beside them and five minutes for the tests where they had had two. Sixteen are noticed
+  by a test after all: they had been slow, or a test written since notices them at once.
+  Thirteen still end by the clock, and each was read. Eight never end, by what they are: a
+  stage that was solved is thrown away and solved again, a step that was too long is tried
+  again at the same length, the time of the circuit runs backwards, a run to a moment
+  goes on past its moment, and the reading of a figure never leaves its first letter.
+  Five send every step to the shortest there is, or keep it from growing; there the
+  patience does end each test at 500 000 steps, but not every test of the crate within
+  the five minutes. None of the 29 is a change that the tests let through.
+- **What it is not.** It holds the tests of one crate. A test of the application that waits
+  for a circuit is stopped by its own clock (`Bench::run`, two minutes), and a loop that is
+  endless outside the solver is still ended by the tool alone.
+
+### 22.3 Changes that change nothing
+
+- **They cannot be told by a machine.** Whether a changed program does the same as the
+  program it was made from is not decidable (T. A. Budd and D. Angluin, "Two Notions of
+  Correctness and Their Relation to Testing", Acta Informatica 18, 1982, pp. 31 to 45,
+  doi:10.1007/BF00625279). In the studies Madeyski, Orzeszyna, Torkar and Jozala read, 10 %
+  to 40 % of all changes were of that kind ("Overcoming the Equivalent Mutant Problem",
+  IEEE Transactions on Software Engineering 40(1), 2014, pp. 23 to 42,
+  doi:10.1109/TSE.2013.44), and of 140 changes that no test noticed, which Schuler and Zeller
+  went through by hand, 63 were ("Covering and Uncovering Equivalent Mutants", Software
+  Testing, Verification and Reliability 23(5), 2013, pp. 353 to 374, doi:10.1002/stvr.1473).
+- **So a change that was not noticed is read, one by one.** It is one of three things: a
+  line no test holds, which gets a test; an equal case, where the change gives the same; or
+  a change no test of this crate can see, which says where a test belongs.
+- **What 0.1.20 found of each.** A line no test held: a MOSFET that is off and stands the
+  wrong way round said of its slope the leak with the wrong sign, and a moment to stop at
+  that was a real time away could be swallowed by the rule for a hair. An equal case: the
+  two laws of a MOSFET meet where one hands over to the other, so which of them is asked
+  there does not matter, and that is a test now, where it was a belief. And a change no test
+  of the crate could see: inside the crate the usual options of a test already look through
+  every matrix, so `SimOptions::checked` could be emptied without a test noticing. It is
+  for the other crates, and is tested from where they stand (`tests/options.rs`).
+- **The aimed run in figures.** 732 changes were aimed at what the last passes wrote or
+  leaned on: 322 at the model of the MOSFET, a run to a moment, the options of a test, the
+  solving of three equations and the reading and the writing of a figure, 254 at the naming
+  of a signal, and 156 at the step of the solver. 629 were noticed at the first run, 70 were
+  not, 29 ended by the clock (22.2) and four did not build. The 70 are 68 changes, two of
+  which were asked for twice. Read one by one: 45 are held by tests now; three were the
+  three changes of one rule, which was wrong and is replaced (below); eleven are equal
+  cases; and nine stand on a border that only a figure made up bit by bit can stand on: a
+  ratio that is worked out and would have to come to exactly 1, a tenth or an eightieth,
+  or a threshold as small as a million-millionth that a figure would have to meet exactly.
+- **Made again after the tests were written.** The 65 that are left of the 68 were made once
+  more, by the tool, in a fresh copy of the tree with the new tests in it: the 45 are
+  noticed and the 20 are not, which is what the reading had said. Before that every new
+  test had been tried by hand against its own change, in a copy of the crate with the
+  changes behind switches (`docs/LEARNED.md`, 174). The 20, by their lines in 0.1.20, for
+  whoever reads them again. Equal cases: `device.rs` 580; `signal.rs` 164, 178, 202 (two),
+  212, 286 (two), 287 and 360; `sim.rs` 2097. Borders: `signal.rs` 150, 256, 325, 327, 331
+  and 344; `sim.rs` 2200, 2276 and 2281.
+- **An equal case is tried, where it cannot be proved.** One way to prove it is to let the
+  compiler: Papadakis, Jia, Harman and Le Traon compile the program and the changed program
+  and compare the machine code, and where the two are the same the change is an equal case
+  ("Trivial Compiler Equivalence: A Large Scale Empirical Study of a Simple, Fast and
+  Effective Equivalent Mutant Detection Technique", ICSE 2015, doi:10.1109/ICSE.2015.103;
+  it found about 7 % of all their changes to be equal, 30 % of the equal ones there were).
+  A compiler does not make a comparison of two fractions the same as its neighbour, so that
+  was not tried here. The other way is to look for an input that tells the two apart, and
+  to say "probably equal" where none is found: Fraser and Zeller do it with tests that a
+  machine writes ("Mutation-Driven Generation of Unit Tests and Oracles", IEEE Transactions
+  on Software Engineering 38(2), 2012, pp. 278 to 292, doi:10.1109/TSE.2011.93). Here both
+  forms of each line were put into one program, and 60 000 signals made up for it were
+  measured both ways, and 30 000 more with waves among them. Seventeen changes were told
+  apart, between 17 and 39 114 times. The eight equal cases of the naming of a signal and
+  two of its borders were told apart by no signal. That proves nothing. It is a second
+  reading by something that does not think like the first.
+- **Six more that no signal told apart, and were not equal.** Three stand on a border that
+  has a meaning (a swing of a tenth of the level, the edge of a level), which signals made
+  up at random do not hit and a test written for the border does. The other three were the
+  three changes of one line, and that nothing could tell any of them apart was the hint:
+  the line did nothing (`docs/LEARNED.md`, 178).
+- **The lines that were written because of it were changed in turn.** The tool can make 13
+  changes to the new rule. Eleven were noticed, one does not build, and one was not
+  noticed and is a test now (`seven_in_ten_steps_of_a_ramp_are_of_a_size`).
+
+### 22.4 Many runs, and what none of them failing says
+
+- **The bound.** After n runs without a failure, a test that fails more often than about
+  3 times in n would have been seen with 95 chances in 100 (J. A. Hanley and
+  A. Lippman-Hand, "If Nothing Goes Wrong, Is Everything All Right? Interpreting Zero
+  Numerators", JAMA 249(13), 1983, pp. 1743 to 1745). To the figure: 1 - 0.05^(1/n), which
+  is 2.95 % for a hundred runs and 0.3 % for a thousand.
+- **The tool.** `tools/soak.py` runs the tests of one crate over and over, each round on a
+  computer that is busy in another way: with nothing else going on, with every processor
+  taken, and with twice as many things going on as there are processors; and with one test
+  at a time, with as many as there are processors, and with four times as many. With
+  `--alone` every test is also run once in a process of its own, which is where a test fails
+  that only passes because another ran before it. Section 21.8 has why noise is what finds
+  such tests.
+- **What it gave in 0.1.20.** The tests of the solver ran a hundred rounds, the 152 there were
+  then, and none failed; with the thirty written since, eighteen rounds more and every test
+  once by itself, and none failed. The tests of the PIC ran a hundred rounds and none
+  failed. The tests of the chip of a board failed in ten of their first twenty-three
+  rounds, each time the one test of the three crates that asked the clock on the wall:
+  that three programs run on the chip at more than 1.3 times real time. Nine of the ten
+  were rounds on a computer made busy on purpose, and one had nothing going on but the
+  other tests of its crate, thirty-two at a time. The test measures slices of a hundredth
+  of a second of the chip's time now, each at its quickest, and has a step of the check to
+  itself (`speed`). Mended and taken in again (`--ignored`), the crate ran eighteen rounds
+  more, which is what an afternoon had room for where one round is five minutes, and
+  none failed. That is a weak bound by itself, rarer than about 17 times in a hundred;
+  but at the rate it failed before, the old test would have failed in about 8 of them.
+- **What it is not.** The tests of the application and of the ESP32 were not run this
+  way: one round of the application's is ten minutes. And it says how often a test fails
+  on this computer, made busy in these nine ways. Another computer is busy in its own.
+
+### 22.5 Two more ways of asking, used on what the changes showed
+
+- **A relation in place of an answer, for the measuring of a signal.** Section 21.1 has the
+  method and who described it, and 0.1.19 used it on the solver. What measures a signal for
+  the oscilloscope has the same trouble: nobody can say what an arbitrary run of samples
+  should be called. But whatever it is, its figures have to be possible (the least not
+  above the most, the mean between them, the effective value not below the mean, a duty
+  between nothing and one, whole periods that fit into the samples); twice as large it has
+  the same name, frequency and duty, and every figure exactly doubled; sampled twice as
+  fast it has twice the frequency and the same name; and a name it was given it keeps when
+  it is asked again. `whatever_the_signal_the_measure_holds_together` holds that over 2000
+  signals of seven makes that a generator picks, the kind of test QuickCheck made usual
+  (K. Claessen and J. Hughes, ICFP 2000, as cited earlier in this file), and it asks that
+  each of the nine names is given at least once, so that it cannot pass by calling
+  everything alike.
+- **A place where a test makes the program fail.** What the step of the solver does when
+  the equations of a stage cannot be solved had never run in a test: no circuit of the
+  tests makes a matrix that cannot be solved at one length of step and can at a shorter
+  one. The way out is old: a place in the program where a test can ask for the failure.
+  The kernel of FreeBSD calls such places fail points (its manual page fail(9)), and the
+  crate `fail` gives them to programs in Rust; both names are remembered here and were not
+  read again for this. Kislap has one, in the tests only: `UNSOLVABLE` in `sim.rs` says of
+  one stage of a step, so many times, that its equations have no one answer. With it two
+  tests hold what six changes had shown to be unheld: a step that cannot be solved is tried
+  again shorter, for each of its two stages; at the shortest step the error is given and
+  the circuit stays at its moment; and when the equations can be solved again the circuit
+  goes on. The place itself stands in a function that is there for the tests only, so that
+  the tool that changes the solver does not count it (`docs/LEARNED.md`, 179).
+
+## 23. Looked up on 12 December 2026, for chips that drift as they warm (0.1.20)
+
+Section 16 has the parts of one piece. These are the chips. Every figure is from the sheet
+of the maker, read from the file of the sheet, and a part whose sheet states nothing does
+not drift. With "Parts drift as they warm" switched off, and at 25 °C with it on, every part
+is what it was, to the last bit.
+
+### 23.1 Regulators
+
+| The part | What its sheet states | Where |
+|---|---|---|
+| 7805 | -1.1 mV/K | ST, L78, the C grade |
+| 7806, 7808 | -0.8 mV/K | the same |
+| 7809, 7812, 7815 | -1.0 mV/K | the same |
+| 7824 | -1.5 mV/K | the same |
+| 78M05 | -0.5 mV/K | ST, L78M |
+| 7905 | -0.4 mV/K on -5 V | ST, L79 |
+| 7912 | -0.8 mV/K on -12 V | the same |
+| LM317T | 0.7 % between 0 °C and 125 °C | TI, LM317, p. 8 |
+| LM338T | 1 % between 0 °C and 125 °C | TI, LM338, p. 7 |
+| LM1084-5.0 | 0.5 % between -40 °C and 125 °C | TI, LM1084, p. 6 |
+| AMS1117, every voltage | 0.5 % between -40 °C and 125 °C | AMS, AMS1117, p. 3 |
+| LD1117V33 | 0.5 % between 0 °C and 125 °C | ST, LD1117, p. 9 |
+
+Nothing is stated, and nothing moves, for the 78L05 and 78L12, the LM2940, the LF33, the
+HT73xx and HT75xx, the XC6206, the LM337, the RT9013, the ME6211, the LP2985, the MIC5219 and
+the LM317L. The AP2112 has 100 millionths for every kelvin without a way, and the sheet of
+the MCP1700 could not be read.
+
+- **A slope** is taken as it stands.
+- **A share between two ends**, which a sheet calls temperature stability, says how much
+  and not which way. A reference of the kind these parts have is highest somewhere between
+  and falls off to both sides. It is taken as a bow that is highest in the middle of the
+  range and lower by the share at either end. That is an assumption, and the only one here
+  that changes a figure: a real part may have its top elsewhere.
+- **The regulator of a board** is the same part and moves the same: the AMS1117-5.0 of the
+  Arduino, and the AMS1117-3.3 of the one board of the ESP32 family that has it. The other
+  two have an ME6211, whose sheet states nothing. An Arduino fed with 9 V at VIN in a room
+  at 85 °C has 5.5 mV less on its rail than at 25 °C.
+
+### 23.2 The 555
+
+- TI's sheet of the LM555 (SNAS548, p. 5) states 50 millionths for every kelvin for a pulse
+  and 150 for a part that runs by itself. The sheet of the LMC555 (SNAS558, p. 5) states
+  75 for a part that runs by itself. The sheets of the TLC555 and the ICM7555 that were read
+  state nothing, and those parts do not move.
+- **Two figures, two thresholds.** A pulse ends when the capacitor has filled from nothing
+  to the upper threshold, two thirds of the supply: it lasts RC ln 3, and is longer by
+  2 / ln 3 times as much as that threshold is higher. A part that runs by itself with two
+  equal resistors fills through both from the lower threshold to the upper and empties
+  through one: its round is 3 RC ln 2, and is longer by (5 a + 2 b) / (3 ln 2), where a is
+  the share by which the upper threshold is higher and b the share by which the lower one
+  is lower. The two figures of the LM555 give a = 27.5 and b = 87.3 millionths for every
+  kelvin. The one figure of the LMC555 is shared between its two thresholds alike: 22.3
+  each.
+- **What that leaves.** With other resistors than two equal ones the round moves a little
+  differently than the sheet's one figure: the model has the thresholds, not the figure.
+- By hand and on the bench of Kislap: an NE555 that runs by itself on 9 V with twice
+  10 kΩ of metal film and 100 nF gives 475 Hz in a room at 85 °C and 486 Hz at -35 °C.
+
+### 23.3 Op-amps
+
+What moves is the voltage between the two inputs at which the output stands at nought, in
+microvolts for every kelvin:
+
+| The part | µV/K | Where |
+|---|---|---|
+| LM741 | 15 | TI, SNOSC25, p. 5 |
+| LM358, LM2904 | 7 | TI, SLOS068, pp. 10 and 11 |
+| LM324 | 7 | TI, SLOS066, p. 7 |
+| TL071, TL072, TL074, TL081, TL082, TL084 | 18 | TI, SLOS080, p. 15, and SLOS081, p. 14 |
+| LMV358 | 5 | TI, p. 6 |
+| LF353 | 10 | TI, p. 4 |
+| LF356 | 5 | TI, p. 6 |
+| LMC6482 | 1 | TI, p. 6 |
+| TLC272 | 0.3 | TI, p. 5 |
+| OPA2134 | 2 | TI, p. 7 |
+| LM833 | 2 | TI, p. 3 |
+| CA3140 | 8 | Renesas, p. 4 |
+
+- The figure of the TL07x and TL08x is that of the parts as they were made for decades. The
+  new grade of the same sheets has 2.
+- A sheet states how much, not which way: it is taken as rising. In a circuit that makes a
+  hundred and one of what stands between its inputs, an LM358 shows 42.4 mV more at 85 °C
+  than at 25 °C.
+- Nothing was read, and nothing moves, for the NE5532 and NE5534, the MCP6001, MCP6002 and
+  MCP6004 (their sheet is locked), the OP07, the OP27, the AD822, the LM318, the 4558 and
+  the uA741.
+- **Not in the model:** the current into the inputs and how it moves, the gain and the
+  speed as they move, and anything of the chip of a board or of a module but its regulator.
+
+## 24. Looked up on 12 December 2026, for the clap, measured (0.1.20)
+
+Section 19 said that no paper gives one level for a clap. Two give levels, and a third
+its pitch.
+
+- **How loud.** Papadakis and Stavroulakis had people clap 60 cm from a sound level meter,
+  in the eleven ways of holding the hands that Repp described ("Handclap for Acoustic
+  Measurements: Optimal Application and Limitations", Acoustics 2(2), 2020, pp. 224 to 245,
+  doi:10.3390/acoustics2020015, table 1). The mean was between 76.0 dB and 85.2 dB by the
+  way of holding them, with 4.5 dB to 7.5 dB of spread, and the loudest clap of a way between
+  86.1 dB and 97.0 dB. The way most people clap when nobody tells them how (63.6 % of them)
+  gave the 85.2 dB, and 96.3 dB at the most. De Vos, Papadakis and Stavroulakis measured
+  0.6 m from the person, with the weighting of the ear: 89.5 dB for men and 87.9 dB for
+  women with bare hands, a hundred and twenty claps each ("Improved Source Characteristics
+  of a Handclap for Acoustic Measurements: Utilization of a Leather Glove", Acoustics 2(4),
+  2020, doi:10.3390/acoustics2040045).
+- **How high.** Seetharaman and Tarzia found the most of it around 1 kHz, falling by 5 dB an
+  octave to either side ("The Hand Clap as an Impulse Source for Measuring Room Acoustics",
+  132nd Convention of the Audio Engineering Society, 2012). A clap with flat hands reaches
+  to about 10 kHz, as Repp is quoted in the first paper.
+- **What they do not say** is how fast their meters were, and a clap is over in a few
+  thousandths of a second: a meter with the usual fast needle (an eighth of a second) shows
+  far less than the pressure at its height.
+- **Kislap's clap** is 110 dB for 20 ms at 2.5 kHz. A fast meter would read that as
+  110 + 10 log10(1 - e^(-0.02 / 0.125)) = 101.7 dB. If their meters were fast, it is the
+  loudest clap of the first paper heard from 35 cm in place of 60 cm, since
+  20 log10(60 / 35) = 4.7 dB. That is a clap beside a microphone, which is what the lessons
+  say it is. Its pitch is inside what was measured. Its length is not held against anything.
+- **What was done.** The figure was left as it is, and is no longer only taken: it stands
+  at the loud end of what was measured, and the page of the part says where. The noise of
+  the microphone is as section 19 left it.

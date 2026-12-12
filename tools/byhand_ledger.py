@@ -31,10 +31,15 @@ and tools/sums-moved.txt does not say why. The page prints that list at its end.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+# A program that is started is started without a window of its own: nothing of this
+# comes up on the screen of whoever works at the computer.
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "docs" / "CALCULATIONS.md"
@@ -61,6 +66,8 @@ TOPICS = [
     ("op-amps, their limits", "Op-amps: how far they swing and how fast they are, for every op-amp on the list"),
     ("parts as they are bought", "Parts as they are bought: between their worst cases, and exact for the pieces as they came"),
     ("parts as they warm", "Parts as they warm: what their sheets say a degree does to them"),
+    ("a bus by hand on a PIC", "A two-wire bus that a PIC makes pin by pin: what the sensor on it says"),
+    ("a four-wire bus by hand on a PIC", "A four-wire bus that a PIC makes pin by pin: what the radio on it says"),
 ]
 
 HEAD = """# The sums Kislap is held to
@@ -258,6 +265,7 @@ def committed(ref):
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
         )
     except OSError:
         return None
@@ -362,6 +370,7 @@ def run(target_dir):
         text=True,
         encoding="utf-8",
         errors="replace",
+        creationflags=NO_WINDOW,
     )
     if done.returncode != 0:
         sys.stdout.write(done.stdout[-4000:])

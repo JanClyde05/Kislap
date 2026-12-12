@@ -12,6 +12,12 @@ as well, and this counts them:
 It says how many circuits kept their books and how near the worst came to each limit, and
 ends with 1 when there are too few of them, or when one is over a limit: a check that has
 quietly stopped reading any books looks, from outside, like a check that finds nothing.
+
+With `--before` and the books of the run before, it also says which tests took another
+number of steps than they took then. The same tests on the same code take the same steps,
+to the last one. A test that does not has let something in from outside: the hour of the
+computer, or how busy it is (`docs/LEARNED.md`, 185). That is said and not held against
+the run, because the code is seldom the same in two runs.
 """
 
 from __future__ import annotations
@@ -53,10 +59,25 @@ def read(path: Path) -> list[dict]:
     return rows
 
 
+def apart(before: list[dict], rows: list[dict]) -> tuple[int, list[str]]:
+    """How many tests are in both runs, and those of them whose circuits took other steps."""
+
+    def steps_of(some: list[dict]) -> dict[str, list[int]]:
+        by_test: dict[str, list[int]] = {}
+        for row in some:
+            by_test.setdefault(row["test"], []).append(row["steps"])
+        return {test: sorted(steps) for test, steps in by_test.items()}
+
+    then, now = steps_of(before), steps_of(rows)
+    both = sorted(set(then) & set(now))
+    return len(both), [test for test in both if then[test] != now[test]]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", required=True, help="the file the tests wrote their books to")
     parser.add_argument("--fewest", type=int, default=FEWEST, help="the fewest circuits there have to be")
+    parser.add_argument("--before", help="the books of the run before this one, to hold these against test by test")
     asked = parser.parse_args()
     path = Path(asked.check)
     if not path.exists():
@@ -77,6 +98,15 @@ def main() -> int:
     tests = len({row["test"] for row in rows})
     for line in wrong:
         print(line)
+    held = ""
+    if asked.before and Path(asked.before).exists() and rows:
+        both, other = apart(read(Path(asked.before)), rows)
+        for test in other:
+            print(f"{test} took another number of steps than in the run before")
+        if both:
+            held = f"; held against the run before, {both - len(other)} of {both} tests took the steps they took then"
+            if other:
+                held += f", and {len(other)} did not: {', '.join(other[:3])}" + (" and others" if len(other) > 3 else "")
     if rows:
         print(
             f"{len(rows)} circuits of {tests} tests kept their books over {steps} steps "
@@ -84,6 +114,7 @@ def main() -> int:
             f"of what flowed through it, the worst legs {worst['legs']['legs']:.1e} A, "
             f"the worst power {worst['power']['power']:.1e} of what went in, "
             f"the worst node inside a device {worst['inner']['inner']:.1e} of what flowed there"
+            f"{held}"
         )
     return 1 if wrong else 0
 

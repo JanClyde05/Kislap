@@ -396,6 +396,21 @@ ways:**
 - **An op-amp with less supply than it loses at its two rails** rests inside its supply,
   and no longer below ground (`docs/LEARNED.md`, 149).
 
+**In 0.1.20 (12 December 2026) no part was added, and the parts there are changed in three
+ways:**
+
+- **The op-amps, the regulators and the 555** drift as they warm when the circuit asks
+  for it, each by what the sheet of its maker states, and a part whose sheet states
+  nothing does not move (`docs/RESEARCH.md`, 23, has the table of every part). A 7805
+  gives 66 mV less in a room at 85 °C than at 25 °C, an LM358 that makes a hundred and
+  one of what stands between its inputs shows 42.4 mV more, and an NE555 that runs by
+  itself at 481 Hz runs at 475 Hz.
+- **The regulator of a board** is the same part and moves the same: the AMS1117-5.0 of an
+  Arduino, and the AMS1117-3.3 of the one board of the ESP32 family that has it.
+- **A PIC makes a bus pin by pin**, over two wires and over four, and the parts on it
+  answer as they answer a sketch: `assets/pic/TwoWire.c` asks a sensor who it is, and
+  `assets/pic/FourWire.c` sets the channel of a radio and reads it back.
+
 ## 0. What "a part is in" means
 
 A part is finished when it has all of these, and not before:

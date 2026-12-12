@@ -22,9 +22,10 @@ knows where things stand.
 | 0.1.9 | `Kislap-1.1.9.0.msix` | 9 December 2026, at noon | Being certified. Nothing can be sent until the e-mail about it comes |
 | 0.1.17 | `Kislap-1.1.17.0.msix` | Never | Packed, and passed over for 0.1.18 |
 | 0.1.18 | `Kislap-1.1.18.0.msix` | Never | Packed, and passed over for 0.1.19 |
-| 0.1.19 | `Kislap-1.1.19.0.msix` | Not yet | Packed in `store/upload`. By his word of 11 December no update is sent until the open part is resolved (`docs/NEXT.md`) |
+| 0.1.19 | `Kislap-1.1.19.0.msix` | Never | Packed, and passed over for 0.1.20 |
+| 0.1.20 | `Kislap-1.1.20.0.msix` | Not yet | Packed in `store/upload`. By his word of 11 December no update is sent until the open part is resolved (`docs/NEXT.md`) |
 
-0.1.10 to 0.1.18 were packed and never sent: 0.1.19 has all of them. Each package
+0.1.10 to 0.1.19 were packed and never sent: 0.1.20 has all of them. Each package
 has a higher version than the one before, which is all the Store asks of an update.
 
 ## Sending an update

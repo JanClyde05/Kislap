@@ -199,7 +199,7 @@ pub(crate) fn esp_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netlis
                 // there is to it.
                 enable: board.special(PEN).filter(|pin| matches!(link.drivers[*pin], Driver::Pair(..))).map(|pin| link.nodes[pin]),
                 enable_driver: board.special(PEN).map_or(Driver::None, |pin| link.drivers[pin]),
-                feed: SupplySetup::esp(link.feed, board),
+                feed: SupplySetup::esp(link.feed, board, doc.heat.then(|| doc.room())),
                 boot: board.boot,
                 boot_node: board.pin_of(board.boot).map(|pin| link.nodes[pin]),
                 led: board.led,
@@ -1295,7 +1295,16 @@ mod tests {
         assert!((2..126).all(|x| lit(&picture, x, 50) && lit(&picture, x, 58)));
         let seconds: usize = hour[6..8].parse().unwrap();
         let filled = (4..124).filter(|x| lit(&picture, *x, 54)).count();
-        assert!(filled.abs_diff(seconds * 2) <= 2, "{filled} points of the bar are filled at {hour}");
+        // The hour is that of the computer, and the bar begins anew with every minute:
+        // 118 points at second 59 and none at second 0. The hour that was said last and
+        // the picture are a second apart at the most, and across the turn of a minute
+        // that is 118 points the long way round and two the short way.
+        let apart = |filled: usize, seconds: usize| {
+            let straight = filled.abs_diff(seconds * 2);
+            straight.min(120 - straight)
+        };
+        assert_eq!((apart(0, 59), apart(118, 0), apart(60, 30), apart(66, 30)), (2, 2, 0, 6));
+        assert!(apart(filled, seconds) <= 2, "{filled} points of the bar are filled at {hour}");
         // What the panel of the display says of it: on which pins of which board it is.
         assert_eq!(bench.esp(board).buses[0].map(|(sda, scl, _)| (sda, scl)), Some((7, 6)));
         assert_eq!(bench.unsettled(), 0);

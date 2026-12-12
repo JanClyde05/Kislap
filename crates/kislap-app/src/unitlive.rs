@@ -1457,6 +1457,9 @@ pub struct Timer {
     /// When its output last changed, and how it divides its time while it goes round.
     since: f64,
     rounds: Rounds,
+    /// What its two thresholds are multiplied by as it is so warm: the upper one, where
+    /// its capacitor stops filling, and the lower one, where it stops emptying.
+    warm: (f64, f64),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1707,6 +1710,7 @@ impl Unit {
                     last: None,
                     since: sim.time(),
                     rounds: Rounds::after(was[units::TIMER_SHARE], was[units::TIMER_ROUND]),
+                    warm: crate::heat::timer(setup.def.number, setup.celsius.unwrap_or(crate::doc::AMBIENT_C)),
                 })
             }
             Model::Relay { volts, ohms, .. } => {
@@ -2426,9 +2430,10 @@ impl Timer {
         // How far TRIG is above a third of the supply, and THRES below two thirds: the
         // output goes high when the first is used up, and low when the second is. The
         // thirds are read off the three resistors themselves, so that a voltage on CTRL
-        // moves them as it does in the chip.
-        let to_set = at(units::TIMER_TRIG) - (sim.node_voltage(self.third) - ground);
-        let to_clear = at(units::TIMER_CTRL) - at(units::TIMER_THRES);
+        // moves them as it does in the chip. Where parts drift as they warm the two have
+        // moved apart by what its sheet states (`heat::timer`).
+        let to_set = at(units::TIMER_TRIG) - self.warm.1 * (sim.node_voltage(self.third) - ground);
+        let to_clear = self.warm.0 * at(units::TIMER_CTRL) - at(units::TIMER_THRES);
         let slack = 1e-4 * supply.abs() + 2e-5;
         let mut high = self.high;
         if !powered || at(units::TIMER_RESET) < 0.7 {

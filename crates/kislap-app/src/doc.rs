@@ -294,6 +294,7 @@ impl OpAmpType {
             drop_low,
             i_limit,
             i_quiescent,
+            offset: 0.0,
         };
         match self {
             OpAmpType::Lm741 => OpAmpModel::lm741(),
@@ -1560,7 +1561,11 @@ impl PartKind {
             PartKind::Pnp { part } => transistor(part, false),
             PartKind::Nmos { part } => mosfet(part, true),
             PartKind::Pmos { part } => mosfet(part, false),
-            PartKind::OpAmp { model } => DeviceKind::OpAmp(model.model()),
+            // Where parts drift as they warm, what stands between its inputs has moved.
+            PartKind::OpAmp { model } => DeviceKind::OpAmp(OpAmpModel {
+                offset: crate::heat::offset(*model, celsius),
+                ..model.model()
+            }),
             PartKind::Voltmeter => DeviceKind::Resistor { ohms: 10e6 },
             PartKind::Ammeter => DeviceKind::Resistor { ohms: 0.1 },
             PartKind::IrPair { near } => DeviceKind::Opto(kislap_sim::OptoModel {

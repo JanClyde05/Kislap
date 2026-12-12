@@ -14,30 +14,28 @@ want another.
 
 **Created by Jan Clyde Talosig** for the students of JIECEP - CSU, 2026.
 
-**State on 2026-12-12: version 0.1.19.** The open part of 0.1.18, and what trying every
-part on every supply found. Radios stand anywhere on the ground, each with its antenna at
-its own height, and the curve of the earth takes what Recommendation ITU-R P.526 says it
-takes. Parts drift as they warm when a circuit asks for it, by the figures of their sheets,
-in a room that can be made warm or cold. A sketch that makes a bus pin by pin is understood
-by the parts on it, on an Arduino and on a board of the ESP32 family. What a part can stand
-is counted on the clock of the circuit, so a circuit that is paused wears nothing. An
-alkaline cell gives less the harder it is drawn on, comes back when it rests, gives less in
-the cold and loses a little on the shelf, held to the handbook of its maker to a fifteenth
-up to half an ampere. Twenty-three sums more are held, which makes 552 sums in 345 circuits
-(`docs/CALCULATIONS.md`), and `docs/BENCH.md` is new: a sheet of fourteen of them to fill
-in at a real bench. The checking gained six relations that hold the solver over circuits
-nobody worked out, a second working of the cells that the regular check runs, and a sweep
-of every op-amp on every supply, which found three faults in the solver
-(`docs/LEARNED.md`, 149 to 151). The figures of the page of sums are held from one version
-to the next now, after two of them turned out to have moved unseen (155). The first whole
-check of it was run while its owner worked at the computer, and found what a quiet
-computer hides: two tests that only pass on one, a name on the scope that went to and fro
-between two kinds, and a click of a script that landed beside its aim when a window
-changed size (158 to 160). The tests are run two to a processor since, so that each has
-a busy computer every time.
-`docs/RESEARCH.md`, 16 to 21, has what was read. Nothing
-of it was sent anywhere: no update goes out until what is open is resolved, and
-`docs/NEXT.md` says what still is.
+**State on 2026-12-12: version 0.1.20.** What a desk can resolve of the open part of
+0.1.19, and a second opinion. An op-amp, a regulator and a 555 drift as they warm when a
+circuit asks for it, by the figures of their sheets, and so does the regulator of a board.
+A PIC makes the two-wire and the four-wire bus pin by pin, and the parts on it answer. The
+clap of the lessons is held against two papers that measured claps. Eleven sums more are
+held, which makes 563 sums in 356 circuits (`docs/CALCULATIONS.md`). Most of the pass went
+to the checking. ngspice, a simulator other people wrote, solves every circuit the tests
+ran that it has the parts for, 2403 of them, and the two agree. `docs/FIGURES.md` holds
+what each of the 68 circuits of the menu gives, 1290 figures, from one version to the next.
+732 changes were aimed at the solver, and the 68 that no test noticed were read one by one:
+45 are held by tests now, and three of them were one rule of the oscilloscope that did
+nothing, so that levels that creep were called a sawtooth (`docs/LEARNED.md`, 178).
+The tests of the solver and of the two chips were run over and over on a computer made
+busy on purpose, a hundred rounds where there was time for it, which found the one test
+that asked the clock on the wall how fast the chip of a board is (176).
+`docs/RESEARCH.md`, 22 to 24, has what was read. Nothing of it was sent anywhere: no update
+goes out until what is open is resolved, and `docs/NEXT.md` says what still is.
+
+Version 0.1.19 before it was the open part of 0.1.18, and what trying every part on every
+supply found: radios anywhere on the ground with the curve of the earth, parts that drift
+as they warm, a bus made pin by pin, cells that rest and feel the cold, and three faults in
+the solver that a sweep of every op-amp on every supply found.
 
 Version 0.1.18 before it was a battery that runs down, the first line
 of what 0.1.17 left open. Eight cells and batteries are new for members of the club: a 9 V
@@ -894,7 +892,7 @@ warn whoever installs it. The folder `store` is the whole of it: `store/README.m
 an update is sent, step by step; `store/update.cmd` makes the package and a page with the
 steps and a button to copy each text; `store/LISTING.md` has the words of the listing, and
 what to write to those who certify it. The Store takes no version that begins with 0, so
-the package of Kislap 0.1.19 is 1.1.19.0.
+the package of Kislap 0.1.20 is 1.1.20.0.
 
 The installer (Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup --scope user`) puts
 Kislap in the user's own Programs folder, in the Start menu and, if wanted, on the desktop,

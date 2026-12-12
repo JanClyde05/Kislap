@@ -130,6 +130,8 @@ pub const PIC_PROGRAMS: &[PicProgram] = &[
     pic!("Button", P16F877A, 20, "A count on port B every half second. A button from RA0 to ground stops it and starts it.", source),
     pic!("Blink8", P16F877A, 8, "Blink in a project that was told 8 MHz: with a crystal of 20 MHz it runs two and a half times too fast.", source),
     pic!("Count84A", P16F84A, 20, "A count on port B of the small chip, each number for a moment and then dark.", source),
+    pic!("TwoWire", P16F877A, 20, "Asks a motion sensor on RC3 and RC4 who it is, over a two-wire bus it makes pin by pin, and shows the answer on port B.", source),
+    pic!("FourWire", P16F877A, 20, "Sets the channel of a 2.4 GHz radio over a four-wire bus it makes pin by pin on RC2, RC3, RC5 and RB0, asks it back, and shows the answer on port D.", source),
 ];
 
 /// A sketch for a board of the ESP32 family, with the program the compiler made of it for

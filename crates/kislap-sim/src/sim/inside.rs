@@ -797,3 +797,191 @@ fn an_op_amp_without_room_to_work_rests_inside_whatever_feeds_it() {
         close(rests(&model, upper, lower), lower + model.drop_low, 1e-9, "and by its lower stop");
     }
 }
+
+/// Says of one stage of every step that its equations have no one answer, so many times,
+/// and stops saying so when it is let go, whatever became of the test that asked.
+struct Unsolvable;
+
+impl Unsolvable {
+    fn stage(second: bool, times: u32) -> Self {
+        UNSOLVABLE.set(Some((second, times)));
+        Unsolvable
+    }
+}
+
+impl Drop for Unsolvable {
+    fn drop(&mut self) {
+        UNSOLVABLE.set(None);
+    }
+}
+
+/// A resistor that fills a capacitor: a circuit whose every step is solved at once.
+fn filling() -> Simulator {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let middle = circuit.node();
+    circuit.add(dc(5.0), &[top, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, middle]);
+    circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[middle, GND]);
+    Simulator::new(&circuit, SimOptions::default()).unwrap()
+}
+
+/// Equations that cannot be solved at one length of step are often an accident of that
+/// length, and a shorter step gets past them: the step is thrown away, tried again
+/// shorter, and taken. Held for each of the two stages of a step, with a solver that is
+/// told once that it cannot solve.
+#[test]
+fn a_step_that_cannot_be_solved_is_tried_again_shorter() {
+    for second in [false, true] {
+        let mut sim = filling();
+        sim.step().unwrap();
+        let (level, rejected) = (sim.level, sim.stats.rejected);
+        assert!(level < sim.max_level, "the circuit does not step at its shortest step");
+        let told = Unsolvable::stage(second, 1);
+        let taken = sim.step();
+        drop(told);
+        let taken = taken.unwrap_or_else(|error| panic!("the second stage: {second}: a shorter step gets past it, not {error:?}"));
+        assert!(taken > 0.0, "the second stage: {second}: no step was taken");
+        assert!(sim.level > level, "the second stage: {second}: the step was not made shorter");
+        assert!(sim.stats.rejected > rejected, "the second stage: {second}: no try was thrown away");
+    }
+}
+
+/// At the shortest step there is none shorter to try, and equations that cannot be solved
+/// there are the fault of the circuit: the step ends with the error, and the circuit
+/// stays at the moment it was at. Held for each stage, with a solver that is told every
+/// time that it cannot solve that stage.
+#[test]
+fn at_the_shortest_step_equations_that_cannot_be_solved_are_an_error() {
+    for second in [false, true] {
+        let mut sim = filling();
+        sim.step().unwrap();
+        let before = sim.time;
+        let told = Unsolvable::stage(second, u32::MAX);
+        let ended = sim.step();
+        drop(told);
+        assert!(matches!(ended, Err(SimError::Singular { .. })), "the second stage: {second}: {ended:?}");
+        assert_eq!(sim.level, sim.max_level, "the second stage: {second}: it was not tried down to the shortest step");
+        assert_eq!(sim.time, before, "the second stage: {second}: a step was taken");
+        // And when the equations can be solved again, the circuit goes on.
+        assert!(sim.step().unwrap() > 0.0);
+    }
+}
+
+/// A moment to stop at that is not ahead of the circuit does not hold it. One that is
+/// the present moment is behind it as much as one that has passed, and the circuit
+/// steps on.
+#[test]
+fn a_moment_to_stop_at_that_is_now_does_not_hold_the_circuit() {
+    let mut sim = filling();
+    for _ in 0..3 {
+        sim.step().unwrap();
+    }
+    let now = sim.time;
+    sim.set_stop(Some(now));
+    let taken = sim.step().unwrap();
+    assert!(taken > 0.0 && sim.time > now, "it stood still: a step of {taken} s from {now} s");
+}
+
+/// A step that was made longer and has been taken lets go of half of what held the
+/// growing back, and no more than half: from sixteen calm steps asked for to eight, from
+/// eight to four, and never below two.
+#[test]
+fn a_longer_step_that_was_taken_lets_go_of_half_the_hold() {
+    let mut sim = filling();
+    for _ in 0..3 {
+        sim.step().unwrap();
+    }
+    for (held, left) in [(16u32, 8u32), (8, 4), (3, 2), (2, 2)] {
+        sim.hold = held;
+        sim.grew = true;
+        sim.calm = 0;
+        sim.step().unwrap();
+        assert_eq!(sim.hold, left, "from {held} calm steps asked for");
+    }
+}
+
+/// How many calm steps are waited for before the step is made longer: as many as were
+/// asked for, or half of them where the error is so small that a step twice as long would
+/// be calm too. With eight asked for and nothing moving in the circuit, the step grows
+/// after the fourth calm step and not before.
+#[test]
+fn a_step_grows_after_half_the_calm_steps_asked_for_when_nothing_moves() {
+    let mut sim = filling();
+    // Fifty time constants on, the capacitor is full and nothing moves.
+    sim.run_until(0.05, 100_000).unwrap();
+    sim.level = 5;
+    sim.calm = 0;
+    sim.hold = 8;
+    sim.grew = false;
+    let mut levels = Vec::new();
+    for _ in 0..4 {
+        sim.step().unwrap();
+        levels.push(sim.level);
+    }
+    assert_eq!(levels, [5, 5, 5, 4]);
+}
+
+/// A step that is taken at its own length says something of the length the circuit can
+/// bear. With an error that is small it is a calm step and is counted; with an error that
+/// is not, the count of calm steps ends, so that the step is not made longer on the
+/// strength of steps that were calm before the circuit began to move. Held with a
+/// capacitor that fills faster and slower against one length of step: the error is too
+/// large with some, small with others, and between the two with the rest.
+#[test]
+fn a_step_whose_error_is_not_small_ends_the_count_of_calm_steps() {
+    let (mut thrown, mut between, mut small) = (0, 0, 0);
+    for quarter in 0..=24 {
+        // From a time constant of one longest step to one of sixty-four of them.
+        let farads = 1e-7 * 2f64.powf(f64::from(quarter) / 4.0);
+        let mut circuit = Circuit::new();
+        let top = circuit.node();
+        let middle = circuit.node();
+        circuit.add(dc(5.0), &[top, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, middle]);
+        circuit.add(DeviceKind::Capacitor { farads }, &[middle, GND]);
+        let mut sim = Simulator::new(&circuit, SimOptions::default()).unwrap();
+        // Two steps on, the start is behind the circuit and a step is judged by its error.
+        sim.step().unwrap();
+        sim.step().unwrap();
+        sim.level = 0;
+        sim.calm = 1;
+        sim.hold = 16;
+        sim.grew = false;
+        let rejected = sim.stats.rejected;
+        sim.step().unwrap();
+        if sim.stats.rejected > rejected {
+            thrown += 1;
+        } else if sim.calm == 2 {
+            small += 1;
+        } else {
+            assert_eq!(sim.calm, 0, "{farads} F: a step that was not calm left the count of calm steps standing");
+            between += 1;
+        }
+    }
+    assert!(thrown > 0 && between > 0 && small > 0, "too large: {thrown}, between: {between}, small: {small}");
+}
+
+/// A step that is cut short to end at a moment to stop at says nothing of the length the
+/// circuit can bear: it is not counted as a calm step, and it does not end the count
+/// either. Something outside the circuit asks for such moments, and it may ask for many.
+/// The step after it is taken at its whole length and is counted.
+#[test]
+fn a_step_cut_short_at_a_moment_to_stop_at_leaves_the_count_of_calm_steps_as_it_was() {
+    let mut sim = filling();
+    // Fifty time constants on, the capacitor is full and nothing moves.
+    sim.run_until(0.05, 100_000).unwrap();
+    sim.level = 5;
+    sim.calm = 1;
+    sim.hold = 8;
+    sim.grew = false;
+    let whole = sim.dt_max_eff / 32.0;
+    sim.set_stop(Some(sim.time + whole / 4.0));
+    let taken = sim.step().unwrap();
+    close(taken, whole / 4.0, 1e-9, "the step that was cut short");
+    assert_eq!((sim.calm, sim.level), (1, 5), "the count of calm steps, and the level, after a step that was cut short");
+    sim.set_stop(None);
+    let taken = sim.step().unwrap();
+    close(taken, whole, 1e-9, "the step after it");
+    assert_eq!((sim.calm, sim.level), (2, 5), "the count of calm steps, and the level, after a whole step");
+}

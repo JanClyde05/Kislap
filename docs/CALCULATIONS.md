@@ -17,7 +17,7 @@ against Kislap itself, every time the tests are run (`crates/kislap-app/src/byha
   0.2 V) it is a few hundredths, and where that is so there is usually a second line with the
   sum done to the end, which agrees far closer.
 
-There are 552 sums on this page, in 345 circuits. A test fails when one of them is
+There are 563 sums on this page, in 356 circuits. A test fails when one of them is
 not held, and `tools\check.ps1` counts them in its step `byhand`.
 
 What stands under "on the bench" changes only when Kislap does. The same step holds every
@@ -72,7 +72,9 @@ that has moved from one version to the next, and why.
 | Op-amps: the gain two resistors set, for every op-amp on the list | 145 |
 | Op-amps: how far they swing and how fast they are, for every op-amp on the list | 145 |
 | Parts as they are bought: between their worst cases, and exact for the pieces as they came | 36 |
-| Parts as they warm: what their sheets say a degree does to them | 23 |
+| Parts as they warm: what their sheets say a degree does to them | 29 |
+| A two-wire bus that a PIC makes pin by pin: what the sensor on it says | 2 |
+| A four-wire bus that a PIC makes pin by pin: what the radio on it says | 3 |
 
 ## The amplifier that was compared with another program
 
@@ -695,6 +697,27 @@ that has moved from one version to the next, and why.
 | 10 kΩ of metal film and 10 nF of Ceramic Y5V, at the 1.59 kHz their marks give, in a room at 85 °C | a Y5V holds e^-(60 K / 46 K)² of its 10 nF: 1.82 nF, and the tone comes through nearly whole | 0.9837 times | 0.9837 times | 0.00 % | 0.5 % |
 | a coil of 100 mH with 100 Ω of copper on 12 V, in a room at 85 °C | I = V / R, R = 100 Ω × (1 + 0.00393 × 65 K) / (1 + 0.00393 × 5 K): copper is counted from 20 °C | 97.5 mA | 97.5 mA | 0.00 % | 0.2 % |
 | a coil of 100 mH with 100 Ω of copper on 12 V, in a room at -40 °C | the same 60 K under 20 °C: 74.95 Ω | 160 mA | 160 mA | 0.00 % | 0.2 % |
+| a 7805 on 9 V with 1 kΩ on it, in a room at 85 °C | its sheet has 1.1 mV less for every kelvin: 66 mV less than at 25 °C | 66.0 mV | 66.0 mV | 0.06 % | 1 % |
+| a 7805 on 9 V with 1 kΩ on it, in a room at -40 °C | and 1.1 mV more for every kelvin it is colder: 71.5 mV more | 71.5 mV | 71.5 mV | 0.06 % | 1 % |
+| an AMS1117-3.3 on 5 V with 1 kΩ on it, in a room at 85 °C | half a percent between the top of a bow at 42.5 °C and its ends at -40 and 125 °C: 3.6 mV less than at 25 °C | 3.64 mV | 3.63 mV | 0.17 % | 2 % |
+| an NE555 that runs by itself on 9 V, 10 kΩ and 10 kΩ of metal film and 100 nF, in a room at 85 °C | its sheet has 150 millionths slower for every kelvin, and its resistors are 50 millionths more: f / (1.009 × 1.003) | 475 Hz | 475 Hz | 0.01 % | 0.1 % |
+| an NE555 that runs by itself on 9 V, 10 kΩ and 10 kΩ of metal film and 100 nF, in a room at -35 °C | and as much faster 60 K colder: f / (0.991 × 0.997) | 486 Hz | 486 Hz | 0.00 % | 0.1 % |
+| an LM358 on 9 V either side with its inputs on the ground, 1 kΩ and 100 kΩ round it, in a room at 85 °C | its sheet has 7 µV more between its inputs for every kelvin, and it makes 101 of that: 42.4 mV more than at 25 °C | 42.4 mV | 42.4 mV | 0.09 % | 1 % |
+
+## A two-wire bus that a PIC makes pin by pin: what the sensor on it says
+
+| the circuit | the sum | by hand | on the bench | apart | allowed |
+|---|---|---|---|---|---|
+| a PIC16F877A with 20 MHz, its program TwoWire, RC3 and RC4 each with 4.7 kΩ up to 5 V, port B read across 10 kΩ a pin, and a GY-521 on those two | register 0x75 of an MPU-6050 says who it is: 0x68, which is 104 | 104 | 104 | 0.00 % | 0 % |
+| a PIC16F877A with 20 MHz, its program TwoWire, RC3 and RC4 each with 4.7 kΩ up to 5 V, port B read across 10 kΩ a pin, and nothing on those two | nobody holds the data wire low: eight ones, which is 255 | 255 | 255 | 0.00 % | 0 % |
+
+## A four-wire bus that a PIC makes pin by pin: what the radio on it says
+
+| the circuit | the sum | by hand | on the bench | apart | allowed |
+|---|---|---|---|---|---|
+| a PIC16F877A with 20 MHz, its program FourWire, RB0 with 10 kΩ up to 3.3 V, port D read across 10 kΩ a pin, and an nRF24L01+ on RC2, RC3, RC5 and RB0 | it writes 76 into the register of the channel and reads that register: 76 | 76.0 | 76.0 | 0.00 % | 0 % |
+| the channel that radio is then on, by its own word | channel 76 of an nRF24L01+ is 2400 MHz + 76 MHz | 2.48 kMHz | 2.48 kMHz | 0.00 % | 0 % |
+| a PIC16F877A with 20 MHz, its program FourWire, RB0 with 10 kΩ up to 3.3 V, port D read across 10 kΩ a pin, and nothing on those wires | the wire back stays up: eight ones, which is 255 | 255 | 255 | 0.00 % | 0 % |
 
 ## Figures that moved from one version to the next
 

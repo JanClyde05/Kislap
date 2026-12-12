@@ -11,7 +11,7 @@ pub const GND: usize = 0;
 
 /// Share of a period that a square or sawtooth edge takes. Real generators have finite edges,
 /// and a continuous waveform keeps the integration well behaved.
-const EDGE: f64 = 0.002;
+pub(crate) const EDGE: f64 = 0.002;
 
 /// A source waveform. For voltage sources the values are volts, for current sources amperes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,7 +56,7 @@ fn phase(t: f64, freq: f64) -> f64 {
     cycles - cycles.floor()
 }
 
-fn square_duty(duty: f64) -> f64 {
+pub(crate) fn square_duty(duty: f64) -> f64 {
     duty.clamp(2.0 * EDGE, 1.0 - 2.0 * EDGE)
 }
 
@@ -617,6 +617,10 @@ pub struct OpAmpModel {
     pub i_limit: f64,
     /// Supply current with no load, A.
     pub i_quiescent: f64,
+    /// What stands between its inputs while its output rests, V: it answers as if so
+    /// much were added at its plus input. Nothing for the part as its sheet states it
+    /// at 25 °C; whoever lets parts drift as they warm sets it.
+    pub offset: f64,
 }
 
 /// The compensation capacitor of the macromodel, F.
@@ -639,6 +643,7 @@ impl OpAmpModel {
             drop_low: 1.5,
             i_limit: 0.025,
             i_quiescent: 1.7e-3,
+            offset: 0.0,
         }
     }
 
@@ -654,6 +659,7 @@ impl OpAmpModel {
             drop_low: 0.02,
             i_limit: 0.03,
             i_quiescent: 0.7e-3,
+            offset: 0.0,
         }
     }
 
@@ -668,6 +674,7 @@ impl OpAmpModel {
             drop_low: 1.5,
             i_limit: 0.03,
             i_quiescent: 1.4e-3,
+            offset: 0.0,
         }
     }
 
@@ -1242,5 +1249,45 @@ mod tests {
         // Just short of there it is still exp(argument), which is the first term of it.
         let near = wright_omega(-690.0);
         assert!(near > 0.0 && (near / (-690.0f64).exp() - 1.0).abs() < 1e-12, "{near}");
+    }
+
+    /// A transistor that is off passes only the leak that every pair of nodes is given,
+    /// whichever way round it stands, and says that this leak is all its current changes
+    /// by: what it says of its slope is what its current does.
+    #[test]
+    fn a_transistor_that_is_off_passes_only_its_leak_either_way_round() {
+        let model = MosModel::n_small_signal();
+        for vds in [-2.0, -0.5, 0.5, 2.0] {
+            // A volt and a half below its threshold. Turned round, its drain below its
+            // source, the gate is counted from the drain.
+            let vgs = model.vth - 1.5 + f64::min(vds, 0.0);
+            let (current, by_gate, by_drain) = model.eval(vgs, vds);
+            assert_eq!(current, GMIN * vds, "with {vds} V across it");
+            assert_eq!(by_gate, 0.0, "with {vds} V across it");
+            assert_eq!(by_drain, GMIN, "with {vds} V across it");
+        }
+    }
+
+    /// The two laws of a transistor meet where one hands over to the other. With as much
+    /// across it as its gate has above the threshold, the law for less and the law for more
+    /// give the same current and the same two slopes: which of them is asked at that very
+    /// point does not matter, and a solver that crosses it finds no step there.
+    #[test]
+    fn the_two_laws_of_a_transistor_meet_where_one_hands_over_to_the_other() {
+        let model = MosModel::n_small_signal();
+        for overdrive in [0.2, 1.0, 3.5] {
+            let vgs = model.vth + overdrive;
+            let at = model.eval(vgs, overdrive);
+            let below = model.eval(vgs, overdrive * (1.0 - 1e-9));
+            let above = model.eval(vgs, overdrive * (1.0 + 1e-9));
+            assert!(at.0 > 0.0 && at.1 > 0.0);
+            for side in [below, above] {
+                assert!((side.0 / at.0 - 1.0).abs() < 1e-8, "the current {overdrive} V above the threshold: {} beside {}", side.0, at.0);
+                assert!((side.1 / at.1 - 1.0).abs() < 1e-8, "its slope by the gate: {} beside {}", side.1, at.1);
+                // Its slope by what is across it comes down to what is left at the meeting
+                // point, measured against the slope by the gate, which is the larger there.
+                assert!((side.2 - at.2).abs() < 1e-8 * at.1, "its slope by the drain: {} beside {}", side.2, at.2);
+            }
+        }
     }
 }

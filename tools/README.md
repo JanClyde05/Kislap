@@ -7,7 +7,7 @@ what it leaves; this page says which one to reach for.
 
 | Tool | What it does |
 |---|---|
-| `tools/check.ps1` | The regular check: every test there is, in nineteen steps, about 65 minutes. `-Quick` for what needs no window. Run it before a version is packed |
+| `tools/check.ps1` | The regular check: every test there is, in twenty-two steps, about an hour and a half. `-Quick` for what needs no window. Run it before a version is packed |
 | `tools/tests_ledger.py` | Writes `docs/TESTS.md`, the list of every test, and tells the check when one was never run |
 | `tools/browser_check.py` | A real browser opens the page of an ESP32 board and speaks to it over a WebSocket |
 | `tools/club/check.js` | The script of the Arcade Club's sheet, tried without Google |
@@ -18,6 +18,9 @@ what it leaves; this page says which one to reach for.
 | `tools/bench_sheet.py` | Writes `docs/BENCH.md`, a sheet of readings to take on a real bench: fourteen circuits from the page of sums, each with what Kislap shows and room for what a meter shows. `--check` says when the sheet is no longer what the page of sums gives |
 | `tools/cells_second.py` | The cells worked a second time, outside Kislap: the law of an alkaline cell written again from the papers, and held to what the handbook of its maker draws. `--check` ends with 1 when a figure leaves its band, and the regular check runs it so; `--sources FOLDER` says whether the sheets in a folder are the ones the figures were read from |
 | `tools/laws_ledger.py` | Counts the books of every circuit the tests ran: the most that collected at a node, in a part or inside an amplifier, and whether the power into each part was its heat and what it stores. The step `laws` |
+| `tools/second_opinion.py` | A second opinion: every circuit the unit tests ran, written down the way SPICE reads one, and ngspice, a solver other people wrote, asked about each. At rest it is asked twice, held where Kislap has it and left to itself; a circuit that still moved is run there from nothing. It says how many agree, names the ones that differ, and tries itself on a wire that is moved. The step `second`; it is left out where ngspice is not on the computer (`tools/local.py` says where it is) |
+| `tools/figures_ledger.py` | Writes `docs/FIGURES.md`: what every circuit that comes with Kislap gives, wire by wire, to its fourth place. `--check LOG` holds a run to the page of the version before; a figure that moved is written into `tools/figures-moved.txt` with its reason (`--why`), or it is a fault. The step `figures` |
+| `tools/soak.py` | The tests of one crate a hundred times over, each round on a computer that is busy in another of nine ways, and with `--alone` every test once in a process of its own: for the test that fails one time in a hundred. `--ignored` takes in the tests the usual run leaves out, and `--out FOLDER` keeps what failed. No step of the check: a crate takes an hour |
 | `tools/docs_check.py` | What is written about Kislap against Kislap: the version in every place that says it, every link and picture, every tool on this page, the lengths of the listing. `--try` tries the search itself |
 | `tools/deps_check.py` | The crates Kislap is built from against the list of RustSec. `tools/deps-known.txt` has what was looked at and is left, each with its reason |
 | `tools/clippy-baseline.txt` | The most that clippy may remark on: the step `style` holds the code to it |

@@ -15,16 +15,28 @@ printed, with `ok` after it. One that is not found is named, and the check fails
 that are never run are written down below with the reason, and a name in that list that
 no longer exists fails the check as well.
 
+What a step printed is read by this tool, and a reader can be wrong about a form it has
+not met. A test that is meant to panic is written with `- should panic` after its name,
+and the first two of those were taken for tests that no step had run. So the reader is
+tried first, every time, on a made-up log that has every form the harness writes, and
+the check fails when it reads one of them as something else.
+
 The same list of tests, by crate and by file, is written into docs/TESTS.md, with what the
 check does with each kind and with what no test checks. The check fails when that file is
 not the list as it stands: a test that is added is added there in the same commit.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+# A program that is started is started without a window of its own: nothing of this
+# comes up on the screen of whoever works at the computer.
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "docs" / "TESTS.md"
@@ -76,6 +88,8 @@ PROGRAMS = {
 def step_of(program, name, ignored):
     if program == "e2e":
         return "windows"
+    if program == "firmware" and ignored:
+        return "speed"
     if program == "kislap" and ignored:
         if "nothing_breaks_when_anything_is_pressed" in name:
             return "presses"
@@ -92,8 +106,11 @@ whether any slipped out (`python tools\\tests_ledger.py --check target-next\\che
 |---|---|---|
 | units | every test that is not marked `#[ignore]`, in all six crates: the simulator, the chips, the sums, the practice problems against the simulator, the look of every page at every size. They are run two to a processor, so that each has a busy computer: a test that counts on a quiet one fails here, and not on the day somebody works at the computer meanwhile | some minutes |
 | guest | the pages again as somebody who is not signed in to the Arcade Club | a minute |
-| byhand | the sums of the textbook against the bench: 552 sums in 345 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
+| byhand | the sums of the textbook against the bench: 563 sums in 356 small circuits, each worked by hand in the test and measured on the simulator, one line printed for each. The step fails when a sum does not hold, when fewer than 450 are printed, or when `docs/CALCULATIONS.md` is not what was printed. It is in the quick check too | seconds |
+| figures | what every circuit that comes with Kislap gives: the 68 circuits of the menu, each left to itself and then watched, with the least, the mean and the most at every wire, 1290 figures. The step fails when a figure is not the figure of `docs/FIGURES.md`, the page of the version before, and no reason for it is written down (`tools/figures_ledger.py`). It is in the quick check too | a minute |
+| speed | how fast the chip of a board is: three programs that come with Kislap have to run on it faster than on a real one. It is one test, marked `#[ignore]` and run here by itself, because its answer is about the computer as much as about the chip: among the other tests, on a computer made busy, it failed in ten rounds of twenty-three | seconds |
 | laws | the books of every circuit a test ran, counted (`tools/laws_ledger.py`): nothing collected at a node, in a part or inside an amplifier beyond what the solver is allowed, and the power into every part was its heat and what it stores | seconds |
+| second | a second opinion: every circuit the units let go of, written down the way SPICE reads one, and ngspice, a program other people wrote, asked about each (`tools/second_opinion.py`). A circuit at rest is asked twice, held where Kislap has it and left to itself; one that still moved is run there from nothing. The step fails when one differs, when a wire that is moved on purpose is not found, or when fewer than 2000 circuits could be held. Where ngspice is not on the computer, as on GitHub, it says so and holds nothing | some minutes |
 | lessons | every lesson played and read step by step, side by side; then all of them once more in a row in one application, with the 3D views drawn | eight minutes |
 | presses | everything there is to press, pressed, in every place: some 12 000 presses in more than 150 places | a quarter of an hour |
 | files | every circuit that comes with Kislap as sixty files with nonsense in them (a number made nought, or less, or beyond all measure, a name that names nothing): opened, drawn and run. The units do four of each | two minutes |
@@ -184,8 +201,12 @@ Said plainly, so that nobody takes a green check for more than it is.
   tolerances give, and for parts as they warm, by the figures of their sheets. That a
   real part gives the same on a bench was measured by nobody. `docs/BENCH.md` is the
   sheet for it: fourteen of those circuits, each with what Kislap shows and room for
-  what a meter shows, and nobody has filled it in. Another simulator was held against
-  Kislap once, by a student and for one circuit (`docs/NEXT.md`, 0.1.16): the two agreed.
+  what a meter shows, and nobody has filled it in. Another simulator is held against
+  Kislap at every check since 0.1.20: ngspice, which other people wrote, solves the 2403
+  circuits the tests of the application ran that it has the parts for, and the two agree
+  (step `second`; `docs/RESEARCH.md`, 22.1). That is a second program with the same laws
+  and no bench, and the op-amp, the regulator and the optocoupler, whose models are
+  Kislap's alone, have no second opinion at all.
 - **Whether a test would notice a change to the solver, for most of it.** A tool
   changes the solver in one place at a time and runs the tests (`docs/RESEARCH.md`,
   21.4). A first sixteenth of the places it knows (0.1.17) ended with 195 of 199 changes
@@ -196,12 +217,27 @@ Said plainly, so that nobody takes a green check for more than it is.
   other seven are noticed now. Then 122 changes were aimed at what 0.1.19 wrote in the
   solver: 105 were noticed at first and ten more by tests written for them. Of the seven
   that are left, six are equal cases that change nothing which can be measured, and one
-  is held by a test of the application. Seven eighths of the places were never tried.
-- **What a circuit gives where no sum is written down.** The 552 figures of the page of
+  is held by a test of the application. For 0.1.20 two sixteenths more were drawn, which
+  makes a quarter: 309 of 422 changes were noticed at the first run, 28 were not, and 83
+  ran out of time, nearly all of them waiting for one test (`docs/RESEARCH.md`, 22.2).
+  And 732 changes were aimed at what the last passes wrote: 629 were noticed at first. Of
+  the 68 that were not, 45 are noticed now, three were of a rule that was wrong and is
+  replaced, eleven are equal cases, and nine stand on a border that only a figure made
+  up bit by bit can stand on (22.3). More than half of the places the tool knows were
+  tried by nothing, and the tests of the application were not tried by changes at all.
+- **What a circuit gives at a moment nobody wrote down.** The 563 figures of the page of
   sums are held from one run to the next and from one version to the next: one that moves
-  has to stand in `tools/sums-moved.txt` with its reason (`docs/RESEARCH.md`, 21.6). What
-  a circuit of the examples gives at a moment nobody wrote down can still move unseen,
-  as long as the tests of that circuit pass.
+  has to stand in `tools/sums-moved.txt` with its reason (`docs/RESEARCH.md`, 21.6). Since
+  0.1.20 the 68 circuits of the menu are held the same way, wire by wire: the least, the
+  mean and the most over a time of its own, 1290 figures in `docs/FIGURES.md` (step
+  `figures`). What a wire does between its least and its most, and what a circuit gives
+  that somebody draws for himself, is held by the tests of its parts and by nothing else.
+- **A test that fails one time in a thousand.** The tests of the solver and of the PIC
+  were run a hundred times over, each round on a computer made busy in another way, and
+  those of the chip of a board 41 times (`tools/soak.py`; `docs/RESEARCH.md`, 22.4). A
+  hundred rounds without a failure say that a test fails less often than about three
+  times in a hundred, and no more than that. The tests of the application were not run
+  that way: one round of them is ten minutes.
 - **Real hardware.** A sketch runs on the chip of Kislap as the compiler made it. That a
   real board does the same is the claim of the simulator, tested against known programs,
   not against a board on the bench.
@@ -222,8 +258,11 @@ Said plainly, so that nobody takes a green check for more than it is.
 - **Whether a circuit keeps up with the clock.** What each circuit that comes with Kislap
   asks of the solver is counted and held to what it was (`examples.rs`), and so is how
   often the chip of a board is told of the time (`kislap-avr`), because a count is the
-  same on every computer. How long that takes on a given computer is not tested: a test
-  by the clock on the wall fails when the computer is busy. On the computer Kislap is
+  same on every computer. How long a circuit takes on a given computer is not tested: a
+  test by the clock on the wall fails when the computer is busy, as the one such test of
+  the chip did in ten rounds of twenty-three (`docs/LEARNED.md`, 176). That test asks for
+  the chip alone now, at its quickest, in a step of its own while nothing else runs
+  (`speed`). On the computer Kislap is
   made on, with other programs running, two of them were a little short of a watch
   when they were last timed (`docs/NEXT.md`, 0.1.10; `docs/LEARNED.md`, 51 to 59).
   `what_this_build_does_with_a_second` (`looks.rs`) prints what a build does with a
@@ -250,7 +289,7 @@ Said plainly, so that nobody takes a green check for more than it is.
 
 
 def run(arguments):
-    done = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    done = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
     return done.returncode, (done.stdout or "") + "\n" + (done.stderr or "")
 
 
@@ -282,7 +321,7 @@ def listed(target_dir, only_ignored):
             if not exe.exists():
                 continue
             arguments = [str(exe), "--list"] + (["--ignored"] if only_ignored else [])
-            done = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            done = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
             for line in done.stdout.splitlines():
                 if line.endswith(": test"):
                     pair = (program.group(1), line[: -len(": test")])
@@ -320,7 +359,10 @@ def seen_in(logs):
                 begun = None
                 continue
             line = line.strip()
-            named = re.match(r"^test (\S+) \.\.\. (.*)$", line)
+            # After the name of a test that is meant to panic the harness writes
+            # " - should panic" (and " - compile fail" or " - compile" where a test is
+            # only built). That is no part of the name cargo lists.
+            named = re.match(r"^test (\S+)(?: - (?:should panic|compile fail|compile))? \.\.\. (.*)$", line)
             if named and program:
                 how = re.match(r"^(ok|FAILED|ignored)\b", named.group(2))
                 if how:
@@ -332,6 +374,60 @@ def seen_in(logs):
                 ended(begun, line)
                 begun = None
     return seen
+
+
+# What the harness writes for a test, in every form it has, and what is to be made of each.
+# The reader below is tried on this every time it is asked to check. A form it does not
+# know is a test it does not see, and one it reads wrongly is a failure taken for a pass.
+MADE_UP = r"""
+     Running unittests src\lib.rs (target-next\release\deps\made_up-0123456789abcdef.exe)
+
+running 11 tests
+test plain::passes ... ok
+test plain::fails ... FAILED
+test left::out ... ignored
+test left::out_and_says_why ... ignored, it is slow
+test meant::to_panic - should panic ... ok
+test meant::to_panic_and_does_not - should panic ... FAILED
+test alone::and_prints ... what it printed
+ok
+test alone::and_fails ... what it printed
+FAILED
+test alone::and_is_cut_off ... what it printed
+     Running unittests src\lib.rs (target-next\debug\deps\made_up-fedcba9876543210.exe)
+
+running 2 tests
+test plain::fails ... ok
+test left::out ... ok
+"""
+
+# A test that failed in one program and passed in another has failed. One that a step
+# left out and another ran has passed. One that began and never ended was not seen at all.
+MADE_UP_READS = {
+    "plain::passes": "ok",
+    "plain::fails": "FAILED",
+    "left::out": "ok",
+    "left::out_and_says_why": "ignored",
+    "meant::to_panic": "ok",
+    "meant::to_panic_and_does_not": "FAILED",
+    "alone::and_prints": "ok",
+    "alone::and_fails": "FAILED",
+}
+
+
+def misread():
+    """What the reader makes of MADE_UP that it should not: nothing, when it reads well."""
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / "made-up.txt").write_text(MADE_UP, encoding="utf-8")
+        seen = {name: how for (program, name), how in seen_in(folder).items() if program == "made_up"}
+    wrong = []
+    for name, how in MADE_UP_READS.items():
+        if seen.get(name) != how:
+            wrong.append(f"{name} is read as {seen.get(name)!r}, and the harness says {how!r}")
+    for name, how in seen.items():
+        if name not in MADE_UP_READS:
+            wrong.append(f"{name} is read as {how!r}, and the harness never said how it ended")
+    return wrong
 
 
 def ledger(tests, ignored):
@@ -384,6 +480,13 @@ def main():
     parser.add_argument("--check", metavar="LOGS")
     parser.add_argument("--target-dir", default="target-next")
     asked = parser.parse_args()
+    if asked.check:
+        wrong = misread()
+        if wrong:
+            print("the reader of what the steps printed does not read the harness as it writes:")
+            for line in wrong:
+                print(f"  {line}")
+            raise SystemExit(1)
     tests = listed(asked.target_dir, only_ignored=False)
     ignored = set(listed(asked.target_dir, only_ignored=True))
     if len(tests) < 300:

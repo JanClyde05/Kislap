@@ -7,14 +7,20 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
-**On 12 December 2026** Kislap is 0.1.19: one program for everybody, which opens on a home
+**On 12 December 2026** Kislap is 0.1.20: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
-at noon of 9 December and waits for its certification; 0.1.19 is packed to follow it as an
-update, and the folder `store` is how (`store/README.md`). Nothing of 0.1.17, 0.1.18 or
-0.1.19 was sent anywhere: by his word no update goes out until the open part is resolved,
-and the section below says what of it is and what is not. The fifteen sections after this
-one say what was asked and what was done: first 0.1.19 (the open lists of 0.1.18 and 0.1.17
+at noon of 9 December and waits for its certification; 0.1.20 is packed to follow it as an
+update, and the folder `store` is how (`store/README.md`). Nothing of 0.1.17, 0.1.18,
+0.1.19 or 0.1.20 was sent anywhere: by his word no update goes out until the open part is
+resolved, and the section below says what of it is and what is not. The sixteen sections
+after this one say what was asked and what was done: first 0.1.20 (the open list of 0.1.19
+taken line by line: op-amps, regulators and timers that drift as they warm, a PIC that
+makes a bus pin by pin, the clap held against two papers; and a second opinion on every
+circuit from a simulator other people wrote, what every circuit of the menu gives held
+from one version to the next, and the changes no test noticed read one by one, which
+found a rule of the oscilloscope that did nothing), then 0.1.19 (the open lists of 0.1.18
+and 0.1.17
 taken line by line: cells that rest and feel the cold, parts that drift as they warm,
 radios anywhere on the ground with the curve of the earth, a bus made pin by pin, what a
 part stands counted on the clock of the circuit; and checks where nobody worked the answer
@@ -77,6 +83,324 @@ are from an earlier pass (33 of 114, with the lessons as they were then); the in
 not signed; ESP32 firmware, PICs that run from their own RC oscillator and his
 `stepperKeyLCD.c` do not run yet; the applications use 82 of the 683 sections of the three
 books.
+
+## Version 0.1.20: what a desk can resolve of the open part, and a second opinion (the fourteenth message, going on)
+
+His word of 11 December stands: "resolve the still open part. until then, we will not
+release a new update. also please improve your verification checking, add things there too,
+that something we might miss, so take a research on that one". 0.1.19 took the open lists
+of 0.1.18 and 0.1.17. This takes the list 0.1.19 left, line by line, says of each what
+became of it, and then what the checking gained and what it found. Of its fourteen lines
+three are done, six are done in part, and five stand as they stood: a bench, an ear and
+his word are wanted for three of those, and two were not reached. **Nothing was
+released**: 0.1.20 is on GitHub and is packed, and that is all.
+
+### The open list of 0.1.19, line by line
+
+- **"No real part on a real bench."** It stands, and nothing done at a desk takes it away:
+  `docs/BENCH.md` is the sheet, fourteen circuits with what Kislap shows and room for what
+  a meter shows, and it waits for somebody with the parts. What a desk can add is an
+  opinion that is not Kislap's own, and that was added: ngspice, a simulator other people
+  wrote, solves every circuit the tests ran that it has the parts for, and the two agree
+  (below, and `docs/RESEARCH.md`, 22.1). That is another program, not a bench.
+- **"The voice was read, not heard."** It stands. Nothing here can hear. No step of a
+  lesson was added or changed, so the recordings are the 1780 that were read for 0.1.19.
+- **"Only an alkaline cell rests, feels the cold and has the curves of its handbook."** It
+  stands, and was not reached: the pass went to the chips, to the bus of a PIC and to the
+  checking. A coin, a lithium-ion and a NiMH cell give what the drain takes at any
+  temperature, as before.
+- **"An op-amp, a regulator, a 555, the chip of a board and the modules do not drift with
+  heat, and one figure stands for a kind where real pieces spread."** Done for the first
+  three, and for the regulator of a board. With "Parts drift as they warm" switched on,
+  twelve kinds of op-amp move what stands between their inputs by the microvolts for a
+  kelvin of their sheets, twelve kinds of regulator move their output by the slope or the
+  share their sheets state, and a 555 is slower warm by the two figures of its sheet, one
+  for a pulse and one for a part that runs by itself (`docs/RESEARCH.md`, 23, has every
+  part and where its figure stands). A 7805 gives 66 mV less in a room at 85 °C than at
+  25 °C. An LM358 that makes a hundred and one of what stands between its inputs shows
+  42.4 mV more. An NE555 that runs at 481 Hz runs at 475 Hz. The regulator of an Arduino
+  moves the same: fed with 9 V in a room at 85 °C, its rail is 5.5 mV lower. A part whose
+  sheet states nothing does not move, and the page names every one of them. With the
+  switch off, and at 25 °C with it on, every part is what it was, to the last bit. As it
+  was: the chip of a board and the modules, and one figure for a kind where pieces spread.
+  Tests: `amplifiers_regulators_and_timers_are_what_their_sheets_state_at_25`,
+  `an_amplifier_moves_by_what_its_sheet_states_for_a_kelvin`,
+  `a_regulator_moves_as_its_sheet_states`,
+  `a_555_is_slower_warm_by_what_its_sheet_states_both_ways_of_using_it`,
+  `the_regulator_of_a_board_drifts_with_the_room_as_its_sheet_says`, and seven sums more in
+  `parts_drift_as_they_warm_by_what_their_sheets_say`: with the four of the two buses of a PIC,
+  563 sums in 356 circuits now (`docs/CALCULATIONS.md`).
+- **"A PIC has no bus by hand, the four-wire bus by hand has one mode of four, and the
+  oscilloscope shows what a sketch drives on the wires, not what the part answers on
+  them."** A PIC has both buses by hand now. Its program makes the bus pin by pin, as many
+  a program for a PIC does, and the part on those pins answers as it answers a sketch.
+  `assets/pic/TwoWire.c` asks a sensor who it is and shows the 104 it says on a port.
+  `assets/pic/FourWire.c` sets the channel of an nRF24L01+ to 76 and reads it back, and the
+  radio says 2476 MHz. Both come with Kislap as programs to load. The one mode of four is
+  what the parts have: the sheet of the nRF24L01+ (8.3) and that of the SX1276 (4.3) each
+  state the one way of clocking they take, so a bus made another way is not understood on
+  a bench either. The oscilloscope still shows what a program drives, and not what the
+  part answers.
+  Tests: `a_two_wire_bus_made_pin_by_pin_says_what_its_program_sends`,
+  `a_four_wire_bus_made_pin_by_pin_says_what_its_program_sends`,
+  `a_pic_asks_a_sensor_who_it_is_over_a_bus_it_makes_pin_by_pin`,
+  `a_pic_sets_the_channel_of_a_radio_and_asks_it_back_over_a_bus_it_makes_pin_by_pin`.
+- **"The earth is smooth and of one kind."** It stands, and was not reached.
+- **"The clap is a figure that is taken, and the microphone adds no noise of its own."**
+  The figure is no longer only taken. Two papers measured claps from 60 cm: between 76 dB
+  and 85 dB on the average, by the way the hands are held, and 97 dB at the loudest.
+  Kislap's 110 dB for 20 ms is what a fast meter would read as 101.7 dB, which is their
+  loudest clap from 35 cm: a clap beside a microphone, as the lessons say it is
+  (`docs/RESEARCH.md`, 24). Neither paper says how fast its meter was, so that is held with
+  an "if" (`docs/LEARNED.md`, 170). The figure was left as it is. Its length is held
+  against nothing, and the microphone still adds no noise.
+- **"Seven eighths of the solver were never tried by changes."** Two sixteenths more were
+  drawn, which makes a quarter: 422 changes, of which 309 were noticed at the first run,
+  28 were not, 83 ran out of time and two did not build. The 28 were read one by one, and
+  what of them changes an answer is held by tests now (`docs/RESEARCH.md`, 22.3). The 83
+  were the find: nearly all of them had waited for one test (below). Three quarters of the
+  places were never tried by a drawn sample.
+- **"Only the border of a sine has two sides."** Every name a signal can have has two
+  sides to its border now, five borders in all: once a signal has a name, it keeps it
+  until it is clearly something else. Test: `a_signal_on_any_border_keeps_the_name_it_had`.
+- **"What was written last was not tried by changes."** The naming of a signal, with its
+  borders, was: 254 changes, of which 212 were noticed at
+  the first run and 38 were not. Read one by one, 22 of the 38 are held by tests now, eight
+  are equal cases, five stand on a border that only a figure made up bit by bit can stand
+  on, and three were the three changes of a rule that was wrong: it called levels that
+  creep a sawtooth, and is replaced (below). The aim of a click was not. It is in the application, where one
+  change costs a run of all its tests, which is ten minutes.
+- **"No test is run a hundred times."** The tests of the solver and of the two chips
+  were: those of the solver and of the PIC a hundred rounds each without a failure, and those
+  of the chip of a board twenty-three rounds, in ten of which one test failed: the one
+  that asked the clock on the wall how fast the chip is. It was mended and given a step
+  of its own (below), and the crate then ran eighteen rounds more without a failure, which
+  is as many as there was time for. The tests of the application were not: one round of them is ten
+  minutes.
+- **"What a circuit gives where no sum is written down can still move unseen."** No
+  longer. `docs/FIGURES.md` has what each of the 68 circuits of the menu gives, wire by
+  wire: the least, the mean and the most over a time of its own, 1290 figures on 362
+  wires, each to its fourth place. The step `figures` of the regular check holds every run
+  to the page of the version before. A figure that moves is written down with its reason
+  (`tools/figures-moved.txt`), or it is a fault nobody meant.
+  Tests: `every_circuit_that_comes_with_kislap_says_what_it_gives`,
+  `a_figure_is_said_to_its_fourth_place_and_to_nothing_below_the_floor`.
+- **"A window opened on his screen once."** None did in this pass, as far as can be told
+  from here. The tools that start other programs (the soak, the second opinion, the three
+  ledgers) start them without a window of their own now.
+- **"Two circuits more are open to everybody, G8 waits for his answer, and the installer
+  and the website are still 0.1.0."** All three wait for his word, and two things more
+  do: whether ngspice may stay on his computer as a tool of the check (it lies in
+  `target-next/tools/ngspice`, is no part of Kislap and is not on GitHub), and whether the
+  part of the Rust tools that says which lines the tests run may be put there.
+
+### What the checking gained
+
+- **A second opinion** (`tools/second_opinion.py`, the step `second` of the regular check).
+  Every bench a test of the application lets go of is written down the way SPICE reads a
+  circuit (`crates/kislap-sim/src/spice.rs`), and ngspice, a program other people wrote, is
+  asked about it. A circuit at rest is asked twice: held where Kislap has it, what
+  ngspice's own equations lack at each wire, and left to itself, where ngspice comes to
+  rest. A circuit that still moved is run there from nothing, twice, and where those two
+  runs agree Kislap has to stand where they stand. Of 3127 circuits, 2353 at rest and 50 in
+  time could be held, and all 2403 agree: held where Kislap has them, ngspice lacks 0.29
+  millionths of the largest current at a wire at the most, and left to itself it comes to
+  rest 27 µV from Kislap at the most. 575 have a part SPICE has no word for (an op-amp, a
+  regulator, an optocoupler: the three models that are Kislap's alone), and 149 could not
+  be held, each with its reason. Before the two agreed, four things had to be made alike,
+  each of which had shown as a difference and none of which is a fault of either program
+  (`docs/RESEARCH.md`, 22.1). The check is tried itself: in every tenth circuit a wire is
+  moved by a millivolt and a thousandth, and has to be found. And it has a floor: the step
+  asks for 2000 circuits that could be held (`--least`), so that it cannot pass on a
+  handful (`docs/LEARNED.md`, 173).
+- **The figures of the circuits that come with Kislap, held** (`tools/figures_ledger.py`,
+  the step `figures`). The sums say that a figure is right. This says that a figure is what
+  it was, for the 1290 figures nobody wrote a sum for.
+- **A patience for every simulator of a test.** The tool that changes the solver has three
+  answers, and the third, "ran out of time", had been counted for two passes without
+  anybody asking which test was being waited for. Its logs name it: one test, in 168 of
+  them. It gives the solver ten million steps, and a change that breaks a model makes its
+  circuit crawl through all of them. A simulator of a test stops now after 500 000 steps,
+  500 000 solvings or 1000 steps left unsettled, and says what it was asked for; no test
+  of the crate needs a fifteenth of that (`docs/RESEARCH.md`, 22.2; `docs/LEARNED.md`,
+  166). Of the 732 aimed changes that followed, 29 ended by the clock: four in a hundred,
+  where it had been a fifth. Made again with nothing beside them and five minutes each,
+  sixteen of the 29 are noticed by a test, and thirteen still end by the clock: eight of
+  those never end by what they are, and five send every step to the shortest there is
+  (`docs/RESEARCH.md`, 22.2).
+  Tests: `a_simulator_of_a_test_that_crawls_is_stopped`,
+  `a_simulator_of_a_test_that_does_its_work_is_let_be`.
+- **Changes aimed at what matters most.** Beside the drawn sample, changes were aimed at
+  the functions the last passes wrote or leaned on: the model of the MOSFET, the step of
+  the solver, a run to a moment, the options of a test, the solving of three equations,
+  the reading and the writing of a figure, and the naming of a signal. 732 changes
+  in all: 629 were noticed at the first run, 70 were not, 29 ended by the clock and four
+  did not build.
+- **A change that was not noticed is read, and then tried.** The 70 are 68 different
+  changes. Each is a line no test holds, which gets a test; or an equal case, where the
+  change gives the same; or a border that only a figure made up bit by bit can stand on; or
+  a change no test of that crate can see, which says where a test belongs. 45 are held by
+  tests now, eleven are equal cases, nine are such borders, and three were the three
+  changes of one rule, which was wrong (below). The tests that were written were then tried
+  against the very changes: in a copy of the crate each change is put back behind a switch,
+  and the tests are run with one switch on at a time. Without a switch all of them pass,
+  and with each switch a test written for that change fails. What was called an equal case
+  was tried as well, where it could be: both forms of each such line of the naming of a
+  signal were put into one program and run against 60 000 signals made up for it, and
+  30 000 more with waves among them. The signals tell seventeen other changes apart,
+  between 17 and 39 114 times, and the eight equal cases never. And at the end the tool
+  was asked again: in a fresh copy of the tree, with the new tests in it, it made the 65
+  changes that are left of the 68 once more, and it notices the 45 and not the 20
+  (`docs/RESEARCH.md`, 22.3; `docs/LEARNED.md`, 174).
+- **A relation in place of an answer, for the oscilloscope.** Nobody can say what an
+  arbitrary run of samples should be called. But its figures have to be possible, twice as
+  large it has the same name and every figure doubled, twice as fast it has twice the
+  frequency, and a name it was given it keeps. One test holds that over 2000 signals that a
+  generator makes up, and asks that each of the nine names is given at least once
+  (`whatever_the_signal_the_measure_holds_together`).
+- **A place where a test makes the solver fail.** What a step does when the equations of
+  one of its stages cannot be solved had never run in a test, because no circuit of the
+  tests makes such a matrix. A test can ask for it now (`UNSOLVABLE`, in the tests only),
+  and two tests hold what was unheld: the step is tried again shorter, and at the shortest
+  step the error is given and the circuit stays at its moment
+  (`a_step_that_cannot_be_solved_is_tried_again_shorter`,
+  `at_the_shortest_step_equations_that_cannot_be_solved_are_an_error`).
+- **A hundred rounds on a computer made busy in nine ways** (`tools/soak.py`): with nothing
+  else going on, with every processor taken and with twice as many things going on as
+  there are processors, each with one test at a time, with as many as there are processors
+  and with four times as many; and every test once in a process of its own. After a
+  hundred rounds without a failure, a test that fails more often than three times in a
+  hundred would have been seen with 95 chances in 100 (`docs/RESEARCH.md`, 22.4).
+  The solver's tests ran a hundred rounds without a failure, and eighteen more with the
+  tests written since; the PIC's ran a hundred without one. The chip's found what the
+  tool is for (next line), and ran eighteen rounds without a failure once it was mended.
+- **How fast the chip of a board is, asked by itself** (the step `speed`). The soak found
+  the one test of the three crates that fails on a busy computer: it asked that three
+  programs run on the chip at more than 1.3 times real time by the clock on the wall,
+  and failed in ten rounds of twenty-three. It measures slices of a hundredth of a second
+  of the chip's time now, each at its quickest, which a busy computer does not stretch,
+  and it runs in a step of its own while nothing else does (`docs/LEARNED.md`, 176).
+- **The regular check has twenty-two steps**, with `second`, `figures` and `speed`.
+
+### The bug check: what was looked at, and how
+
+- **Every test there is**, by the regular check with its twenty-two steps, all of them
+  well: 716 tests, of which 712 were seen to pass and four are never run, each with its
+  reason; 679 of them as units, two to a processor; seven as somebody who has not signed
+  in; the 563 sums, each held, and each figure of the page held to the page of the
+  version before; the books of 1160 circuits that 115 tests ran, over 16.3 million
+  steps, none of them unsettled, where the worst node kept 0.00016 of what flowed
+  through it; 2403 circuits held against ngspice, all of them agreeing; the 1290 figures
+  of the 68 circuits of the menu, each what its page has; the chip of a board at 2.7
+  times the speed of a real one at the least; every lesson by itself and all of them in
+  a row; 193 places with everything in them pressed; 3539 files with nonsense in them
+  opened and run; 30 tests in a real window, off the edge of the screen; a real browser;
+  the script of the club; the solver and the chips once more as a debug build, 292
+  tests; clippy at its 89 remarks; what is written against what there is (the version in
+  every place, 61 links and pictures, 34 tools on their page); the 1780 recordings
+  against their steps; 432 crates against the list of known holes, with none; the Kislap
+  that is handed out compiled without a warning, and a circuit built in it; and no long
+  dash in 380 files. It took about an hour and a half, on the mains, while its owner
+  worked at the computer.
+- **The run before that one was not well, in two steps of twenty-two, and both were
+  faults of the checking.** Clippy had one remark more than may be, on a test written in
+  this pass that compared a truth with `true`. And the step that counts every test said
+  that two had been run by no step: the first two tests of Kislap that are meant to
+  panic. The harness writes `- should panic` after the name of such a test, and the
+  reader of the step did not know that form (`docs/LEARNED.md`, 182 and 183). Both had
+  run and passed, and nothing was wrong with what they test. The reader knows the form
+  now, it is tried on every form the harness has each time it is asked, and the whole
+  check was run again from its start.
+- **After the whole check had passed, three tests were found that let the evening in.**
+  The unit tests were run four times more that evening, at first to learn why the books
+  of two runs of the same tests differed by one step in sixteen million. One test of a
+  board with a display asks the computer the hour, and held the bar of its seconds
+  against the hour it had said a moment before: across the turn of a minute the two are
+  118 points apart and not two. One gave a script four keys to press and looked after
+  half a second on the wall, and failed in the first two of those runs: on a busy
+  evening half a second is fewer frames than four keys take. And one that reads a motor
+  on pulses said, rightly, that the circuit had got through too few of them to take a
+  mean over, and failed for it (`docs/LEARNED.md`, 184 to 186). All three were mended
+  in the test: Kislap did what it should every time. The steps units, laws, second,
+  style, docs, words and every were then run again on the mended code, and were well.
+  And `laws` holds every run against the one before now, test by test: the same tests
+  take the same steps, and it says which did not. At its first run it named two, and both
+  have the board that asks the computer the hour.
+- **One fault was found, and it was in what the oscilloscope calls a signal.** The three
+  levels of a motor on pulses, each sinking by a thousandth of the swing while it lasts,
+  were called a sawtooth. The rule that should have kept them from it was true of nearly
+  every signal there is, and it showed as a line that could be changed three ways without a
+  test, or one of 60 000 made-up signals, noticing (`docs/LEARNED.md`, 178). It says what
+  was meant now: the steps of the usual size carry a ramp across half its swing at the
+  least. Creeping levels are a periodic wave again, and every test that asks for the name
+  of a signal passes as it did. Tests: `levels_that_creep_are_not_a_ramp`,
+  `a_ramp_carries_half_its_swing`, `a_slow_ramp_is_a_ramp`,
+  `seven_in_ten_steps_of_a_ramp_are_of_a_size`.
+- **No fault was found in the solving itself**, and that is said because each of the
+  three passes before found some. ngspice differed from Kislap in four ways, and each was
+  traced to something the two programs are told differently. Beside the one rule above,
+  the changes that no test noticed were lines that no test held, not lines that were
+  wrong. The 1290 figures of the 68 circuits of the menu are what their page has
+  (`docs/FIGURES.md`).
+- **What was found was in the checking.** A count of results that nobody had asked about
+  for two passes, which was one test waited for 168 times (`docs/LEARNED.md`, 166). A
+  function that could be emptied without a test noticing, because it is tested where it
+  does nothing (167). A test that read eight pins which were not in the circuit, and
+  blamed the program (165). A sum that promised to change nothing at 25 °C and was a last
+  bit out, which the test that holds that promise found before it was built in (162). A
+  figure from a paper that could not be held against anything, because the paper does
+  not say how it was read (170). A test that held the computer to a speed, and failed in
+  ten rounds of twenty-three when the computer was busy (176). Two long jobs that were
+  started side by side, each of which spoiled the other's figures (171, 177). And the
+  place where a test makes the solver fail, which stood among the changes the tool makes
+  to the solver until it was moved to where the tool leaves it alone (179).
+- **What the check cannot say**, as before: `docs/TESTS.md`, "What no test checks".
+
+### What these lines still leave open, said plainly
+
+- **No real part on a real bench.** The sheet is ready and nobody has filled it in.
+  ngspice is a second program with the same laws, and agrees: that says the laws are
+  solved alike, and nothing of a part.
+- **The three models that are Kislap's alone have no second opinion**: an op-amp, a
+  regulator and an optocoupler are held to sums and to their sheets, and to no other
+  program.
+- **The voice was read, not heard.**
+- **Only an alkaline cell rests and feels the cold.** A coin, a lithium-ion and a NiMH
+  cell do not.
+- **The chip of a board and the modules do not drift with heat**, a part whose sheet
+  states no figure does not either, and one figure stands for a kind where real pieces
+  spread. Where a sheet states how much and not which way, a way was taken: the bow of a
+  regulator has its top in the middle of its range, and the voltage between the inputs of
+  an op-amp rises.
+- **The oscilloscope shows what a program drives on a bus**, not what the part answers.
+- **The earth is smooth and of one kind**: no hill, no house, no rain, no sea.
+- **The length of the clap is taken, and the microphone adds no noise of its own.**
+- **Three quarters of the solver were never tried by a drawn sample.** A quarter
+  was drawn and 732 changes were aimed, of the 3455 the tool can make now. The two
+  overlap, and more than half of the places were tried by nothing.
+- **Twenty changes that no test notices are left in what was aimed at**: eleven read as
+  equal cases and nine on borders that only a made-up figure stands on
+  (`docs/RESEARCH.md`, 22.3, names the lines). A reading can be wrong.
+- **The aim of a click, and everything else in the application, was not tried by
+  changes.**
+- **The tests of the application were not run a hundred times**, and a hundred rounds
+  find what fails more often than three times in a hundred, not what fails once in a
+  thousand. Four runs of them on one busy evening were enough to find three tests that
+  counted on the evening (`docs/LEARNED.md`, 184 to 186). The sources of the application
+  wait by the clock on the wall in 230 places, and those were not read one by one.
+- **His word is wanted** for the two circuits that are open to everybody, for the voice
+  of G8, for the installer and the website, which are still 0.1.0, for ngspice as a tool
+  on his computer, and for the tool that says which lines the tests run. Nothing of
+  0.1.17 to 0.1.20 was sent anywhere.
+
+### The next pass
+
+What is left needs a person, his word, or more of the same work. In the order it would be
+taken here: rest and cold for the other kinds of cell, from sheets that have a chart for
+it; what a part answers on a bus, drawn on the oscilloscope; hills on the way of a radio,
+by the edges Recommendation ITU-R P.526 has for them; the next sixteenth of the solver by
+changes; the tests of the application a hundred times over, which is a night; and a clock
+of its own for the bench of a test, so that `laws` can hold a run to the step.
 
 ## Version 0.1.19: the open part line by line, and every op-amp on every supply (the fourteenth message, going on)
 

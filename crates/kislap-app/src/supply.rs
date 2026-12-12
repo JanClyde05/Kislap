@@ -124,11 +124,18 @@ pub struct Soldered {
     pub stands: f64,
 }
 
-/// A regulator of the catalogue, as a board has it soldered on.
-pub fn regulator(number: &str) -> Soldered {
+/// A regulator of the catalogue, as a board has it soldered on. It is a part like any
+/// other: where parts drift as they warm, `room` is how warm the room is, °C, and it holds
+/// what the sheet of that part has it hold there, as the same part does when it stands
+/// alone (`crate::heat::regulator`).
+pub fn regulator(number: &str, room: Option<f64>) -> Soldered {
     let def = crate::units::def(number);
+    let mut model = crate::units::regulator_model(&def.model).unwrap_or_else(|| RegModel::fixed(5.0));
+    if let Some(celsius) = room {
+        model.volts = crate::heat::regulator(number, model.volts, celsius);
+    }
     Soldered {
-        model: crate::units::regulator_model(&def.model).unwrap_or_else(|| RegModel::fixed(5.0)),
+        model,
         kelvin_per_watt: def.thermal().map_or(90.0, |thermal| thermal.kelvin_per_watt),
         stands: match def.model {
             crate::units::Model::Regulator { most, .. } => most,
@@ -194,27 +201,27 @@ pub struct SupplySetup {
 }
 
 impl SupplySetup {
-    /// An Arduino Nano.
-    pub fn nano(feed: Feed) -> Self {
+    /// An Arduino Nano, in a room so warm where parts drift as they warm.
+    pub fn nano(feed: Feed, room: Option<f64>) -> Self {
         Self {
             feed,
             stops: NANO_STOPS,
             starts_in: NANO_STARTS_IN,
             stands: NANO_STANDS,
             full: USB_VOLTS,
-            regulator: feed.regulator.map(|_| regulator(NANO_REGULATOR)),
+            regulator: feed.regulator.map(|_| regulator(NANO_REGULATOR, room)),
         }
     }
 
-    /// A board of the ESP32 family.
-    pub fn esp(feed: Feed, board: &crate::esp::EspBoard) -> Self {
+    /// A board of the ESP32 family, in a room so warm where parts drift as they warm.
+    pub fn esp(feed: Feed, board: &crate::esp::EspBoard, room: Option<f64>) -> Self {
         Self {
             feed,
             stops: esp_stops(board.chip),
             starts_in: ESP_STARTS_IN,
             stands: ESP_STANDS,
             full: crate::esplive::FULL,
-            regulator: feed.regulator.map(|_| regulator(board.regulator)),
+            regulator: feed.regulator.map(|_| regulator(board.regulator, room)),
         }
     }
 }
@@ -575,7 +582,7 @@ mod tests {
             assert!((2.3..2.8).contains(&esp_stops(chip)), "{chip:?}");
             assert!(esp_boots_after_low(chip).contains("rst:0x"), "{chip:?}");
         }
-        let soldered = regulator(NANO_REGULATOR);
+        let soldered = regulator(NANO_REGULATOR, None);
         assert!((soldered.model.volts - 5.0).abs() < 1e-9 && soldered.model.dropout > 1.0 && soldered.kelvin_per_watt > 50.0 && soldered.stands > 12.0);
     }
 
@@ -719,6 +726,42 @@ mod tests {
         }
         rig.ground(&grounds);
         (rig, board, pins)
+    }
+
+    /// The regulator of a board is a part like any other: where parts drift as they warm
+    /// it is as warm as the room, and holds what the sheet of that part has it hold there.
+    #[test]
+    fn the_regulator_of_a_board_drifts_with_the_room_as_its_sheet_says() {
+        // What an Arduino fed with 9 V at VIN has on its rail after a while, and what its
+        // regulator is said to hold: in a room so warm, or with parts that do not drift.
+        let rail = |room: Option<f64>| {
+            let (mut rig, board, _) = on_vin("blink", 9.0, 1.5, None);
+            if let Some(celsius) = room {
+                rig.doc.heat = true;
+                rig.doc.room = celsius;
+            }
+            let mut bench = rig.bench();
+            bench.run(0.3);
+            assert_eq!(bench.unsettled(), 0);
+            let supply = bench.board(board).supply;
+            (f64::from(supply.rail), f64::from(supply.regulator.expect("a regulator that is fed").holds))
+        };
+        let (stated, holds) = rail(None);
+        assert_eq!(holds, 5.0);
+        // At 25 °C it is what its sheet states, whether parts drift or not.
+        assert_eq!(rail(Some(25.0)), (stated, holds));
+        // Its sheet has the AMS1117 move by half a hundredth between -40 °C and 125 °C,
+        // and not which way: it is taken as a bow that is highest in the middle of
+        // that, at 42.5 °C, and half a hundredth lower at either end, 82.5 K away.
+        let bow = |celsius: f64| 1.0 - 0.005 * ((celsius - 42.5) / 82.5f64).powi(2);
+        for celsius in [85.0, -20.0] {
+            let (warm, holds) = rail(Some(celsius));
+            let share = bow(celsius) / bow(25.0);
+            assert!((holds / 5.0 - share).abs() < 1e-6, "at {celsius} °C it is said to hold {holds} V, and its sheet has {} V", 5.0 * share);
+            assert!((warm / stated - share).abs() < 2e-5, "at {celsius} °C the rail is {warm} V, and its sheet has {} V", stated * share);
+        }
+        // At 85 °C that is 5.5 mV less than at 25 °C.
+        assert!((5.0 * (1.0 - bow(85.0) / bow(25.0)) - 5.5e-3).abs() < 0.05e-3);
     }
 
     #[test]

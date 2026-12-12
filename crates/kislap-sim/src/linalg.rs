@@ -555,4 +555,23 @@ mod tests {
         let solver = LuSolver::with_shape(2, vec![false; 4]);
         assert_eq!(solver.outside(&[3.0, 0.0, 0.0, 4.0]), None);
     }
+
+    #[test]
+    #[should_panic(expected = "where its shape has nothing")]
+    fn a_solver_that_checks_stops_at_what_is_outside_its_shape() {
+        // Two unknowns that do not touch, by their shape, and a matrix in which they do.
+        let mut solver = LuSolver::with_shape(2, vec![true, false, false, true]);
+        solver.set_checked(true);
+        solver.factor(&[1.0, 0.5, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_solver_that_does_not_check_goes_on() {
+        let mut solver = LuSolver::with_shape(2, vec![true, false, false, true]);
+        assert!(solver.factor(&[1.0, 0.5, 0.0, 1.0]), "it does not look, and factors");
+        // Told to check and then not to, it does not look either.
+        solver.set_checked(true);
+        solver.set_checked(false);
+        assert!(solver.factor(&[2.0, 0.5, 0.0, 1.0]));
+    }
 }

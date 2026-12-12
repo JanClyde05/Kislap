@@ -619,7 +619,7 @@ impl Netlist {
                     link.feed.rail_cap = Some(add(DeviceKind::Capacitor { farads: crate::supply::NANO_RAIL_FARADS }, &[BOARD_5V, BOARD_GND]));
                     // Its regulator makes the rail from VIN, where VIN is joined to anything.
                     if wired(BOARD_VIN) {
-                        let model = crate::supply::regulator(crate::supply::NANO_REGULATOR).model;
+                        let model = crate::supply::regulator(crate::supply::NANO_REGULATOR, doc.heat.then(|| doc.room())).model;
                         let device = add(DeviceKind::Regulator(model), &[BOARD_VIN, BOARD_5V, BOARD_GND, BOARD_VIN]);
                         link.feed.regulator = Some((device, nodes[BOARD_VIN]));
                     }
@@ -806,7 +806,7 @@ impl Netlist {
                         if nodes[five] != nodes[ground] {
                             link.feed.plug = Some((add(crate::supply::plug(usb), &[five, ground]), nodes[five]));
                         }
-                        let model = crate::supply::regulator(board.regulator).model;
+                        let model = crate::supply::regulator(board.regulator, doc.heat.then(|| doc.room())).model;
                         link.feed.regulator = Some((add(DeviceKind::Regulator(model), &[five, three, ground, five]), nodes[five]));
                         let (quiet, _, _) = crate::supply::esp_takes(board.chip);
                         link.feed.own = Some(add(resistor(crate::esplive::FULL / quiet), &[three, ground]));
@@ -868,7 +868,7 @@ impl Netlist {
                 }
                 PartKind::Unit { ref number, ref set } => {
                     let def = crate::units::def(number);
-                    let built = crate::units::build(def, &nodes, part.burnt, &mut circuit);
+                    let built = crate::units::build(def, &nodes, part.burnt, doc.heat.then(|| doc.room()), &mut circuit);
                     for (pin, ends) in built.attached.iter().enumerate() {
                         for &end in ends {
                             point_pins[pins[pin]].push(end);

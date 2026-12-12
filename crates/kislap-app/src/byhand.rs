@@ -2041,5 +2041,239 @@ fn parts_drift_as_they_warm_by_what_their_sheets_say() {
         let ohms = 100.0 * (1.0 + 0.00393 * (room - 20.0)) / (1.0 + 0.00393 * 5.0);
         ledger.hold(&format!("a coil of 100 mH with 100 Ω of copper on 12 V, in a room at {room} °C"), sum, 12.0 / ohms, through, "A", 0.002);
     }
+    // A regulator whose sheet states how its output moves, with a kilohm on it.
+    use crate::units::{REG_IN, REG_OUT, REG_REF, TIMER_CTRL, TIMER_DISCH, TIMER_GND, TIMER_OUT, TIMER_RESET, TIMER_THRES, TIMER_TRIG, TIMER_VCC};
+    let regulated = |number: &str, feed: f64, room: f64| {
+        let mut rig = warm_rig(1e-3, room);
+        let (_, plus, ground) = rig.source(battery(feed, 0.0));
+        let (_, pins) = rig.put(PartKind::unit(number));
+        rig.tie(&[plus, pins[REG_IN]]);
+        rig.tie(&[ground, pins[REG_REF]]);
+        rig.between(resistor_of(1000.0, ResKind::MetalFilm), pins[REG_OUT], ground);
+        rig.settled(5e-3).volts(pins[REG_OUT])
+    };
+    let stated = regulated("7805", 9.0, 25.0);
+    ledger.hold("a 7805 on 9 V with 1 kΩ on it, in a room at 85 °C", "its sheet has 1.1 mV less for every kelvin: 66 mV less than at 25 °C", 0.066, stated - regulated("7805", 9.0, 85.0), "V", 0.01);
+    ledger.hold("a 7805 on 9 V with 1 kΩ on it, in a room at -40 °C", "and 1.1 mV more for every kelvin it is colder: 71.5 mV more", 0.0715, regulated("7805", 9.0, -40.0) - stated, "V", 0.01);
+    let stated = regulated("AMS1117-3.3", 5.0, 25.0);
+    let bow = |celsius: f64| 1.0 - 0.005 * ((celsius - 42.5) / 82.5_f64).powi(2);
+    ledger.hold(
+        "an AMS1117-3.3 on 5 V with 1 kΩ on it, in a room at 85 °C",
+        "half a percent between the top of a bow at 42.5 °C and its ends at -40 and 125 °C: 3.6 mV less than at 25 °C",
+        3.3 * (1.0 - bow(85.0) / bow(25.0)),
+        stated - regulated("AMS1117-3.3", 5.0, 85.0),
+        "V",
+        0.02,
+    );
+
+    // A 555 that runs by itself: two resistors of metal film, and a capacitor that does not move.
+    let runs = |room: f64| {
+        let (upper, lower, farads) = (10_000.0, 10_000.0, 100e-9);
+        let period = (upper + 2.0 * lower) * farads / 1.44;
+        let mut rig = warm_rig(period, room);
+        let (_, plus, ground) = rig.source(battery(9.0, 0.0));
+        let (_, pins) = rig.put(PartKind::unit("NE555"));
+        rig.tie(&[plus, pins[TIMER_VCC], pins[TIMER_RESET]]);
+        rig.tie(&[ground, pins[TIMER_GND]]);
+        let (_, discharge) = rig.from(resistor_of(upper, ResKind::MetalFilm), plus);
+        rig.tie(&[discharge, pins[TIMER_DISCH]]);
+        let (_, timing) = rig.from(resistor_of(lower, ResKind::MetalFilm), discharge);
+        rig.tie(&[timing, pins[TIMER_THRES], pins[TIMER_TRIG]]);
+        rig.between(capacitor(farads), timing, ground);
+        rig.between(capacitor(10e-9), pins[TIMER_CTRL], ground);
+        rig.between(resistor_of(10_000.0, ResKind::MetalFilm), pins[TIMER_OUT], ground);
+        let mut bench = rig.start();
+        bench.run(3.0 * period);
+        let read = scope(&mut bench, period, 40, |bench| bench.volts(pins[TIMER_OUT]));
+        assert_eq!(bench.unsettled(), 0);
+        read.frequency.unwrap_or(0.0)
+    };
+    let stated = runs(25.0);
+    let timer = "an NE555 that runs by itself on 9 V, 10 kΩ and 10 kΩ of metal film and 100 nF";
+    ledger.hold(
+        &format!("{timer}, in a room at 85 °C"),
+        "its sheet has 150 millionths slower for every kelvin, and its resistors are 50 millionths more: f / (1.009 × 1.003)",
+        stated / (1.009 * 1.003),
+        runs(85.0),
+        "Hz",
+        0.001,
+    );
+    ledger.hold(
+        &format!("{timer}, in a room at -35 °C"),
+        "and as much faster 60 K colder: f / (0.991 × 0.997)",
+        stated / (0.991 * 0.997),
+        runs(-35.0),
+        "Hz",
+        0.001,
+    );
+
+    // An amplifier that makes a hundred and one of what stands between its inputs.
+    let rests = |room: f64| {
+        let mut rig = warm_rig(1e-3, room);
+        let part = amp(&mut rig, OpAmpType::Lm358, 9.0);
+        rig.tie(&[part.plus, part.ground]);
+        let (_, minus) = rig.from(resistor_of(1000.0, ResKind::MetalFilm), part.ground);
+        rig.tie(&[minus, part.minus]);
+        rig.between(resistor_of(100_000.0, ResKind::MetalFilm), part.minus, part.out);
+        rig.settled(20e-3).volts(part.out)
+    };
+    let stated = rests(25.0);
+    ledger.hold(
+        "an LM358 on 9 V either side with its inputs on the ground, 1 kΩ and 100 kΩ round it, in a room at 85 °C",
+        "its sheet has 7 µV more between its inputs for every kelvin, and it makes 101 of that: 42.4 mV more than at 25 °C",
+        101.0 * 7e-6 * 60.0,
+        rests(85.0) - stated,
+        "V",
+        0.01,
+    );
+    ledger.close();
+}
+
+/// A PIC has no part inside it that makes a two-wire bus in this model: its program makes the
+/// bus pin by pin, as many a program for it does, and the sensor on those pins takes it for
+/// the bus it is.
+#[test]
+fn a_pic_asks_a_sensor_who_it_is_over_a_bus_it_makes_pin_by_pin() {
+    use crate::doc::PicModel;
+    use crate::units::{MOTION_GND, MOTION_SCL, MOTION_SDA, MOTION_VCC};
+    let mut ledger = Ledger::new("a bus by hand on a PIC");
+    // What port B shows after the program has run: with the sensor on its two wires, and
+    // with nothing on them.
+    let shows = |sensor_there: bool| {
+        // The shortest thing it does is the 5 µs between two edges of its bus.
+        let mut rig = Rig::new(100e-6);
+        let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+        let program = crate::firmware::pic_program("TwoWire").expect("the program").hex.to_owned();
+        let (_, legs) = rig.put(PartKind::Pic {
+            model: PicModel::P16F877A,
+            flash: Some(program),
+            away: false,
+        });
+        // Its legs as they are numbered: 1 is the reset, 11 and 32 the supply, 12 and 31 the
+        // ground, 13 and 14 the crystal, 18 is RC3 and 23 is RC4, 33 to 40 are port B.
+        let leg = |number: usize| legs[number - 1];
+        rig.tie(&[plus, leg(11), leg(32)]);
+        rig.tie(&[ground, leg(12), leg(31)]);
+        rig.between(resistor(10_000.0), plus, leg(1));
+        rig.between(PartKind::Crystal { hertz: 20e6 }, leg(13), leg(14));
+        rig.between(resistor(4700.0), plus, leg(18));
+        rig.between(resistor(4700.0), plus, leg(23));
+        // A pin with nothing on it is not in the circuit at all: each pin of port B has
+        // 10 kΩ down to ground, and is read across it.
+        for bit in 0..8 {
+            rig.between(resistor(10_000.0), leg(33 + bit), ground);
+        }
+        if sensor_there {
+            let (_, pins) = rig.put(PartKind::unit("GY-521"));
+            rig.tie(&[plus, pins[MOTION_VCC]]);
+            rig.tie(&[ground, pins[MOTION_GND], pins[6]]);
+            rig.tie(&[leg(18), pins[MOTION_SCL]]);
+            rig.tie(&[leg(23), pins[MOTION_SDA]]);
+        }
+        let mut bench = rig.start();
+        bench.run(0.05);
+        assert_eq!(bench.unsettled(), 0);
+        (0..8).fold(0u32, |value, bit| value | u32::from(bench.volts(leg(33 + bit)) > 2.5) << bit)
+    };
+    let circuit = "a PIC16F877A with 20 MHz, its program TwoWire, RC3 and RC4 each with 4.7 kΩ up to 5 V, port B read across 10 kΩ a pin";
+    ledger.hold(
+        &format!("{circuit}, and a GY-521 on those two"),
+        "register 0x75 of an MPU-6050 says who it is: 0x68, which is 104",
+        104.0,
+        f64::from(shows(true)),
+        "",
+        0.0,
+    );
+    ledger.hold(
+        &format!("{circuit}, and nothing on those two"),
+        "nobody holds the data wire low: eight ones, which is 255",
+        255.0,
+        f64::from(shows(false)),
+        "",
+        0.0,
+    );
+    ledger.close();
+}
+
+/// Nor has it a part inside it that makes a four-wire bus: its program moves the select
+/// wire, the clock and the data out one at a time and reads the data back, and the radio
+/// on those wires takes them for the bus they are.
+#[test]
+fn a_pic_sets_the_channel_of_a_radio_and_asks_it_back_over_a_bus_it_makes_pin_by_pin() {
+    use crate::doc::PicModel;
+    use crate::units::{RADIO_GND, RADIO_MEGAHERTZ, RADIO_MISO, RADIO_MOSI, RADIO_SCK, RADIO_SELECT, RADIO_VCC, RADIO_WIRE};
+    let mut ledger = Ledger::new("a four-wire bus by hand on a PIC");
+    // What port D shows after the program has run, and the channel the radio is then on
+    // by its own word, MHz: with the radio on the wires, and with nothing on them.
+    let shows = |radio_there: bool| {
+        // The shortest thing it does is the 5 µs between two edges of its bus.
+        let mut rig = Rig::new(100e-6);
+        let (_, plus, ground) = rig.source(battery(5.0, 0.0));
+        // The radio is for 3.3 V: a supply of its own, with its minus on the same ground.
+        let (_, cell) = rig.put(battery(3.3, 0.0));
+        rig.tie(&[ground, cell[1]]);
+        let three = cell[0];
+        let program = crate::firmware::pic_program("FourWire").expect("the program").hex.to_owned();
+        let (_, legs) = rig.put(PartKind::Pic {
+            model: PicModel::P16F877A,
+            flash: Some(program),
+            away: false,
+        });
+        // Its legs as they are numbered: 17 is RC2, 18 is RC3, 24 is RC5 and 33 is RB0;
+        // port D is on 19 to 22 and 27 to 30.
+        let leg = |number: usize| legs[number - 1];
+        rig.tie(&[plus, leg(11), leg(32)]);
+        rig.tie(&[ground, leg(12), leg(31)]);
+        rig.between(resistor(10_000.0), plus, leg(1));
+        rig.between(PartKind::Crystal { hertz: 20e6 }, leg(13), leg(14));
+        // The wire back has 10 kΩ up to the 3.3 V: with nobody on it, it is high.
+        rig.between(resistor(10_000.0), three, leg(33));
+        let port_d = [19, 20, 21, 22, 27, 28, 29, 30];
+        for number in port_d {
+            rig.between(resistor(10_000.0), leg(number), ground);
+        }
+        let radio = radio_there.then(|| {
+            let (id, pins) = rig.put(PartKind::unit("nRF24L01+"));
+            rig.tie(&[three, pins[RADIO_VCC]]);
+            // The wire that sets it sending or listening stays low: it only holds registers.
+            rig.tie(&[ground, pins[RADIO_GND], pins[RADIO_WIRE]]);
+            rig.tie(&[leg(17), pins[RADIO_SELECT]]);
+            rig.tie(&[leg(18), pins[RADIO_SCK]]);
+            rig.tie(&[leg(24), pins[RADIO_MOSI]]);
+            rig.tie(&[leg(33), pins[RADIO_MISO]]);
+            id
+        });
+        let mut bench = rig.start();
+        bench.run(0.13);
+        assert_eq!(bench.unsettled(), 0);
+        let shown = port_d.iter().enumerate().fold(0u32, |value, (bit, number)| value | u32::from(bench.volts(leg(*number)) > 2.5) << bit);
+        (shown, radio.map(|id| f64::from(bench.shown(id)[RADIO_MEGAHERTZ])))
+    };
+    let circuit = "a PIC16F877A with 20 MHz, its program FourWire, RB0 with 10 kΩ up to 3.3 V, port D read across 10 kΩ a pin";
+    let (answer, megahertz) = shows(true);
+    ledger.hold(
+        &format!("{circuit}, and an nRF24L01+ on RC2, RC3, RC5 and RB0"),
+        "it writes 76 into the register of the channel and reads that register: 76",
+        76.0,
+        f64::from(answer),
+        "",
+        0.0,
+    );
+    ledger.hold(
+        "the channel that radio is then on, by its own word",
+        "channel 76 of an nRF24L01+ is 2400 MHz + 76 MHz",
+        2476.0,
+        megahertz.expect("the radio is there"),
+        "MHz",
+        0.0,
+    );
+    ledger.hold(
+        &format!("{circuit}, and nothing on those wires"),
+        "the wire back stays up: eight ones, which is 255",
+        255.0,
+        f64::from(shows(false).0),
+        "",
+        0.0,
+    );
     ledger.close();
 }

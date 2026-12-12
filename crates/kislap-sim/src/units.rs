@@ -231,6 +231,18 @@ mod tests {
         assert_eq!(format_percent(1.2), "120 %");
     }
 
+    /// A nanovolt and a picoampere are the least that is read as something: a hair under
+    /// them a meter shows nothing, and at them it shows them.
+    #[test]
+    fn a_reading_at_the_edge_of_nothing_is_still_a_reading() {
+        assert_eq!(format_reading(1e-9, "V"), "1.00 nV");
+        assert_eq!(format_reading(-1e-9, "V"), "-1.00 nV");
+        assert_eq!(format_reading(0.999e-9, "V"), "0.00 V");
+        assert_eq!(format_reading(1e-12, "A"), "1.00 pA");
+        assert_eq!(format_reading(-1e-12, "A"), "-1.00 pA");
+        assert_eq!(format_reading(0.999e-12, "A"), "0.00 mA");
+    }
+
     #[test]
     fn parses_what_people_type() {
         let close = |text: &str, expected: f64| {
@@ -252,7 +264,30 @@ mod tests {
         close("3M", 3e6);
         close("3m", 3e-3);
         close("4R7", 4.7);
+        // The large and the small ends of the ladder: a radio at 2.4 GHz, a capacitor of 22 pF.
+        close("22p", 22e-12);
+        close("22 pF", 22e-12);
+        close("2G", 2e9);
+        close("2.4 GHz", 2.4e9);
+        close("1T", 1e12);
+        // Figures after a gap are no part of the value: ten ohms of two watts are ten ohms.
+        close("10 2W", 10.0);
         assert_eq!(parse_si("abc"), None);
         assert_eq!(parse_si(""), None);
+    }
+
+    /// A sign belongs to a figure at its head and nowhere else. A plus there is read, and
+    /// changes nothing. What follows a figure is taken for its unit and ignored, and that
+    /// holds for a sign as it does for a letter: "10-20" is read as 10, as "10 V" is.
+    #[test]
+    fn a_sign_is_part_of_a_figure_only_at_its_head() {
+        assert_eq!(parse_si("+3.3"), Some(3.3));
+        assert_eq!(parse_si("+4k7"), Some(4700.0));
+        assert_eq!(parse_si("-3.3"), Some(-3.3));
+        assert_eq!(parse_si("5-"), Some(5.0));
+        assert_eq!(parse_si("5+"), Some(5.0));
+        assert_eq!(parse_si("10-20"), Some(10.0));
+        assert_eq!(parse_si("+"), None);
+        assert_eq!(parse_si("-"), None);
     }
 }

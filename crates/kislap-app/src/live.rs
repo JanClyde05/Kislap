@@ -191,7 +191,7 @@ pub(crate) fn board_setups(doc: &crate::doc::Doc, netlist: &crate::netlist::Netl
                     Driver::Source(device) => Some(device),
                     _ => None,
                 },
-                feed: crate::supply::SupplySetup::nano(link.feed),
+                feed: crate::supply::SupplySetup::nano(link.feed, doc.heat.then(|| doc.room())),
             }
         })
         .collect()
@@ -1076,6 +1076,10 @@ struct PicUnit {
     time: f64,
     applied: Vec<Drive>,
     levels: Vec<bool>,
+    /// What the parts on its pins were last told of each pin, where it makes a bus pin by
+    /// pin, and what they answer on each just now: a wire held low, or a bit given back.
+    told: Vec<Drive>,
+    answers: Vec<Option<bool>>,
     powered: bool,
     released: bool,
     programming: bool,
@@ -1162,6 +1166,8 @@ impl Chip {
                     kind,
                     applied: vec![Drive::Float; pins.len()],
                     levels: vec![false; pins.len()],
+                    told: vec![Drive::Float; pins.len()],
+                    answers: vec![None; pins.len()],
                     pins,
                     legs,
                     reset,
@@ -1231,6 +1237,20 @@ impl Chip {
             Chip::Tiny(unit) => unit.listen(sim),
             Chip::Pic(unit) => unit.listen(sim),
             Chip::Programmer(unit) => unit.listen(sim),
+        }
+    }
+
+    /// What the parts on its pins answer it, where its program makes a bus pin by pin.
+    fn hears(&mut self, units: &[crate::unitlive::Unit]) {
+        if let Chip::Pic(unit) = self {
+            unit.hears(units);
+        }
+    }
+
+    /// Tells the parts on its pins what it has done with them.
+    fn speaks(&mut self, sim: &Simulator, units: &mut [crate::unitlive::Unit]) {
+        if let Chip::Pic(unit) = self {
+            unit.speaks(sim, units);
         }
     }
 
@@ -1419,6 +1439,53 @@ impl PicUnit {
         }
     }
 
+    /// What the parts on its pins answer just now, where its program makes a bus pin by
+    /// pin: a data wire that a sensor holds low, or the bit a radio gives back.
+    fn hears(&mut self, units: &[crate::unitlive::Unit]) {
+        use crate::unitlive::Unit;
+        for (answer, pin) in self.answers.iter_mut().zip(&self.pins) {
+            *answer = None;
+            for unit in units {
+                match unit {
+                    Unit::Radio(radio) => {
+                        if let Some(level) = radio.pin_reads(pin.node) {
+                            *answer = Some(level);
+                        }
+                    }
+                    Unit::Motion(sensor) if sensor.holds(pin.node) => *answer = Some(false),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// Tells the parts on its pins what it now does with each, at its own time: a sensor
+    /// or a radio reads a bus that a program makes pin by pin off these.
+    fn speaks(&mut self, sim: &Simulator, units: &mut [crate::unitlive::Unit]) {
+        use crate::unitlive::Unit;
+        for index in 0..self.pins.len() {
+            let drive = self.wanted(index);
+            if drive == self.told[index] {
+                continue;
+            }
+            self.told[index] = drive;
+            let node = self.pins[index].node;
+            let level = match drive {
+                Drive::High => Some(true),
+                Drive::Low => Some(false),
+                _ => None,
+            };
+            for unit in units.iter_mut() {
+                match unit {
+                    Unit::Radio(radio) => radio.pin_told(node, level, self.time),
+                    // A wire of a two-wire bus is high unless the pin holds it low.
+                    Unit::Motion(sensor) => sensor.pin_told(sim, node, level != Some(false), self.time),
+                    _ => {}
+                }
+            }
+        }
+    }
+
     /// Whether the chip has what it needs to run: a crystal, when it is set to use one.
     fn clock(&self) -> Option<f64> {
         match self.chip.clock() {
@@ -1442,6 +1509,8 @@ impl PicUnit {
             let pin = self.pins[index];
             let volts = sim.node_voltage(pin.node) - ground;
             let level = reads(&mut self.levels[index], volts, supply.max(0.5));
+            // A part that answers a bus made pin by pin has its answer on the pin.
+            let level = self.answers[index].unwrap_or(level);
             self.chip.set_level(pin.port as usize, pin.bit, level);
             // The pins that can measure: AN0 to AN3 on port A, AN4 on RA5, AN5 to AN7 on port E.
             let channel = match (pin.port, pin.bit) {
@@ -2098,8 +2167,10 @@ impl Worker {
                 for chip in &mut self.chips {
                     if chip.time() <= here + 1e-12 {
                         chip.set_time(chip.time().max(here));
+                        chip.hears(&self.units);
                         chip.listen(sim);
                         chip.run(stop);
+                        chip.speaks(sim, &mut self.units);
                     }
                     stop = stop.min(chip.time().max(here + 1e-9));
                 }
@@ -2490,6 +2561,9 @@ impl Trial {
 pub(crate) struct Bench {
     worker: Worker,
     pub(crate) netlist: crate::netlist::Netlist,
+    /// Whether a hand was on it since it began: a button pressed, a part changed, or a
+    /// circuit that went on from another with what its capacitors held.
+    pub(crate) touched: bool,
 }
 
 /// A test that lets go of a bench has its books read (`crate::laws`).
@@ -2499,6 +2573,8 @@ impl Drop for Bench {
         if std::thread::panicking() {
             return;
         }
+        // Where a second opinion is asked for, the circuit is written down for it first.
+        crate::second::written(self);
         if let Some(ledger) = self.books() {
             crate::laws::judge(&self.netlist, &ledger);
         }
@@ -2556,7 +2632,9 @@ impl Bench {
             esps: crate::esplive::esp_setups(doc, &netlist),
             displays: crate::esplive::display_setups(&netlist),
         });
-        Self::with_books(worker, netlist)
+        let mut bench = Self::with_books(worker, netlist);
+        bench.touched = true;
+        bench
     }
 
     /// The bench with its books begun (`kislap_sim::Ledger`): every circuit a test runs is
@@ -2565,7 +2643,11 @@ impl Bench {
         if let Some(sim) = &mut worker.sim {
             sim.keep_books();
         }
-        Self { worker, netlist }
+        Self {
+            worker,
+            netlist,
+            touched: false,
+        }
     }
 
     /// What the books of the circuit say; nothing where there is no circuit or it took
@@ -2588,12 +2670,14 @@ impl Bench {
 
     /// Presses the reset button of such a board.
     pub(crate) fn reset_esp(&mut self, part: crate::doc::PartId) {
+        self.touched = true;
         let index = self.netlist.esps.iter().position(|link| link.part == part).expect("it is a board of the family");
         self.worker.handle(Command::ResetEsp(index));
     }
 
     /// One of the two buttons of such a board goes down, or is let go.
     pub(crate) fn esp_button(&mut self, part: crate::doc::PartId, button: crate::esp::Button, down: bool) {
+        self.touched = true;
         let index = self.netlist.esps.iter().position(|link| link.part == part).expect("it is a board of the family");
         self.worker.handle(Command::EspButton { board: index, button, down });
     }
@@ -2608,6 +2692,7 @@ impl Bench {
 
     /// Publishes at the broker of the circuit, as the window of the broker does.
     pub(crate) fn publish(&mut self, topic: &str, payload: &str, retain: bool) {
+        self.touched = true;
         self.worker.handle(Command::Publish {
             topic: topic.to_owned(),
             payload: payload.as_bytes().to_vec(),
@@ -2636,6 +2721,7 @@ impl Bench {
 
     /// Presses a push button of the circuit, or lets it go.
     pub(crate) fn press(&mut self, part: crate::doc::PartId, down: bool) {
+        self.touched = true;
         let device = self.netlist.part_device[&part];
         let kind = crate::doc::PartKind::PushButton { pressed: down }.device(part, false, false).expect("a button is a switch");
         self.worker.handle(Command::Update { device, kind });
@@ -2644,6 +2730,7 @@ impl Bench {
     /// Changes what a part is while the circuit runs, as a hand on it does: a knob is
     /// turned.
     pub(crate) fn change(&mut self, part: crate::doc::PartId, kind: &crate::doc::PartKind) {
+        self.touched = true;
         let device = self.netlist.part_device[&part];
         let kind = kind.device(part, false, false).expect("a part that is one device of the solver");
         self.worker.handle(Command::Update { device, kind });
@@ -2651,6 +2738,7 @@ impl Bench {
 
     /// Types into the serial monitor of such a board.
     pub(crate) fn type_to(&mut self, part: crate::doc::PartId, text: &str) {
+        self.touched = true;
         let index = self.netlist.esps.iter().position(|link| link.part == part).expect("it is a board of the family");
         self.worker.handle(Command::EspSend {
             board: index,
@@ -2660,6 +2748,7 @@ impl Bench {
 
     /// Sets what is set on a unit while the circuit runs: how a sensor is held.
     pub(crate) fn set_unit(&mut self, part: crate::doc::PartId, set: &[f64]) {
+        self.touched = true;
         let index = self.netlist.units.iter().position(|link| link.part == part).expect("it is a unit");
         self.worker.handle(Command::UnitSet { unit: index, set: set.to_vec() });
     }
@@ -2698,6 +2787,18 @@ impl Bench {
             assert!(self.worker.error.is_none(), "the simulation stopped: {:?}", self.worker.error);
         }
         self.time() >= until
+    }
+
+    /// Lets the circuit run on for so many seconds more, and says whether it got there.
+    /// Nothing is asked of it: this is for what is looked at as a bench is let go of.
+    pub(crate) fn runs_on(&mut self, seconds: f64, patience: f64) -> bool {
+        let until = self.time() + seconds;
+        let deadline = Instant::now() + Duration::from_secs_f64(patience);
+        self.worker.target = until;
+        while self.time() < until && Instant::now() < deadline && self.worker.error.is_none() {
+            self.worker.run_to_target(Some(deadline));
+        }
+        self.worker.error.is_none() && self.time() >= until
     }
 
     /// Lets the circuit run until this moment of its own time, and no further: the step

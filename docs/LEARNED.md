@@ -1621,6 +1621,238 @@ one whose decision it is (`docs/NEXT.md`).
 Before it is moved, every place that holds it is looked for, and the one who decides is
 told, not only the tests.
 
+### 0.1.20, 12 December 2026
+
+**162. A number times a ratio and divided by it again is not the number.** A regulator that
+moves by a share of its output was first written as the output times the bow at its
+temperature, divided by the bow at 25 °C. At 25 °C that is the output times a number and
+divided by the same number, and it did not come out as the output to its last place. The
+test that says a part is what its sheet states at 25 °C, to the last bit, found it. The ratio
+is worked first now, and a ratio of a number to itself is one. What is to be kept: where
+"nothing changes" is promised to the last bit, the sum has to be written so that nothing
+is what it does.
+
+**163. A pattern that put a new field into every amplifier also matched one that had none
+to put it into.** The model of an amplifier got one field more, and a pattern added it to
+every place where a model is written out. One of those places ends in `..base`: it takes the
+rest from another model, and a field written after that is no Rust. The build said so at
+once. What is to be kept: a change made by pattern is read back place by place before it is
+built, and the places are counted first.
+
+**164. Two commands in one job, and what the first one said was gone.** A job was started as
+one command and then another, joined by `&&`, with what they print sent to a file. Only the
+second command's words reached the file. When the first failed there was no file at all,
+and nothing to read. One job is one command. A setting that a command needs goes before it
+with `set`, which says nothing and cannot fail.
+
+**165. A test read eight pins that were not in the circuit, and blamed the program.** A PIC
+was to show on port B what a sensor answered. The test read 0 where 104 was expected, and
+0 again where 255 was expected with no sensor at all, which no fault of the bus could give.
+The program was right, and the chip ran it. A pin of a chip with nothing joined to it is
+left out of the circuit, to keep it small, and the test read the voltage of eight such pins:
+nothing. Each pin has 10 kΩ to ground in the test now, as a real one would have a light. What
+is to be kept: when both cases of a test fail alike, what they share is at fault, and that
+was the reading and not the thing read.
+
+**166. Eighty-three results were filed under "ran out of time" for two passes, and nobody
+asked which test was being waited for.** The tool that changes the solver has three answers,
+and the third was counted as if it were a kind of weather. Its logs name the test that had
+been running for more than a minute. One test was named in 168 of them. It gives the solver
+ten million steps, and a change that breaks a model makes its circuit crawl through all of
+them at the smallest step. Every simulator of a test has a patience now, and that test
+fails in a moment where it used to be waited for (`docs/RESEARCH.md`, 22.2). What is to be
+kept: a count that stays the same from run to run and has no reason beside it is a question
+that was not asked.
+
+**167. A function could be emptied and no test said so, because inside its own crate it does
+nothing.** `SimOptions::checked` gives the options of a test: the usual ones, with every
+matrix looked through. The tool emptied it, and every test passed. Inside the crate the
+usual options already look, by a switch that is on while the crate tests itself, so there
+the function is the same as the default. It exists for the other crates, where the switch is
+off. Its test stands where they stand now (`crates/kislap-sim/tests/options.rs`). What is to
+be kept: a thing is tested from where it is used.
+
+**168. A search for a word through the whole folder ran for two minutes and found nothing.**
+The folder that builds are made in holds some hundred thousand files, and a walk through
+everything walked through those. Git knows which files are the project: it is asked now, and
+answers in a second.
+
+**169. Two jobs shared the computer, and the quiet one was counted as slow.** The tool that
+changes the solver ran in the background, at the lowest priority, while other builds ran in
+front. A run of the tests that takes five seconds then took longer than the tool waits, and
+the change was filed as one that ran out of time. Four marks were kept of when a build began
+and ended, to know which results to doubt, and the run was begun again once the patience of
+166 was in: a run that ends in a moment is not caught out by a wait.
+
+**170. A level without the speed of the meter that read it.** Two papers give how loud a
+clap of the hands is at 60 cm. Neither says how fast its meter was, in the text that can be
+read, and a clap is over in a few thousandths of a second: a meter with a slow needle shows
+a tenth of what a fast one shows. So the figure of Kislap could be placed beside theirs only
+with an "if" (`docs/RESEARCH.md`, 24). What is to be kept: a measured figure is a number, a
+unit and how it was read, and without the third it is held against nothing.
+
+**171. The lesson of 169 was written down in the morning and broken before noon.** The tool
+that changes the solver ran in the background again, and a build of the application was
+started in front of it, at the usual priority. For five minutes the quiet job got no
+processor at all, and three of its changes were filed as ones that ran out of time: one that
+turns a product into a sum, which every test of that function notices in a moment. A lesson
+that depends on remembering is not kept. What runs beside the quiet job is started at its
+priority now, so that the two share and neither starves, and every result by the clock is
+run again by itself at the end, before it is counted.
+
+**172. A job was named after its own script, and wrote over it.** The helper that starts a
+job writes a file of that name to start it with. A script of the same name lay in the same
+folder: it was replaced by a line that calls the script, which was now that line. Windows
+said the file was in use, and nothing ran. What is to be kept: what a tool writes is named
+by the tool, and the name of a job belongs to it.
+
+**173. The second opinion would have passed on one circuit.** It failed when a circuit
+differed, and when no circuit at all could be held. Between none and all there was no
+floor: a change that made every bench say "a hand was on it" would have left a dozen
+circuits held, all of them agreeing, and the step would have said so in good faith. The
+regular check asks for 2000 now, of the 2403 there are (`--least`), and the tool was tried
+on sixteen with a floor of a hundred: it fails, and says why. What is to be kept: a check
+says how much it looked at, and somebody who knows how much there is holds it to that.
+
+**174. A test written for a change was tried against that change, and that is new.** Until
+now a change the tests did not notice got a test, and the test was believed. In this pass
+each such change was put back behind a switch in a copy of the crate, and the tests were run
+with one switch on at a time: without a switch all pass, and with each switch a test written
+for that change fails. Eleven tests were tried that way at first and none had missed; by the
+end of the pass it was every test written for the 45 changes of the aimed run that are held
+now. Then the tool was asked itself. In a fresh copy of the tree it made again all 65 changes
+it had found unnoticed, and it notices the 45 and not the 20 that had been read as equal
+cases or as borders nothing stands on. None of that is a reason to stop looking: a test that
+passes with and without the fault it was written for is the kind nobody finds later.
+
+**175. An hour of silence from a tool that was doing its work.** The soak prints a round
+that fails, and a table at the end. A hundred rounds of the solver are an hour, and for that
+hour nothing told it from a tool that hangs: how far it was had to be worked out from the
+processes it started. It writes how far it is after every round now. What is to be kept: a
+tool that runs longer than a glance says how far it is, where a glance can find it.
+
+**176. A test that held the computer to a speed.** `the_chip_runs_faster_than_a_real_one`
+asked that three programs run on the chip of a board at more than 1.3 times real time, by
+the clock on the wall, at the best of three runs. It passed at every check, and it failed
+in ten of the twenty-three rounds the soak ran of it: nine on a computer made busy on
+purpose, and one with nothing going on but the other tests of its own crate, thirty-two at
+a time. The chip had not changed. The test measures slices of a hundredth of a second of
+the chip's time now and keeps each slice at its quickest, which a busy computer does not
+stretch (2.6 times real time where the clock on the wall said 1.9), and it has a step of
+the check to itself, `speed`, run while nothing else is. What is to be kept: a test that
+asks the clock on the wall asks the computer. Where the question is about the program,
+measure what a busy computer cannot take away; where it is about the computer, ask it alone.
+
+**177. Two long jobs side by side, and both the worse for it.** The soak of the second
+crate ran beside the tool that changes the solver. The soak runs at the usual priority and
+makes the computer busy on purpose; the other runs at the lowest. For half an hour the
+quiet job did a quarter of its work (0.9 changes a minute where it had done 3.7), two of
+its changes were filed as out of time, and a round of the soak took seven minutes. Each job
+was right by itself; nobody had worked out what the one does to the other. The soak was
+stopped, since it had found what it was looking for, and is run by itself. What is to be
+kept: before two long jobs are started together, what each takes from the other is worked
+out, and a job that loads the computer on purpose runs alone.
+
+**178. Three changes that changed nothing were one rule that did nothing.** The rule that
+says whether a signal goes up or down a ramp asked that its usual step be more than a
+thousandth of its swing over a period. That line could be changed in three ways without a
+test noticing, and 60 000 signals made up for the purpose told none of the three apart: it
+read like three equal cases. It was a rule that is true of nearly every signal there is.
+Read for what it was meant to say, it let through the three levels of a motor on pulses,
+each sinking by a thousandth of the swing while it lasts, and the oscilloscope called them a
+sawtooth. The rule says what was meant now: the steps of the usual size, added up, carry the
+signal across half its swing in every period at the least. Creeping levels are a periodic
+wave again and every signal of the tests kept its name. The thirteen changes the tool can
+make to the new lines were made as well: eleven were noticed, one does not build, and the
+one that was not noticed got a test. What is to be kept: where every change to a line
+changes nothing, the line is read for what it does before the changes are called equal.
+
+**179. What exists for the tests stood among the changes to the solver.** A test can tell
+the solver now that one stage of a step cannot be solved, to try what it does then. The
+lines that listen for that were written into the function that solves a stage, and the tool
+that changes the solver counted seven changes to them among its 3462: changes to a fixture
+of the tests, which a run would have spent its time on and a count would have taken for the
+solver's. They stand in a function marked as being for the tests now, which the tool leaves
+alone, and the count is 3455. What is to be kept: what is there only for the tests stands
+where the tools can tell that it is.
+
+**180. A job that had ended was waited for.** A file of commands that is started from
+another without `call` does not come back to it. The line after it, which writes down how
+the job ended, never ran, and the helper that waits for that line waited seven minutes for
+a job that had been done in three, twice in one afternoon. What is to be kept: a file of
+commands is called and not started, and a wait that ends by the clock says so.
+
+**181. A question that could only be answered one way.** `docs/NEXT.md` ends its lines
+the way Windows does, and every file here is kept byte for byte. It was read in the way
+that turns those line ends into plain ones, and then asked whether it had any of the
+other kind, which a file read that way never has. It was written back with plain ones:
+three and a half thousand lines changed that nobody had touched. The size of the commit
+gave it away ten minutes later, 3535 lines taken out where three hundred had been
+written, and the file was put back. What is to be kept: a file is read as the bytes it is
+before it is asked how its lines end, and a commit is looked at for its size before it is
+believed.
+
+**182. The step that counts the tests did not know a test that is meant to panic.** The
+harness writes such a test as `test name - should panic ... ok`. The reader in
+`tools/tests_ledger.py` looked for a name with three dots straight after it, found
+neither of the first two such tests of Kislap, and said that no step had run them. It
+erred to the safe side, and it cost one run of the whole check. Had it read the other
+way, a failure as a pass, nobody would have been told. What is to be kept: a tool that
+reads what another program prints is tried on every form that program has, each time it
+is used, and not only on the forms that were in the logs the day it was written. The
+reader has such a trial now (`MADE_UP` in the tool): a test that passes, fails, is left
+out with and without a reason, is meant to panic and does or does not, prints before it
+ends, and is cut off. The reader as it was fails that trial on two lines.
+
+**183. A remark of clippy that waited an hour and a quarter to be heard.** A test written
+in this pass compared a truth with `true`. Clippy remarks on that, and the count stood
+one over what may be. The step that counts takes a minute and a half, and it is the
+fifteenth of the whole check: it spoke 73 minutes in. What is to be kept: the steps that
+judge what was written and take a minute are run by themselves before the whole check
+is started, `tools\check.ps1 -Only style,docs,words`, and the whole check is for what
+only the whole check can find.
+
+**184. A test that gave a script four keys and looked after half a second.**
+`a_part_is_copied_pasted_and_made_again_with_the_keys` hands the application a row of
+things to do, and then watched it for half a second by the clock on the wall. On a busy
+computer that is fewer frames than the row is long: the last key had not been pressed
+when the test looked, and a part was missing. It had passed in every run of the check.
+It failed twice running on the evening the whole check had passed, when the unit tests
+were run again for another reason (185). What is to be kept: a test waits for the thing
+it waits for, the script to have nothing left or the circuit to have got through its
+time, and never for seconds on the wall. And a test that has passed a hundred times on
+quiet evenings has said nothing about a busy one. The sources of the application wait
+by the wall in 230 places, most of them to let a picture be drawn. They have not been
+read one by one, and the tests of the application have not been run a hundred times.
+
+**185. One step in sixteen million.** The books of the first whole check counted
+16 255 581 steps and those of the second 16 255 580, of the same tests on the same code.
+The same tests take the same steps, to the last one, so it was looked into. One test's
+board asks the computer the hour and writes it on a display: what it sends depends on
+the hour, and the steps with it. That test held the bar of the seconds against the hour
+the board had said a moment before, and the two are a second apart at times. Across the
+turn of a minute that is 118 points and not two: the test would have failed whenever a
+minute turned in the moment between the two, which is rare and not never. It knows the
+turn of the minute now. What is to be kept: a figure that should be the same in two
+runs and is not is a question, however small the difference. The step `laws` asks it
+at every run now: it keeps the books of the run before, and says which tests took
+another number of steps than they took then. At its first run it named a second test,
+the one that runs every circuit Kislap comes with: the board with the display is among
+them.
+
+**186. A test that said the computer was too busy, and was right.**
+`what_switches_too_fast_to_follow_is_read_as_a_meter_reads_it` watches a motor on pulses
+for two seconds by the clock on the wall. Since 0.1.18 it says how many pulses the
+circuit got through in that time, and stops below five to a mean, because there is then
+no mean to hold. On the evening of 184 the circuit got through two and a quarter, a
+ninetieth of its pace, and the test failed with those words. Nothing in Kislap was wrong
+and the test said nothing false. A check that fails because the evening is busy is
+still a check that failed, and one that fails for no fault is soon not believed. The
+test watches again now, eight times at the most, before it says so. What is to be
+kept: what a test needs of the computer and what it holds of the application are two
+things. The first may be waited for and tried again. The second may not be tried again
+at all, or a test that fails one time in three is made to pass.
+
 ### 0.1.19, 12 December 2026
 
 **142. A default moved a figure a quarter of a decibel.** Radios got a place on the ground,
@@ -2119,6 +2351,44 @@ ran while its owner worked at the computer with five other programs, and that is
 found what it found: two tests that count on a quiet computer (158), a name that blinked
 behind one of them (159), and a click that was aimed in one frame and landed in another
 (160). A check that passes only on a computer nobody touches has not been asked much.
+
+**Another program asked the same question.** ngspice was written by other people, from the
+same laws. Every circuit the tests of the application ran that it has the parts for was
+written down for it, 2403 of them, and the two agree to 27 µV. Four differences showed on
+the way, and each was traced to something the two programs are told differently. That is
+worth as much as the agreement: a check that found four true differences can find a fifth
+(`docs/RESEARCH.md`, 22.1).
+
+**A change that nothing noticed, read for what its line means.** The tool says where a test
+is missing. What the line is for it does not say, and that is where the one fault of 0.1.20
+was: a rule that could be changed three ways without anything changing was a rule that did
+nothing (178). Sixty-eight changes were read that way, one at a time, and each is a test
+now, an equal case with its reason, a border nothing stands on, or the rule that was wrong.
+
+**A test tried against the fault it was written for, and an equal case tried before it is
+believed.** Both cost a copy of the crate with the changes behind switches. The tests were
+run with one switch on at a time. The equal cases were run against 60 000 made-up signals
+with both forms of the line in one program, which told seventeen other changes apart up to
+39 114 times and the equal ones never. And then the tool was asked again, in a fresh copy:
+it notices what the reading said it would, and nothing else (174, and `docs/RESEARCH.md`,
+22.3).
+
+**Asking which test was being waited for.** For two passes "ran out of time" was a kind of
+result. Reading the logs for the name of the test took a quarter of an hour and gave one
+test, waited for 168 times. A patience for every simulator of a test brought such results
+from a fifth of all changes to four in a hundred (166, and `docs/RESEARCH.md`, 22.2).
+
+**A page of what every circuit gives.** The sums say that a figure is right; nothing said
+that the 1290 figures nobody wrote a sum for are what they were. `docs/FIGURES.md` has them
+now, the least, the mean and the most on every wire of the 68 circuits of the menu, and
+the regular check holds each run to the page of the version before.
+
+**The tests many times over, on a computer made busy on purpose.** The regular check runs
+every test once. `tools/soak.py` ran those of the solver a hundred times, in nine kinds of
+round, and none failed. In the second crate it found, within twenty-three rounds, the one
+test of the three crates that asked the clock on the wall (176). It costs an hour of a
+computer and nobody's attention, and it says how far its answer reaches: rarer than three
+times in a hundred, not never.
 
 ## What is still done by eye
 

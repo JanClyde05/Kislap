@@ -2109,8 +2109,11 @@ pub const MIC_PITCH: usize = 1;
 pub const MIC_LOUDEST: f64 = 130.0;
 pub const MIC_USUAL_TONE: f64 = 1000.0;
 /// A clap of the hands beside a microphone, as it is taken here: how loud, dB, at what
-/// pitch, Hz, and for how long, s. No sheet gives these: a clap at arm's length is
-/// some hundred times the pressure of speech, short, and high.
+/// pitch, Hz, and for how long, s. No sheet gives these, and two papers measured them
+/// (`docs/RESEARCH.md`, 24): a meter 60 cm from the hands read 76 to 85 dB on average
+/// over eleven ways of holding them and 97 dB at most (Papadakis and Stavroulakis, 2020),
+/// and neither paper says how fast its meter was. A meter with the usual fast needle
+/// would read this burst as 102 dB: the loudest clap of theirs, heard from 35 cm.
 pub const CLAP_DB: f64 = 110.0;
 pub const CLAP_HERTZ: f64 = 2500.0;
 pub const CLAP_SECONDS: f64 = 0.02;
@@ -3988,8 +3991,9 @@ pub fn timer_output(cmos: bool, high: bool, supply: f64) -> (f64, f64) {
 }
 
 /// Puts a part into the circuit. `nodes` are the solver's nodes of its pins. A burnt part
-/// is left out: its pins are joined to nothing.
-pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit) -> Built {
+/// is left out: its pins are joined to nothing. `room` is how warm it is, °C, where parts
+/// drift as they warm.
+pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, room: Option<f64>, circuit: &mut Circuit) -> Built {
     use At::Pin;
     let mut r = Recipe {
         circuit,
@@ -4004,7 +4008,11 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
     }
     match def.model {
         Model::Regulator { enable, .. } => {
-            let model = regulator_model(&def.model).unwrap_or_else(|| RegModel::fixed(5.0));
+            let mut model = regulator_model(&def.model).unwrap_or_else(|| RegModel::fixed(5.0));
+            // Where parts drift as they warm, it holds what its sheet states for that warmth.
+            if let Some(celsius) = room {
+                model.volts = crate::heat::regulator(def.number, model.volts, celsius);
+            }
             let switch = if enable { Pin(REG_EN) } else { Pin(REG_IN) };
             r.add(DeviceKind::Regulator(model), &[Pin(REG_IN), Pin(REG_OUT), Pin(REG_REF), switch]);
         }
@@ -4053,6 +4061,7 @@ pub fn build(def: &UnitDef, nodes: &[usize], burnt: bool, circuit: &mut Circuit)
                 drop_low: 0.02,
                 i_limit: limit,
                 i_quiescent: 0.25e-3,
+                offset: 0.0,
             };
             if open {
                 // An amplifier, turned round, that feeds the base of a transistor whose

@@ -217,9 +217,24 @@ mod tests {
     }
 
     /// Does a row of things in the application as a script does them, and lets it settle.
+    ///
+    /// The row is done when the script has nothing left to do, and not when so much time
+    /// has passed on the wall. It was watched for half a second once. On a busy computer
+    /// that is fewer frames than a row of four has things to do: the last key was not
+    /// pressed yet when the test looked, and the test failed twice running one evening,
+    /// after it had passed in every check before (`docs/LEARNED.md`, 184).
     fn does(stage: &mut Stage, commands: Vec<Command>) {
         stage.app.script.push(commands);
-        stage.watch(0.5);
+        let mut frames = 0;
+        while stage.app.script.is_active() {
+            stage.watch(0.016);
+            frames += 1;
+            assert!(frames < 4000, "the script does not come to the end of its row");
+        }
+        // Three frames more, for what the last of the row set going.
+        for _ in 0..3 {
+            stage.watch(0.016);
+        }
     }
 
     fn key(key: Key) -> Command {

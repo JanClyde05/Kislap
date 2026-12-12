@@ -490,6 +490,48 @@ fn amplifier_slews_at_its_rated_speed() {
     assert_close(sim.node_voltage(output), 5.0, 2e-3, "settled follower output");
 }
 
+/// How closely a step is judged at a voltage that is stored where no capacitor of the
+/// circuit stands (the node inside an amplifier) goes by its share: a thousandth of what
+/// stands there. So an amplifier whose output rises a hundred times as high is followed in
+/// about as many steps. With the share turned upside down, a thousandth divided by what
+/// stands there, the high rise took 59 steps where it takes 26, and the low one 12 where it
+/// takes 22. No test said so: both came to rest at the right place.
+#[test]
+fn a_rise_a_hundred_times_as_high_is_followed_in_about_as_many_steps() {
+    // An amplifier that makes a thousand and one of what it is given. A 741 has 1 MHz to
+    // share out, so its output follows in 0.16 ms, and never as fast as it can slew.
+    let steps_of_a_rise = |volts_in: f64| {
+        let mut circuit = Circuit::new();
+        let plus = circuit.node();
+        let minus = circuit.node();
+        let input = circuit.node();
+        let feedback = circuit.node();
+        let output = circuit.node();
+        circuit.add(dc_source(15.0), &[plus, GND]);
+        circuit.add(dc_source(-15.0), &[minus, GND]);
+        circuit.add(dc_source(volts_in), &[input, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[feedback, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 100_000.0 }, &[output, feedback]);
+        circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[output, GND]);
+        circuit.add(
+            DeviceKind::OpAmp(OpAmpModel::lm741()),
+            &[input, feedback, output, plus, minus],
+        );
+        let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+        sim.run_until(3e-3, 10_000).unwrap();
+        assert_eq!(sim.stats().nonconverged, 0, "{:?}", sim.stats());
+        // With a gain of 200 000 to spend it makes 1001 / (1 + 1001 / 200 000) of its input.
+        assert_close(sim.node_voltage(output) / volts_in, 996.0, 1e-3, "what the amplifier makes of its input");
+        sim.stats().steps
+    };
+    let (low, high) = (steps_of_a_rise(1e-4), steps_of_a_rise(1e-2));
+    assert!(low >= 10 && high >= 10, "a rise in {low} and in {high} steps is not followed at all");
+    assert!(
+        high <= 2 * low && low <= 2 * high,
+        "a rise to 0.1 V took {low} steps and one to 10 V took {high}"
+    );
+}
+
 #[test]
 fn parameters_can_change_while_running() {
     let mut circuit = Circuit::new();
@@ -1501,6 +1543,128 @@ fn a_small_capacitance_is_judged_by_its_charge() {
     assert_close(large.1, 5.0, 1e-6, "a hundred nanofarads after half a period");
 }
 
+/// The gate of a transistor is a small capacitance too: forty picofarads to the source
+/// and eight to the drain, here behind a hundred kilohms. Ten picocoulombs are a quarter
+/// of a volt on the one and more than a volt on the other, and a gate is followed by
+/// that: with fewer than six tenths of the steps it takes when it is held to a tenth of a
+/// millivolt, and to the same end.
+#[test]
+fn the_gate_of_a_transistor_is_judged_by_its_charge() {
+    let steps = |options: SimOptions| -> (u64, f64) {
+        let mut circuit = Circuit::new();
+        let (input, gate, rail, drain) = (circuit.node(), circuit.node(), circuit.node(), circuit.node());
+        circuit.add(
+            DeviceKind::VoltageSource {
+                wave: Waveform::Square {
+                    offset: 2.5,
+                    amplitude: 2.5,
+                    freq: 10_000.0,
+                    duty: 0.5,
+                },
+                series_ohms: 0.0,
+            },
+            &[input, GND],
+        );
+        circuit.add(
+            DeviceKind::VoltageSource {
+                wave: Waveform::Dc(5.0),
+                series_ohms: 0.0,
+            },
+            &[rail, GND],
+        );
+        circuit.add(DeviceKind::Resistor { ohms: 100e3 }, &[input, gate]);
+        circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[rail, drain]);
+        circuit.add(DeviceKind::Mosfet(MosModel::n_small_signal()), &[drain, gate, GND]);
+        let mut sim = Simulator::new(&circuit, options).unwrap();
+        sim.run_until(1.049e-3, 1_000_000).unwrap();
+        (sim.stats().steps, sim.node_voltage(drain))
+    };
+    let usual = options(2e-6);
+    let followed = steps(usual);
+    let held = steps(SimOptions { lte_abs_q: 0.0, ..usual });
+    assert!(followed.0 * 10 < held.0 * 6, "{} steps for the gate, {} held to a tenth of a millivolt", followed.0, held.0);
+    assert_close(followed.1, held.1, 1e-4, "the drain, however the gate was followed");
+    assert!(followed.1 < 0.01, "the transistor is on: {} V at its drain", followed.1);
+}
+
+/// A tenth of a milliampere going round between a microhenry and a hundred microfarads,
+/// sixteen thousand times a second: left alone, it goes round for ever. What it leaves on
+/// the capacitor is ten microvolts, which no step is judged by, so the current of the coil
+/// is all that says how long a step may be, and steps of a third of a period are allowed.
+/// It is judged by a thousandth of the most the coil has carried and a microampere more,
+/// and after ten periods it still reaches nine tenths of what it began with. Judged by a
+/// microampere less in place of more, a current this small is not judged at all, and has
+/// sunk to a third by then.
+#[test]
+fn a_small_current_in_a_coil_is_followed() {
+    let (henries, farads, amperes) = (1e-6f64, 1e-4f64, 1e-4);
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let coil = circuit.add(
+        DeviceKind::Inductor {
+            henries,
+            series_ohms: 0.0,
+        },
+        &[top, GND],
+    );
+    circuit.add(DeviceKind::Capacitor { farads }, &[top, GND]);
+    let period = std::f64::consts::TAU * (henries * farads).sqrt();
+    let mut sim = Simulator::new(&circuit, options(2e-5)).unwrap();
+    sim.set_state(coil, amperes);
+    sim.run_until(9.0 * period, 100_000).unwrap();
+    let mut most = 0.0f64;
+    while sim.time() < 10.0 * period {
+        sim.step().unwrap();
+        most = most.max(sim.pin_current(coil, 0).abs());
+    }
+    assert!(most > 0.9 * amperes && most < 1.01 * amperes, "the most in the tenth period is {most:e} A of {amperes:e} A");
+}
+
+/// An amplifier that follows a square wave answers each edge in a fraction of a
+/// microsecond, and the solver follows it there by what the amplifier holds inside. A
+/// wave of ten millivolts is followed as a wave of a volt is, with a third of its steps at
+/// the least: the amplifier is judged by a thousandth of what it holds and a tenth of a
+/// millivolt more. Judged by a tenth of a millivolt less in place of more, an answer of
+/// ten millivolts is not judged at all, and is passed in a fifth of the steps.
+#[test]
+fn a_small_answer_of_an_amplifier_is_followed() {
+    let steps_through_an_edge = |volts: f64| -> u64 {
+        let mut circuit = Circuit::new();
+        let (input, out, rail, minus) = (circuit.node(), circuit.node(), circuit.node(), circuit.node());
+        circuit.add(
+            DeviceKind::VoltageSource {
+                wave: Waveform::Square {
+                    offset: 0.5 * volts,
+                    amplitude: 0.5 * volts,
+                    freq: 1000.0,
+                    duty: 0.5,
+                },
+                series_ohms: 0.0,
+            },
+            &[input, GND],
+        );
+        for (node, volts) in [(rail, 12.0), (minus, -12.0)] {
+            circuit.add(
+                DeviceKind::VoltageSource {
+                    wave: Waveform::Dc(volts),
+                    series_ohms: 0.0,
+                },
+                &[node, GND],
+            );
+        }
+        circuit.add(DeviceKind::OpAmp(OpAmpModel::lm741()), &[input, out, out, rail, minus]);
+        circuit.add(DeviceKind::Resistor { ohms: 10_000.0 }, &[out, GND]);
+        let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+        // Half a period, to the edge; and the other half, through it.
+        sim.run_until(0.5e-3, 100_000).unwrap();
+        let before = sim.stats().steps;
+        sim.run_until(1.0e-3, 100_000).unwrap();
+        sim.stats().steps - before
+    };
+    let (small, large) = (steps_through_an_edge(0.01), steps_through_an_edge(1.0));
+    assert!(small * 3 >= large, "{small} steps through an edge of ten millivolts, {large} through one of a volt");
+}
+
 
 /// What the books of a circuit are held to (`Ledger`), at the end of every step: nothing
 /// collects at a node or in a device, and the power that goes into a device through its
@@ -1673,6 +1837,30 @@ fn a_moment_to_stop_at_that_is_a_hair_away_is_reached_without_a_step() {
     sim.run_until(1e-3, 1_000_000).unwrap();
     assert_close(sim.node_voltage(top), 5.0 * (-1.0f64).exp(), 1e-3, "what is left after one time constant");
     assert_books(&sim, &circuit, "a capacitor that runs down across a hair");
+}
+
+/// And a moment that is a real time away, however short, is reached by stepping there.
+/// A tenth of a billionth of a second after 0.24 ms is a hundred thousand times further
+/// off than two clocks differ about that moment: the rule above does not swallow it.
+#[test]
+fn a_moment_to_stop_at_that_is_a_real_time_away_is_reached_by_a_step() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let capacitor = circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[top, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+    sim.set_state(capacitor, 5.0);
+    let first = 0.24e-3;
+    sim.set_stop(Some(first));
+    sim.run_until(first, 1_000_000).unwrap();
+    assert_eq!(sim.time(), first);
+    let steps = sim.stats().steps;
+    let next = first + 1e-10;
+    sim.set_stop(Some(next));
+    sim.run_until(next, 1000).unwrap();
+    assert_eq!(sim.time(), next, "the moment is reached");
+    assert!(sim.stats().steps > steps, "and it is reached by stepping there");
+    assert_eq!(sim.stats().nonconverged, 0);
 }
 
 
@@ -2054,7 +2242,38 @@ fn settled(nodes: usize, parts: &[Thrown], order: &[usize], named: &[usize]) -> 
     }
     let mut sim = Simulator::new(&circuit, closely()).unwrap_or_else(|error| panic!("{parts:?}: {error}"));
     sim.run_until(1e-3, 100_000).unwrap_or_else(|error| panic!("{parts:?}: {error}"));
+    let as_thrown = |places: &[usize]| places.iter().enumerate().all(|(place, &index)| place == index);
+    if as_thrown(order) && as_thrown(named) {
+        written_for_a_second_opinion(&circuit, &sim);
+    }
     std::iter::once(0.0).chain((1..=nodes).map(|node| sim.node_voltage(at(node)))).collect()
+}
+
+/// Where `KISLAP_SECOND` names a folder, a drawing that has settled is written into it
+/// as it was thrown, and `tools/second_opinion.py` has ngspice solve it too: a drawing
+/// that nobody drew and nobody worked out, held against another program. It has nothing
+/// in it that takes time, so wherever it stands it is at rest.
+fn written_for_a_second_opinion(circuit: &Circuit, sim: &Simulator) {
+    let Some(folder) = std::env::var_os("KISLAP_SECOND") else {
+        return;
+    };
+    let volts: Vec<f64> = (0..circuit.node_count).map(|node| sim.node_voltage(node)).collect();
+    let amps = vec![0.0; circuit.devices.len()];
+    let test = std::thread::current().name().unwrap_or("unnamed").to_owned();
+    let stand = crate::spice::Stand {
+        time: sim.time(),
+        volts: &volts,
+        amps: &amps,
+    };
+    let told = crate::spice::Told {
+        test: &test,
+        rest: true,
+        touched: false,
+        changed: false,
+        alone: true,
+    };
+    let text = crate::spice::written_down(&circuit.devices, &stand, &told);
+    crate::spice::kept(std::path::Path::new(&folder), &test, &text).expect("the folder for a second opinion can be written to");
 }
 
 /// A drawing as it was thrown: its parts in the order they were thrown, its nodes as numbered.

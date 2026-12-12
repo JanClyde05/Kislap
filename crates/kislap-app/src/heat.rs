@@ -11,6 +11,10 @@
 //! allows; a junction of silicon, the gain of a transistor, the threshold and the channel
 //! of a MOSFET, copper, and the films and electrolytics are the figures every textbook and
 //! maker's note gives, and are not held against one sheet each.
+//!
+//! Since 0.1.20 an amplifier, a regulator and a 555 move too, each by the figure the sheet
+//! of its maker states and by nothing where that sheet states none: section 23 has the
+//! sheets, and which line of each.
 
 use crate::doc::AMBIENT_C;
 use crate::kinds::{CapKind, ResKind};
@@ -148,6 +152,117 @@ pub fn zener(volts: f64, celsius: f64) -> f64 {
     volts * (1.0 + zener_per_kelvin(volts) * kelvin(celsius))
 }
 
+/// How far what stands between the inputs of an amplifier moves for every kelvin, V: the
+/// figure its sheet states as usual, and where it states one figure only, that one. `None`
+/// where the sheet that was read states none. A sheet gives how much and not which way:
+/// here it rises as the part warms.
+pub fn offset_per_kelvin(kind: crate::doc::OpAmpType) -> Option<f64> {
+    use crate::doc::OpAmpType::*;
+    let microvolts = match kind {
+        Lm741 => 15.0,
+        Lm358 | Lm2904 | Lm324 => 7.0,
+        Tl071 | Tl072 | Tl074 | Tl081 | Tl082 | Tl084 => 18.0,
+        Lf353 => 10.0,
+        Ca3140 => 8.0,
+        Lmv358 | Lf356 => 5.0,
+        Opa2134 | Lm833 => 2.0,
+        Lmc6482 => 1.0,
+        Tlc272 => 0.3,
+        Ne5532 | Ne5534 | Mcp6001 | Mcp6002 | Mcp6004 | Op07 | Op27 | Ad822 | Lm318 | Jrc4558 | Ua741 => return None,
+    };
+    Some(microvolts * 1e-6)
+}
+
+/// What stands between the inputs of an amplifier when it is so warm, V: nothing at the
+/// 25 °C of its sheet, where one figure stands for the kind.
+pub fn offset(kind: crate::doc::OpAmpType, celsius: f64) -> f64 {
+    offset_per_kelvin(kind).map_or(0.0, |per_kelvin| per_kelvin * kelvin(celsius))
+}
+
+/// How the output of a regulator moves with heat, as its sheet states it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Wanders {
+    /// By so many volts for every kelvin: more of what it holds where that is above
+    /// nothing.
+    Slope(f64),
+    /// By this share of its output between the two ends of a range, °C, which is what a
+    /// sheet calls temperature stability. It says how much and not which way. A reference
+    /// of the kind these parts have is highest somewhere between and falls off to both
+    /// sides: it is taken as a bow that is highest in the middle of the range.
+    Bow(f64, f64, f64),
+}
+
+/// How a regulator moves, by its part number. `None` where the sheet that was read
+/// states nothing, or states how much without a way and without a range.
+pub fn regulator_wanders(number: &str) -> Option<Wanders> {
+    Some(match number {
+        "7805" => Wanders::Slope(-1.1e-3),
+        "7806" | "7808" => Wanders::Slope(-0.8e-3),
+        "7809" | "7812" | "7815" => Wanders::Slope(-1.0e-3),
+        "7824" => Wanders::Slope(-1.5e-3),
+        "78M05" => Wanders::Slope(-0.5e-3),
+        // A negative one holds more as it warms: its sheet has -0.4 mV on -5 V.
+        "7905" => Wanders::Slope(0.4e-3),
+        "7912" => Wanders::Slope(0.8e-3),
+        "LM317T" => Wanders::Bow(0.007, 0.0, 125.0),
+        "LM338T" => Wanders::Bow(0.01, 0.0, 125.0),
+        "LD1117V33" => Wanders::Bow(0.005, 0.0, 125.0),
+        "LM1084-5.0" | "AMS1117-3.3" | "AMS1117-5.0" | "AMS1117-1.8" | "AMS1117-ADJ" => Wanders::Bow(0.005, -40.0, 125.0),
+        _ => return None,
+    })
+}
+
+/// What a regulator holds when it is so warm, V, from what it holds at 25 °C.
+pub fn regulator(number: &str, volts: f64, celsius: f64) -> f64 {
+    match regulator_wanders(number) {
+        None => volts,
+        Some(Wanders::Slope(per_kelvin)) => volts + per_kelvin * kelvin(celsius),
+        Some(Wanders::Bow(share, from, to)) => {
+            let (middle, half) = (0.5 * (from + to), 0.5 * (to - from));
+            let bow = |celsius: f64| 1.0 - share * ((celsius - middle) / half).powi(2);
+            // The share first: at 25 °C it is one to the last bit, and the part what its sheet states.
+            volts * (bow(celsius.clamp(COLDEST, WARMEST)) / bow(AMBIENT_C))
+        }
+    }
+}
+
+/// By how much of themselves the two thresholds of a 555 move for every kelvin: the
+/// upper one up, and the lower one down. A sheet states how much longer a pulse gets and
+/// how much slower the part runs by itself; these are the two shifts that give both.
+///
+/// A pulse ends when the capacitor has filled from nothing to the upper threshold: it
+/// lasts RC × ln(1 / (1 - 2/3)), and 2 / ln 3 times as much longer as that threshold is
+/// higher. A part that runs by itself with two equal resistors fills through both from
+/// the lower threshold to the upper and empties through one: its round is longer by
+/// (5 × the upper shift + 2 × the lower) / (3 ln 2). `None` where the sheet that was read
+/// states neither.
+pub fn timer_per_kelvin(number: &str) -> Option<(f64, f64)> {
+    match number {
+        // 50 millionths a kelvin for a pulse, and 150 where it runs by itself.
+        "NE555" | "LM555" => {
+            let upper = 50e-6 * 3.0_f64.ln() / 2.0;
+            let lower = (150e-6 * 3.0 * 2.0_f64.ln() - 5.0 * upper) / 2.0;
+            Some((upper, lower))
+        }
+        // 75 millionths a kelvin where it runs by itself, and no figure for a pulse: both
+        // thresholds by the same share.
+        "LMC555" => {
+            let both = 75e-6 * 3.0 * 2.0_f64.ln() / 7.0;
+            Some((both, both))
+        }
+        _ => None,
+    }
+}
+
+/// What the two thresholds of a 555 are multiplied by when it is so warm: the upper one,
+/// where its capacitor stops filling, and the lower one, where it stops emptying.
+pub fn timer(number: &str, celsius: f64) -> (f64, f64) {
+    let Some((upper, lower)) = timer_per_kelvin(number) else {
+        return (1.0, 1.0);
+    };
+    (1.0 + upper * kelvin(celsius), 1.0 - lower * kelvin(celsius))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +383,93 @@ mod tests {
         assert!(zener_per_kelvin(5.9) > 0.0 && zener_per_kelvin(5.9) < zener_per_kelvin(6.2));
         assert_eq!(zener_per_kelvin(1.0), zener_per_kelvin(2.4));
         assert_eq!(zener_per_kelvin(200.0), zener_per_kelvin(75.0));
+    }
+
+    #[test]
+    fn amplifiers_regulators_and_timers_are_what_their_sheets_state_at_25() {
+        use crate::doc::OpAmpType;
+        // To the last bit, as every other part: a circuit in a room at 25 °C is not moved.
+        for kind in [OpAmpType::Lm741, OpAmpType::Lm358, OpAmpType::Tl072, OpAmpType::Ne5532, OpAmpType::Tlc272] {
+            assert_eq!(offset(kind, AMBIENT_C), 0.0);
+        }
+        for (number, volts) in [("7805", 5.0), ("7912", 12.0), ("LM317T", 1.25), ("AMS1117-3.3", 3.3), ("LM338T", 1.25), ("HT7333", 3.3)] {
+            assert_eq!(regulator(number, volts, AMBIENT_C), volts, "{number}");
+        }
+        for number in ["NE555", "LM555", "LMC555", "TLC555", "ICM7555"] {
+            assert_eq!(timer(number, AMBIENT_C), (1.0, 1.0), "{number}");
+        }
+    }
+
+    #[test]
+    fn an_amplifier_moves_by_what_its_sheet_states_for_a_kelvin() {
+        use crate::doc::OpAmpType;
+        let near = |volts: f64, wanted: f64| (volts - wanted).abs() < 1e-12;
+        // An LM358 has 7 µV a kelvin: 420 µV at 85 °C, and as much the other way at -35 °C.
+        assert!(near(offset(OpAmpType::Lm358, 85.0), 420e-6));
+        assert!(near(offset(OpAmpType::Lm358, -35.0), -420e-6));
+        // A TL072 as it has always been sold has 18: 1.8 mV at 125 °C.
+        assert!(near(offset(OpAmpType::Tl072, 125.0), 1.8e-3));
+        assert!(near(offset(OpAmpType::Lm741, 26.0), 15e-6));
+        // No part is reckoned warmer than the warmest there is a figure for.
+        assert_eq!(offset(OpAmpType::Lm324, 1000.0), offset(OpAmpType::Lm324, WARMEST));
+        // One whose sheet states nothing stays where it is.
+        assert_eq!(offset(OpAmpType::Ne5532, 125.0), 0.0);
+        assert_eq!(offset_per_kelvin(OpAmpType::Ua741), None);
+    }
+
+    #[test]
+    fn a_regulator_moves_as_its_sheet_states() {
+        let near = |volts: f64, wanted: f64| (volts - wanted).abs() < 1e-12;
+        // A 7805 loses 1.1 mV for every kelvin: 66 mV at 85 °C, and gains 27.5 mV at 0 °C.
+        assert!(near(regulator("7805", 5.0, 85.0), 4.934));
+        assert!(near(regulator("7805", 5.0, 0.0), 5.0275));
+        assert!(near(regulator("7812", 12.0, 125.0), 11.9));
+        assert!(near(regulator("7824", 24.0, 125.0), 23.85));
+        assert!(near(regulator("78M05", 5.0, 125.0), 4.95));
+        // A negative one holds more: its sheet has -0.4 mV on -5 V for every kelvin.
+        assert!(near(regulator("7905", 5.0, 125.0), 5.04));
+        assert!(near(regulator("7912", 12.0, 125.0), 12.08));
+        // Temperature stability is all the way from the top of the bow to either end of
+        // the range the sheet gives it for.
+        for (number, share, from, to) in [("AMS1117-3.3", 0.005, -40.0, 125.0), ("LM1084-5.0", 0.005, -40.0, 125.0), ("LD1117V33", 0.005, 0.0, 125.0), ("LM317T", 0.007, 0.0, 125.0), ("LM338T", 0.01, 0.0, 125.0)] {
+            let top = regulator(number, 1.0, 0.5 * (from + to));
+            for end in [from, to] {
+                assert!(near((top - regulator(number, 1.0, end)) / top, share), "{number} at {end} °C");
+            }
+            assert!(regulator(number, 1.0, 0.5 * (from + to) + 10.0) < top, "{number} is highest in the middle");
+        }
+        // One whose sheet states nothing, or how much without a way, stays where it is.
+        for number in ["LM2940-5.0", "AP2112K-3.3", "LM337T", "78L05"] {
+            assert_eq!(regulator(number, 5.0, 125.0), 5.0, "{number}");
+            assert_eq!(regulator_wanders(number), None);
+        }
+    }
+
+    #[test]
+    fn a_555_is_slower_warm_by_what_its_sheet_states_both_ways_of_using_it() {
+        // The sums of the two ways of using it, with thresholds that have moved: how long
+        // a pulse is, and how long a round with two equal resistors, both in RC.
+        let pulse = |upper: f64| -(1.0 - 2.0 / 3.0 * upper).ln();
+        let round = |upper: f64, lower: f64| 2.0 * ((1.0 - lower / 3.0) / (1.0 - 2.0 * upper / 3.0)).ln() + (2.0 * upper / lower).ln();
+        assert!((pulse(1.0) - 3.0_f64.ln()).abs() < 1e-15 && (round(1.0, 1.0) - 3.0 * 2.0_f64.ln()).abs() < 1e-15);
+        let slower = |longer: f64, as_stated: f64| (longer - 1.0 - as_stated).abs() < 2e-8;
+        // One kelvin warmer: 50 millionths longer a pulse, 150 millionths longer a round.
+        let (upper, lower) = timer("NE555", 26.0);
+        assert!(slower(pulse(upper) / pulse(1.0), 50e-6));
+        assert!(slower(round(upper, lower) / round(1.0, 1.0), 150e-6));
+        assert_eq!(timer("LM555", 26.0), timer("NE555", 26.0));
+        // And as much shorter one kelvin colder.
+        let (upper, lower) = timer("NE555", 24.0);
+        assert!(slower(pulse(upper) / pulse(1.0), -50e-6));
+        assert!(slower(round(upper, lower) / round(1.0, 1.0), -150e-6));
+        // The CMOS one of this maker has one figure: 75 millionths where it runs by itself.
+        let (upper, lower) = timer("LMC555", 26.0);
+        assert!(slower(round(upper, lower) / round(1.0, 1.0), 75e-6));
+        // Sixty kelvin warmer is sixty times that, near enough.
+        let (upper, lower) = timer("NE555", 85.0);
+        assert!((round(upper, lower) / round(1.0, 1.0) - 1.009).abs() < 5e-5);
+        // Two whose sheets state none.
+        assert_eq!(timer("TLC555", 125.0), (1.0, 1.0));
+        assert_eq!(timer_per_kelvin("ICM7555"), None);
     }
 }

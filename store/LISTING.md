@@ -30,7 +30,7 @@ store\update.ps1
 ```
 
 That builds the Kislap that is handed out and writes the package into `store\upload`:
-`Kislap-1.1.19.0.msix` for Kislap 0.1.19 (188 MB: the voice of the lessons is most of it).
+`Kislap-1.1.20.0.msix` for Kislap 0.1.20 (188 MB: the voice of the lessons is most of it).
 By hand it is these two, and `tools\check.ps1` is run before either, for a version that is
 to go out:
 
@@ -41,7 +41,7 @@ python tools\make_msix.py --program target-next\ship\kislap.exe
 
 - **The version.** The Store takes no package whose version begins with 0, and keeps the
   fourth number for itself. So the first number of the package is one more than Kislap's:
-  Kislap 0.1.19 is the package 1.1.19.0. Kislap says 0.1.19 of itself, in its window and in
+  Kislap 0.1.20 is the package 1.1.20.0. Kislap says 0.1.20 of itself, in its window and in
   the listing. Every package that is sent in must have a higher version than the one before.
 - **What it declares.** `runFullTrust`, because Kislap is a desktop program;
   `internetClient` and `privateNetworkClientServer`, because it asks the club's list when a
@@ -158,7 +158,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.19. Radios stand anywhere on the ground, each with its antenna at its own height, and the curve of the earth takes what it takes: a link can end at the horizon. Parts drift as they warm when you switch it on: resistors, capacitors, diodes, zeners, transistors and copper move by what their sheets say, in a room you can make warm or cold. A sketch that makes a bus pin by pin, on an Arduino or an ESP32, is understood by the parts on it. An alkaline cell gives less the harder it is drawn on, comes back when it rests, gives less in the cold and loses a little on the shelf, held to the handbook of its maker. What a part can stand is counted on the clock of the circuit: a circuit that is paused wears nothing. Mended: an op-amp with too little supply rests inside its supply, and one that comes out of slewing adds up. 552 sums of the textbook are held against the bench. Version 0.1.18 before it brought cells and batteries that run down.
+Version 0.1.20. Chips drift as they warm when you switch it on, each by what the sheet of its maker states: op-amps, regulators and the 555. A 7805 gives 66 mV less in a room at 85 °C than at 25 °C, and the regulator of an Arduino board moves with the room as well. A PIC program that makes a bus pin by pin is understood by the parts on it, over two wires and over four, with two programs to start from: one asks a sensor who it is, the other sets the channel of a radio and reads it back. Behind the window the checking grew. Every circuit of its tests that another simulator can read is solved there a second time, by ngspice, and the two agree in 2403 circuits of 2403. What each of the 68 example circuits gives is held from one version to the next, wire by wire. Version 0.1.19 before it brought radios on the curve of the earth, parts that drift as they warm, and alkaline cells that rest and feel the cold.
 ```
 
 **Product features** (one a line)

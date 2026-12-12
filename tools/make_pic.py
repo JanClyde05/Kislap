@@ -21,6 +21,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# The compiler is started without a window of its own: nothing comes up on the screen.
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 PIC = ROOT / "assets" / "pic"
 
 # Each program: the chip it is for, the crystal its project is told of in MHz, and the
@@ -32,6 +34,8 @@ PROGRAMS = {
     "Button": ("P16F877A", 20, 0x2F4A),
     "Blink8": ("P16F877A", 8, 0x2F4A),
     "Count84A": ("P16F84A", 20, 0x3FF2),
+    "TwoWire": ("P16F877A", 20, 0x2F4A),
+    "FourWire": ("P16F877A", 20, 0x2F4A),
 }
 
 PROJECT = """[DEVICE]
@@ -149,7 +153,7 @@ def compile_one(home, name):
             f'-SP"{home}\\Defs\\" -SP"{home}\\Uses\\P16\\" -SP"{folder}\\" -IP"{home}\\Uses\\P16\\" '
             '"program.c" "__Lib_Math.mcl" "__Lib_MathDouble.mcl" "__Lib_System.mcl" "__Lib_Delays.mcl"'
         )
-        done = subprocess.run(line, cwd=str(folder), capture_output=True, timeout=120)
+        done = subprocess.run(line, cwd=str(folder), capture_output=True, timeout=120, creationflags=NO_WINDOW)
         made = folder / "program.hex"
         if not made.exists():
             said = done.stdout.decode("latin-1", "replace")

@@ -53,6 +53,8 @@ mod feedpanel;
 mod figures;
 mod film;
 mod firmware;
+#[cfg(test)]
+mod gives;
 mod heat;
 mod home;
 mod icons;
@@ -85,6 +87,8 @@ mod rf;
 mod scope;
 mod scroll;
 mod script;
+#[cfg(test)]
+mod second;
 mod settings;
 mod shell;
 mod showcase;

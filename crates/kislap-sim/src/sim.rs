@@ -480,7 +480,7 @@ fn inner_balance(kind: &DeviceKind, rt: &DevRt, x: &[f64]) -> Option<(f64, f64, 
     };
     let p = &rt.n;
     let node = x[rt.extra];
-    let (given, _) = opamp_input(model, x[p[0]] - x[p[1]]);
+    let (given, _) = opamp_input(model, x[p[0]] - x[p[1]] + model.offset);
     let leaked = node / model.r_gain();
     let stored = OPAMP_CAP * rt.st[0].dx;
     let hold = OPAMP_CLAMP.max(model.i_max() / OPAMP_OVER);
@@ -678,7 +678,7 @@ fn pin_ground(a: &mut [f64], rhs: &mut [f64], n: usize) {
     rhs[0] = 0.0;
 }
 
-fn switch_ohms(closed: bool, on_ohms: f64, off_ohms: f64) -> f64 {
+pub(crate) fn switch_ohms(closed: bool, on_ohms: f64, off_ohms: f64) -> f64 {
     if closed {
         on_ohms.max(1e-6)
     } else {
@@ -686,7 +686,7 @@ fn switch_ohms(closed: bool, on_ohms: f64, off_ohms: f64) -> f64 {
     }
 }
 
-fn pot_sections(ohms: f64, wiper: f64) -> (f64, f64) {
+pub(crate) fn pot_sections(ohms: f64, wiper: f64) -> (f64, f64) {
     let wiper = wiper.clamp(0.0, 1.0);
     let ohms = ohms.max(1.0);
     ((ohms * wiper).max(0.5), (ohms * (1.0 - wiper)).max(0.5))
@@ -1068,11 +1068,13 @@ fn stamp_nonlinear(
             let node = rt.extra;
 
             // Input stage: a transconductance that saturates, which gives the slew rate.
-            let differential = x[inp] - x[inn];
-            let (i_in, g_in) = opamp_input(&model, differential);
+            // What stands between its inputs while it rests is added to what is across
+            // them: it shifts where the stage balances, and not how steeply it answers.
+            let across = x[inp] - x[inn];
+            let (i_in, g_in) = opamp_input(&model, across + model.offset);
             add(a, n, node, inp, -g_in);
             add(a, n, node, inn, g_in);
-            rhs[node] += i_in - g_in * differential;
+            rhs[node] += i_in - g_in * across;
 
             // The gain node cannot leave the output swing. What holds it there stands
             // against all the input stage can give. With one conductance for every op-amp
@@ -1179,8 +1181,8 @@ fn junction_move(kind: &DeviceKind, rt: &DevRt, old: &[f64], new: &[f64]) -> f64
             // millivolts across inputs that turn the whole stage in fifty. In units of
             // what the hold takes over as many volts as it may move by.
             let over = (opamp_over(model, rt, new) - opamp_over(model, rt, old)).abs() / CLAMP_VOLTS;
-            let (before, slope) = opamp_input(model, old[p[0]] - old[p[1]]);
-            let (after, _) = opamp_input(model, new[p[0]] - new[p[1]]);
+            let (before, slope) = opamp_input(model, old[p[0]] - old[p[1]] + model.offset);
+            let (after, _) = opamp_input(model, new[p[0]] - new[p[1]] + model.offset);
             let turned = (new[p[0]] - new[p[1]]) - (old[p[0]] - old[p[1]]);
             let hold = OPAMP_CLAMP.max(model.i_max() / OPAMP_OVER);
             over.max((after - before - slope * turned).abs() / (hold * CLAMP_VOLTS))
@@ -1859,6 +1861,13 @@ impl Simulator {
     /// Solves the circuit equations at time `t` for one stage. The result is left in
     /// `self.next`; the return value says whether Newton's method converged.
     fn solve_stage(&mut self, t: f64, coef: &Coef, from_intermediate: bool) -> Result<bool, SimError> {
+        // For the tests that stand inside the solver: see `UNSOLVABLE`.
+        #[cfg(test)]
+        {
+            if told_unsolvable(from_intermediate) {
+                return Err(SimError::Singular { time: t });
+            }
+        }
         let few = self.few;
         let cache_index = self.linear_cache(coef.alpha);
 
@@ -1916,6 +1925,8 @@ impl Simulator {
 
             self.stats.newton_iterations += 1;
             self.stats.factorizations += 1;
+            #[cfg(test)]
+            self.weary();
             if !self.lu.factor(&self.a) {
                 return Err(SimError::Singular { time: t });
             }
@@ -2197,6 +2208,8 @@ impl Simulator {
             // Accept the step.
             if forced {
                 self.stats.nonconverged += 1;
+                #[cfg(test)]
+                self.weary();
             }
             self.before.copy_from_slice(&self.x);
             self.mid.copy_from_slice(&self.xg);
@@ -2243,6 +2256,8 @@ impl Simulator {
                 self.gauges = gauges;
             }
             self.stats.steps += 1;
+            #[cfg(test)]
+            self.weary();
             self.last_step = h;
             self.restart = false;
             self.after_restart = euler;
@@ -2301,6 +2316,66 @@ impl Simulator {
             steps += 1;
         }
         Ok(steps)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// For the tests that stand inside the solver: the stage of a step whose equations are
+    /// said to have no one answer (the second, or the first), and how many times more they
+    /// are to be said so. No circuit of the tests makes a matrix that cannot be solved at
+    /// one length of step and can at a shorter one, and what `step` does then, and what it
+    /// does when there is no shorter step left, is too much to leave untried.
+    pub(crate) static UNSOLVABLE: std::cell::Cell<Option<(bool, u32)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether a test has said of this stage of a step that its equations cannot be solved.
+/// Each time it is so, one is taken from the times it is still to be said.
+#[cfg(test)]
+fn told_unsolvable(second: bool) -> bool {
+    match UNSOLVABLE.get() {
+        Some((stage, times)) if stage == second && times > 0 => {
+            UNSOLVABLE.set(Some((stage, times - 1)));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// The most that one simulator of a test of this crate may be asked for: steps, solvings
+/// of a circuit that is not a straight line, and steps that did not settle.
+///
+/// A change that breaks a model or the choosing of the step seldom makes a test fail. Its
+/// circuit no longer settles, the solver goes on at its smallest step and counts, and a
+/// test that waits for the end of a run waits for hours: it says nothing, to a person or
+/// to a run that tries changes one by one. Of 422 changes tried before this was here, 83
+/// ended that way, and one test alone was waited for 168 times.
+///
+/// Counted over every test of this crate when this was written (0.1.20), no simulator
+/// took 32 768 steps or as many solvings, and the one that is starved on purpose left 49
+/// steps unsettled. These are fifteen and twenty times that. A test that truly needs more
+/// says so by raising them.
+#[cfg(test)]
+pub(crate) const TEST_STEPS: u64 = 500_000;
+#[cfg(test)]
+pub(crate) const TEST_SOLVINGS: u64 = 500_000;
+#[cfg(test)]
+pub(crate) const TEST_UNSETTLED: u64 = 1000;
+
+#[cfg(test)]
+impl Simulator {
+    /// Stops a test whose simulator is asked for more than any test here needs.
+    fn weary(&self) {
+        let stats = &self.stats;
+        assert!(
+            stats.steps <= TEST_STEPS && stats.factorizations <= TEST_SOLVINGS && stats.nonconverged <= TEST_UNSETTLED,
+            "a simulator of a test crawls: at {:e} s of its circuit it has taken {} steps, {} of them unsettled, and {} solvings, the last step {:e} s long. No test here needs a fifteenth of that (TEST_STEPS, TEST_SOLVINGS and TEST_UNSETTLED in sim.rs)",
+            self.time,
+            stats.steps,
+            stats.nonconverged,
+            stats.factorizations,
+            self.last_step,
+        );
     }
 }
 

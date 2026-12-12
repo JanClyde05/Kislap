@@ -246,3 +246,152 @@ fn a_pickit_speaks_as_mplab_ipe_does_and_asks_first_what_the_chip_is() {
     assert_eq!(lost.trouble, Some(Trouble::NoAnswer));
     assert!(lost.log.contains("Target Device ID (0x0) is an Invalid Device ID."), "{}", lost.log);
 }
+
+/// TwoWire makes a two-wire bus pin by pin on RC3 (the clock) and RC4 (the data): a pin
+/// holds its wire low while it is an output and lets it go while it is an input. Read off
+/// the two pins as a part on that bus reads them, it says what its source says it sends.
+#[test]
+fn a_two_wire_bus_made_pin_by_pin_says_what_its_program_sends() {
+    let mut chip = Pic::new(Kind::P16F877A);
+    assert_eq!(chip.load_hex(&hex("TwoWire")).unwrap(), 143);
+    // An instruction takes four beats of the crystal: five million a second at 20 MHz.
+    let rate = 20e6 / 4.0;
+    let end = (0.05 * rate) as u64;
+    let (mut clock, mut data) = (true, true);
+    chip.set_level(2, 3, true);
+    chip.set_level(2, 4, true);
+    // What stood on the data wire each time the clock rose, where each message began among
+    // those bits, how often the bus was let go, and when the clock rose.
+    let mut bits: Vec<bool> = Vec::new();
+    let mut begins: Vec<usize> = Vec::new();
+    let mut ends = 0;
+    let mut rises: Vec<u64> = Vec::new();
+    let mut waiting: Option<bool> = None;
+    while chip.cycles() < end {
+        chip.run(end - chip.cycles());
+        assert_eq!(chip.fault(), None);
+        // A wire is high unless the chip holds it low: nobody else is on this bus.
+        let (now_clock, now_data) = (chip.drive(2, 3) != Drive::Low, chip.drive(2, 4) != Drive::Low);
+        chip.set_level(2, 3, now_clock);
+        chip.set_level(2, 4, now_data);
+        if now_clock && !clock {
+            waiting = Some(now_data);
+            rises.push(chip.cycles());
+        }
+        if !now_clock && clock {
+            // The clock fell with the data as it was: that was a bit.
+            bits.extend(waiting.take());
+        }
+        if now_clock && clock && data != now_data {
+            // The data moved while the clock was high: a message begins, or the bus is let go.
+            waiting = None;
+            rises.pop();
+            if now_data {
+                ends += 1;
+            } else {
+                begins.push(bits.len());
+            }
+        }
+        (clock, data) = (now_clock, now_data);
+    }
+    let byte = |from: usize| bits[from..from + 8].iter().fold(0u8, |value, bit| value << 1 | u8::from(*bit));
+    assert_eq!(bits.len(), 36, "four bytes, each with the bit that answers it");
+    assert_eq!(begins, [0, 18], "it begins, and begins again after two bytes without letting the bus go");
+    assert_eq!(ends, 1);
+    // The sensor at 0x68 to be written to, its register 0x75, and the sensor to be read.
+    assert_eq!([byte(0), byte(9), byte(18)], [0xD0, 0x75, 0xD1]);
+    // Nobody is there to take a byte: the data stays high in every ninth bit, and what is
+    // read is eight ones.
+    assert!(bits[8] && bits[17] && bits[26] && bits[35]);
+    assert_eq!(byte(27), 0xFF);
+    assert_eq!(port_b(&chip), 0xFF);
+    // Each half of a bit waits 5 microseconds, which is 25 instructions: within a byte the
+    // clock rises no sooner than 50 instructions after it last rose, and the program does
+    // not dawdle either.
+    for pair in rises[..8].windows(2).chain(rises[9..17].windows(2)) {
+        let apart = pair[1] - pair[0];
+        assert!((50..150).contains(&apart), "{apart} instructions between two rises of the clock");
+    }
+}
+
+/// What port D shows: its eight pins as the chip drives them.
+fn port_d(chip: &Pic) -> u8 {
+    (0..8u8).fold(0, |value, bit| value | u8::from(chip.drive(3, bit) == Drive::High) << bit)
+}
+
+/// FourWire makes a four-wire bus pin by pin: the select wire on RC2, the clock on RC3 and
+/// the data out on RC5, with the data back read on RB0. Read off those pins as a radio
+/// reads them, it says what its source says it sends, and it shows what it is given back.
+#[test]
+fn a_four_wire_bus_made_pin_by_pin_says_what_its_program_sends() {
+    // The messages it sends and what port D shows in the end: with a part on the bus that
+    // gives these bytes back, message by message, or with nobody there and the wire back
+    // held high.
+    let run = |gives: Option<[[u8; 2]; 2]>| {
+        let mut chip = Pic::new(Kind::P16F877A);
+        assert_eq!(chip.load_hex(&hex("FourWire")).unwrap(), 123);
+        // An instruction takes four beats of the crystal: five million a second at 20 MHz.
+        let rate = 20e6 / 4.0;
+        let end = (0.13 * rate) as u64;
+        let mut messages: Vec<Vec<u8>> = Vec::new();
+        let (mut selected, mut clock) = (false, false);
+        let (mut taken, mut count) = (0u8, 0u8);
+        let mut rises: Vec<u64> = Vec::new();
+        chip.set_level(1, 0, true);
+        while chip.cycles() < end {
+            chip.run(end - chip.cycles());
+            assert_eq!(chip.fault(), None);
+            let now_selected = chip.drive(2, 2) == Drive::Low;
+            let now_clock = chip.drive(2, 3) == Drive::High;
+            let data = chip.drive(2, 5) == Drive::High;
+            if now_selected && !selected {
+                messages.push(Vec::new());
+                (taken, count) = (0, 0);
+            }
+            if now_selected && now_clock && !clock {
+                // The clock rose: the part takes the bit that stands on the data out.
+                taken = taken << 1 | u8::from(data);
+                count += 1;
+                rises.push(chip.cycles());
+                if count == 8 {
+                    messages.last_mut().unwrap().push(taken);
+                    (taken, count) = (0, 0);
+                }
+            }
+            // What stands on the wire back: the bit of its answer that is next, the highest
+            // first, put out when it is selected and each time the clock falls.
+            let back = match (gives, now_selected) {
+                (Some(gives), true) => {
+                    let message = messages.len() - 1;
+                    let byte = messages[message].len().min(1);
+                    gives[message.min(1)][byte] << count & 0x80 != 0
+                }
+                _ => true,
+            };
+            if !now_clock {
+                chip.set_level(1, 0, back);
+            }
+            (selected, clock) = (now_selected, now_clock);
+        }
+        assert_eq!(rises.len(), 32, "four bytes of eight bits");
+        // Each half of a bit waits 5 microseconds, which is 25 instructions: the clock rises
+        // no sooner than 50 instructions after it last rose, and the program does not dawdle.
+        for pair in rises[..8].windows(2) {
+            let apart = pair[1] - pair[0];
+            assert!((50..150).contains(&apart), "{apart} instructions between two rises of the clock");
+        }
+        (messages, port_d(&chip))
+    };
+    // The channel is written to register 5, and register 5 is read: a byte of nothing is
+    // sent while its answer comes.
+    let sends = vec![vec![0x25, 76], vec![0x05, 0xFF]];
+    // A radio that says how it is while it is told what is wanted (0x0E), and then gives
+    // what its register holds.
+    let (messages, shows) = run(Some([[0x0E, 0x00], [0x0E, 76]]));
+    assert_eq!(messages, sends);
+    assert_eq!(shows, 76);
+    // Nobody there: it sends the same, and reads eight ones.
+    let (messages, shows) = run(None);
+    assert_eq!(messages, sends);
+    assert_eq!(shows, 0xFF);
+}

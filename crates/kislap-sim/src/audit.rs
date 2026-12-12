@@ -8,6 +8,18 @@
 //! its supply, an amplifier on too little supply, the waveforms, the reading of a trace,
 //! the limiting of a junction, and two calls that did nothing when emptied.
 //!
+//! In 0.1.20 two more sixteenths of the crate were gone through the same way: 422 changes,
+//! of which 309 were noticed, 28 were not, 83 ran out of time and 2 did not build. The
+//! last section holds what those 28 showed to be unheld and changes an answer.
+//!
+//! Then 732 changes were aimed at what the last passes wrote or leaned on. 629 were noticed
+//! at the first run and 70 were not, which are 68 different ones. 45 of them are held by
+//! tests now, each beside the code it is about (`signal.rs`, `sim/inside.rs`, `tests.rs`,
+//! `device.rs`, `units.rs`, and `tests/options.rs` for what only another crate can see).
+//! Three were the three changes of one rule that was wrong and is replaced, eleven are
+//! equal cases, and nine stand on a border that only a figure made up bit by bit can
+//! stand on. `docs/RESEARCH.md`, 22.3, has the count and how each kind was told.
+//!
 //! What is left unheld is written down in `docs/TESTS.md`, with the reason for each.
 
 use crate::device::{limit_junction, BjtModel, DiodeModel, MosModel, OpAmpModel, RegModel, Waveform, GMIN, VT};
@@ -360,6 +372,14 @@ fn a_capacitor_is_filled_in_a_handful_of_steps_and_rightly() {
 /// A sine into a diode, a resistor and a capacitor, stepped at one length that cannot be
 /// cut, with so many tries for each solving: what the solver counted, and its books.
 fn starved(tries: u32) -> (SimStats, Ledger) {
+    let mut sim = starving(tries);
+    sim.keep_books();
+    sim.run_until(2e-3, 10_000).unwrap();
+    (sim.stats(), sim.ledger().unwrap())
+}
+
+/// That circuit and that solver, before a step is taken.
+fn starving(tries: u32) -> Simulator {
     let mut circuit = Circuit::new();
     let top = circuit.node();
     let out = circuit.node();
@@ -384,10 +404,36 @@ fn starved(tries: u32) -> (SimStats, Ledger) {
         max_newton: tries,
         ..SimOptions::default()
     };
-    let mut sim = Simulator::new(&circuit, options).unwrap();
-    sim.keep_books();
+    Simulator::new(&circuit, options).unwrap()
+}
+
+/// A test that crawls is stopped.
+///
+/// A change that breaks a model does not make a test of this crate fail: its circuit no
+/// longer settles, the solver goes on step by step and counts, and a test that waits for
+/// the end of a run waits for hours. So every simulator of a test has a patience
+/// (`TEST_STEPS`, `TEST_SOLVINGS` and `TEST_UNSETTLED` in `sim.rs`), many times what any
+/// test here asks for. This is the starved solver from above, left to run for a second
+/// of its circuit, which is fifty thousand steps of which half do not settle: it is
+/// stopped at the thousand and first of those, and says what it was asked for.
+#[test]
+#[should_panic(expected = "a simulator of a test crawls")]
+fn a_simulator_of_a_test_that_crawls_is_stopped() {
+    let mut sim = starving(1);
+    let _ = sim.run_until(1.0, 10_000_000);
+}
+
+/// And one that does what a test asks for is not: the same solver for the two
+/// thousandths of a second of the test above goes through, with its 49 steps unsettled
+/// far below the patience.
+#[test]
+fn a_simulator_of_a_test_that_does_its_work_is_let_be() {
+    let mut sim = starving(1);
     sim.run_until(2e-3, 10_000).unwrap();
-    (sim.stats(), sim.ledger().unwrap())
+    let stats = sim.stats();
+    assert_eq!(stats.nonconverged, 49);
+    assert!(stats.nonconverged * 20 < crate::sim::TEST_UNSETTLED);
+    assert!(stats.steps * 15 < crate::sim::TEST_STEPS && stats.factorizations * 15 < crate::sim::TEST_SOLVINGS);
 }
 
 /// A solving that runs out of tries where the step cannot be cut is taken as it stands,
@@ -597,6 +643,7 @@ fn an_amplifier_that_clips_is_followed_at_the_pace_of_its_signal() {
         drop_low: 2.0,
         i_limit: 0.038,
         i_quiescent: 4e-3,
+        offset: 0.0,
     };
     // A sine of so many millivolts at a thousand hertz, for twenty periods: what the
     // solver counted, what the books say, and the highest the output went.
@@ -676,4 +723,194 @@ fn an_amplifier_that_clips_is_followed_at_the_pace_of_its_signal() {
     assert!((800..2500).contains(&fits.steps), "a wave that fits took {} steps", fits.steps);
     assert!(clips.steps < 3 * fits.steps, "a wave that is cut off took {} steps, and one that fits {}", clips.steps, fits.steps);
     assert_eq!((fits.nonconverged, clips.nonconverged), (0, 0));
+}
+
+// What the two eighths of 0.1.20 found unchecked.
+
+#[test]
+fn a_mosfet_the_other_way_round_is_the_same_part() {
+    let model = MosModel {
+        n_channel: true,
+        vth: 2.0,
+        kp: 0.5,
+        lambda: 0.02,
+        cgs: 0.0,
+        cgd: 0.0,
+    };
+    // The drain a volt below the source, and the gate five above the source: the drain is
+    // the source now, the gate stands six above it, and the channel is a resistor.
+    let (id, gm, gds) = model.eval(5.0, -1.0);
+    close(id, -(0.5 * 3.5 * 1.02) - GMIN, 1e-12, "turned round, as a resistor");
+    close(gm, -(0.5 * 1.0 * 1.02), 1e-12, "its gain turned round");
+    close(gds, 0.5 * 1.0 * 1.02 + (0.5 * 3.0 * 1.02 + 0.5 * 3.5 * 0.02) + GMIN, 1e-12, "its slope turned round");
+    // And saturated the other way: the gate three above the drain that is the source now.
+    let (id, _, _) = model.eval(-1.0, -4.0);
+    close(id, -(0.5 * 0.5 * 1.0 * 1.08) - GMIN * 4.0, 1e-12, "turned round, saturated");
+    // Whatever stands on it, turned round it carries the same the other way.
+    for (vgs, vds) in [(5.0, 1.0), (3.0, 0.4), (2.5, 3.0), (6.0, 3.5), (1.0, 2.0)] {
+        let right = model.eval(vgs, vds).0;
+        let round = model.eval(vgs - vds, -vds).0;
+        close(round, -right, 1e-12, "the same part the other way");
+        assert!(right > 0.0 && round < 0.0, "at {vgs} V and {vds} V it carries {right} A, and turned round {round} A");
+    }
+}
+
+#[test]
+fn a_mosfet_put_in_backwards_still_switches() {
+    // A channel has no way round. With its drain and its source changed over, a gate that
+    // stands high above the lower of the two opens it all the same.
+    let carried = |backwards: bool| {
+        let mut circuit = Circuit::new();
+        let supply = circuit.node();
+        let gate = circuit.node();
+        let top = circuit.node();
+        circuit.add(source(5.0), &[supply, GND]);
+        circuit.add(source(5.0), &[gate, GND]);
+        circuit.add(DeviceKind::Resistor { ohms: 100.0 }, &[supply, top]);
+        let pins = if backwards { [GND, gate, top] } else { [top, gate, GND] };
+        circuit.add(DeviceKind::Mosfet(MosModel::n_small_signal()), &pins);
+        let mut sim = Simulator::new(&circuit, options(1e-4)).unwrap();
+        sim.run_until(2e-3, 100_000).unwrap();
+        (5.0 - sim.node_voltage(top)) / 100.0
+    };
+    let (right, round) = (carried(false), carried(true));
+    assert!(right > 0.04, "the right way round it carries {right} A");
+    close(round, right, 1e-6, "backwards");
+}
+
+/// Five volts, a kilohm and a microfarad, run for twenty milliseconds at steps of a
+/// millisecond at the most: long settled.
+fn settled() -> Simulator {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let middle = circuit.node();
+    circuit.add(source(5.0), &[top, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, middle]);
+    circuit.add(DeviceKind::Capacitor { farads: 1e-6 }, &[middle, GND]);
+    let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    sim.run_until(20e-3, 100_000).unwrap();
+    sim
+}
+
+#[test]
+fn a_longest_step_of_nothing_or_less_is_not_taken_for_one() {
+    let mut sim = settled();
+    for nonsense in [0.0, -1e-6, f64::NAN] {
+        sim.set_dt_max(nonsense);
+        sim.step().unwrap();
+        assert!(sim.last_step() > 1e-4, "told to step {nonsense} s at the most, it steps {} s", sim.last_step());
+    }
+}
+
+/// How many wires a circuit has is what a bundle for a second opinion names them by, and
+/// what the look of a circuit is laid out from: the ground and every wire that was made.
+#[test]
+fn a_simulator_counts_the_wires_of_its_circuit() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let middle = circuit.node();
+    let far = circuit.node();
+    circuit.add(source(5.0), &[top, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[top, middle]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[middle, far]);
+    circuit.add(DeviceKind::Resistor { ohms: 1000.0 }, &[far, GND]);
+    let sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    assert_eq!(sim.node_count(), far + 1, "the ground and three wires");
+    assert_eq!(settled().node_count(), 3, "the ground and two wires");
+}
+
+/// What stands between the inputs of an amplifier that rests shows at its output as if it
+/// had been put on its plus input: a follower gives it once, and an amplifier that makes
+/// a hundred of its input the other way round gives it a hundred and one times.
+#[test]
+fn what_an_amplifier_has_between_its_inputs_shows_at_its_output() {
+    let rests = |offset: f64, round_it: Option<(f64, f64)>| {
+        let mut circuit = Circuit::new();
+        let up = circuit.node();
+        let down = circuit.node();
+        let out = circuit.node();
+        circuit.add(source(12.0), &[up, GND]);
+        circuit.add(source(-12.0), &[down, GND]);
+        let model = OpAmpModel { offset, ..OpAmpModel::lm741() };
+        match round_it {
+            // A follower with its plus input on the ground.
+            None => {
+                circuit.add(DeviceKind::OpAmp(model), &[GND, out, out, up, down]);
+            }
+            // An inverting amplifier whose input is on the ground too.
+            Some((from, back)) => {
+                let minus = circuit.node();
+                circuit.add(DeviceKind::Resistor { ohms: from }, &[GND, minus]);
+                circuit.add(DeviceKind::Resistor { ohms: back }, &[minus, out]);
+                circuit.add(DeviceKind::OpAmp(model), &[GND, minus, out, up, down]);
+            }
+        }
+        let mut sim = Simulator::new(&circuit, options(1e-5)).unwrap();
+        sim.run_until(5e-3, 100_000).unwrap();
+        sim.node_voltage(out)
+    };
+    // Nothing between the inputs: nothing at the output.
+    assert!(rests(0.0, None).abs() < 1e-6);
+    // A follower gives it once, less what a gain of two hundred thousand leaves.
+    close(rests(2e-3, None), 2e-3, 2e-3, "a follower with 2 mV between its inputs");
+    close(rests(-2e-3, None), -2e-3, 2e-3, "and with 2 mV the other way");
+    // 1 kΩ and 100 kΩ round it: a hundred and one times a millivolt.
+    close(rests(1e-3, Some((1000.0, 100_000.0))), 0.101, 2e-3, "a hundred and one times a millivolt");
+    close(rests(-1e-3, Some((1000.0, 100_000.0))), -0.101, 2e-3, "and the other way");
+}
+
+#[test]
+fn a_run_to_a_moment_that_is_reached_takes_no_step() {
+    let mut sim = settled();
+    let reached = sim.time();
+    assert!(reached >= 20e-3);
+    assert_eq!(sim.run_until(reached, 100_000).unwrap(), 0, "to where it stands");
+    assert_eq!(sim.run_until(0.5 * reached, 100_000).unwrap(), 0, "to where it has been");
+    // And where no step is allowed it takes none, however far it is asked to go.
+    assert_eq!(sim.run_until(1.0, 0).unwrap(), 0, "with no step allowed");
+    assert_eq!(sim.time(), reached);
+    // One step further is one step.
+    assert_eq!(sim.run_until(reached + 1e-9, 100_000).unwrap(), 1);
+}
+
+#[test]
+fn a_coil_takes_its_current_in_a_handful_of_steps_and_rightly() {
+    let mut circuit = Circuit::new();
+    let top = circuit.node();
+    let middle = circuit.node();
+    circuit.add(source(5.0), &[top, GND]);
+    circuit.add(DeviceKind::Resistor { ohms: 10.0 }, &[top, middle]);
+    circuit.add(
+        DeviceKind::Inductor {
+            henries: 0.01,
+            series_ohms: 0.0,
+        },
+        &[middle, GND],
+    );
+    let mut sim = Simulator::new(&circuit, options(1e-3)).unwrap();
+    let carried = |sim: &Simulator| (5.0 - sim.node_voltage(middle)) / 10.0;
+    // Ten millihenries on ten ohms: a millisecond, as the capacitor above has.
+    let risen = |seconds: f64| 0.5 * (1.0 - (-seconds / 1e-3).exp());
+    sim.run_until(1e-3, 100_000).unwrap();
+    close(carried(&sim), risen(sim.time()), 2e-3, "after one time constant");
+    sim.run_until(5e-3, 100_000).unwrap();
+    close(carried(&sim), risen(sim.time()), 2e-3, "after five");
+    let stats = sim.stats();
+    // A current is held to a thousandth as a voltage is: some tens of steps, not three.
+    assert!((20..400).contains(&stats.steps), "it took {} steps", stats.steps);
+    assert_eq!(stats.nonconverged, 0);
+}
+
+#[test]
+fn a_number_that_ends_where_its_exponent_would_begin_is_still_read() {
+    // Somebody is half way through typing 1e3. What stands there is a one, and nothing
+    // that stops the program.
+    assert_eq!(parse_si("1e"), Some(1.0));
+    assert_eq!(parse_si("2e-"), Some(2.0));
+    assert_eq!(parse_si("3E+"), Some(3.0));
+    assert_eq!(parse_si("4.5e"), Some(4.5));
+    // With its exponent it is read with it.
+    assert_eq!(parse_si("1e3"), Some(1000.0));
+    assert_eq!(parse_si("2e-3"), Some(0.002));
+    assert_eq!(parse_si("5E+2"), Some(500.0));
 }

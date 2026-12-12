@@ -2990,22 +2990,36 @@ mod tests {
         settles(&mut stage, "at first");
         // Two seconds at the pace of a screen: what is read off it in every frame, and
         // what it is at the end of that frame.
-        let mut shown = Vec::new();
-        let mut instants = Vec::new();
-        let mut last = None;
-        let from = stage.app.snap.time;
-        let until = Instant::now() + Duration::from_secs(2);
-        while Instant::now() < until {
-            let began = Instant::now();
-            let seen = stage.draw();
-            let live = stage.app.states[&motor].live;
-            shown.push(live.read);
-            instants.push(live.volts[0] - live.volts[1]);
-            last = Some(seen);
-            if let Some(rest) = Duration::from_millis(16).checked_sub(began.elapsed()) {
-                std::thread::sleep(rest);
+        //
+        // A mean is taken over the pulses that fit into four tenths of a second by the
+        // clock on the wall. On a computer so busy that the circuit gets through fewer
+        // than five pulses in that time there is no mean to speak of, and nothing to
+        // hold: the two seconds are then watched again, eight times at the most, before
+        // the test says that the computer was too busy for it (`docs/LEARNED.md`, 186).
+        let mut tries = 0;
+        let (shown, instants, last, pulses) = loop {
+            let mut shown = Vec::new();
+            let mut instants = Vec::new();
+            let mut last = None;
+            let from = stage.app.snap.time;
+            let until = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < until {
+                let began = Instant::now();
+                let seen = stage.draw();
+                let live = stage.app.states[&motor].live;
+                shown.push(live.read);
+                instants.push(live.volts[0] - live.volts[1]);
+                last = Some(seen);
+                if let Some(rest) = Duration::from_millis(16).checked_sub(began.elapsed()) {
+                    std::thread::sleep(rest);
+                }
             }
-        }
+            let pulses = 500.0 * (stage.app.snap.time - from) * 0.4 / 2.0;
+            tries += 1;
+            if pulses > 4.0 || tries == 8 {
+                break (shown, instants, last, pulses);
+            }
+        };
         assert!(shown.len() > 8, "only {} frames in two seconds", shown.len());
         assert!(shown.iter().all(|read| read.averaged && read.volts_how == How::Mean && read.amps_how == How::Mean), "the motor is not read by its means");
         let span = |figure: &dyn Fn(&crate::reading::Read) -> f32| {
@@ -3020,8 +3034,7 @@ mod tests {
         // part of one is off by as much as that part is of them all. So how far the figure
         // may move is held against how many pulses there were: three over their number,
         // and no less than a twentieth.
-        let pulses = 500.0 * (stage.app.snap.time - from) * 0.4 / 2.0;
-        assert!(pulses > 4.0, "the circuit got through {pulses} pulses in four tenths of a second: too few to take a mean over");
+        assert!(pulses > 4.0, "the circuit got through {pulses} pulses in four tenths of a second, eight times running: too few to take a mean over");
         let leeway = |least: f32| least.max(3.0 / pulses as f32);
         let (low, high) = span(&|read| read.volts);
         assert!(low > 4.0 && high < 5.5 && high - low < leeway(0.05) * high, "across the motor: {low} to {high} V, over {pulses:.0} pulses");
