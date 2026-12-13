@@ -32,6 +32,12 @@ that asked the clock on the wall how fast the chip of a board is (176).
 `docs/RESEARCH.md`, 22 to 24, has what was read. Nothing of it was sent anywhere: no update
 goes out until what is open is resolved, and `docs/NEXT.md` says what still is.
 
+**On 2026-12-13 it was handed out**, at the owner's word. The installer of 0.1.20 is a release
+on GitHub (<https://github.com/JanClyde05/Kislap/releases/latest>, put there by
+`tools/publish_installer.py`), and the website gives two ways to get Kislap side by side: that
+installer, and the Microsoft Store (<https://apps.microsoft.com/detail/9N120L3790ZJ>), which
+has version 0.1.9 until its update has been sent in and looked at.
+
 Version 0.1.19 before it was the open part of 0.1.18, and what trying every part on every
 supply found: radios anywhere on the ground with the curve of the earth, parts that drift
 as they warm, a bus made pin by pin, cells that rest and feel the cold, and three faults in
@@ -378,9 +384,9 @@ open to whom, by name), `club.rs` (asking the list) and `clubpage.rs` (the page)
 editor, the oscilloscope, the learn panel, the 3D and thermal views, the parts library, the
 practice problems, the radio bench, boards and chips that run real programs, the lessons to
 watch and the applications from the three books work and are tested (below). There is an
-installer (`dist/setup/Kislap-Setup.exe`, not signed), a website (`site/`, deployed at
-<https://kislap-circuit-lab.netlify.app>) and a film that shows the whole application
-(`videos/`, made by `tools/make_showcase.py`). `docs/NEXT.md` is the list of what was asked
+installer (`dist/setup/Kislap-Setup.exe`, not signed, handed out as a release on GitHub), a
+website (`site/`, deployed at <https://kislap-circuit-lab.netlify.app>) and a film that shows
+the whole application (`videos/`, made by `tools/make_showcase.py`). `docs/NEXT.md` is the list of what was asked
 last and what was done about each thing; `docs/PLAN.md` is the longer plan. Thirty-three
 lessons are also films of their own for YouTube, in `videos/`, from an earlier pass: the
 lessons have changed since, and `tools/make_films.py` films all of them again (hours).
@@ -747,8 +753,9 @@ tools/               what checks, packs and makes it, beside cargo: tools/README
     make_store_pictures.py  takes the screenshots of the Store's listing, and draws its logos
     make_notices.py  writes down what Kislap is built on, with the licences that go with it
     make_setup.ps1   makes the installer, dist/setup/Kislap-Setup.exe, with Inno Setup; tools/setup has its script
-    make_site_pictures.py   takes the pictures of the website again, and makes its film
-    make_site.ps1    fills site/ with the fonts, the download, and what the download is
+    publish_installer.py    puts the installer on GitHub as a release, where the button of the website asks for it
+    make_site_pictures.py   takes the pictures of the website again, cuts Kisla as she moves, and makes its film
+    make_site.ps1    fills site/ with the fonts, and with what the installer is: its version, size and SHA-256
 site/                the website: one page
 dist/                what is made to hand out (not kept in the repository)
     try/             the program by itself, the newest

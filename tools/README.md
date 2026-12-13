@@ -36,7 +36,8 @@ what it leaves; this page says which one to reach for.
 | `tools/make_trailer.py` | The trailer of the listing, `store/upload/Kislap-trailer.mp4`, out of the film of the lesson `showcase`, and the two pictures the Store asks for with it, in `store/pictures` |
 | `tools/make_notices.py` | The licences of everything Kislap is built on: they go with every copy |
 | `tools/make_setup.ps1` | The installer, `dist/setup/Kislap-Setup.exe`, from `tools/setup/kislap.iss` |
-| `tools/make_site.ps1`, `tools/make_site_pictures.py` | The website in `site/`, and its pictures |
+| `tools/publish_installer.py` | The installer on GitHub, as a release. The button of the website asks GitHub for the file of the newest release, so that Netlify, which counts what it sends, never sends it. Without `--go` it only says what it would do |
+| `tools/make_site.ps1`, `tools/make_site_pictures.py` | The website in `site/`: its fonts and what it says of the installer; and its pictures, Kisla as she moves, and its film, which is the trailer made smaller |
 
 ## Making what is built into the program
 
@@ -57,7 +58,7 @@ programs they use. They are run when what they are made from has changed.
 | Tool | What it does |
 |---|---|
 | `tools/make_films.py` | A film of every lesson, for YouTube, into `videos/` |
-| `tools/make_showcase.py` | The film that shows Kislap, for the website |
+| `tools/make_showcase.py` | The film that shows the whole of Kislap, into `videos/` |
 
 ## Keeping the computer tidy
 

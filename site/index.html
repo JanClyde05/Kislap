@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kislap: a live circuit lab for students</title>
-<meta name="description" content="Kislap is a free, live circuit lab for students of electronics. Draw a circuit and it runs while you draw it: as a schematic, as real parts in 3D, and as a thermal camera would see it. 114 lessons with a voice, an Arduino and PIC bench, a Smith chart, and ten real things to design.">
+<title>Kislap: Circuit Simulator. A live circuit lab for students</title>
+<meta name="description" content="Kislap is a free, live circuit lab for students of electronics. Draw a circuit and it runs while you draw it: as a schematic, as real parts in 3D, and as a thermal camera would see it. 199 lessons with a voice, an Arduino and PIC bench, a Smith chart, and 33 real things to design.">
 <meta name="theme-color" content="#09090b">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Kislap: see your circuit work before you build it">
-<meta property="og:description" content="A free, live circuit lab for students of electronics. Schematic, 3D and thermal views, 114 lessons with a voice, boards and chips that run real programs, and a radio bench with a Smith chart.">
+<meta property="og:description" content="A free, live circuit lab for students of electronics. Schematic, 3D and thermal views, 199 lessons with a voice, boards and chips that run real programs, and a radio bench with a Smith chart.">
 <meta property="og:site_name" content="Kislap">
 <meta property="og:image" content="https://kislap-circuit-lab.netlify.app/pictures/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -18,7 +18,7 @@
 <meta property="og:url" content="https://kislap-circuit-lab.netlify.app/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Kislap: see your circuit work before you build it">
-<meta name="twitter:description" content="A free, live circuit lab for students of electronics, with 114 lessons in a voice.">
+<meta name="twitter:description" content="A free, live circuit lab for students of electronics, with 199 lessons in a voice.">
 <meta name="twitter:image" content="https://kislap-circuit-lab.netlify.app/pictures/share.jpg">
 <link rel="canonical" href="https://kislap-circuit-lab.netlify.app/">
 <link rel="icon" type="image/png" href="pictures/kislap-icon.png">
@@ -253,10 +253,92 @@ footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wr
 footer a { color: var(--dim); text-decoration: none; }
 footer a:hover { color: var(--text); }
 
+/* Wires that feed the window of the first screen, with their current as dots. */
+.feed {
+  position: absolute; bottom: calc(100% - 2px); width: 96px; height: 420px; overflow: visible; pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 55%); mask-image: linear-gradient(transparent, #000 55%);
+}
+.feed.left { left: 14px; }
+.feed.right { right: 14px; }
+.feed .wire { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.feed .dots { fill: none; stroke: var(--gold); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0.01 12.49; animation: flow 1.5s linear infinite; }
+.feed .lamp { fill: var(--gold); filter: drop-shadow(0 0 7px rgba(255, 178, 36, 0.9)); animation: glow 2.4s ease-in-out infinite; }
+.feed .end { fill: var(--bg); stroke: rgba(255, 255, 255, 0.32); stroke-width: 1.5; }
+@keyframes flow { from { stroke-dashoffset: 12.5; } to { stroke-dashoffset: 0; } }
+@keyframes glow { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+@keyframes halo { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 178, 36, 0.5); } 55% { box-shadow: 0 0 0 12px rgba(255, 178, 36, 0); } }
+.dot { animation: glow 2.4s ease-in-out infinite; }
+.play .ring { animation: halo 2.6s ease-out infinite; }
+.button svg { transition: transform 0.2s; }
+.button:hover svg { transform: translateY(2px); }
+
+/* Signs over the numbers, and a glint along their upper edge. */
+.numbers { position: relative; overflow: hidden; }
+.numbers::before {
+  content: ""; position: absolute; top: 0; left: 0; width: 220px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent); animation: glint 8s linear infinite;
+}
+@keyframes glint { from { transform: translateX(-220px); } to { transform: translateX(100vw); } }
+.numbers .sign { display: block; width: 22px; height: 22px; margin: 0 auto 14px; stroke: var(--gold); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.numbers b { font-variant-numeric: tabular-nums; }
+
+/* The sign of a tile lights when it is pointed at, and each shelf has one. */
+.tile svg { transition: stroke 0.2s, border-color 0.2s; }
+.tile:hover svg { stroke: var(--gold); border-color: rgba(255, 178, 36, 0.45); }
+.shelf h3 { display: flex; align-items: center; gap: 10px; }
+.shelf h3 svg { width: 18px; height: 18px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The Arcade Club: what its members get, a light going from one to the next. */
+.club { border-top: 1px solid var(--line); background: radial-gradient(55% 70% at 12% 38%, rgba(255, 178, 36, 0.055), transparent 70%); }
+.club .row { padding: 0; }
+.chips { margin-top: 68px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px 0 12px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.025); font-size: 14.5px; font-weight: 500;
+  animation: lit 9s ease-in-out infinite; animation-delay: calc(var(--at) * 0.6s);
+}
+.chip svg { width: 18px; height: 18px; flex: none; stroke: var(--gold); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes lit {
+  0%, 12%, 100% { border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 0 0 0 rgba(255, 178, 36, 0); }
+  5% { border-color: rgba(255, 178, 36, 0.7); box-shadow: 0 0 22px -6px rgba(255, 178, 36, 0.75); }
+}
+
+/* Kisla, as she moves: a row of the sheet for each thing she does, one step of it at a time. */
+.alive { --z: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: 26px 0; }
+.live { margin: 0; width: calc(45px * var(--z)); }
+.live i {
+  display: block; width: calc(45px * var(--z)); height: calc(43px * var(--z));
+  background: url("pictures/kisla-live.png") 0 calc(-43px * var(--z) * var(--row)) / calc(540px * var(--z)) auto no-repeat;
+  image-rendering: pixelated; animation: act var(--time) steps(var(--frames)) infinite;
+}
+@keyframes act { to { background-position-x: calc(-45px * var(--z) * var(--frames)); } }
+.live figcaption { margin-top: 8px; text-align: center; color: var(--dim); font: 500 11.5px/1.35 "Mono", monospace; letter-spacing: 0.06em; text-transform: uppercase; }
+.live.solo { --z: 3; margin: 0 auto 8px; }
+.words .live.solo { margin-left: 0; }
+
+/* The two ways to get it. */
+.ways { margin-top: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.way { display: flex; flex-direction: column; padding: 40px; border: 1px solid var(--line-strong); border-radius: 22px; background: linear-gradient(180deg, #131316, #0c0c0f); }
+.way.first { border-color: rgba(255, 178, 36, 0.4); box-shadow: 0 30px 90px -44px rgba(255, 178, 36, 0.45); }
+.way .from { display: flex; align-items: center; gap: 14px; }
+.badge { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.04); }
+.badge svg { width: 24px; height: 24px; }
+.way.first .badge { color: #0b0b0d; background: var(--gold); border-color: transparent; animation: halo 2.6s ease-out infinite; }
+.tag { margin-left: auto; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--dim); font: 500 11.5px/1 "Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.way.first .tag { color: var(--gold); border-color: rgba(255, 178, 36, 0.35); background: rgba(255, 178, 36, 0.06); }
+.way h3 { margin-top: 26px; font-size: 24px; letter-spacing: -0.02em; }
+.way > p { margin: 12px 0 0; color: var(--dim); font-size: 15.5px; }
+.way .points { margin-top: 22px; }
+.way .points b { font-weight: 600; }
+.way .actions { margin-top: auto; padding-top: 32px; justify-content: flex-start; }
+
 /* Things come up as they are reached. */
 .rise { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s ease; }
 .rise.in { opacity: 1; transform: none; }
 
+@media (max-width: 1210px) {
+  .alive { --z: 3; }
+}
 @media (max-width: 980px) {
   section { padding: 88px 0; }
   .top nav { display: none; }
@@ -270,6 +352,8 @@ footer a:hover { color: var(--text); }
   .tiles { grid-template-columns: 1fr 1fr; }
   .shelves { grid-template-columns: 1fr; }
   .card .right { border-left: 0; border-top: 1px solid var(--line); }
+  .feed { display: none; }
+  .ways { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }
@@ -293,12 +377,21 @@ footer a:hover { color: var(--text); }
   .window .title .keys span { width: 30px; }
   .shots .window.over { width: 58%; right: -2%; }
   .row.turned .shots .window.over { left: -2%; }
+  .alive { --z: 2; gap: 18px 0; }
+  .live figcaption { font-size: 9.5px; letter-spacing: 0.02em; }
+  .way { padding: 30px 24px; }
+  .way h3 { font-size: 21px; }
+  .chips { margin-top: 44px; gap: 8px; }
+  .chip { height: 36px; padding: 0 13px 0 10px; font-size: 13.5px; }
+  .button { padding: 0 20px; font-size: 15px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .rise { opacity: 1; transform: none; transition: none; }
   .stage::before { animation: none; }
   .button, .tile, .play { transition: none; }
+  .feed .dots, .feed .lamp, .dot, .play .ring, .numbers::before, .chip, .live i, .way.first .badge { animation: none; }
+  .button svg, .tile svg { transition: none; }
 }
 </style>
 </head>
@@ -308,6 +401,7 @@ footer a:hover { color: var(--text); }
   <symbol id="mark" viewBox="0 0 34 9"><rect x="0" y="1" width="12" height="7" rx="3.5" fill="#ededef"/><circle cx="17" cy="4.5" r="3.5" fill="#ffb224"/><rect x="22" y="1" width="12" height="7" rx="3.5" fill="#ededef"/></symbol>
   <symbol id="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
 <header class="top" id="top">
@@ -315,8 +409,9 @@ footer a:hover { color: var(--text); }
     <a class="brand" href="#"><svg class="mark" role="img" aria-label="The mark of Kislap"><use href="#mark"/></svg>Kislap</a>
     <nav aria-label="On this page">
       <a href="#does">What it does</a>
-      <a href="#lessons">Lessons</a>
+      <a href="#club">Arcade Club</a>
       <a href="#kisla">Kisla</a>
+      <a href="#lessons">Lessons</a>
       <a href="#questions">Questions</a>
       <a href="#maker">Who made it</a>
     </nav>
@@ -329,14 +424,25 @@ footer a:hover { color: var(--text); }
   <div class="wrap">
     <span class="eyebrow"><span class="dot"></span>Free for students &middot; Windows 10 and 11</span>
     <h1>See your circuit work <em>before</em> you build it.</h1>
-    <p class="lead">Kislap is a live circuit lab. Draw a circuit and it runs while you draw it: as a schematic, as real parts on a board in 3D, and as a thermal camera would see it. With 114 lessons that show you how, in a voice.</p>
+    <p class="lead">Kislap is a live circuit lab. Draw a circuit and it runs while you draw it: as a schematic, as real parts on a board in 3D, and as a thermal camera would see it. With 199 lessons that show you how, in a voice.</p>
     <div class="actions">
-      <a class="button primary" href="downloads/Kislap-Setup.exe" download><svg aria-hidden="true"><use href="#down"/></svg>Download for Windows</a>
-      <a class="button quiet" href="#does">See what it does</a>
+      <a class="button primary" href="https://apps.microsoft.com/detail/9N120L3790ZJ" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#bag"/></svg>Get it from the Microsoft Store</a>
+      <a class="button quiet" href="https://github.com/JanClyde05/Kislap/releases/latest/download/Kislap-Setup.exe"><svg aria-hidden="true"><use href="#down"/></svg>Download the installer</a>
     </div>
-    <p class="under"><b>Version <span data-fill="version">0.1.0</span></b> &middot; <span data-fill="size">90 MB</span> &middot; no account, no internet, no administrator</p>
+    <p class="under"><b>Version <span data-fill="version">0.1.20</span></b> &middot; the installer is <span data-fill="size">168 MB</span> &middot; free, with nothing to buy</p>
 
     <div class="stage" id="stage">
+      <svg class="feed left" viewBox="0 0 96 420" aria-hidden="true">
+        <path class="wire" d="M48 0V150l10 6-20 12 20 12-20 12 20 12-20 12 10 6V414"/>
+        <path class="dots" pathLength="100" d="M48 0V150l10 6-20 12 20 12-20 12 20 12-20 12 10 6V414"/>
+        <circle class="end" cx="48" cy="414" r="4"/>
+      </svg>
+      <svg class="feed right" viewBox="0 0 96 420" aria-hidden="true">
+        <path class="wire" d="M48 414V208M48 186V0M36 186h24M66 190l9-9m0 0h-5m5 0v5M66 203l9-9m0 0h-5m5 0v5"/>
+        <path class="lamp" d="M36 208h24L48 186z"/>
+        <path class="dots" pathLength="100" d="M48 414V0"/>
+        <circle class="end" cx="48" cy="414" r="4"/>
+      </svg>
       <div class="window">
         <div class="title"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Kislap
           <div class="keys" aria-hidden="true">
@@ -345,9 +451,9 @@ footer a:hover { color: var(--text); }
             <span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span>
           </div>
         </div>
-        <div id="screen"><img src="pictures/hero.webp" width="1280" height="700" alt="Kislap with a circuit running: a battery, a switch, a resistor and a lit LED, with the current shown as moving dots and a panel that gives the voltage, the current and the formulas"></div>
+        <div id="screen"><img src="pictures/hero.webp" width="1280" height="700" alt="Kislap with a circuit running: a battery, a switch, a resistor and a lit LED, the current shown as moving dots, and at the side Kisla in her room and the lessons about the part that is selected"></div>
       </div>
-      <button class="play" id="play" type="button"><span class="ring"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg></span><span>Watch Kisla show all of it<small>4 MIN 29 S &middot; WITH SOUND</small></span></button>
+      <button class="play" id="play" type="button"><span class="ring"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg></span><span>Watch Kisla show it<small>1 MIN 20 S &middot; WITH SOUND</small></span></button>
       <div class="fade"></div>
     </div>
   </div>
@@ -355,11 +461,11 @@ footer a:hover { color: var(--text); }
 
 <div class="numbers">
   <div class="wrap">
-    <div><b>114</b><span>lessons, with a voice</span></div>
-    <div><b>45</b><span>parts to build with</span></div>
-    <div><b>25</b><span>circuits ready to run</span></div>
-    <div><b>10</b><span>real things to design</span></div>
-    <div><b>&#8369;0</b><span>now, and later</span></div>
+    <div><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg><b data-count="199">199</b><span>lessons, with a voice</span></div>
+    <div><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4"/></svg><b data-count="103">103</b><span>parts to build with</span></div>
+    <div><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V6h14v12H5v-3"/><path d="M2.5 9h5M3.8 12h2.4"/></svg><b data-count="68">68</b><span>circuits ready to run</span></div>
+    <div><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/><path d="M14 7l3 3"/></svg><b data-count="33">33</b><span>real things to design</span></div>
+    <div><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg><b>&#8369;0</b><span>now, and later</span></div>
   </div>
 </div>
 
@@ -451,7 +557,7 @@ footer a:hover { color: var(--text); }
         <h2>Lessons that work the application for you.</h2>
         <p>Kisla draws the idea on a board first, as water in a pipe where that helps. Then the application operates itself while she says what it is doing, and a light goes to whatever she is talking about.</p>
         <ul class="points">
-          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>114 lessons on eleven shelves: two and a half hours of them.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>199 lessons on twelve shelves, each a minute or two long.</span></li>
           <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Hold one, hear a step again, or let it wait for you.</span></li>
           <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Put a part down, and she offers the lesson about it.</span></li>
         </ul>
@@ -465,10 +571,10 @@ footer a:hover { color: var(--text); }
     <div class="row rise">
       <div class="words">
         <span class="eyebrow">Apply</span>
-        <h2>Ten real things to design, a stage at a time.</h2>
+        <h2>33 real things to design, a stage at a time.</h2>
         <p>A 5 V supply from the wall. A light that comes on at dusk. A LoRa link that has to reach two kilometres. Each one is solved in stages: the idea, the sums, and the chapters of Boylestad, Frenzel and Tomasi that teach it.</p>
         <ul class="points">
-          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Fourteen practice problems that you work out by hand first. The circuit checks your answer.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>43 practice problems that you work out by hand first. The circuit checks your answer.</span></li>
           <li><svg aria-hidden="true"><use href="#tick"/></svg><span>For each of them, a lesson that solves one like it a line at a time.</span></li>
         </ul>
       </div>
@@ -517,6 +623,58 @@ footer a:hover { color: var(--text); }
         <h3>A spark to start, and one to end</h3>
         <p>A pointer wires a circuit round the mark and keys the letter K in Morse code, which is what the mark is.</p>
       </div>
+      <div class="tile rise">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M4 9h6c4 0 5 4 9 9"/></svg>
+        <h3>Frequency response at one press</h3>
+        <p>One press sweeps the generator of a circuit and draws its response, in decibels and degrees, as a network analyser measures it.</p>
+      </div>
+      <div class="tile rise">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2.2 2.2L15 10.4"/></svg>
+        <h3>Kept through a crash</h3>
+        <p>If the computer or Kislap stops in the middle, the circuit you had not saved is there again when you open it.</p>
+      </div>
+      <div class="tile rise">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>
+        <h3>A room you can make warm or cold</h3>
+        <p>Switch it on, and parts and chips drift as they warm, each by what its data sheet states.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="club" id="club">
+  <div class="wrap">
+    <div class="row rise">
+      <div class="words">
+        <figure class="live solo" style="--row:13;--frames:12;--time:2s" aria-hidden="true"><i></i></figure>
+        <span class="eyebrow">Arcade Club</span>
+        <h2>More on the bench, for the members of the club.</h2>
+        <p>Kislap is whole for everybody. A member of the Arcade Club of JIECEP - CSU signs in once, with the e-mail address or the ID number the club has of them, and the bench of a robot builder and of a radio amateur opens beside it.</p>
+        <ul class="points">
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>The ESP32 family running real sketches, with its Wi-Fi: web pages that open in your browser, WebSockets, and MQTT with a broker inside.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Motors that slow under a load and burn when they are held: geared motors, servos, steppers and brushless motors.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Radios that reach as far as their link allows: the nRF24L01+ and LoRa.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>58 more parts, 41 more circuits and 42 more lessons.</span></li>
+        </ul>
+      </div>
+      <div class="shots"><div class="window"><img loading="lazy" src="pictures/club.webp" width="1366" height="768" alt="An ESP32-C3 SuperMini in Kislap with an LED and a potentiometer, serving a page on a WebSocket, and at the side the lessons about the board"></div></div>
+    </div>
+    <div class="chips rise">
+      <span class="chip" style="--at:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5a13 13 0 0118 0M6.5 13a8 8 0 0111 0M9.8 16.4a3.2 3.2 0 014.4 0"/><path d="M12 19.5v.1"/></svg>Wi-Fi</span>
+      <span class="chip" style="--at:1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M6 7v.1M8.5 7v.1"/></svg>A web page of your own</span>
+      <span class="chip" style="--at:2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg>WebSockets</span>
+      <span class="chip" style="--at:3"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5.5M12 14.5V20M4 12h5.5M14.5 12H20"/></svg>MQTT</span>
+      <span class="chip" style="--at:4"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 15.5v-7l3.5 4.5 3.5-4.5v7"/></svg>Geared motors</span>
+      <span class="chip" style="--at:5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a8 8 0 1114 0"/><path d="M12 13l4-5"/><circle cx="12" cy="13" r="1.2"/></svg>Servos</span>
+      <span class="chip" style="--at:6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h4v-4h4v-4h4V6h4"/></svg>Stepper motors</span>
+      <span class="chip" style="--at:7"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2V3.5M13.6 12.9l5.8 3.4M10.4 12.9l-5.8 3.4"/></svg>Brushless motors</span>
+      <span class="chip" style="--at:8"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="11" height="9" rx="1.5"/><path d="M15 12h2.5V5M15.5 5h4"/></svg>nRF24L01+</span>
+      <span class="chip" style="--at:9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10v11M8.5 21h7"/><path d="M8.8 6.8a4.5 4.5 0 000 6.4M15.2 6.8a4.5 4.5 0 010 6.4M6 4a8.5 8.5 0 000 12M18 4a8.5 8.5 0 010 12"/></svg>LoRa</span>
+      <span class="chip" style="--at:10"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="14" r="1.5"/><circle cx="19" cy="14" r="1.5"/><path d="M6.3 13.2L17 8"/></svg>Relays</span>
+      <span class="chip" style="--at:11"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="9" rx="1.5"/><path d="M9 13v7M12 13v7M15 13v7"/></svg>Regulators</span>
+      <span class="chip" style="--at:12"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 2M9.5 3h5"/></svg>Timers</span>
+      <span class="chip" style="--at:13"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v2a2 2 0 010 4 2 2 0 010 4 2 2 0 010 4v2M16 4v2a2 2 0 000 4 2 2 0 000 4 2 2 0 000 4v2M12 5v14"/></svg>Transformers</span>
+      <span class="chip" style="--at:14"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3M6.5 11v3M9.5 11v3"/></svg>Cells that run down</span>
     </div>
   </div>
 </section>
@@ -533,8 +691,21 @@ footer a:hover { color: var(--text); }
       <div class="room rise"><img loading="lazy" src="pictures/kisla-lab.png" width="822" height="738" alt="Kisla's room at six times of the day, with different things on her board"></div>
     </div>
     <div class="sprites rise">
-      <img loading="lazy" src="pictures/kisla.png" width="2160" height="516" alt="Thirty-six of the things Kisla does: she waves, solders, measures, dances the tinikling and more">
-      <p>36 of the 148 things she does, from soldering to tinikling</p>
+      <div class="alive">
+        <figure class="live" style="--row:0;--frames:8;--time:1.33s"><i aria-hidden="true"></i><figcaption>waves</figcaption></figure>
+        <figure class="live" style="--row:1;--frames:10;--time:1.43s"><i aria-hidden="true"></i><figcaption>solders</figcaption></figure>
+        <figure class="live" style="--row:2;--frames:8;--time:1s"><i aria-hidden="true"></i><figcaption>reads the scope</figcaption></figure>
+        <figure class="live" style="--row:3;--frames:10;--time:2s"><i aria-hidden="true"></i><figcaption>lights an LED</figcaption></figure>
+        <figure class="live" style="--row:4;--frames:10;--time:1.43s"><i aria-hidden="true"></i><figcaption>writes a program</figcaption></figure>
+        <figure class="live" style="--row:5;--frames:12;--time:1.71s"><i aria-hidden="true"></i><figcaption>keys the letter K</figcaption></figure>
+        <figure class="live" style="--row:6;--frames:8;--time:1.33s"><i aria-hidden="true"></i><figcaption>holds an antenna</figcaption></figure>
+        <figure class="live" style="--row:7;--frames:10;--time:2s"><i aria-hidden="true"></i><figcaption>tunes the radio</figcaption></figure>
+        <figure class="live" style="--row:8;--frames:8;--time:1.14s"><i aria-hidden="true"></i><figcaption>dances tinikling</figcaption></figure>
+        <figure class="live" style="--row:9;--frames:10;--time:2s"><i aria-hidden="true"></i><figcaption>graduates</figcaption></figure>
+        <figure class="live" style="--row:10;--frames:10;--time:2s"><i aria-hidden="true"></i><figcaption>has milk tea</figcaption></figure>
+        <figure class="live" style="--row:11;--frames:10;--time:2s"><i aria-hidden="true"></i><figcaption>sends a heart</figcaption></figure>
+      </div>
+      <p>12 of the 148 things she does, as she does them in Kislap</p>
     </div>
   </div>
 </section>
@@ -543,54 +714,82 @@ footer a:hover { color: var(--text); }
   <div class="wrap">
     <div class="head rise">
       <span class="eyebrow">The lessons</span>
-      <h2>Eleven shelves, in the order a course would take them.</h2>
-      <p class="sub">Each lesson is one to two and a half minutes. They follow the order of Boylestad for devices and circuits, and of Frenzel and Tomasi for communications.</p>
+      <h2>Twelve shelves, in the order a course would take them.</h2>
+      <p class="sub">Each lesson is one to two and a half minutes. They follow the order of Boylestad for devices and circuits, and of Frenzel and Tomasi for communications. 157 of the 199 are open to everybody; the 42 that begin with a circuit of the Arcade Club are for its members.</p>
     </div>
     <div class="shelves rise">
-      <div class="shelf"><b>6</b><h3>Start here</h3><p>The screen, a first circuit, reading one that runs, and all of Kislap in five minutes.</p></div>
-      <div class="shelf"><b>8</b><h3>The basics, with pictures</h3><p>Voltage as water in a pipe, and what each part does.</p></div>
-      <div class="shelf"><b>28</b><h3>Parts: which one, and how to use it</h3><p>Kinds, codes, how to choose, the sums done: resistors to buzzers, switches, displays and sensors.</p></div>
-      <div class="shelf"><b>5</b><h3>Build a module, step by step</h3><p>A night light, a thermometer, an infrared sensor, a tone.</p></div>
-      <div class="shelf"><b>17</b><h3>Boards and chips: programs that run</h3><p>Arduino, the ATtiny85, the PIC, and how each is programmed.</p></div>
-      <div class="shelf"><b>3</b><h3>The oscilloscope and the meters</h3><p>Control by control, square by square.</p></div>
-      <div class="shelf"><b>7</b><h3>Radio, from nothing</h3><p>Waves, matching, and the Smith chart.</p></div>
-      <div class="shelf"><b>9</b><h3>Radio by hand</h3><p>Decibels, SWR, return loss, and matching on paper.</p></div>
-      <div class="shelf"><b>7</b><h3>Antennas, one by one</h3><p>Dipole, whip, Yagi, and antennas in the copper of a board.</p></div>
-      <div class="shelf"><b>10</b><h3>Communications</h3><p>Spectrum, link budget, AM, FM, digital, LoRa, and noise.</p></div>
-      <div class="shelf"><b>14</b><h3>Practice problems, worked through</h3><p>One like yours, solved a line at a time.</p></div>
+      <div class="shelf"><b>6</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 4 2.5 4H6"/></svg>Start here</h3><p>The screen, a first circuit, reading one that runs, and all of Kislap in five minutes.</p></div>
+      <div class="shelf"><b>8</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 01-11 0c0-3.2 2.5-6 5.5-10z"/></svg>The basics, with pictures</h3><p>Voltage as water in a pipe, and what each part does.</p></div>
+      <div class="shelf"><b>44</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4"/></svg>Parts: which one, and how to use it</h3><p>Kinds, codes, how to choose, the sums done: resistors to buzzers, relays, regulators, motors, cells and sensors.</p></div>
+      <div class="shelf"><b>15</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>Build a module, step by step</h3><p>A night light, a thermometer, a touch switch, a water alarm, a clap switch, an intercom.</p></div>
+      <div class="shelf"><b>23</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/></svg>Boards and chips: programs that run</h3><p>Arduino, the ATtiny85, the PIC and the ESP32, and how each is programmed.</p></div>
+      <div class="shelf"><b>4</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M6 12h2.5l1.5-4 3 7 1.5-3H18"/></svg>The oscilloscope and the meters</h3><p>Control by control, square by square.</p></div>
+      <div class="shelf"><b>7</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="1.5"/><path d="M6 12a6 6 0 016 6M6 6a12 12 0 0112 12"/></svg>Radio, from nothing</h3><p>Waves, matching, and the Smith chart.</p></div>
+      <div class="shelf"><b>9</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/><path d="M14 7l3 3"/></svg>Radio by hand</h3><p>Decibels, SWR, return loss, and matching on paper.</p></div>
+      <div class="shelf"><b>7</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M6 7h12M7.5 12h9M9 17h6"/></svg>Antennas, one by one</h3><p>Dipole, whip, Yagi, and antennas in the copper of a board.</p></div>
+      <div class="shelf"><b>10</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg>Communications</h3><p>Spectrum, link budget, AM, FM, digital, LoRa, and noise.</p></div>
+      <div class="shelf"><b>23</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V6l14 14H4z"/><path d="M8 16.5v-3l3 3H8z"/></svg>Design it: from a need to a circuit</h3><p>A dimmer, a blind that opens half way, one arm of a drone, a radio link: from what is needed to the circuit running.</p></div>
+      <div class="shelf"><b>43</b><h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.3 2.3 4.7-4.7"/></svg>Practice problems, worked through</h3><p>One like yours, solved a line at a time.</p></div>
     </div>
   </div>
 </section>
 
 <section class="get" id="download" style="padding-top:0">
   <div class="wrap">
-    <div class="card rise">
+    <div class="head middle rise">
+      <figure class="live solo" style="--row:12;--frames:10;--time:2s" aria-hidden="true"><i></i></figure>
+      <span class="eyebrow">Download</span>
+      <h2>Two ways to get Kislap.</h2>
+      <p class="sub">Both are free, and both are the whole of it, with the voice of every lesson inside. Take whichever is easier where you are.</p>
+    </div>
+    <div class="ways">
+      <div class="way first rise">
+        <div class="from"><span class="badge"><svg aria-hidden="true"><use href="#bag"/></svg></span><span class="tag">Updates itself</span></div>
+        <h3>From the Microsoft Store</h3>
+        <p>Windows installs it for you, and brings each new version by itself.</p>
+        <ul class="points">
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>No warning from Windows: the Store has looked at it and signed it.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>It is put in and taken out like any other app of the Store.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>A new version is there a few days after it is here, because Microsoft looks at each one first.</span></li>
+        </ul>
+        <div class="actions"><a class="button primary" href="https://apps.microsoft.com/detail/9N120L3790ZJ" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#bag"/></svg>Get it from the Store</a></div>
+      </div>
+      <div class="way rise">
+        <div class="from"><span class="badge"><svg aria-hidden="true"><use href="#down"/></svg></span><span class="tag">Newest first</span></div>
+        <h3>The installer, from this page</h3>
+        <p>One file, Kislap-Setup.exe. It needs no administrator and no account.</p>
+        <ul class="points">
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Every new version on the day it is made. This one is <b data-fill="version">0.1.20</b>.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>For a computer where the Store is switched off, as in some schools.</span></li>
+          <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Windows warns the first time you open it. What to do then is said below.</span></li>
+        </ul>
+        <div class="actions"><a class="button quiet" href="https://github.com/JanClyde05/Kislap/releases/latest/download/Kislap-Setup.exe"><svg aria-hidden="true"><use href="#down"/></svg>Download Kislap-Setup.exe</a></div>
+      </div>
+    </div>
+    <div class="card rise" style="margin-top:20px">
       <div class="halves">
         <div class="left">
-          <span class="eyebrow">Download</span>
-          <h2>Kislap for Windows.</h2>
-          <p class="sub">One installer, with the voice of every lesson inside. It needs no administrator, no account and no internet.</p>
-          <div class="actions" style="justify-content:flex-start">
-            <a class="button primary" href="downloads/Kislap-Setup.exe" download><svg aria-hidden="true"><use href="#down"/></svg>Download Kislap-Setup.exe</a>
-          </div>
-          <dl class="facts">
-            <dt>Version</dt><dd><span data-fill="version">0.1.0</span><span data-fill="date"></span></dd>
-            <dt>Size</dt><dd data-fill="size">90 MB</dd>
-            <dt>Runs on</dt><dd>Windows 10 and 11, 64-bit. Graphics of the last ten years.</dd>
-            <dt>SHA-256</dt><dd><span class="hash" id="hash" data-fill="sha256">It is written here once the installer has been made.</span><button class="copy" id="copy" type="button" hidden>Copy</button></dd>
-          </dl>
+          <span class="eyebrow">Then, either way</span>
+          <ol class="steps" style="margin-top:28px">
+            <li><span><b>Put it in.</b> In the Store, press Get. With the installer, open Kislap-Setup.exe and press Next until it is done: it goes into your own programs, with a shortcut in the Start menu.</span></li>
+            <li><span><b>Open Kislap.</b> It opens on its home page, which has every way in.</span></li>
+            <li><span><b>Press Watch.</b> The first lesson, on the shelf Start here, is a tour of the screen.</span></li>
+          </ol>
         </div>
         <div class="right">
-          <ol class="steps">
-            <li><span><b>Download</b> Kislap-Setup.exe and open it.</span></li>
-            <li><span><b>Press Next</b> until it is done. It goes into your own programs, with a shortcut in the Start menu.</span></li>
-            <li><span><b>Open Kislap</b> and press Watch. The first lesson is a tour of the screen.</span></li>
-          </ol>
+          <span class="eyebrow">The installer, exactly</span>
+          <dl class="facts">
+            <dt>Version</dt><dd><span data-fill="version">0.1.20</span><span data-fill="date"></span></dd>
+            <dt>Size</dt><dd data-fill="size">168 MB</dd>
+            <dt>Runs on</dt><dd>Windows 10 and 11, 64-bit. Graphics of the last ten years.</dd>
+            <dt>Kept at</dt><dd><a href="https://github.com/JanClyde05/Kislap/releases/latest" target="_blank" rel="noopener">github.com/JanClyde05/Kislap</a>, beside its source</dd>
+            <dt>SHA-256</dt><dd><span class="hash" id="hash" data-fill="sha256">It is written here once the installer has been made.</span><button class="copy" id="copy" type="button" hidden>Copy</button></dd>
+          </dl>
         </div>
       </div>
       <div class="warning">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg>
-        <div><b>If Windows says "Windows protected your PC".</b> The installer is not signed by a publisher that Windows knows yet, and Windows says this about every such program. Click <b>More info</b>, then <b>Run anyway</b>. To be sure the file is the one made here, compare its SHA-256 with the one above. To remove Kislap later: Settings, Apps, Kislap, Uninstall. Your saved circuits are left alone.</div>
+        <div><b>If Windows says "Windows protected your PC".</b> It says so of the installer only, which is not signed by a publisher that Windows knows yet, and it says this about every such program. Click <b>More info</b>, then <b>Run anyway</b>. To be sure the file is the one made here, compare its SHA-256 with the one above. The Kislap of the Store is signed by the Store, and has no such warning. To remove Kislap later: Settings, Apps, Kislap, Uninstall. Your saved circuits are left alone.</div>
       </div>
     </div>
   </div>
@@ -605,11 +804,19 @@ footer a:hover { color: var(--text); }
     <div class="asked rise">
       <details>
         <summary>Is it really free?</summary>
-        <p>Yes. There is no account to make, nothing to pay later, and no advertising in it. It was made by a student for the students who come after him.</p>
+        <p>Yes. There is nothing to pay now or later, and no advertising in it. What is for everybody needs no account. It was made by a student for the students who come after him, and its source is open: anyone may use it, change it and pass it on, and nobody may sell it.</p>
+      </details>
+      <details>
+        <summary>Which should I take, the Store or the installer?</summary>
+        <p>Either: they are the same Kislap, and one of them is enough. From the Microsoft Store, Windows installs it without a warning and brings each new version by itself. The installer has a new version a few days sooner, and it works on a computer where the Store is switched off.</p>
+      </details>
+      <details>
+        <summary>What is the Arcade Club?</summary>
+        <p>The Arcade Club of JIECEP - CSU, at Cagayan State University. Its members sign in to Kislap with the e-mail address or the ID number the club has of them, and get what was made for the club: the ESP32 with its Wi-Fi, motors, radios, and cells that run down. Everything else on this page is for everybody, and stays so.</p>
       </details>
       <details>
         <summary>Does it need the internet?</summary>
-        <p>No. Everything is in the installer, the voice of every lesson included. One thing uses another program: to compile a sketch that you wrote yourself, Kislap calls the Arduino IDE if it is installed on the computer. The sketches that come with Kislap run without it.</p>
+        <p>No. Everything is in the download, the voice of every lesson included. Two things reach outside it. To compile a sketch that you wrote yourself, Kislap calls the Arduino IDE if it is installed on the computer; the sketches that come with Kislap run without it. And a member of the Arcade Club needs the internet to sign in.</p>
       </details>
       <details>
         <summary>Will it run on my laptop?</summary>
@@ -629,7 +836,7 @@ footer a:hover { color: var(--text); }
       </details>
       <details>
         <summary>I found something wrong, or I have an idea.</summary>
-        <p>Tell the one who made it: his Facebook profile is below. What goes wrong on your computer is exactly what he cannot see on his.</p>
+        <p>Tell the one who made it: his Facebook profile is below. Or write it where the source is kept, under Issues at <a href="https://github.com/JanClyde05/Kislap/issues" target="_blank" rel="noopener">github.com/JanClyde05/Kislap</a>. What goes wrong on your computer is exactly what he cannot see on his.</p>
       </details>
     </div>
   </div>
@@ -642,16 +849,19 @@ footer a:hover { color: var(--text); }
     <p>An electronics engineering student of Cagayan State University and a member of JIECEP - CSU. He made Kislap in 2026 for the students who come after him: so that they can build and try circuits without spending anything.</p>
     <div class="actions">
       <a class="button quiet" href="https://www.facebook.com/profile.php?id=61586341401672" target="_blank" rel="noopener">Reach him on Facebook</a>
+      <a class="button quiet" href="https://github.com/JanClyde05/Kislap" target="_blank" rel="noopener">The source, on GitHub</a>
     </div>
   </div>
 </section>
 <div class="last">
   <div class="wrap rise">
+    <figure class="live solo" style="--row:14;--frames:8;--time:0.8s" aria-hidden="true"><i></i></figure>
     <h2>Build something, break something, and find out why.</h2>
     <div class="actions">
-      <a class="button primary" href="downloads/Kislap-Setup.exe" download><svg aria-hidden="true"><use href="#down"/></svg>Download for Windows</a>
+      <a class="button primary" href="https://apps.microsoft.com/detail/9N120L3790ZJ" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#bag"/></svg>Get it from the Microsoft Store</a>
+      <a class="button quiet" href="https://github.com/JanClyde05/Kislap/releases/latest/download/Kislap-Setup.exe"><svg aria-hidden="true"><use href="#down"/></svg>Download the installer</a>
     </div>
-    <p class="under">Free &middot; <span data-fill="size">90 MB</span> &middot; Windows 10 and 11</p>
+    <p class="under">Free &middot; <span data-fill="size">168 MB</span> &middot; Windows 10 and 11</p>
   </div>
 </div>
 </main>
@@ -660,6 +870,7 @@ footer a:hover { color: var(--text); }
   <div class="wrap">
     <span>Kislap, 2026. Created by Jan Clyde Talosig for JIECEP - CSU.</span>
     <span>Set in Plus Jakarta Sans and JetBrains Mono (SIL Open Font License). The voice was made with Kokoro (Apache-2.0).</span>
+    <span>The source is open at <a href="https://github.com/JanClyde05/Kislap" target="_blank" rel="noopener">github.com/JanClyde05/Kislap</a>: free to use, to change and to pass on, not to sell (PolyForm Noncommercial 1.0.0).</span>
   </div>
 </footer>
 
@@ -694,7 +905,7 @@ footer a:hover { color: var(--text); }
   var stage = document.getElementById("stage");
   document.getElementById("play").addEventListener("click", function () {
     var film = document.createElement("video");
-    film.src = "media/kislap-tour.mp4";
+    film.src = "media/kislap-trailer.mp4";
     film.poster = "pictures/hero.webp";
     film.controls = true;
     film.playsInline = true;
@@ -706,15 +917,42 @@ footer a:hover { color: var(--text); }
     film.play();
   });
 
+  // The numbers count up to what they are, the first time they are seen.
+  var strip = document.querySelector(".numbers");
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (strip && !still && "IntersectionObserver" in window) {
+    var counting = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) { return; }
+      counting.disconnect();
+      strip.querySelectorAll("[data-count]").forEach(function (place) {
+        var end = Number(place.getAttribute("data-count"));
+        var began = null;
+        var step = function (now) {
+          if (began === null) { began = now; }
+          var part = Math.min(1, (now - began) / 1100);
+          place.textContent = Math.round(end * (1 - Math.pow(1 - part, 3)));
+          if (part < 1) { requestAnimationFrame(step); }
+        };
+        requestAnimationFrame(step);
+      });
+    }, { threshold: 0.4 });
+    counting.observe(strip);
+  }
+
   // Things come up as they are reached.
   var rising = document.querySelectorAll(".rise");
   if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     rising.forEach(function (each) { each.classList.add("in"); });
     return;
   }
+  // Those that stand side by side come up one after the other.
+  document.querySelectorAll(".tiles .tile").forEach(function (tile, at) { tile.setAttribute("data-wait", (at % 3) * 90); });
+  document.querySelectorAll(".ways .way").forEach(function (way, at) { way.setAttribute("data-wait", at * 140); });
   var seen = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
-      if (entry.isIntersecting) { entry.target.classList.add("in"); seen.unobserve(entry.target); }
+      if (!entry.isIntersecting) { return; }
+      seen.unobserve(entry.target);
+      setTimeout(function () { entry.target.classList.add("in"); }, Number(entry.target.getAttribute("data-wait") || 0));
     });
   }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
   rising.forEach(function (each) { seen.observe(each); });

@@ -7,6 +7,19 @@ what was finished before this list (the working notes, kept beside the project).
 
 ## Where things stand
 
+**On 13 December 2026** the installer and the website are of 0.1.20, at his word ("you can
+now update the website"). Kislap is in the Microsoft Store
+(<https://apps.microsoft.com/detail/9N120L3790ZJ>), where it is 0.1.9 until an update has
+been sent in and looked at. The installer of 0.1.20 is a release on GitHub
+(<https://github.com/JanClyde05/Kislap/releases/tag/v0.1.20>, made by
+`tools/publish_installer.py`), because Netlify counts every megabyte the website sends
+(`docs/RESEARCH.md`, 4.1). Before it went up it was installed into a folder of its own,
+compared with the program it was made from, and removed again. The website
+(<https://kislap-circuit-lab.netlify.app>) gives the two ways to get Kislap side by side,
+says what the members of the Arcade Club get, and shows Kisla as she moves; its pictures
+were taken again from 0.1.20, and its film is the trailer. The paragraph below was written
+the day before, and what it says of "nothing sent anywhere" is of that day.
+
 **On 12 December 2026** Kislap is 0.1.20: one program for everybody, which opens on a home
 page, with a sign-in for the members of the Arcade Club. It is on GitHub
 (<https://github.com/JanClyde05/Kislap>). Version 0.1.9 was sent to the Microsoft Store
@@ -56,8 +69,8 @@ oscilloscope, the frequency response: the first pass, which he asked to have fin
 before anything is sent in), then 0.1.7 (the name of a member, a home page that is alive,
 copy and paste, and what of this list a first release needs), then 0.1.6 (a whole test,
 more lessons, and what was learnt), then 0.1.5.
-The program he runs (`target/release/kislap.exe`), the installer and the website are
-still 0.1.0; the one to try is `dist/try/kislap.exe`.
+The program he runs (`target/release/kislap.exe`) is still 0.1.0; the one to try is
+`dist/try/kislap.exe`. The installer and the website are of 0.1.20 since 13 December 2026.
 `CONTEXT.md` is the working notes: it is kept beside the project and is not on GitHub.
 
 **Where things were moved to in 0.1.11.** The sections below were written as the work was
@@ -3263,8 +3276,10 @@ dependency.
       a YAML reader since); and GitHub's Actions were out of order for a quarter of an hour
       that night (githubstatus.com), so nothing ran until they were back.
 - [x] G4 `README.md` and `CONTEXT.md` brought up to 0.1.5 (8 December).
-- [ ] G5 the installer as a GitHub release, the website linking to it (no Netlify credits
-      for downloads: `docs/RESEARCH.md`, 4.1). The website itself only at his word.
+- [x] G5 the installer as a GitHub release, the website linking to it (no Netlify credits
+      for downloads: `docs/RESEARCH.md`, 4.1). Done on 13 December 2026, at his word:
+      `tools/publish_installer.py` made the release v0.1.20, and the button of the website
+      asks GitHub for the file of the newest release. The website was made again with it.
 - [x] G6 "Look for a newer version" in the File menu (`shell.rs`; seen): it says which
       version this is, and opens the website at its download, where the newest is named.
       Kislap itself still never goes on the network for it. Left for the next time the

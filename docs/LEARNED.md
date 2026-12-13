@@ -1880,6 +1880,17 @@ in it, and the page tries itself on a made-up trailer with a title each time it 
 What is to be kept: what a tool makes is read before it is handed on, the first time it
 makes a new kind of thing above all.
 
+**189. A picture of the page that was not the page.** The website was photographed by a
+browser that shows no window, to see it at three widths. Asked for 390 dots, the picture
+came back cut off at the right: that browser lays a page out no narrower than 500 dots and
+cuts the picture afterwards. Twice more the narrow page came back dim, its numbers at
+nought and nothing risen, taken before the page had drawn a second time. With a fresh
+folder for the browser and every stage of the drawing run before the picture, it came back
+whole; which of the two it was, was not found out. None of it was a fault of the page, and
+each looked like one. What is to be kept: a picture taken by a tool says first what the
+tool did. A width the tool can really have, a fresh start for every picture, and a second
+picture before a fault is believed.
+
 ### 0.1.19, 12 December 2026
 
 **142. A default moved a figure a quarter of a decibel.** Radios got a place on the ground,
@@ -2424,6 +2435,26 @@ the film is the same on a busy computer; `tools/make_trailer.py` cuts a minute a
 seconds out of it where its steps begin and end, and lays tags, a split screen and a card
 over that. What is to be kept: a thing that can show itself is worth more than pictures of
 it, for the next film costs one command.
+
+**The installer where sending it costs nothing.** The website is on Netlify, which counts
+every megabyte it sends against the month, and the installer is 168 MB: a few dozen
+downloads would have closed the website until the month was over (`docs/RESEARCH.md`, 4.1).
+The installer is a release on GitHub now, and the button of the page asks GitHub for the
+file of the newest release, by one address that stays the same. `tools/publish_installer.py`
+makes the release where nobody sees it, sends the file, shows the release only then, and
+asks for the file by the address of the button to compare its size. What is to be kept: a
+thing is kept where sending it is free, and the page is only told where that is.
+
+**An installer tried before anybody was sent to it.** It was run without its windows into
+a folder of its own, what it put there was compared with the program it was made from, to
+the last byte, and it was removed again: the folder, the shortcut and the kind of file it
+had claimed were gone. It took two minutes, and the other way to learn of a broken
+installer is from a student.
+
+**Kisla on the page as she moves.** The page showed a sheet of her, standing still. Her own
+crate writes every film of hers to pictures; fifteen of them, a row each, are one picture
+of 13 KB, and the page steps through a row as the application does. Nothing was drawn for
+the website: what moves on it is what moves in Kislap.
 
 ## What is still done by eye
 

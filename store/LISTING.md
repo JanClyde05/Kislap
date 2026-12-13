@@ -278,7 +278,7 @@ Kislap uses the network for that sign-in (it asks a script on a spreadsheet the 
 Certification takes up to three working days. If it comes back with a failure, the report
 names the policy and what was seen: mend it, make the package again with a higher version
 (for a change to the package alone, raise the third number of Kislap's version), and send it
-in again. When it is published, the address of its page goes on the website and into the
-README.
+in again. It is published: its page is <https://apps.microsoft.com/detail/9N120L3790ZJ>, and
+the website and the README give that address.
 
 An update is sent as `store/README.md` says, in four steps.
