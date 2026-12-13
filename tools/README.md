@@ -33,6 +33,7 @@ what it leaves; this page says which one to reach for.
 | `tools/make_msix.py` | The package for the Store, into `store/upload` |
 | `tools/make_store_page.py` | The page an update is sent from, `store/upload/update.html`, out of `store/LISTING.md`, held against the listing as it was last sent in (`store/SENT.md`, which `--sent` writes) |
 | `tools/make_store_pictures.py` | The screenshots and the logos of the listing, into `store/pictures` |
+| `tools/make_trailer.py` | The trailer of the listing, `store/upload/Kislap-trailer.mp4`, out of the film of the lesson `showcase`, and the two pictures the Store asks for with it, in `store/pictures` |
 | `tools/make_notices.py` | The licences of everything Kislap is built on: they go with every copy |
 | `tools/make_setup.ps1` | The installer, `dist/setup/Kislap-Setup.exe`, from `tools/setup/kislap.iss` |
 | `tools/make_site.ps1`, `tools/make_site_pictures.py` | The website in `site/`, and its pictures |

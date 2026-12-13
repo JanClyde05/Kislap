@@ -128,8 +128,14 @@ if it objects, the three values of the table above are not what the product has.
 **Product name**
 
 ```
-Kislap
+Kislap: Circuit Simulator
 ```
+
+The name was `Kislap` when version 0.1.9 was sent in, and it is `Kislap: Circuit Simulator`
+since 13 December 2026. The box is a list of the names that are reserved for the product
+(Product management, Manage app names). Both have to stay reserved: the package still says
+`Kislap` (`<DisplayName>` in `tools/make_msix.py`), as the Start menu does, and the Store
+refuses a package whose name is not a reserved one.
 
 **Short description**
 
@@ -228,6 +234,21 @@ order, with these captions:
 
 **Store logos** (in the same folder): `tile-300.png` as the 1:1 app tile icon,
 `poster-720x1080.png` as the 2:3 poster art, `box-1080.png` as the 1:1 box art.
+
+**Trailer title**
+
+```
+Kislap: circuits that run while you draw them
+```
+
+One trailer goes with the listing: `store\upload\Kislap-trailer.mp4`, a minute and twenty
+seconds of the film that shows the whole application, with Kisla's voice, made by
+`tools\make_trailer.py`, which says how. The Store takes an MP4 or MOV of 1920 by 1080 and
+2 GB at the most, a thumbnail with it (a PNG of 1920 by 1080) and a title of 255 characters
+at the most. It puts a trailer at the head of a listing only when the listing has "16:9
+Super hero art" as well: a PNG of 1920 by 1080 with no word, no mark and nothing of the
+screen on it. Both pictures are in `store/pictures`: `trailer-1920x1080.png` and
+`hero-1920x1080.png`.
 
 ### Submission options
 

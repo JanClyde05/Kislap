@@ -48,6 +48,17 @@ SENT_WITH = re.compile(r"sent in with version (\d+\.\d+\.\d+)")
 WHATS_NEW = "What's new in this version"
 # The logos of the listing: pictures beside the screenshots, with no row in the table of those.
 LOGOS = ("tile-300.png", "poster-720x1080.png", "box-1080.png")
+# The trailer of the listing, which tools/make_trailer.py makes, and the two pictures that go with it.
+TRAILER = UPLOAD / "Kislap-trailer.mp4"
+TRAILER_CARD = "trailer-1920x1080.png"
+HERO = "hero-1920x1080.png"
+# What is said of a file the Store does not have yet, by the kind of box it goes into.
+NEW_FILE = {
+    "Trailer": "is new. Further down the page of the listing, under <b>Trailers</b>, add this file",
+    "Trailer thumbnail": "is the picture the Store shows before the trailer plays: it is asked for beside the trailer",
+    "Super hero art": "is new, and the trailer needs it: the Store puts a trailer at the head of a listing only when "
+    "the listing has <b>16:9 Super hero art</b>, which is asked for among its images",
+}
 # The boxes that are not on the page of the listing, and the section of Partner Center each is in.
 ELSEWHERE = {
     "Privacy policy URL": "Properties",
@@ -59,7 +70,7 @@ ELSEWHERE = {
 # The boxes that are a box for every line, and what a line of them is.
 LINES = {"Product features": "feature", "Keywords": "keyword"}
 # How many letters a box takes, where Partner Center says so.
-MOST = {"Description": 10000, "Short description": 1000, "Product features": 200}
+MOST = {"Description": 10000, "Short description": 1000, "Product features": 200, "Trailer title": 255}
 
 STYLE = """
 body { margin: 0; background: #09090b; color: #e4e4e7; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
@@ -151,7 +162,25 @@ def boxes(text):
         found[f"Caption of {name}"] = caption
     for name in LOGOS:
         found[f"Logo {name}"] = print_of(PICTURES / name)
+    if "Trailer title" in found:
+        # The title is typed where the trailer is added, so it stands beside it.
+        title = found.pop("Trailer title")
+        found[f"Trailer {TRAILER.name}"] = print_of(TRAILER)
+        found[f"Trailer thumbnail {TRAILER_CARD}"] = print_of(PICTURES / TRAILER_CARD)
+        found["Trailer title"] = title
+        found[f"Super hero art {HERO}"] = print_of(PICTURES / HERO)
     return found
+
+
+def file_of(name):
+    """The file a box takes, where it takes a file and no words: a picture, or the trailer."""
+    kind, _, file = name.rpartition(" ")
+    if "." not in file:
+        # The title of the trailer is words, though its name begins as that of the film does.
+        return None
+    if kind in ("Screenshot", "Logo", "Trailer thumbnail", "Super hero art"):
+        return PICTURES / file
+    return UPLOAD / file if kind == "Trailer" else None
 
 
 def sent():
@@ -201,13 +230,17 @@ def box_again(name, text, before):
     bold = f"<b>{html.escape(name)}</b>"
     if text is None:
         return [choose(f"{bold} is no longer part of the listing: take it out, or empty its box.")]
-    if name.startswith(("Screenshot ", "Logo ")):
+    where = file_of(name)
+    if where:
         said = (
-            "was taken again: take the old picture out and add this file in its place"
+            "was made again: take the old one out and add this file in its place"
             if before
-            else "is new: add this file, in the place it has further down this page"
+            else NEW_FILE.get(name.rpartition(" ")[0], "is new: add this file, in the place it has further down this page")
         )
-        return [choose(f"{bold} {said}."), field(name, str(PICTURES / name.split(" ", 1)[1]))]
+        return [choose(f"{bold} {said}."), field(name, str(where))]
+    if name == "Product name":
+        # Not a box to type in: a list of the names that are reserved for the product.
+        return [choose(f'{bold}: it is a list of the names that are reserved for Kislap. Choose "{html.escape(text)}" in it.')]
     if name in LINES and before is not None:
         out = [line for line in before.splitlines() if line not in text.splitlines()]
         come = [line for line in text.splitlines() if line not in before.splitlines()]
@@ -223,7 +256,8 @@ def box_again(name, text, before):
             choose(f"{bold} has the same lines in another order: they are further down this page, as they are to stand.")
         ]
     most = 200 if name.startswith("Caption of ") else MOST.get(name)
-    return [choose(f"{bold}: click in the box, press Ctrl+A, and paste this over what is there."), field(name, text, most)]
+    said = "click in the box, press Ctrl+A, and paste this over what is there" if before is not None else "it is new: paste this into its box"
+    return [choose(f"{bold}: {said}."), field(name, text, most)]
 
 
 def again(now, was):
@@ -284,6 +318,8 @@ def tried():
         "Product features": "One\nTwo, changed\nThree\nFour",
         "Website": "https://now.example",
         "Screenshot 01-home.png": "1111",
+        "Trailer film.mp4": "2222",
+        "Trailer title": "The title of a film",
     }
     here, elsewhere = again(now, was)
     listing, properties = "".join(here), "".join(elsewhere.get("Properties", []))
@@ -294,11 +330,31 @@ def tried():
     ]
     if "https://now.example" not in properties or "https://now.example" in listing:
         wrong.append("a changed address is not named under Properties, where it is typed")
+    if "film.mp4" not in listing or "<b>Trailer title</b>: it is new: paste this into its box" not in listing:
+        wrong.append("a trailer and its title are not told apart: one is a file to add, the other words to paste")
     if "0.0.2" in listing + properties:
         wrong.append("what is new is named a second time")
     if again(was, was) != ([], {}):
         wrong.append("a listing that is as it was sent in is said to have changed")
     return wrong
+
+
+def trailer_fields(blocks):
+    """What the listing has of a trailer, for the page of everything: nothing, where it has none."""
+    if "Trailer title" not in blocks:
+        return []
+    return [
+        "<h3>Trailer, and the art it needs</h3>",
+        choose("Under <b>Trailers</b>, add the film. It asks for its thumbnail and its title with it."),
+        field("Trailer", str(TRAILER)),
+        field("Its thumbnail, 1920 by 1080", str(PICTURES / TRAILER_CARD)),
+        field("Its title", blocks["Trailer title"], 255),
+        choose(
+            "Among the images of the listing, as <b>16:9 Super hero art</b>: without it the Store does not put the "
+            "trailer at the head of the listing."
+        ),
+        field("16:9 Super hero art, 1920 by 1080", str(PICTURES / HERO)),
+    ]
 
 
 def update(version, package_file, blocks, rest):
@@ -387,6 +443,10 @@ def page():
             "it is still the text of the version before"
         )
     package_file = UPLOAD / f"Kislap-{packed}.msix"
+    if "Trailer title" in blocks:
+        for needed in (TRAILER, PICTURES / TRAILER_CARD, PICTURES / HERO):
+            if not needed.exists():
+                raise SystemExit(f"{needed} is not there: tools/make_trailer.py makes it")
     if not package_file.exists():
         raise SystemExit(f"{package_file} is not there: make it first (tools/make_msix.py, or store/update.ps1)")
     for name, _ in shots:
@@ -479,6 +539,7 @@ def page():
         field("1:1 app tile icon, 300 by 300", str(PICTURES / "tile-300.png")),
         field("2:3 poster art, 720 by 1080", str(PICTURES / "poster-720x1080.png")),
         field("1:1 box art, 1080 by 1080", str(PICTURES / "box-1080.png")),
+        *trailer_fields(blocks),
         "<h3>Further down the same page</h3>",
         field("Short description", blocks["Short description"], 1000),
         "<h3>Search terms (keywords): one box for each line</h3>",
@@ -489,7 +550,7 @@ def page():
         field("Copyright and trademark info", blocks["Copyright and trademark info"]),
         field("Additional license terms", blocks["Additional license terms"]),
         field("Developed by", blocks["Developed by"]),
-        choose("Leave everything else on this page empty (short title, voice title, trailers). Save."),
+        choose("Leave everything else on this page empty (short title, voice title, and trailers where none is given above). Save."),
 
         "<h2>6. Submission options</h2>",
         choose("<b>Publishing hold options</b>: publish this submission as soon as it passes certification."),

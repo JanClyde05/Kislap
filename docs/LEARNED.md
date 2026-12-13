@@ -1871,6 +1871,15 @@ word. What is to be kept: what goes out is held against what is out there, and n
 against the last thing that was made. A note that somebody has to remember to write is
 not a check.
 
+**188. A title taken for a file.** The page of an update tells a box that takes a file
+from one that takes words by the name of the box: "Trailer Kislap-trailer.mp4" is a file,
+and so, by its first word, was "Trailer title". The page said of the title "add this file"
+and gave a path that does not exist. It was seen because the page was read after it was
+made, and before it was given to anybody. A file is told by its name now, which has a dot
+in it, and the page tries itself on a made-up trailer with a title each time it is made.
+What is to be kept: what a tool makes is read before it is handed on, the first time it
+makes a new kind of thing above all.
+
 ### 0.1.19, 12 December 2026
 
 **142. A default moved a figure a quarter of a decibel.** Radios got a place on the ground,
@@ -2407,6 +2416,14 @@ round, and none failed. In the second crate it found, within twenty-three rounds
 test of the three crates that asked the clock on the wall (176). It costs an hour of a
 computer and nobody's attention, and it says how far its answer reaches: rarer than three
 times in a hundred, not never.
+
+**A trailer out of the film the application makes of itself.** The Store asked for a
+trailer, and nothing had to be staged for it. The application films its own presentation
+(`film.rs`, the lesson `showcase`) off the edge of the screen and counts its own time, so
+the film is the same on a busy computer; `tools/make_trailer.py` cuts a minute and twenty
+seconds out of it where its steps begin and end, and lays tags, a split screen and a card
+over that. What is to be kept: a thing that can show itself is worth more than pictures of
+it, for the next film costs one command.
 
 ## What is still done by eye
 

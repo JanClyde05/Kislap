@@ -104,6 +104,9 @@ be changed and sent again, and its wait begins anew.
    in `store/LISTING.md` too, and take the pictures again with
    `tools/make_store_pictures.py`. Nothing has to be said of it anywhere: the page finds
    what is no longer as the Store has it, and names it at step 3.
+   The trailer and the two pictures that go with it are made by `tools/make_trailer.py`,
+   out of a film the application makes of itself: it is made again when Kislap looks
+   different.
 4. Run `tools\check.ps1`. All of it has to be well.
 5. Run `store\update.ps1`.
 
