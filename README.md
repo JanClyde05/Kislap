@@ -930,8 +930,9 @@ npx --yes netlify-cli deploy --prod --dir site --site a145632d-6b7e-4eef-a238-73
   bench are typical values, not measurements: a real board is measured and then matched.
 - A value drifts with heat only where "Parts drift as they warm" is switched on for the
   circuit, and then for resistors, capacitors, diodes, zeners, transistors, MOSFETs and
-  copper, by one figure for each kind (`docs/RESEARCH.md`, 16). An op-amp, a regulator, a
-  555 and the modules of the club do not drift.
+  copper, by one figure for each kind (`docs/RESEARCH.md`, 16), and for op-amps, regulators
+  and the 555, by the figures of their sheets (`docs/RESEARCH.md`, 23). The chip of a board
+  and the modules of the club do not drift.
 - A battery runs down only if it is one of the cells of the club (the battery of the first
   Kislap is a steady voltage, for sums). An alkaline cell rests, feels the cold and loses
   a little on the shelf, and is a tenth to a sixth short of its handbook at one ampere; the
