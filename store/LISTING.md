@@ -8,6 +8,10 @@ first that was sent in, at noon of 9 December 2026.
 `python tools\make_store_page.py` makes one page of all of it, each text with a button that
 copies it: `store\upload\update.html`. Change a word here, and make that page again.
 
+`store/SENT.md` is this listing as it was last sent in, box by box. The page is held against
+it and names every box that is no longer as the Store has it. On the day an update is sent
+in, `python tools\make_store_page.py --sent` keeps the listing anew.
+
 ## What there is
 
 | | |
@@ -158,7 +162,7 @@ Kislap is Filipino for a spark. It was created by Jan Clyde Talosig for the stud
 **What's new in this version**
 
 ```
-Version 0.1.20. Chips drift as they warm when you switch it on, each by what the sheet of its maker states: op-amps, regulators and the 555. A 7805 gives 66 mV less in a room at 85 °C than at 25 °C, and the regulator of an Arduino board moves with the room as well. A PIC program that makes a bus pin by pin is understood by the parts on it, over two wires and over four, with two programs to start from: one asks a sensor who it is, the other sets the channel of a radio and reads it back. Behind the window the checking grew. Every circuit of its tests that another simulator can read is solved there a second time, by ngspice, and the two agree in 2403 circuits of 2403. What each of the 68 example circuits gives is held from one version to the next, wire by wire. Version 0.1.19 before it brought radios on the curve of the earth, parts that drift as they warm, and alkaline cells that rest and feel the cold.
+Version 0.1.20. Everything since version 0.1.9 comes with it. Forty-six new lessons, 199 in all: fifteen design a thing from the need to the circuit running (a dimmer, a blind, one arm of a drone, a radio link), and the others take a part or a small circuit each. Four of the new ones are for everybody, the others for members of the Arcade Club. New for members as well: relay and MOSFET modules, the ULN2003A and a stepper motor; a brushless motor with its speed controller; a board that has a supply and can lose it; radios (the nRF24L01+ and LoRa) that reach as far as their link allows, over ground that curves; cells and batteries that run down; an electret microphone. Parts and chips drift as they warm when you switch it on, each by what its sheet states, in a room you can make warm or cold. A program that makes a bus pin by pin, on an Arduino, an ESP32 or a PIC, is understood by the parts on it. An op-amp, a regulator, a timer or a comparator that is fed the wrong way round says so and burns out. A circuit that was not saved is there again after a crash. Kislap takes a quarter of the memory it took, opens on a computer whose graphics card will not start, and runs circuits that switch fast several times as fast. Mended: three faults of the solver, and an op-amp with too little supply now rests inside its supply. Behind the window, every circuit of its tests that another simulator can read is solved a second time, by ngspice, and the two agree in all 2403.
 ```
 
 **Product features** (one a line)

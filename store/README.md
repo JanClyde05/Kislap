@@ -10,6 +10,7 @@ has now, every word of the listing, and the pictures it shows.
 | `store/update.ps1` | The same as a command, for a terminal |
 | `store/upload/` | What it makes: the package to upload, and `update.html` with the four steps. Not kept in git |
 | `store/LISTING.md` | Every word of the listing, the notes for those who certify it, and what the package is |
+| `store/SENT.md` | The listing as it was last sent in, box by box. `update.html` is held against it and names what has changed since. `python tools\make_store_page.py --sent` writes it |
 | `store/pictures/` | The screenshots and the logos of the listing |
 
 ## What the Store has
@@ -66,11 +67,15 @@ copies it. In words:
    validated. Click **Save**.
 3. **Say what is new.** Click **Store listings**, then **English (United States)**. Click
    in the box "What's new in this version", press Ctrl+A, and paste the text of the page
-   over what is there. Click **Save**.
+   over what is there. Under it the page names every other box that is no longer as the
+   Store has it, each with its text or its picture: put those right too. Click **Save**.
 4. **Send it.** Back on the overview, click **Submit for certification** (it may say
    "Submit to the Store").
 
-Then write the day into the table above.
+Then write the day into the table above, and run `python tools\make_store_page.py --sent`. It
+keeps the listing as it was sent in, in `store/SENT.md`, and the page of the next update is
+held against that. `tools/docs_check.py` stops for as long as the table and that file
+disagree.
 
 ### If it comes back
 
@@ -91,10 +96,14 @@ be changed and sent again, and its wait begins anew.
    `crates/kislap-app/tests/e2e.rs`.
 2. In `store/LISTING.md`, write what is new under "What's new in this version", beginning
    with "Version" and the number. `store/update.ps1` stops if that text is still the one of
-   the version before.
+   the version before. What is new is counted from the version the Store has, which the
+   table above names, and not from the version before this one: where versions were passed
+   over, the text says what came since that one and names it, and `tools/docs_check.py`
+   stops if it does not.
 3. If the description, the features or what the screenshots show have changed, change them
-   in `store/LISTING.md` too, take the pictures again with `tools/make_store_pictures.py`,
-   and say so in the table above: only then do they have to be pasted again.
+   in `store/LISTING.md` too, and take the pictures again with
+   `tools/make_store_pictures.py`. Nothing has to be said of it anywhere: the page finds
+   what is no longer as the Store has it, and names it at step 3.
 4. Run `tools\check.ps1`. All of it has to be well.
 5. Run `store\update.ps1`.
 

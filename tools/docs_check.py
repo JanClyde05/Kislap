@@ -11,7 +11,10 @@ Three things are held, in every file that is kept:
   first place, since the Store takes no package that begins with 0.
 - The links. Every picture and every file that a page of Markdown points to is there.
 - The listing of the Store. "What's new in this version" begins with the version and is
-  no longer than the 1500 characters the Store takes.
+  no longer than the 1500 characters the Store takes. It is counted from the version the
+  Store has: `store/SENT.md` keeps the listing as it was last sent in, which is to be the
+  last version the table of `store/README.md` gives a day for, and where versions were
+  passed over since, what is new is to name that one.
 
 It was written after a version went out with its number changed in nine places and
 forgotten in a tenth. It ends with 0 when all of it holds, and with 1 when something does
@@ -111,7 +114,34 @@ def listing(version: str, wrong: list[str]) -> int:
         return 0
     if len(news[0]) > WHATS_NEW_MOST:
         wrong.append(f"store/LISTING.md: what is new in {version} is {len(news[0])} characters, and the Store takes {WHATS_NEW_MOST}")
+    sent_in(version, news[0], wrong)
     return len(news[0])
+
+
+def sent_in(version: str, news: str, wrong: list[str]) -> None:
+    """What the Store has is what store/SENT.md keeps, and what is new is counted from there.
+
+    Versions are packed and passed over, so the Store seldom has the version before this
+    one. The page of an update is held against store/SENT.md, which is therefore to be the
+    listing of the last version the table of store/README.md gives a day for; and where
+    versions lie between, what is new is to name the one the Store has.
+    """
+    kept = re.search(r"sent in with version (\d+\.\d+\.\d+)", text("store/SENT.md")) if (ROOT / "store" / "SENT.md").exists() else None
+    days = re.findall(r"(?m)^\| (\d+\.\d+\.\d+) \| `Kislap-[\d.]+\.msix` \| \d", text("store/README.md"))
+    if not kept or not days:
+        wrong.append("store/SENT.md and the table of store/README.md are to say which version was last sent in")
+        return
+    has = kept.group(1)
+    if has != days[-1]:
+        wrong.append(f"store/SENT.md keeps the listing of {has}, and the table of store/README.md says that {days[-1]} was the last sent in: python tools/make_store_page.py --sent keeps it anew")
+    major, minor, patch = (int(number) for number in version.split("."))
+    if has not in (version, f"{major}.{minor}.{patch - 1}") and not re.search(rf"version {re.escape(has)}(?!\d)", news):
+        wrong.append(f"store/LISTING.md: the Store has {has}, and what is new in {version} does not name it: it is to say what came since version {has}, not since the version before")
+    # The page of an update tries its own comparison on a listing that was made up: it is asked here too.
+    sys.path.insert(0, str(ROOT / "tools"))
+    import make_store_page
+
+    wrong.extend(f"tools/make_store_page.py: {fault}" for fault in make_store_page.tried())
 
 
 def tools(wrong: list[str]) -> int:

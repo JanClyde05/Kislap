@@ -31,7 +31,7 @@ what it leaves; this page says which one to reach for.
 |---|---|
 | `store/update.ps1` | Everything for an update in the Microsoft Store: the build, the package, the page of the steps. `store/README.md` is the whole of it |
 | `tools/make_msix.py` | The package for the Store, into `store/upload` |
-| `tools/make_store_page.py` | The page an update is sent from, `store/upload/update.html`, out of `store/LISTING.md` |
+| `tools/make_store_page.py` | The page an update is sent from, `store/upload/update.html`, out of `store/LISTING.md`, held against the listing as it was last sent in (`store/SENT.md`, which `--sent` writes) |
 | `tools/make_store_pictures.py` | The screenshots and the logos of the listing, into `store/pictures` |
 | `tools/make_notices.py` | The licences of everything Kislap is built on: they go with every copy |
 | `tools/make_setup.ps1` | The installer, `dist/setup/Kislap-Setup.exe`, from `tools/setup/kislap.iss` |

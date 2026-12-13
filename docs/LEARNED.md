@@ -1853,6 +1853,24 @@ kept: what a test needs of the computer and what it holds of the application are
 things. The first may be waited for and tried again. The second may not be tried again
 at all, or a test that fails one time in three is made to pass.
 
+**187. What is new was counted from the version before, and the Store has another.** The
+listing said what was new in 0.1.20 since 0.1.19. The Store has 0.1.9, for ten versions were
+packed and passed over, and whoever gets the update gets all of them at once: forty-six
+lessons, the parts of the club, a quarter of the memory. Two more boxes of the listing had
+changed since 0.1.9 as well, the description and one feature, and the page of the update
+said that nothing but what is new needed a change unless the table of `store/README.md`
+said so. The table did not say so, because every version had been held against the one
+before it, which was never sent. It was seen on 13 December, when the owner asked whether
+the update was ready, and not by a check. Since then `store/SENT.md` keeps the listing as
+it was last sent in, box by box and picture by picture; the page is held against it and
+names at step 3 every box that is no longer as the Store has it; and `tools/docs_check.py`
+stops when what is new does not name the version the Store has, or when the table and that
+paper disagree. The screenshots were not taken again: the first shows the version and the
+number of lessons of 0.1.9, and taking them fills the owner's screen, so it waits for his
+word. What is to be kept: what goes out is held against what is out there, and never
+against the last thing that was made. A note that somebody has to remember to write is
+not a check.
+
 ### 0.1.19, 12 December 2026
 
 **142. A default moved a figure a quarter of a decibel.** Radios got a place on the ground,

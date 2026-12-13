@@ -1,6 +1,7 @@
 """Makes the page an update of Kislap is sent to the Microsoft Store from.
 
     python tools/make_store_page.py
+    python tools/make_store_page.py --sent
 
 The words of the listing, the notes for those who certify it and the reason for
 `runFullTrust` are in store/LISTING.md, each in a block of its own under its name. Sending
@@ -11,12 +12,19 @@ everything, in the order Partner Center has it, and every text and every path wi
 button that copies it. The page is made from store/LISTING.md and holds nothing of its own,
 so there is one place to change a word.
 
+What the Store has is not always the version before this one, for versions are packed and
+passed over. store/SENT.md keeps the listing as it was last sent in, box by box, and the
+page is held against it: step 3 names every box that is no longer as the Store has it, with
+its text, and every picture that was taken again. With --sent nothing is made: the listing
+as it stands is kept in store/SENT.md, which is done on the day an update is sent in.
+
 The package it names is the one of the version in Cargo.toml, which must be in
 store/upload already: tools/make_msix.py puts it there, and store/update.ps1 does both.
 
 It needs nothing but Python. The page works from the disk, with no network.
 """
 
+import hashlib
 import html
 import re
 import sys
@@ -27,6 +35,7 @@ STORE = ROOT / "store" / "LISTING.md"
 PICTURES = ROOT / "store" / "pictures"
 UPLOAD = ROOT / "store" / "upload"
 OUT = UPLOAD / "update.html"
+SENT = ROOT / "store" / "SENT.md"
 
 # A name in bold, whatever stands after it on its line, and the block under it.
 BLOCK = re.compile(r"\*\*([^*\n]+)\*\*[^\n]*\n(?:[^\n`]*\n)*?\n?```\n(.*?)\n```", re.S)
@@ -34,6 +43,23 @@ BLOCK = re.compile(r"\*\*([^*\n]+)\*\*[^\n]*\n(?:[^\n`]*\n)*?\n?```\n(.*?)\n```"
 SHOT = re.compile(r"^\| `([^`]+\.png)` \| (.+?) \|$", re.M)
 VERSION = re.compile(r'^version\s*=\s*"(\d+)\.(\d+)\.(\d+)"', re.M)
 ADDRESS = re.compile(r"^- (Privacy policy URL|Website|Support contact)[^`]*`([^`]+)`", re.M | re.S)
+# What says, in store/SENT.md, which version its listing was sent in with.
+SENT_WITH = re.compile(r"sent in with version (\d+\.\d+\.\d+)")
+WHATS_NEW = "What's new in this version"
+# The logos of the listing: pictures beside the screenshots, with no row in the table of those.
+LOGOS = ("tile-300.png", "poster-720x1080.png", "box-1080.png")
+# The boxes that are not on the page of the listing, and the section of Partner Center each is in.
+ELSEWHERE = {
+    "Privacy policy URL": "Properties",
+    "Website": "Properties",
+    "Support contact": "Properties",
+    "Notes for certification": "Submission options",
+    "Why the package asks for `runFullTrust`": "Submission options",
+}
+# The boxes that are a box for every line, and what a line of them is.
+LINES = {"Product features": "feature", "Keywords": "keyword"}
+# How many letters a box takes, where Partner Center says so.
+MOST = {"Description": 10000, "Short description": 1000, "Product features": 200}
 
 STYLE = """
 body { margin: 0; background: #09090b; color: #e4e4e7; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
@@ -111,7 +137,171 @@ def versions():
     return f"{major}.{minor}.{patch}", f"{major + 1}.{minor}.{patch}.0"
 
 
-def update(version, package_file, blocks):
+def print_of(picture):
+    """A picture by a print of its file: two files with the same print are the same picture."""
+    return hashlib.sha256(picture.read_bytes()).hexdigest()[:16] if picture.exists() else "not there"
+
+
+def boxes(text):
+    """Everything of a listing that is typed, pasted or added, under the name of its box."""
+    found = {name.strip(): body for name, body in BLOCK.findall(text)}
+    found.update(dict(ADDRESS.findall(text)))
+    for name, caption in SHOT.findall(text):
+        found[f"Screenshot {name}"] = print_of(PICTURES / name)
+        found[f"Caption of {name}"] = caption
+    for name in LOGOS:
+        found[f"Logo {name}"] = print_of(PICTURES / name)
+    return found
+
+
+def sent():
+    """The version the listing was last sent in with, and that listing box by box: (None, {}) if none is kept."""
+    if not SENT.exists():
+        return None, {}
+    text = SENT.read_text(encoding="utf-8")
+    named = SENT_WITH.search(text)
+    if not named:
+        raise SystemExit("store/SENT.md does not say the version its listing was sent in with: --sent writes it anew")
+    return named.group(1), {name.strip(): body for name, body in BLOCK.findall(text)}
+
+
+def sent_paper(version, now, note=""):
+    """The paper that keeps a listing as it was sent in, every box under its name."""
+    head = [
+        "# What the Store has of Kislap: its listing as it was last sent in",
+        "",
+        f"The listing as it was sent in with version {version}, box by box: the words of each box, and",
+        "for each picture the head of the SHA-256 of its file, by which a picture that was taken again",
+        "is told from one that was not. `python tools\\make_store_page.py --sent` writes this file out",
+        "of `store/LISTING.md` on the day an update is sent in, and nobody writes in it by hand. The",
+        "page of the next update, `store/upload/update.html`, is held against it and names every box",
+        "that is no longer as the Store has it.",
+        "",
+    ]
+    if note:
+        head += [note, ""]
+    return "\n".join(head + [f"**{name}**\n\n```\n{value}\n```\n" for name, value in now.items()])
+
+
+def keep_sent():
+    """Keeps the listing as it stands as the one that was sent in: the next update is held against it."""
+    now = boxes(STORE.read_text(encoding="utf-8"))
+    named = re.match(r"Version (\d+\.\d+\.\d+)\.", now.get(WHATS_NEW, ""))
+    if not named:
+        raise SystemExit(f'"{WHATS_NEW}" in store/LISTING.md does not begin with "Version" and a number')
+    SENT.write_text(sent_paper(named.group(1), now), encoding="utf-8", newline="\n")
+    if sent() != (named.group(1), now):
+        raise SystemExit("store/SENT.md does not read back as it was written: a box holds what ends a block")
+    print(SENT)
+    return 0
+
+
+def box_again(name, text, before):
+    """What is done with one box that is no longer as it was sent in: what to do, and what to paste or add."""
+    bold = f"<b>{html.escape(name)}</b>"
+    if text is None:
+        return [choose(f"{bold} is no longer part of the listing: take it out, or empty its box.")]
+    if name.startswith(("Screenshot ", "Logo ")):
+        said = (
+            "was taken again: take the old picture out and add this file in its place"
+            if before
+            else "is new: add this file, in the place it has further down this page"
+        )
+        return [choose(f"{bold} {said}."), field(name, str(PICTURES / name.split(" ", 1)[1]))]
+    if name in LINES and before is not None:
+        out = [line for line in before.splitlines() if line not in text.splitlines()]
+        come = [line for line in text.splitlines() if line not in before.splitlines()]
+        parts = []
+        for place, line in enumerate(come):
+            if place < len(out):
+                said = f'{bold}: find the box that reads "{html.escape(out[place])}", and paste this over it.'
+            else:
+                said = f"{bold}: put this into the next empty box."
+            parts += [choose(said), field(f"New {LINES[name]}", line, MOST.get(name))]
+        parts += [choose(f'{bold}: empty the box that reads "{html.escape(line)}".') for line in out[len(come):]]
+        return parts or [
+            choose(f"{bold} has the same lines in another order: they are further down this page, as they are to stand.")
+        ]
+    most = 200 if name.startswith("Caption of ") else MOST.get(name)
+    return [choose(f"{bold}: click in the box, press Ctrl+A, and paste this over what is there."), field(name, text, most)]
+
+
+def again(now, was):
+    """What is done with every box that is no longer as it was sent in: the parts for the page of the listing,
+    and those for the other sections of Partner Center under the names of the sections."""
+    here, elsewhere = [], {}
+    for name in [*now, *(name for name in was if name not in now)]:
+        if name == WHATS_NEW or now.get(name) == was.get(name):
+            continue
+        parts = elsewhere.setdefault(ELSEWHERE[name], []) if name in ELSEWHERE else here
+        parts += box_again(name, now.get(name), was.get(name))
+    return here, elsewhere
+
+
+def rest_of_listing(sent_version, here, elsewhere):
+    """What step 3 says after the words of what is new: every other box that is no longer as the Store has it."""
+    if sent_version is None:
+        return [
+            choose(
+                "Nothing else on that page needs a change, unless the description, a feature or a screenshot has "
+                "changed since the last time: then they are further down this page, each with its button. This page "
+                "cannot tell, for store\\SENT.md, which keeps the listing as it was last sent in, is not there.",
+                "Click <b>Save</b>.",
+            )
+        ]
+    if here:
+        parts = [
+            choose(
+                f"The Store has the listing as it was sent in with version {sent_version}. This, on the same page, "
+                "is no longer as it was then, and is put right now. A box that already reads as its new text is left "
+                "as it is."
+            ),
+            *here,
+        ]
+    else:
+        parts = [choose(f"Nothing else on that page needs a change: it is as it was sent in with version {sent_version}.")]
+    parts.append(choose("Click <b>Save</b>."))
+    for section, there in elsewhere.items():
+        parts += [choose(f"One more section is no longer as it was sent in. Click <b>{section}</b>."), *there]
+        parts.append(choose("Click <b>Save</b>."))
+    return parts
+
+
+def tried():
+    """Holds the comparison against a listing that was made up, in which six things were changed. Every one has to
+    be named in its place, and a listing that is as it was sent in has to give nothing. What is wrong comes back."""
+    was = {
+        "Description": "The words before.",
+        WHATS_NEW: "Version 0.0.1. Before.",
+        "Product features": "One\nTwo\nThree",
+        "Website": "https://before.example",
+        "Screenshot 01-home.png": "0000",
+        "Caption of 09-gone.png": "A picture that is gone",
+    }
+    now = {
+        "Description": "The words now.",
+        WHATS_NEW: "Version 0.0.2. Now.",
+        "Product features": "One\nTwo, changed\nThree\nFour",
+        "Website": "https://now.example",
+        "Screenshot 01-home.png": "1111",
+    }
+    here, elsewhere = again(now, was)
+    listing, properties = "".join(here), "".join(elsewhere.get("Properties", []))
+    wrong = [
+        f"a change is not named on the page of the listing: {wanted}"
+        for wanted in ("The words now.", 'reads "Two"', "Two, changed", "Four", "01-home.png", "09-gone.png")
+        if wanted not in listing
+    ]
+    if "https://now.example" not in properties or "https://now.example" in listing:
+        wrong.append("a changed address is not named under Properties, where it is typed")
+    if "0.0.2" in listing + properties:
+        wrong.append("what is new is named a second time")
+    if again(was, was) != ([], {}):
+        wrong.append("a listing that is as it was sent in is said to have changed")
+    return wrong
+
+
+def update(version, package_file, blocks, rest):
     """The four steps of an update, each with what it needs behind a button."""
     return [
         f"<h1>Kislap {version}: updating it in the Microsoft Store</h1>",
@@ -125,6 +315,11 @@ def update(version, package_file, blocks):
             "and click <b>Kislap</b>.",
             "If the last submission still says <b>In certification</b>, the Store takes nothing new: wait for the e-mail "
             "that says it is published. One submission at a time is all it has.",
+            "A submission that is still being certified can also be taken back: the card that shows its "
+            "certification has three dots, and <b>Cancel certification</b> is under them. It is then open again, and "
+            "this version goes into it in place of the one that waited: go on at step 2. If Kislap was never in the "
+            "Store, empty the box <b>What's new in this version</b> at step 3 and paste nothing into it, for nobody "
+            "has a version before this one.",
             "When it says <b>In the Store</b>, go on.",
         ),
 
@@ -155,11 +350,7 @@ def update(version, package_file, blocks):
             "this over it.",
         ),
         field("What's new in this version", blocks["What's new in this version"], 1500),
-        choose(
-            "Nothing else on that page needs a change, unless store\\README.md says that the description or the "
-            "screenshots are new this time: then they are further down this page, each with its button.",
-            "Click <b>Save</b>.",
-        ),
+        *rest,
 
         '<h2><span class="step">4</span>Send it</h2>',
         choose(
@@ -168,8 +359,9 @@ def update(version, package_file, blocks):
             "Certification takes up to three working days, and an update is usually quicker than the first time. "
             "Partner Center writes an e-mail when it is published, or when something has to be changed: then send on "
             "what it says, for it names the rule and what was seen.",
-            "Afterwards, write the day into the table at the head of store\\README.md, so that the next update knows "
-            "what the Store has.",
+            "Afterwards, write the day into the table at the head of store\\README.md and run "
+            "<b>python tools\\make_store_page.py --sent</b>: it keeps the listing as it was sent in, and the next "
+            "update is held against it.",
         ),
     ]
 
@@ -201,7 +393,12 @@ def page():
         if not (PICTURES / name).exists():
             raise SystemExit(f"{PICTURES / name} is not there: tools/make_store_pictures.py takes it")
 
-    parts = update(version, package_file, blocks)
+    faults = tried()
+    if faults:
+        raise SystemExit("the page cannot tell what has changed since the listing was sent in: " + "; ".join(faults))
+    sent_version, was = sent()
+    here, elsewhere = again(boxes(text), was) if sent_version else ([], {})
+    parts = update(version, package_file, blocks, rest_of_listing(sent_version, here, elsewhere))
     parts += [
         "<details><summary>Everything, as it is sent in the first time</summary>",
         '<p class="lead">All that Partner Center asks for, in the order it asks. An update needs none of it but what '
@@ -322,6 +519,8 @@ def page():
 
 
 def main():
+    if sys.argv[1:] == ["--sent"]:
+        return keep_sent()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(page(), encoding="utf-8", newline="\n")
     print(OUT)
